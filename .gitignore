@@ -1,0 +1,23 @@
+# OS & Editor
+.DS_Store
+*.swp
+*~
+
+# Build & CAD Outputs
+build/
+dist/
+*.uf2
+*.elf
+*.bin
+*.stl
+*.glb
+*.step
+
+# Never commit copyrighted Apple Macintosh ROMs, disk images, or commercial Sega ROMs
+roms/
+*.rom
+*.dsk
+*.hda
+*.img
+*.gen
+*.smd
