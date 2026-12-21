@@ -35,9 +35,9 @@ SYM_DIR = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols"
 OUT_DIR = os.path.dirname(os.path.abspath(__file__))
 FAB_DIR = os.path.join(OUT_DIR, "fab", "pcbway")
 
-# Board envelope: 150.0 x 108.0 mm (Form Factor A: Mini Mac IIci horizontal desktop)
+# Board envelope: 150.0 x 128.0 mm (Form Factor A: Mini Mac IIci horizontal desktop w/ MC68030 + MC68881/68882 FPU)
 BX0, BY0 = 25.0, 40.0
-BW, BH = 150.0, 108.0
+BW, BH = 150.0, 128.0
 BX1, BY1 = BX0 + BW, BY0 + BH
 CORNER_R = 3.0
 
@@ -111,6 +111,42 @@ assert len(MC68030_PGA128_PINS) == 128
 
 # PGA row letters (standard JEDEC/Motorola: skips 'I')
 PGA_ROWS = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N"]
+PGA68_ROWS = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K"]
+
+# =============================================================================
+# 100% VERIFIED MOTOROLA MC68881RC / MC68882RC (PGA-68, Case 765A-03) PIN MAP
+# Transcribed verbatim from official Motorola/Freescale MC68881UM Section 13.2
+# (p. 13-2) and cross-verified against Table 9-2 (32-bit strapping: A0=SIZE=+5V),
+# Table 9-4 (7 VCC, 13 GND + B4 ~SENSE), and Figure 11-1: 68 pins exact!
+# =============================================================================
+MC68882_PGA68_PINS = {
+    # Row K (10 pins)
+    "K1": "CPU_A1", "K2": "CPU_RW", "K3": "GND", "K4": "FPU_DSACK1_N",
+    "K5": "CPU_D30", "K6": "CPU_D29", "K7": "CPU_D27", "K8": "CPU_D26", "K9": "CPU_D24", "K10": "CPU_D22",
+    # Row J (10 pins)
+    "J1": "CPU_A3", "J2": "+5V", "J3": "FPU_CS_N", "J4": "FPU_DSACK0_N",
+    "J5": "CPU_D31", "J6": "CPU_D28", "J7": "CPU_D25", "J8": "GND", "J9": "CPU_D23", "J10": "CPU_D21",
+    # Row H (6 pins — H3=A0 strapped HIGH to +5V for 32-bit data bus per Table 9-2 & Fig 11-1!)
+    "H1": "CPU_AS_N", "H2": "CPU_A2", "H3": "+5V", "H8": "+5V", "H9": "GND", "H10": "CPU_D19",
+    # Row G (4 pins)
+    "G1": "CPU_DS_N", "G2": "CPU_A4", "G9": "CPU_D20", "G10": "CPU_D18",
+    # Row F (4 pins — F1=~SIZE strapped HIGH to +5V for 32-bit data bus per Table 9-2 & Fig 11-1!)
+    "F1": "+5V", "F2": "GND", "F9": "CPU_D17", "F10": "CPU_D16",
+    # Row E (4 pins — E1=NC strictly unconnected per Section 9.13!)
+    "E1": "NC", "E2": "+5V", "E9": "+5V", "E10": "GND",
+    # Row D (4 pins)
+    "D1": "CPU_RESET_5V_N", "D2": "GND", "D9": "CPU_D12", "D10": "CPU_D15",
+    # Row C (6 pins)
+    "C1": "GND", "C2": "FPU_CLK_5V", "C3": "GND", "C8": "CPU_D9", "C9": "CPU_D13", "C10": "CPU_D14",
+    # Row B (10 pins — B4=~SENSE internally tied to GND when FPU populated; pulled HIGH when empty!)
+    "B1": "+5V", "B2": "GND", "B3": "GND", "B4": "FPU_SENSE_N",
+    "B5": "CPU_D2", "B6": "CPU_D5", "B7": "GND", "B8": "+5V", "B9": "CPU_D10", "B10": "CPU_D11",
+    # Row A (10 pins)
+    "A1": "+5V", "A2": "GND", "A3": "CPU_D0", "A4": "CPU_D1",
+    "A5": "CPU_D3", "A6": "CPU_D4", "A7": "CPU_D6", "A8": "CPU_D7", "A9": "CPU_D8", "A10": "GND",
+}
+assert len(MC68882_PGA68_PINS) == 68
+assert all(f"CPU_D{i}" in MC68882_PGA68_PINS.values() for i in range(32))
 
 
 # =============================================================================
@@ -262,12 +298,12 @@ class JES16BoardBuilder:
             ds.m_NetSettings.SetNetclassPatternAssignment(bga_net, "PowerBGA")
 
         tb = b.GetTitleBlock()
-        tb.SetTitle("JES-16 (jes68k) Rev 0.1 — MC68030RC + ECP5-85F + 64MB SDRAM Motherboard")
+        tb.SetTitle("JES-16 (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 64MB SDRAM")
         tb.SetRevision("0.1")
-        tb.SetDate("2026-12-20")
+        tb.SetDate("2026-12-21")
         tb.SetCompany("Joki Entertainment Systems")
-        tb.SetComment(0, "6-Layer PCBWay Standard FR4 | Form Factor A (Mini Mac IIci 150x108mm)")
-        tb.SetComment(1, "NetBSD/virt68k + Classic Mac System 7/8 + Sega Genesis + TI-89/TI-92+")
+        tb.SetComment(0, "6-Layer PCBWay Standard FR4 | Form Factor A (Mini Mac IIci 150x128mm)")
+        tb.SetComment(1, "NetBSD/virt68k + Linux 6.12 + Classic Mac System 7/8 + Sega Genesis + TI-89/TI-92+")
 
     def net(self, name: str):
         if name in ("", "NC", None):
@@ -441,6 +477,105 @@ class JES16BoardBuilder:
         }
         return fp
 
+    def add_mc68882_pga68(self, ref: str, x: float, y: float):
+        """
+        Build exact Motorola MC68881RC / MC68882RC 68-pin PGA socket footprint (Case 765A-03):
+        - 10x10 grid on 2.54 mm (0.100 in) pitch, 32 inner holes omitted = 68 PTH pads.
+        - Top view on F.Cu: Row A at top (y_idx=0), Row K at bottom (y_idx=9);
+          Col 1 at left (x_idx=0), Col 10 at right (x_idx=9).
+          (3D rigid flip about X-axis from Motorola's Bottom View on MC68881UM p. 13-2 &
+           ANSI Y14.5M Case 765A-03 p. 13-3; chamfered A1 index corner sits at top-left!)
+        - Drill 1.00 mm / Pad 1.70 mm (fits machined-pin 68-pin 10x10 PGA sockets cleanly).
+        - Body outline: 27.17 x 27.17 mm per Case 765A-03 max dimensions (1.070 in).
+        """
+        fp = pcbnew.FOOTPRINT(self.board)
+        fp.SetReference(ref)
+        fp.SetValue("MC68882RC_PGA68_Socket")
+        fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "Motorola_PGA-68_10x10_P2.54mm_Socket"))
+        fp.SetPosition(pt(x, y))
+        fp.SetDNP(True)  # Socket hand-soldered / consigned through-hole (zero SMT risk)
+
+        pitch = 2.54
+        half_span = 4.5 * pitch  # 11.43 mm (span = 9 * 2.54 = 22.86 mm)
+        for r_idx, r_ch in enumerate(PGA68_ROWS):
+            for c_idx in range(1, 11):
+                pin_name = f"{r_ch}{c_idx}"
+                if pin_name not in MC68882_PGA68_PINS:
+                    continue
+                px = (c_idx - 1) * pitch - half_span
+                py = r_idx * pitch - half_span
+                pad = pcbnew.PAD(fp)
+                pad.SetNumber(pin_name)
+                pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
+                pad.SetShape(pcbnew.PAD_SHAPE_RECT if pin_name == "A1" else pcbnew.PAD_SHAPE_CIRCLE)
+                pad.SetSize(pcbnew.VECTOR2I(mm(1.70), mm(1.70)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.00), mm(1.00)))
+                pad.SetLayerSet(pcbnew.PAD.PTHMask())
+                pad.SetPosition(pt(x + px, y + py))
+                fp.Add(pad)
+
+        # Beveled body outline on F.SilkS & F.Fab (27.17 x 27.17 mm max)
+        hw = 13.585
+        bev = 2.5
+        outline = [
+            (-hw + bev, -hw), (hw, -hw), (hw, hw), (-hw, hw), (-hw, -hw + bev), (-hw + bev, -hw)
+        ]
+        for layer, width in [(pcbnew.F_SilkS, 0.18), (pcbnew.F_Fab, 0.12)]:
+            for (x1, y1), (x2, y2) in zip(outline, outline[1:]):
+                seg = pcbnew.PCB_SHAPE(fp)
+                seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+                seg.SetLayer(layer)
+                seg.SetStart(pt(x + x1, y + y1))
+                seg.SetEnd(pt(x + x2, y + y2))
+                seg.SetWidth(mm(width))
+                fp.Add(seg)
+
+        # Courtyard box (27.8 x 27.8 mm)
+        chw = 13.9
+        for (x1, y1), (x2, y2) in [
+            ((-chw, -chw), (chw, -chw)),
+            ((chw, -chw), (chw, chw)),
+            ((chw, chw), (-chw, chw)),
+            ((-chw, chw), (-chw, -chw)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_CrtYd)
+            seg.SetStart(pt(x + x1, y + y1))
+            seg.SetEnd(pt(x + x2, y + y2))
+            seg.SetWidth(mm(0.05))
+            fp.Add(seg)
+
+        # Center silkscreen legend
+        lbl = pcbnew.PCB_TEXT(fp)
+        lbl.SetText("MC68881/68882\nPGA-68 FPU\nA1=TOP-LEFT")
+        lbl.SetLayer(pcbnew.F_SilkS)
+        lbl.SetPosition(pt(x, y))
+        lbl.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        lbl.SetTextThickness(mm(0.16))
+        fp.Add(lbl)
+
+        ref_f = fp.Reference()
+        ref_f.SetPosition(pt(x, y - 15.0))
+        ref_f.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        ref_f.SetTextThickness(mm(0.16))
+        fp.Value().SetVisible(False)
+
+        self.board.Add(fp)
+        self.footprints[ref] = fp
+        self.bom_meta[ref] = {
+            "ref": ref,
+            "value": "MC68882RC_PGA68_Socket",
+            "footprint": "Motorola_PGA-68_10x10_P2.54mm_Socket",
+            "mpn": "PGA-68-10X10-MC68882",
+            "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, DNP for SMT)",
+            "dnp": "DNP",
+            "x": round(x, 3),
+            "y": round(y, 3),
+            "rot": 0.0,
+        }
+        return fp
+
     def add_mounting_hole(self, ref: str, x: float, y: float):
         fp = self.add_fp(
             ref,
@@ -549,9 +684,9 @@ class JES16BoardBuilder:
 
         # Silkscreen board title & panel labels (all >= 0.80mm height for 0 text_height DRC warnings)
         labels = [
-            ("JES-16 (jes68k) REV 0.1", 48.0, 125.0, 1.35),
-            ("MC68030RC + ECP5-85F + 64MB SDRAM", 48.0, 128.0, 0.90),
-            ("NetBSD/virt68k | MacOS | Genesis | TI-68k", 48.0, 130.5, 0.80),
+            ("JES-16 (jes68k) REV 0.1", 46.0, 154.5, 1.25),
+            ("MC68030RC + MC68882RC + ECP5-85F", 46.0, 157.2, 0.85),
+            ("NetBSD | Linux | MacOS | Genesis | TI-68k", 46.0, 159.4, 0.80),
             ("64MB 32-BIT SDRAM", 147.0, 79.0, 1.0),
             ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
         ]
@@ -635,15 +770,15 @@ class JES16BoardBuilder:
             (
                 "U_LS6", 84.5, 98.5, "+3V3", "FPGA_NOT_DONE",
                 [
-                    ("CPU_DSACK0_N", "FPGA_DSACK0_N"), ("CPU_DSACK1_N", "FPGA_DSACK1_N"),
-                    ("CPU_STERM_N", "FPGA_STERM_N"), ("CPU_BERR_N", "FPGA_BERR_N"),
+                    ("DSACK0_FPGA_N", "FPGA_DSACK0_N"), ("DSACK1_FPGA_N", "FPGA_DSACK1_N"),
+                    ("CPU_STERM_N", "FPGA_STERM_N"), ("BERR_FPGA_N", "FPGA_BERR_N"),
                     ("CPU_IPL0_N", "FPGA_IPL0_N"), ("CPU_IPL1_N", "FPGA_IPL1_N"),
                     ("CPU_IPL2_N", "FPGA_IPL2_N"), ("CPU_BR_N", "FPGA_BR_N"),
                     ("CPU_BGACK_N", "FPGA_BGACK_N"), ("CPU_AVEC_N", "FPGA_AVEC_N"),
                     ("CPU_CIIN_N", "FPGA_CIIN_N"), ("CPU_CBACK_N", "FPGA_CBACK_N"),
                     ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
                 ],
-                "MC68030 FPGA->CPU Ctrl 3.3V->5V (Hi-Z while FPGA_DONE=0)",
+                "MC68030 FPGA->CPU Ctrl 3.3V->5V (DSACK0/1 & BERR combine cleanly with FPU via U_FPU_COMB)",
             ),
         ]
         for idx, (ref, lx, ly, dir_net, oe_net, pairs, desc) in enumerate(ls_specs, 1):
@@ -706,6 +841,96 @@ class JES16BoardBuilder:
 
         # Pull-up on DATA_OE_N so MC68030 data bus is cleanly tri-stated while FPGA configures!
         self.add_res("R_DATA_OE", "10K", 79.0, 122.0, "+3V3", "FPGA_DATA_OE_N")
+
+        # ---------------------------------------------------------------------
+        # 2B. PHYSICAL MC68881RC / MC68882RC FPU (PGA-68 SOCKET) + 5V COPROCESSOR GLUE
+        #     - Full 32-bit coprocessor interface (A0=SIZE=+5V, D[31:0], A[4:1], ~AS, ~DS, R/W)
+        #     - Exact MC68030 CpID=1 combinational decode (FC=111, A[19:16]=0010, A[15:13]=001)
+        #     - Zero-contention ~DSACK0/~DSACK1/~BERR combining (U_FPU_COMB SN74AHCT08PWR)
+        #     - Automatic empty-socket detection via ~SENSE (Motorola Fig. 9-2): asserts
+        #       CPU_BERR_N cleanly on FPU probe if U_FPU is empty (zero jumpers required!)
+        # ---------------------------------------------------------------------
+        self.add_mc68882_pga68("U_FPU", 46.0, 136.5)
+        self.wire("U_FPU", MC68882_PGA68_PINS)
+
+        # FPU +5V decoupling per Motorola MC68881UM Table 9-4 & p. 9-6 (tank cap between U1 & U_FPU!)
+        self.add_cap("C_FPU_BULK", "10uF", 41.0, 118.5, "+5V", "GND", pkg="0805")
+        for idx, (cx, cy) in enumerate([
+            (30.0, 126.0), (30.0, 147.0), (62.2, 126.0), (62.2, 147.0),
+        ], 1):
+            self.add_cap(f"C_FPU{idx}", "100nF", cx, cy, "+5V", "GND")
+
+        # 5V FPU Address/FC Decoder Stage 1: A[18:13] == 010_001 -> FPU_ADDR_MATCH_N (Y1)
+        self.add_fp(
+            "U_FPU_DEC1", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 70.0, 143.0, 0.0,
+            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V FPU CpID/Space Decoder Stage 1 (A[18:13])",
+        )
+        self.wire("U_FPU_DEC1", {
+            "1": "CPU_A13", "2": "CPU_A14", "3": "CPU_A15",
+            "4": "CPU_A16", "5": "CPU_A18", "6": "CPU_A17",
+            "7": "NC", "8": "GND", "9": "NC", "10": "NC", "11": "NC",
+            "12": "NC", "13": "NC", "14": "FPU_ADDR_MATCH_N", "15": "NC", "16": "+5V",
+        })
+        self.add_cap("C_FDEC1", "100nF", 70.0, 138.0, "+5V", "GND")
+
+        # 5V FPU Decoder Stage 2: FC[2:0]==111 & A19==0 & FPU_ADDR_MATCH_N==0 & RESET==1 -> FPU_CS_N (Y7)
+        self.add_fp(
+            "U_FPU_DEC2", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 79.0, 143.0, 0.0,
+            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS)",
+        )
+        self.wire("U_FPU_DEC2", {
+            "1": "CPU_FC0", "2": "CPU_FC1", "3": "CPU_FC2",
+            "4": "CPU_A19", "5": "FPU_ADDR_MATCH_N", "6": "CPU_RESET_5V_N",
+            "7": "FPU_CS_N", "8": "GND", "9": "NC", "10": "NC", "11": "NC",
+            "12": "NC", "13": "NC", "14": "NC", "15": "NC", "16": "+5V",
+        })
+        self.add_cap("C_FDEC2", "100nF", 79.0, 138.0, "+5V", "GND")
+
+        # 5V Empty-Socket Auto-BERR Detector (Motorola Fig. 9-2): FPU_SENSE_N==1 & ~CS==0 & ~AS==0 -> FPU_ABSENT_BERR_N (Y0)
+        self.add_fp(
+            "U_FPU_DEC3", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 88.0, 143.0, 0.0,
+            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V Empty FPU Socket Auto-BERR Detector (~SENSE)",
+        )
+        self.wire("U_FPU_DEC3", {
+            "1": "GND", "2": "GND", "3": "GND",
+            "4": "FPU_CS_N", "5": "CPU_AS_N", "6": "FPU_SENSE_N",
+            "7": "NC", "8": "GND", "9": "NC", "10": "NC", "11": "NC",
+            "12": "NC", "13": "NC", "14": "NC", "15": "FPU_ABSENT_BERR_N", "16": "+5V",
+        })
+        self.add_cap("C_FDEC3", "100nF", 88.0, 138.0, "+5V", "GND")
+
+        # 5V Zero-Contention Wired-AND Combiner for ~DSACK0, ~DSACK1, ~BERR (U_LS6 & U_FPU)
+        self.add_fp(
+            "U_FPU_COMB", "Package_SO.pretty", "TSSOP-14_4.4x5mm_P0.65mm", 70.0, 152.5, 0.0,
+            val="SN74AHCT08", mpn="SN74AHCT08PWR", desc="5V Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
+        )
+        self.wire("U_FPU_COMB", {
+            "1": "DSACK0_FPGA_N", "2": "FPU_DSACK0_N", "3": "CPU_DSACK0_N",
+            "4": "DSACK1_FPGA_N", "5": "FPU_DSACK1_N", "6": "CPU_DSACK1_N",
+            "7": "GND",
+            "8": "CPU_BERR_N", "9": "BERR_FPGA_N", "10": "FPU_ABSENT_BERR_N",
+            "11": "NC", "12": "GND", "13": "GND", "14": "+5V",
+        })
+        self.add_cap("C_FCOMB", "100nF", 63.0, 152.5, "+5V", "GND")
+
+        # Dedicated Matched 5V CMOS Clock Buffer for MC68881/MC68882 CLK (pin C2), gated by FPGA_NOT_DONE
+        self.add_fp(
+            "U_FPU_CLKBUF", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 80.0, 152.5, 0.0,
+            val="SN74AHCT1G125DBVR", mpn="SN74AHCT1G125DBVR", desc="5V TTL-Input Clock Buffer for MC68881/MC68882 CLK",
+        )
+        self.wire("U_FPU_CLKBUF", {"1": "FPGA_NOT_DONE", "2": "FPGA_CPU_CLK", "3": "GND", "4": "FPU_CLK_5V_RAW", "5": "+5V"})
+        self.add_res("R_FPU_CLK", "33R", 85.0, 152.5, "FPU_CLK_5V_RAW", "FPU_CLK_5V")
+        self.add_cap("C_FCLKBUF", "100nF", 80.0, 156.0, "+5V", "GND")
+
+        # Mandatory 5V pull-ups: FPU ~SENSE (10K), FPU tri-state ~DSACK0/1 (2.7K),
+        # U_LS6 Hi-Z config-safe inputs DSACK0/1/BERR (10K), and CPU_AS_N bus-isolation pull-up (10K)
+        self.add_res("R_FPU_SENSE", "10K",  62.2, 132.0, "FPU_SENSE_N",   "+5V")
+        self.add_res("R_FPU_DS0",   "2.7K", 62.2, 135.5, "FPU_DSACK0_N",  "+5V")
+        self.add_res("R_FPU_DS1",   "2.7K", 62.2, 139.0, "FPU_DSACK1_N",  "+5V")
+        self.add_res("R_DS0_PU",    "10K",  76.0, 158.0, "DSACK0_FPGA_N", "+5V")
+        self.add_res("R_DS1_PU",    "10K",  80.0, 158.5, "DSACK1_FPGA_N", "+5V")
+        self.add_res("R_BERR_PU",   "10K",  84.5, 158.0, "BERR_FPGA_N",   "+5V")
+        self.add_res("R_AS_PU",     "10K",  89.5, 152.5, "CPU_AS_N",      "+5V")
 
         # ---------------------------------------------------------------------
         # 3. LATTICE ECP5 LFE5U-85F-6BG381C (caBGA-381, 0.8mm) + CLOCK + FLASH
@@ -1382,14 +1607,14 @@ class JES16BoardBuilder:
             "5": "SD_CLK", "6": "GND", "7": "SD_D0", "8": "SD_D1",
             "9": "SD_CD_N", "10": "GND", "SH": "GND",
         })
-        self.add_cap("C_SD_3V", "10uF", 138.0, 134.5, "+3V3", "GND", pkg="0805")
-        self.add_res("R_SD_CD", "10K", 138.0, 138.5, "SD_CD_N", "+3V3")
+        self.add_cap("C_SD_3V", "10uF", 138.0, BY1 - 13.5, "+3V3", "GND", pkg="0805")
+        self.add_res("R_SD_CD", "10K", 138.0, BY1 - 9.5, "SD_CD_N", "+3V3")
         # External 10K pull-ups on SD_CMD & SD_D[3:0] for rock-solid 4-bit SDIO + SPI fallback init
         for idx, (rref, net_sd) in enumerate([
             ("R_SD_D2", "SD_D2"), ("R_SD_D3", "SD_D3"), ("R_SD_CMD", "SD_CMD"),
             ("R_SD_D0", "SD_D0"), ("R_SD_D1", "SD_D1"),
         ]):
-            self.add_res(rref, "10K", 142.5 + idx * 3.2, 127.5, net_sd, "+3V3", rot=90.0)
+            self.add_res(rref, "10K", 142.5 + idx * 3.2, BY1 - 20.5, net_sd, "+3V3", rot=90.0)
 
         # Front Panel Side-Actuated Tactile Switches (Panasonic EVQ-P7A01P facing Y=BY1) + 4x Optical Light-Pipe LEDs
         self.add_fp("SW_RST", "Button_Switch_SMD.pretty", "SW_SPST_EVQP7A", 42.0, BY1 - 2.1, 0.0, val="SW_RST", mpn="EVQ-P7A01P", desc="Front System Reset Side-Push Tactile Switch")
@@ -1628,8 +1853,15 @@ class JES16BoardBuilder:
             for vx, vy in [(46.0, 62.5), (124.0, 62.5), (124.0, 110.0), (96.0, 110.0), (96.0, 74.0), (46.0, 74.0)]:
                 ol11.Append(mm(vx), mm(vy))
             self.board.Add(z11)
-            # 2) Solid +5V B.Cu flood directly under MC68030RC PGA-128 & bulk caps!
-            add_zone("+5V", pcbnew.B_Cu, 27.0, 75.5, 65.0, 118.0, prio=1, clr=0.14)
+            # 2) Solid +5V 1 oz B.Cu flood directly under MC68030RC (U1), MC68881/68882 FPU (U_FPU),
+            #    U_LS1..U_LS6 5V side, and all 5V FPU coprocessor glue logic (zero overlap with +1V1 L-flood)!
+            add_zone("+5V", pcbnew.B_Cu, 27.0, 75.5, 92.5, 160.0, prio=1, clr=0.14)
+            # U_FPU pad B8 (+5V) is fed directly by dedicated 0.35mm +5V tracks on F.Cu & In2.Cu;
+            # skip B.Cu zone thermal spokes here so B.Cu signal routes around B8 don't trap an isolated copper island.
+            if "U_FPU" in self.footprints:
+                b8 = self.footprints["U_FPU"].FindPadByNumber("B8")
+                if b8 is not None:
+                    b8.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)
 
     def export_lpf(self, lpf_path: str):
         lines = [

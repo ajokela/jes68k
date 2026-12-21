@@ -1,7 +1,7 @@
 // ============================================================================
 // JES-16 (jes68k) — Form Factor A: Mini Macintosh IIci "Snow White" Enclosure
 // Frog Design 1984-1990 Geometric Playbook:
-//   - Outer dimensions: 160.0 x 118.0 x 38.0 mm (houses 150.0 x 108.0 mm PCB)
+//   - Outer dimensions: 160.0 x 138.0 x 38.0 mm (houses 150.0 x 128.0 mm PCB w/ MC68030 + MC68882 FPU)
 //   - 2.0 mm x 2.0 mm parallel Snow White striations on 10.0 mm pitch
 //   - 1.5 mm recessed waist shadow reveal (snap-in matte-black/crimson trim)
 //   - 0.6 mm recessed front emblem badge pocket
@@ -17,15 +17,15 @@ $fn = 36;
 
 // PCB dimensions & local coordinate frame:
 // x_case = x_pcb - 25.0  (0..150 mm, Left -> Right)
-// y_case = 148.0 - y_pcb (0..108 mm, Front -> Rear)
+// y_case = 168.0 - y_pcb (0..128 mm, Front -> Rear)
 PCB_W   = 150.0;
-PCB_D   = 108.0;
+PCB_D   = 128.0;
 PCB_T   = 1.6;
 WALL    = 2.6;
-CLEAR   = 2.4;  // Lateral clearance per side -> outer = 160.0 x 118.0 mm
+CLEAR   = 2.4;  // Lateral clearance per side -> outer = 160.0 x 138.0 mm
 
 CASE_W  = PCB_W + 2 * (WALL + CLEAR);  // 160.0 mm
-CASE_D  = PCB_D + 2 * (WALL + CLEAR);  // 118.0 mm
+CASE_D  = PCB_D + 2 * (WALL + CLEAR);  // 138.0 mm
 CASE_H  = 38.0;
 RAD     = 2.5;  // Crisp Frog Design architectural fillet
 
@@ -60,9 +60,9 @@ module snow_white_grooves_front() {
 }
 
 module top_convection_slots() {
-    // Pierced Snow White 2mm slots on 10mm pitch directly over MC68030RC + ECP5-85F + SDRAM
+    // Pierced Snow White 2mm slots on 10mm pitch directly over MC68030RC + MC68882RC FPU + ECP5-85F + SDRAM
     for (x = [18 : 10 : 142]) {
-        translate([x, 22, CASE_H - 3.0]) cube([2.0, 72.0, 4.0]);
+        translate([x, 22, CASE_H - 3.0]) cube([2.0, 92.0, 4.0]);
     }
 }
 

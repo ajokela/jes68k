@@ -463,7 +463,7 @@ module tb_jes16_eth_virtio;
 
         // Setup Queue 0 (RXQ, size=8)
         vio_write_le32(9'h030, 32'd0);
-        vio_read_le32 (9'h034, rv); if (rv !== 32'd16) fail("QueueNumMax != 16");
+        vio_read_le32 (9'h034, rv); if (rv !== 32'd64) fail("QueueNumMax != 64");
         vio_write_le32(9'h038, 32'd8);
         vio_write_le32(9'h080, RX_DESC);
         vio_write_le32(9'h090, RX_AVAIL);

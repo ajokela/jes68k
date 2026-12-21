@@ -1,7 +1,7 @@
 # 04 — JES-16 (`jes68k`) Rev 0.1 Hardware Architecture, Pinout & Turnkey BOM
 
-**Target Form Factor:** Form Factor A — Mini **Macintosh IIci** horizontal desktop (`150.0 × 108.0 mm` 6-layer PCB inside `~160 × 120 × 38 mm` Frog Design Snow White shell)  
-**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Lattice ECP5 `LFE5U-85F-6BG381C`** (`caBGA-381`, 0.8 mm pitch) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor  
+**Target Form Factor:** Form Factor A — Mini **Macintosh IIci** horizontal desktop (`150.0 × 128.0 mm` 6-layer PCB inside `~160 × 138 × 38 mm` Frog Design Snow White shell)  
+**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Motorola `MC68881RC` / `MC68882RC` FPU (PGA-68)** + **Lattice ECP5 `LFE5U-85F-6BG381C`** (`caBGA-381`, 0.8 mm pitch) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor  
 **Primary OS & Retro Modes (Bitstream-Selectable from microSD):**
 1. **`NetBSD/virt68k` (NetBSD 11 `M68030`):** Physical `MC68030RC` + real 68030 MMU running Goldfish PIC/TTY/RTC + VirtIO-MMIO (`virtio-blk` microSD, `virtio-net` 100 Mbit RMII Ethernet, `virtio-input` USB HID, HDMI framebuffer).
 2. **Classic Macintosh (`System 7.1–7.5.5` / `Mac OS 8.1` + `NetBSD/mac68k`):** Physical `MC68030RC` + real 68030 MMU running a Macintosh II / SE/30 memory map (VIA, SCC, SCSI-over-SD, 256-color `640×480` QuickDraw on HDMI, ASC audio on HDMI + 3.5 mm jack, NuBus/SONIC Ethernet on RJ45).
@@ -16,7 +16,9 @@
 flowchart TB
   subgraph CPU["5V Vintage Compute Bay (Left)"]
     M68K["MC68030RC (PGA-128 Socket, DNP/TH)\n25–50 MHz 32-Bit CPU + Real MMU"]
-    LS["6x SN74LVCH16T245DGG (TSSOP-48)\n5V <-> 3.3V Level Shifters (Ioff)\n+ 74AHCT1G125 CLK + 2x BSS138 RST/HALT"]
+    FPU["MC68881RC / MC68882RC (PGA-68 Socket, DNP/TH)\n32-Bit Floating-Point Coprocessor (CpID=1)\n+ 3x 74AHCT138 Decode/SENSE + 74AHCT08 Combiner"]
+    LS["6x SN74LVCH16T245DGG (TSSOP-48)\n5V <-> 3.3V Level Shifters (Ioff)\n+ 2x 74AHCT1G125 CLK + 2x BSS138 RST/HALT"]
+    M68K <--> FPU
     M68K <--> LS
   end
 
@@ -75,8 +77,8 @@ Using a **standard PCBWay 6-layer FR4 stackup** (`1.6 mm` total thickness, `0.10
 | L5 | `In4.Cu` | Solid **+3V3** power plane (`LT_POWER`, unbroken under BGA, SDRAM, RP2350B, level shifters) |
 | L6 | `B.Cu` | Bottom signal routing, BGA escape & post-route `1 oz` high-current copper floods (`+1V1` L-flood from `L2` to `U2`, `+5V` flood under `U1`) |
 
-- **Board Dimensions:** `150.0 × 108.0 mm`, `3.0 mm` corner radius, 4× M3 mounting holes (`3.2 mm` drill, `6.0 mm` annular courtyard) at `5.5 mm` corner insets matching the Snow White Form Factor A bottom tray.
-- **PCBWay Turnkey Assembly:** 100% SMD components on **Top side (`F.Cu`)** (with optional bottom decoupling caps or top-only placement for single-sided SMT cost savings; in Rev 0.1 all passives are placed on `F.Cu` for single-sided turnkey SMT!). Only the `MC68030RC` **PGA-128 socket** (`U1`, marked `DNP` for SMT or TH hand-solder) and TH rear connectors (`J_ETH`, `J_USBA`) are through-hole.
+- **Board Dimensions:** `150.0 × 128.0 mm`, `3.0 mm` corner radius, 4× M3 mounting holes (`3.2 mm` drill, `6.0 mm` annular courtyard) at `5.5 mm` corner insets matching the Snow White Form Factor A bottom tray.
+- **PCBWay Turnkey Assembly:** 100% SMD components on **Top side (`F.Cu`)** (single-sided turnkey SMT). Only the `MC68030RC` **PGA-128 socket** (`U1`), the `MC68881RC`/`MC68882RC` **PGA-68 FPU socket** (`U_FPU`, both marked `DNP` for SMT / TH hand-solder), and TH rear connectors (`J_ETH`, `J_ETH1`, `J_CON`, `J_USBA`) are through-hole.
 
 ---
 
@@ -86,7 +88,7 @@ Power enters through `J_PWR` (Rear USB-C, `5.1 kΩ` CC1/CC2 pull-downs enforcing
 
 | Rail | Regulator | Package | Target Load | Notes |
 |---|---|---|---|---|
-| **`+5V`** | Direct USB-C VBUS (fused) | — | `MC68030RC` (~1.5 W), `SN74LVCH16T245` `VCCB`, 3× `AP2171` USB Host switches, `HDMI_5V` | Verified 5 V rail for vintage 68030 |
+| **`+5V`** | Direct USB-C VBUS (fused) | — | `MC68030RC` (~1.3 W), `MC68882RC` FPU (~0.75 W), `SN74LVCH16T245` `VCCB`, FPU 74AHCT glue, 3× `AP2171` USB switches, `HDMI_5V` | Verified 5 V rail for vintage 68030 + 68882 |
 | **`+3V3`** | `AP63203WU-7` (Fixed 3.3 V / 2 A Buck) | `TSOT-23-6` | ECP5 `VCCIO0..8`, 2× SDRAM, `RP2350B` (`SC1510-A4`), `LAN8720A` digital, `W25Q128`, microSD, `SN74LVCH16T245` `VCCA` | `3.3 µH` Bourns `SRN4018-3R3M` (`2.3 A` $I_{\text{sat}}$) |
 | **`+1V1`** | `AP63200WU-7` (Adj. 1.10 V / 2 A Buck) | `TSOT-23-6` | ECP5 `VCC` core (20 balls, `1.045–1.155 V`) | `R_FB_TOP = 3.74 kΩ`, `R_FB_BOT = 10.0 kΩ` → `1.0992 V` (`V_FB = 0.800 V`), `3.3 µH` `SRN4018-3R3M`, `B.Cu` `1 oz` flood |
 | **`+2V5`** | `AP2112K-2.5TRG1` (2.5 V / 600 mA LDO) | `SOT-23-5` | ECP5 `VCCAUX` (4 balls, PLLs & config) | Fed from `+3V3` with `1 µF` input/output caps |
@@ -95,9 +97,16 @@ Power enters through `J_PWR` (Rear USB-C, `5.1 kΩ` CC1/CC2 pull-downs enforcing
 
 ---
 
-## 4. Verified `MC68030RC` (PGA-128) & Level-Shifter Architecture
+## 4. Verified `MC68030RC` (PGA-128), `MC68881/68882` FPU (PGA-68) & Level-Shifter Architecture
 
-All 128 PGA coordinates (`A1..N13`, omitting `I`, Motorola Case `789C-01`, `2.54 mm` pitch) were transcribed and verified directly from **Motorola `MC68030UM` Section 14.2 (p. 14-2) & Table 12-7 (p. 12-46)**. Top-view PCB orientation (`F.Cu`) places **Row `A` at Top (`y = 0`), Row `N` at Bottom (`y = 12`), Column `1` at Left (`x = 0`), Column `13` at Right (`x = 12`)** (proper 3D rigid flip about the X-axis from Motorola's Bottom View, placing beveled index corner `A1` at Top-Left!).
+All 128 `MC68030RC` PGA coordinates (`A1..N13`, omitting `I`, Motorola Case `789C-01`, `2.54 mm` pitch) were transcribed and verified directly from **Motorola `MC68030UM` Section 14.2 (p. 14-2) & Table 12-7 (p. 12-46)**. All 68 `MC68881RC`/`MC68882RC` FPU PGA coordinates (`A1..K10`, omitting `I`, Motorola Case `765A-03`, `2.54 mm` pitch) were transcribed and verified directly from **Motorola/Freescale `MC68881UM` Section 13.2 (p. 13-2), Table 9-2, Table 9-4, & Figure 11-1**. Top-view PCB orientation (`F.Cu`) places beveled index corner **`A1` at Top-Left** on both sockets!
+
+### Physical `MC68881RC` / `MC68882RC` FPU Coprocessor Interface (`U_FPU`, 5 V Bus)
+- **32-Bit Mode Strapping (Table 9-2 & Fig. 11-1):** `A0` (`H3`) and `~SIZE` (`F1`) strapped HIGH to `+5V`; full 32-bit `CPU_D[31:0]`, `CPU_A[4:1]`, `~AS`, `~DS`, `R/W`, and `~RESET` connect directly to `U1` on the 5 V side (zero extra FPGA pins!).
+- **Combinational CpID=1 Chip Select (`U_FPU_DEC1` + `U_FPU_DEC2`, 2× `SN74AHCT138PWR`):** Decodes `FC[2:0]=111`, `A[19:16]=0010`, `A[15:13]=001`, `~RESET=1` cleanly into `FPU_CS_N` before `~AS` falls (exact §9.5 timing). Meanwhile the ECP5 bridge tri-states `U_LS1`/`U_LS2` (`FPGA_DATA_OE_N=1`) on CpID=1 cycles so zero 5 V bus contention occurs.
+- **Zero-Contention `~DSACK0`/`~DSACK1`/`~BERR` Combiner (`U_FPU_COMB`, `SN74AHCT08PWR`):** Combines `DSACK0_FPGA_N & FPU_DSACK0_N`, `DSACK1_FPGA_N & FPU_DSACK1_N`, and `BERR_FPGA_N & FPU_ABSENT_BERR_N` with `2.7 kΩ` / `10 kΩ` pull-ups so neither `U_LS6` nor `U_FPU` can ever fight.
+- **Automatic Empty-Socket Detection (`U_FPU_DEC3`, `SN74AHCT138PWR`, Motorola Fig. 9-2):** Uses `U_FPU` pin `B4` (`~SENSE`, internally grounded when a chip is inserted, pulled HIGH via `10 kΩ` `R_FPU_SENSE` when empty) to assert `CPU_BERR_N` automatically on FPU probes if `U_FPU` is unpopulated — zero jumpers required!
+- **Matched Clock (`U_FPU_CLKBUF`, `SN74AHCT1G125DBVR` + `33 Ω` `R_FPU_CLK`):** Dedicated phase-locked 5 V CMOS clock buffer driven from `FPGA_CPU_CLK` (gated off while `FPGA_DONE=0`).
 
 ### Level-Shifter Allocation (`6× SN74LVCH16T245DGG`, TSSOP-48)
 Each `SN74LVCH16T245DGG` ties **`VCCA = +3V3`** (FPGA Port A + control pins `1DIR/2DIR/1OE#/2OE#`!) and **`VCCB = +5V`** (`MC68030RC` Port B!), giving straight-across flow-through routing and `Ioff` partial-power-down isolation:
@@ -135,7 +144,7 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 
 ---
 
-## 6. Rear & Front Panel Mechanical Layout (150 × 108 mm PCB)
+## 6. Rear & Front Panel Mechanical Layout (150 × 128 mm PCB)
 
 ### Rear Panel Edge (`y = BY0`, 8 ports left-to-right viewing from rear / top edge on PCB)
 1. **`J_PWR`** — USB-C (`GCT USB4105-GF-A`): 5 V / 3 A Power + `RP2350B` native USB CDC serial console & UF2/bitstream flashing

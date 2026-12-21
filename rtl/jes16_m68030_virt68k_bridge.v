@@ -127,18 +127,20 @@ module jes16_m68030_virt68k_bridge (
     reg        bootrom_mapped;
     reg        sys_halt_latched;
 
-    // Address region decode (100% NetBSD/virt68k 11.1_STABLE topology)
-    wire is_iack       = (fpga_fc == 3'b111);
-    wire is_vec_low    = (!is_iack) && (fpga_a[31:3]  == 29'd0);            // 0x0000_0000..0x0000_0007
-    wire is_sdram      = (!is_iack) && (fpga_a[31:26] == 6'b000000);        // 0x0000_0000..0x03FF_FFFF (64 MB)
-    wire is_bootrom    = (!is_iack) && bootrom_mapped && (fpga_a[31:12] == 20'hFF004);
-    wire is_gf_pic     = (!is_iack) && (fpga_a[31:16] == 16'hFF00) && (fpga_a[15:12] <= 4'd5) && !is_bootrom;
+    // Address region decode (100% NetBSD/virt68k 11.1_STABLE + Physical MC68881/MC68882 FPU)
+    wire is_cpu_space  = (fpga_fc == 3'b111);
+    wire is_iack       = is_cpu_space && (fpga_a[19:16] == 4'b1111);        // CPU Space Type 0xF: Autovector IACK
+    wire is_fpu_cycle  = is_cpu_space && (fpga_a[19:16] == 4'b0010) && (fpga_a[15:13] == 3'b001); // CpID 1: Physical FPU
+    wire is_vec_low    = (!is_cpu_space) && (fpga_a[31:3]  == 29'd0);       // 0x0000_0000..0x0000_0007
+    wire is_sdram      = (!is_cpu_space) && (fpga_a[31:26] == 6'b000000);   // 0x0000_0000..0x03FF_FFFF (64 MB)
+    wire is_bootrom    = (!is_cpu_space) && bootrom_mapped && (fpga_a[31:12] == 20'hFF004);
+    wire is_gf_pic     = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF00) && (fpga_a[15:12] <= 4'd5) && !is_bootrom;
     wire [2:0] pic_sel = fpga_a[14:12];                                     // 0..5 (IPL 1..6)
-    wire is_gf_rtc     = (!is_iack) && ((fpga_a[31:12] == 20'hFF006) || (fpga_a[31:12] == 20'hFF007));
+    wire is_gf_rtc     = (!is_cpu_space) && ((fpga_a[31:12] == 20'hFF006) || (fpga_a[31:12] == 20'hFF007));
     wire       rtc_sel = fpga_a[12];                                        // 0 = gfrtc0 (timer), 1 = gfrtc1 (TODR)
-    wire is_gf_tty     = (!is_iack) && (fpga_a[31:12] == 20'hFF008);        // 0xFF00_8000 Goldfish TTY v1
-    wire is_sys_ctrl   = (!is_iack) && (fpga_a[31:12] == 20'hFF009);        // 0xFF00_9000 JES-16 / virtctrl0
-    wire is_vio_region = (!is_iack) && (fpga_a[31:16] == 16'hFF01);         // 0xFF01_0000..0xFF01_FFFF (128 slots)
+    wire is_gf_tty     = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF008);   // 0xFF00_8000 Goldfish TTY v1
+    wire is_sys_ctrl   = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF009);   // 0xFF00_9000 JES-16 / virtctrl0
+    wire is_vio_region = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF01);    // 0xFF01_0000..0xFF01_FFFF (128 slots)
     wire is_vio0       = is_vio_region && (fpga_a[15:9] == 7'd0);           // Slot 0: ld0
     wire is_vio1       = is_vio_region && (fpga_a[15:9] == 7'd1);           // Slot 1: vioif0
     wire is_vio2       = is_vio_region && (fpga_a[15:9] == 7'd2);           // Slot 2: vioif1
@@ -277,9 +279,10 @@ module jes16_m68030_virt68k_bridge (
     reg [2:0] state;
 
     assign fpga_data_dir  = fpga_rw;
-    assign fpga_data_oe_n = cpu_isolate || fpga_as_n || (fpga_rw && state == ST_IDLE && fpga_ds_n);
+    // Tri-state U_LS1/U_LS2 completely on CPU-space IACK & physical MC68881/MC68882 FPU cycles (zero 5V bus contention!)
+    assign fpga_data_oe_n = cpu_isolate || fpga_as_n || is_iack || is_fpu_cycle || (fpga_rw && state == ST_IDLE && fpga_ds_n);
 
-    wire bus_strobe_ok = (!cpu_isolate) && (state == ST_WR_SETTLE) && !fpga_as_n && !fpga_ds_n && !is_iack;
+    wire bus_strobe_ok = (!cpu_isolate) && (state == ST_WR_SETTLE) && !fpga_as_n && !fpga_ds_n && !is_iack && !is_fpu_cycle;
     assign vio0_cs    = bus_strobe_ok && is_vio0 && vio0_ext_en;
     assign vio0_we    = !fpga_rw;
     assign vio0_addr  = fpga_a[8:0];
@@ -377,8 +380,12 @@ module jes16_m68030_virt68k_bridge (
                         fpga_berr_n   <= 1'b1;
                         mem_req       <= 1'b0;
 
-                        if (!fpga_as_n && !fpga_ds_n && !is_iack) begin
-                            if (!fpga_rw) begin
+                        if (!fpga_as_n && !fpga_ds_n && !is_iack && !is_fpu_cycle) begin
+                            if (is_cpu_space) begin
+                                // Non-FPU, non-IACK CPU space cycle (e.g., CpID 2..7) -> clean /BERR!
+                                fpga_berr_n <= 1'b0;
+                                state       <= ST_ACK;
+                            end else if (!fpga_rw) begin
                                 state <= ST_WR_SETTLE;
                             end else if (is_bootrom || (is_vec_low && rom_overlay)) begin
                                 fpga_d_out    <= bootrom_rdata;

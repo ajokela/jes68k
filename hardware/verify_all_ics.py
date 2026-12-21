@@ -70,10 +70,13 @@ LS16T245_CH_PINS = [
 
 VERIFIED_MPN_FOOTPRINT = {
     "PGA-128-13X13-MC68030": "Motorola_PGA-128_13x13_P2.54mm_Socket",
+    "PGA-68-10X10-MC68882": "Motorola_PGA-68_10x10_P2.54mm_Socket",
     "LFE5U-85F-6BG381C": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
     "W9825G6KH-6": "TSOP-II-54_22.2x10.16mm_P0.8mm",
     "SN74LVCH16T245DGG": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74AHCT1G125DBVR": "SOT-23-5",
+    "SN74AHCT138PWR": "TSSOP-16_4.4x5mm_P0.65mm",
+    "SN74AHCT08PWR": "TSSOP-14_4.4x5mm_P0.65mm",
     "SN74AHCT574PW": "TSSOP-20_4.4x6.5mm_P0.65mm",
     "BSS138LT1G": "SOT-23",
     "BAT54A,215": "SOT-23",
@@ -370,11 +373,73 @@ def main():
         ("CPU_CIOUT_N", "FPGA_CIOUT_N"), ("CPU_IPEND_N", "FPGA_IPEND_N"), ("GND", "NC"), ("GND", "NC"),
     ], "JES-16")
     verify_16t245_full(board, "U_LS6", "+5V", "+3V3", "+3V3", "FPGA_NOT_DONE", "FPGA_NOT_DONE", [
-        ("CPU_DSACK0_N", "FPGA_DSACK0_N"), ("CPU_DSACK1_N", "FPGA_DSACK1_N"), ("CPU_STERM_N", "FPGA_STERM_N"), ("CPU_BERR_N", "FPGA_BERR_N"),
+        ("DSACK0_FPGA_N", "FPGA_DSACK0_N"), ("DSACK1_FPGA_N", "FPGA_DSACK1_N"), ("CPU_STERM_N", "FPGA_STERM_N"), ("BERR_FPGA_N", "FPGA_BERR_N"),
         ("CPU_IPL0_N", "FPGA_IPL0_N"), ("CPU_IPL1_N", "FPGA_IPL1_N"), ("CPU_IPL2_N", "FPGA_IPL2_N"), ("CPU_BR_N", "FPGA_BR_N"),
         ("CPU_BGACK_N", "FPGA_BGACK_N"), ("CPU_AVEC_N", "FPGA_AVEC_N"), ("CPU_CIIN_N", "FPGA_CIIN_N"), ("CPU_CBACK_N", "FPGA_CBACK_N"),
         ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
     ], "JES-16")
+
+    # 1A2. MC68881RC / MC68882RC (U_FPU) Complete 68-Pin Motorola MC68881UM & 5V Coprocessor Glue Audit
+    ufpu = pad_net_map(board, "U_FPU")
+    check(len(ufpu) == 68, f"U_FPU has all 68 Motorola PGA-68 pads (found {len(ufpu)})")
+    ufpu_fp = board.FindFootprintByReference("U_FPU")
+    fa1 = ufpu_fp.FindPadByNumber("A1").GetPosition()
+    fa10 = ufpu_fp.FindPadByNumber("A10").GetPosition()
+    fk1 = ufpu_fp.FindPadByNumber("K1").GetPosition()
+    fspan_x = abs(pcbnew.ToMM(fa10.x - fa1.x))
+    fspan_y = abs(pcbnew.ToMM(fk1.y - fa1.y))
+    check(abs(fspan_x - 22.86) < 0.02 and abs(fspan_y - 22.86) < 0.02 and fa1.x < fa10.x and fa1.y < fk1.y,
+          f"U_FPU PGA-68 exact Case 765A-03 22.86x22.86mm top-view orientation (A1 top-left, span={fspan_x:.2f}x{fspan_y:.2f}mm)")
+
+    fpu_vcc = {"A1", "B1", "B8", "E2", "E9", "H8", "J2"}
+    fpu_gnd = {"A2", "A10", "B2", "B3", "B7", "C1", "C3", "D2", "E10", "F2", "H9", "J8", "K3"}
+    check(all(ufpu[p] == "+5V" for p in fpu_vcc), "U_FPU: all 7 Motorola Table 9-4 VCC pins -> +5V")
+    check(all(ufpu[p] == "GND" for p in fpu_gnd), "U_FPU: all 13 Motorola Table 9-4 GND pins -> GND")
+    check(ufpu["H3"] == "+5V" and ufpu["F1"] == "+5V" and ufpu["B4"] == "FPU_SENSE_N" and ufpu["E1"] == "NC",
+          "U_FPU: 32-bit bus straps (A0=H3=+5V, ~SIZE=F1=+5V per Table 9-2), B4=~SENSE, E1=NC verified")
+    check(all(f"CPU_D{i}" in ufpu.values() for i in range(32))
+          and ufpu["K1"] == "CPU_A1" and ufpu["H2"] == "CPU_A2" and ufpu["J1"] == "CPU_A3" and ufpu["G2"] == "CPU_A4"
+          and ufpu["H1"] == "CPU_AS_N" and ufpu["G1"] == "CPU_DS_N" and ufpu["K2"] == "CPU_RW"
+          and ufpu["J3"] == "FPU_CS_N" and ufpu["J4"] == "FPU_DSACK0_N" and ufpu["K4"] == "FPU_DSACK1_N"
+          and ufpu["D1"] == "CPU_RESET_5V_N" and ufpu["C2"] == "FPU_CLK_5V",
+          "U_FPU: all 32 data CPU_D[31:0], A[4:1], ~AS/~DS/R/W/~CS/~DSACK0/1/~RESET/CLK verified")
+
+    fpu_sig = {n for n in ufpu.values() if n not in ("GND", "+5V", "NC")}
+    check(len(fpu_sig & u2_sig) == 0, f"ZERO direct 5V-to-3.3V leaks between MC68882 FPU & ECP5 (leaks={fpu_sig & u2_sig})")
+
+    dec1 = pad_net_map(board, "U_FPU_DEC1")
+    dec2 = pad_net_map(board, "U_FPU_DEC2")
+    dec3 = pad_net_map(board, "U_FPU_DEC3")
+    comb = pad_net_map(board, "U_FPU_COMB")
+    fclk = pad_net_map(board, "U_FPU_CLKBUF")
+    check(
+        dec1["1"] == "CPU_A13" and dec1["2"] == "CPU_A14" and dec1["3"] == "CPU_A15"
+        and dec1["4"] == "CPU_A16" and dec1["5"] == "CPU_A18" and dec1["6"] == "CPU_A17"
+        and dec1["14"] == "FPU_ADDR_MATCH_N" and dec1["8"] == "GND" and dec1["16"] == "+5V"
+        and dec2["1"] == "CPU_FC0" and dec2["2"] == "CPU_FC1" and dec2["3"] == "CPU_FC2"
+        and dec2["4"] == "CPU_A19" and dec2["5"] == "FPU_ADDR_MATCH_N" and dec2["6"] == "CPU_RESET_5V_N"
+        and dec2["7"] == "FPU_CS_N" and dec2["8"] == "GND" and dec2["16"] == "+5V"
+        and dec3["1"] == "GND" and dec3["2"] == "GND" and dec3["3"] == "GND"
+        and dec3["4"] == "FPU_CS_N" and dec3["5"] == "CPU_AS_N" and dec3["6"] == "FPU_SENSE_N"
+        and dec3["15"] == "FPU_ABSENT_BERR_N" and dec3["8"] == "GND" and dec3["16"] == "+5V",
+        "U_FPU_DEC1/2/3 (3x SN74AHCT138PWR): CpID=1 decode (FC=111, A[19:13]=0010_001) & empty-socket ~SENSE->~BERR verified",
+    )
+    check(
+        comb["1"] == "DSACK0_FPGA_N" and comb["2"] == "FPU_DSACK0_N" and comb["3"] == "CPU_DSACK0_N"
+        and comb["4"] == "DSACK1_FPGA_N" and comb["5"] == "FPU_DSACK1_N" and comb["6"] == "CPU_DSACK1_N"
+        and comb["9"] == "BERR_FPGA_N" and comb["10"] == "FPU_ABSENT_BERR_N" and comb["8"] == "CPU_BERR_N"
+        and comb["12"] == "GND" and comb["13"] == "GND" and comb["7"] == "GND" and comb["14"] == "+5V"
+        and fclk["1"] == "FPGA_NOT_DONE" and fclk["2"] == "FPGA_CPU_CLK" and fclk["4"] == "FPU_CLK_5V_RAW" and fclk["5"] == "+5V"
+        and set(pad_net_map(board, "R_FPU_CLK").values()) == {"FPU_CLK_5V_RAW", "FPU_CLK_5V"}
+        and set(pad_net_map(board, "R_FPU_SENSE").values()) == {"FPU_SENSE_N", "+5V"}
+        and set(pad_net_map(board, "R_FPU_DS0").values()) == {"FPU_DSACK0_N", "+5V"}
+        and set(pad_net_map(board, "R_FPU_DS1").values()) == {"FPU_DSACK1_N", "+5V"}
+        and set(pad_net_map(board, "R_DS0_PU").values()) == {"DSACK0_FPGA_N", "+5V"}
+        and set(pad_net_map(board, "R_DS1_PU").values()) == {"DSACK1_FPGA_N", "+5V"}
+        and set(pad_net_map(board, "R_BERR_PU").values()) == {"BERR_FPGA_N", "+5V"}
+        and set(pad_net_map(board, "R_AS_PU").values()) == {"CPU_AS_N", "+5V"},
+        "U_FPU_COMB (SN74AHCT08PWR) zero-contention ~DSACK0/1/~BERR combiner, U_FPU_CLKBUF & all 7 pull-ups verified",
+    )
     # Unconfigured-FPGA MC68030 protection: FPGA_DONE=0 -> FPGA_NOT_DONE=+3V3 -> holds /RESET & /HALT LOW, U_LS6 & U_CLKBUF Hi-Z!
     check(
         pad_net_map(board, "Q_DONE") == {"1": "FPGA_DONE", "2": "GND", "3": "FPGA_NOT_DONE"}

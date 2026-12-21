@@ -2,11 +2,11 @@
   "board": "JES-16 Rev 0.1",
   "size_mm": [
     150.0,
-    108.0
+    128.0
   ],
   "layers": 6,
-  "component_count": 269,
-  "net_count": 448,
+  "component_count": 293,
+  "net_count": 459,
   "fpga_io_used": 205,
   "fpga_lpf": [
     {
@@ -1066,7 +1066,7 @@
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
       "x": 30.5,
-      "y": 142.5,
+      "y": 162.5,
       "rot": 0.0
     },
     {
@@ -1077,7 +1077,7 @@
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
       "x": 169.5,
-      "y": 142.5,
+      "y": 162.5,
       "rot": 0.0
     },
     {
@@ -1371,7 +1371,7 @@
       "value": "SN74LVCH16T245DGG",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
       "mpn": "SN74LVCH16T245DGG",
-      "description": "MC68030 FPGA->CPU Ctrl 3.3V->5V (Hi-Z while FPGA_DONE=0)",
+      "description": "MC68030 FPGA->CPU Ctrl 3.3V->5V (DSACK0/1 & BERR combine cleanly with FPU via U_FPU_COMB)",
       "dnp": "POP",
       "x": 84.5,
       "y": 98.5,
@@ -1562,6 +1562,270 @@
       "dnp": "POP",
       "x": 79.0,
       "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU",
+      "value": "MC68882RC_PGA68_Socket",
+      "footprint": "Motorola_PGA-68_10x10_P2.54mm_Socket",
+      "mpn": "PGA-68-10X10-MC68882",
+      "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, DNP for SMT)",
+      "dnp": "DNP",
+      "x": 46.0,
+      "y": 136.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPU_BULK",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 41.0,
+      "y": 118.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPU1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 30.0,
+      "y": 126.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPU2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 30.0,
+      "y": 147.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPU3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 62.2,
+      "y": 126.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPU4",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 62.2,
+      "y": 147.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_DEC1",
+      "value": "SN74AHCT138",
+      "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
+      "mpn": "SN74AHCT138PWR",
+      "description": "5V FPU CpID/Space Decoder Stage 1 (A[18:13])",
+      "dnp": "POP",
+      "x": 70.0,
+      "y": 143.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FDEC1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 70.0,
+      "y": 138.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_DEC2",
+      "value": "SN74AHCT138",
+      "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
+      "mpn": "SN74AHCT138PWR",
+      "description": "5V FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS)",
+      "dnp": "POP",
+      "x": 79.0,
+      "y": 143.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FDEC2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 79.0,
+      "y": 138.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_DEC3",
+      "value": "SN74AHCT138",
+      "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
+      "mpn": "SN74AHCT138PWR",
+      "description": "5V Empty FPU Socket Auto-BERR Detector (~SENSE)",
+      "dnp": "POP",
+      "x": 88.0,
+      "y": 143.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FDEC3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 88.0,
+      "y": 138.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_COMB",
+      "value": "SN74AHCT08",
+      "footprint": "TSSOP-14_4.4x5mm_P0.65mm",
+      "mpn": "SN74AHCT08PWR",
+      "description": "5V Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
+      "dnp": "POP",
+      "x": 70.0,
+      "y": 152.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FCOMB",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 63.0,
+      "y": 152.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_CLKBUF",
+      "value": "SN74AHCT1G125DBVR",
+      "footprint": "SOT-23-5",
+      "mpn": "SN74AHCT1G125DBVR",
+      "description": "5V TTL-Input Clock Buffer for MC68881/MC68882 CLK",
+      "dnp": "POP",
+      "x": 80.0,
+      "y": 152.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FPU_CLK",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "x": 85.0,
+      "y": 152.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FCLKBUF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 80.0,
+      "y": 156.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FPU_SENSE",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 62.2,
+      "y": 132.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FPU_DS0",
+      "value": "2.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
+      "dnp": "POP",
+      "x": 62.2,
+      "y": 135.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FPU_DS1",
+      "value": "2.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
+      "dnp": "POP",
+      "x": 62.2,
+      "y": 139.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DS0_PU",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 76.0,
+      "y": 158.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DS1_PU",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 80.0,
+      "y": 158.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_BERR_PU",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 84.5,
+      "y": 158.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_AS_PU",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 89.5,
+      "y": 152.5,
       "rot": 0.0
     },
     {
@@ -3805,7 +4069,7 @@
       "description": "Front microSD Slot (4-bit SDIO to ECP5)",
       "dnp": "POP",
       "x": 149.0,
-      "y": 139.0,
+      "y": 159.0,
       "rot": 0.0
     },
     {
@@ -3816,7 +4080,7 @@
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
       "x": 138.0,
-      "y": 134.5,
+      "y": 154.5,
       "rot": 0.0
     },
     {
@@ -3827,7 +4091,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 138.0,
-      "y": 138.5,
+      "y": 158.5,
       "rot": 0.0
     },
     {
@@ -3838,7 +4102,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 142.5,
-      "y": 127.5,
+      "y": 147.5,
       "rot": 90.0
     },
     {
@@ -3849,7 +4113,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 145.7,
-      "y": 127.5,
+      "y": 147.5,
       "rot": 90.0
     },
     {
@@ -3860,7 +4124,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 148.9,
-      "y": 127.5,
+      "y": 147.5,
       "rot": 90.0
     },
     {
@@ -3871,7 +4135,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 152.1,
-      "y": 127.5,
+      "y": 147.5,
       "rot": 90.0
     },
     {
@@ -3882,7 +4146,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "x": 155.3,
-      "y": 127.5,
+      "y": 147.5,
       "rot": 90.0
     },
     {
@@ -3893,7 +4157,7 @@
       "description": "Front System Reset Side-Push Tactile Switch",
       "dnp": "POP",
       "x": 42.0,
-      "y": 145.9,
+      "y": 165.9,
       "rot": 0.0
     },
     {
@@ -3904,7 +4168,7 @@
       "description": "Front Mode / Bitstream Side-Push Tactile Switch",
       "dnp": "POP",
       "x": 84.0,
-      "y": 145.9,
+      "y": 165.9,
       "rot": 0.0
     },
     {
@@ -3915,7 +4179,7 @@
       "description": "Green Power LED",
       "dnp": "POP",
       "x": 53.0,
-      "y": 144.5,
+      "y": 164.5,
       "rot": 0.0
     },
     {
@@ -3926,7 +4190,7 @@
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
       "x": 53.0,
-      "y": 142.0,
+      "y": 162.0,
       "rot": 0.0
     },
     {
@@ -3937,7 +4201,7 @@
       "description": "Amber 68030 Activity LED",
       "dnp": "POP",
       "x": 60.0,
-      "y": 144.5,
+      "y": 164.5,
       "rot": 0.0
     },
     {
@@ -3948,7 +4212,7 @@
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
       "x": 60.0,
-      "y": 142.0,
+      "y": 162.0,
       "rot": 0.0
     },
     {
@@ -3959,7 +4223,7 @@
       "description": "Blue Genesis/TI Mode LED",
       "dnp": "POP",
       "x": 67.0,
-      "y": 144.5,
+      "y": 164.5,
       "rot": 0.0
     },
     {
@@ -3970,7 +4234,7 @@
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
       "x": 67.0,
-      "y": 142.0,
+      "y": 162.0,
       "rot": 0.0
     },
     {
@@ -3981,7 +4245,7 @@
       "description": "Green LAN/SD Activity LED",
       "dnp": "POP",
       "x": 74.0,
-      "y": 144.5,
+      "y": 164.5,
       "rot": 0.0
     },
     {
@@ -3992,7 +4256,7 @@
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
       "x": 74.0,
-      "y": 142.0,
+      "y": 162.0,
       "rot": 0.0
     }
   ]

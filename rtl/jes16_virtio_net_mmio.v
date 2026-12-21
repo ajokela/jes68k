@@ -64,7 +64,7 @@ module jes16_virtio_net_mmio #(
     localparam [31:0] VIRTIO_VENDOR    = 32'h4A45_5316; // "JES16"
     localparam [31:0] FEAT_LO          = 32'h0001_0020; // VIRTIO_NET_F_MAC (5) | VIRTIO_NET_F_STATUS (16)
     localparam [31:0] FEAT_HI          = 32'h0000_0001; // VIRTIO_F_VERSION_1 (32)
-    localparam [15:0] QUEUE_MAX_SIZE   = 16'd16;
+    localparam [15:0] QUEUE_MAX_SIZE   = 16'd64;
     localparam [15:0] VNET_HDR_LEN     = 16'd12;        // Modern struct virtio_net_hdr_v1
 
     function [31:0] bswap32;

@@ -249,10 +249,24 @@ module tb_jes16_bridge;
         cpu_read(32'hFF00_1000, 2'b00, v1, berr); // GFPIC_STATUS (pending count == 1)
         cpu_read(32'hFF00_1004, 2'b00, v2, berr); // GFPIC_PENDING (bitmask == 0x2)
         if (v1 !== 32'h1 || v2 !== 32'h2) begin $display("FAIL PIC1 status/pending: %h %h", v1, v2); $fatal(1); end
-        // Simulate IACK cycle (FC=111, /AS=0) -> /AVEC must assert low
-        fpga_fc = 3'b111; fpga_as_n = 1'b0; #5;
-        if (fpga_avec_n !== 1'b0) $fatal(1);
+        // Simulate IACK cycle (FC=111, A[19:16]=4'hF, /AS=0) -> /AVEC must assert low, DATA_OE_N=1
+        fpga_fc = 3'b111; fpga_a = 32'hFFFF_FFF4; fpga_as_n = 1'b0; #5;
+        if (fpga_avec_n !== 1'b0 || fpga_data_oe_n !== 1'b1) begin $display("FAIL IACK avec/oe"); $fatal(1); end
         fpga_as_n = 1'b1; fpga_fc = 3'b101;
+        // Simulate Physical MC68881/MC68882 FPU CpID=1 cycle (FC=111, A[19:16]=4'h2, A[15:13]=3'b001):
+        // FPGA must tri-state U_LS1/U_LS2 (DATA_OE_N=1) and yield /AVEC, /DSACK0/1, /BERR cleanly to U_FPU!
+        @(negedge clk_50m);
+        fpga_fc = 3'b111; fpga_a = 32'h0002_2000; fpga_rw = 1'b1; fpga_as_n = 1'b0; fpga_ds_n = 1'b0;
+        repeat (3) @(posedge clk_50m);
+        #1;
+        if (fpga_data_oe_n !== 1'b1 || fpga_d_oe !== 1'b0 || fpga_avec_n !== 1'b1 ||
+            fpga_dsack0_n !== 1'b1 || fpga_dsack1_n !== 1'b1 || fpga_berr_n !== 1'b1) begin
+            $display("FAIL FPU CpID=1 yield: oe_n=%b d_oe=%b avec_n=%b dsack=%b%b berr_n=%b",
+                     fpga_data_oe_n, fpga_d_oe, fpga_avec_n, fpga_dsack1_n, fpga_dsack0_n, fpga_berr_n);
+            $fatal(1);
+        end
+        fpga_as_n = 1'b1; fpga_ds_n = 1'b1; fpga_fc = 3'b101;
+        @(posedge clk_50m);
         // Verify Boot ROM unmap (CTRL_UNMAP_BOOTROM=4) exposes gfpic4 @ 0xFF00_4000 cleanly
         cpu_write(32'hFF00_9000, 32'd4, 2'b00, berr);
         cpu_read(32'hFF00_4000, 2'b00, v1, berr);
