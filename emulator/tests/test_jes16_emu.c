@@ -1,0 +1,731 @@
+/*
+ * JES-16 (jes68k) — Full-System MC68030 + ECP5 C11 Emulator Lock-Step Unit Tests
+ * Executes real Motorola MC68030 machine code on Musashi v4.60 against the exact
+ * JES-16 hardware map and verifies parity with rtl/ Verilog testbenches.
+ */
+#include "jes16_emu.h"
+#include "jes16_bootinfo.h"
+#include "m68k.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static void wr_le16(uint8_t *ram, uint32_t addr, uint16_t v) {
+    ram[addr]     = (uint8_t)(v & 0xFFu);
+    ram[addr + 1] = (uint8_t)(v >> 8);
+}
+
+static void wr_le32(uint8_t *ram, uint32_t addr, uint32_t v) {
+    ram[addr]     = (uint8_t)(v & 0xFFu);
+    ram[addr + 1] = (uint8_t)((v >> 8) & 0xFFu);
+    ram[addr + 2] = (uint8_t)((v >> 16) & 0xFFu);
+    ram[addr + 3] = (uint8_t)((v >> 24) & 0xFFu);
+}
+
+static uint32_t bswap32(uint32_t v) {
+    return ((v & 0xFFu) << 24) | ((v & 0xFF00u) << 8) |
+           ((v & 0xFF0000u) >> 8) | ((v >> 24) & 0xFFu);
+}
+
+/* 1. Boot real rtl/jes16_bootrom.v + Stage-2 Interactive MC68030 Monitor & test commands! */
+static void test_stage1_and_stage2_monitor(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+
+    /* Run enough cycles for Stage-1 Boot ROM SDRAM test + overlay clear + Stage-2 banner */
+    jes16_emu_step_cycles(&emu, 50000u);
+    assert(!emu.rom_overlay); /* Boot ROM cleared overlay via 0xFF00_9000 <- 1! */
+    assert(jes16_bus_read32(&emu, 0x00010000u) == 0xA55A1234u);
+    assert(jes16_bus_read32(&emu, 0x03FF0000u) == 0xCAFEBABEu);
+
+    char tx[4096];
+    size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[n] = '\0';
+    assert(strstr(tx, "JES-16 (jes68k) MC68030 Boot ROM v1.0") != NULL);
+    assert(strstr(tx, "64MB SDRAM:") != NULL);
+    assert(strstr(tx, "OK") != NULL);
+    assert(strstr(tx, "MC68030RC Native Interactive Monitor") != NULL);
+    assert(strstr(tx, "jes16>") != NULL);
+
+    /* Verify VT100 HDMI pixel rendering: Row 0 Col 0 has bright green 'J' (0x55FF77 -> 0xFF77FF55 LE)! */
+    jes16_vt100_render_rgba(&emu.vt, false);
+    /* 'J' row 0 = 0x1E (bits 4..1 = pixels 3,4,5,6 lit) */
+    uint32_t px_bg = emu.vt.fb_rgba[0 * JES16_EMU_FB_W + 0];
+    uint32_t px_fg = emu.vt.fb_rgba[0 * JES16_EMU_FB_W + 3];
+    assert(px_bg == 0xFF17100Cu); /* #0C1017 Deep Slate BG */
+    assert(px_fg == 0xFF77FF55u); /* #55FF77 Bright Green FG (1;32m) */
+
+    /* Type 'i' (hardware probe) & 'm' (64MB SDRAM stride test) & 'r' (RTC) & 'q' (halt)! */
+    jes16_emu_tty_push_str(&emu, "imrq");
+    jes16_emu_step_cycles(&emu, 200000u);
+    n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[n] = '\0';
+    assert(strstr(tx, "BI_VIRT_CTRL (0xFF009000): 0x4A160101") != NULL);
+    assert(strstr(tx, "VirtIO-blk ld0   Magic/ID: 0x76697274 / 0x02000000") != NULL);
+    assert(strstr(tx, "VirtIO-net vioif0 MAC[0..3]: 0x024A4553") != NULL);
+    assert(strstr(tx, "SDRAM 0x00100000..0x03F00000 pattern verify:") != NULL);
+    assert(strstr(tx, "PASS") != NULL);
+    assert(strstr(tx, "Goldfish RTC (ns): 0x") != NULL);
+    assert(strstr(tx, "System halted cleanly") != NULL);
+    assert(emu.sys_halted);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Stage-1 Boot ROM + Stage-2 MC68030 Monitor + HDMI VT100 pixels + live commands verified\n");
+}
+
+/* 2. Boot standalone Day-1 bring-up ROM (from boot/m68k_bootrom/jes16_bootinfo.c)! */
+static void test_day1_bringup_rom(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    emu.stage2_monitor_enabled = false;
+    jes16_emu_reset(&emu);
+
+    uint8_t rom[256];
+    size_t rlen = jes16_build_68030_bringup_rom(rom, sizeof(rom));
+    assert(rlen > 64u);
+    assert(jes16_emu_load_raw_ram(&emu, 0u, rom, rlen));
+
+    /* Disable Boot ROM overlay so CPU fetches vectors directly from Day-1 ROM @ 0x0 */
+    emu.rom_overlay = false;
+    m68k_pulse_reset();
+    jes16_emu_step_cycles(&emu, 20000u);
+
+    char tx[128];
+    size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[n] = '\0';
+    assert(strcmp(tx, "JES-16 M68030 OK\r\n") == 0);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Standalone MC68030 Day-1 bring-up ROM ('JES-16 M68030 OK') executed on Musashi\n");
+}
+
+/* 3. Goldfish TTY DMA + Goldfish PIC #1 Level-1 Autovector Interrupt on real MC68030! */
+static void test_gftty_dma_and_pic_irq(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    emu.stage2_monitor_enabled = false;
+    jes16_emu_reset(&emu);
+    emu.rom_overlay = false;
+
+    /* Install Level-1 Autovector ISR (Vector 25 = 0x0064, PIC #1 bit 31 = gftty0) at 0x0000_0200:
+     * Reads 4 bytes from gftty RX FIFO via CMD_READ_BUFFER to 0x0000_0400, writes 0xDEADBEEF to 0x0000_0300, RTE!
+     */
+    jes16_bus_write32(&emu, 0x00000000u, 0x03FFFFF0u); /* SSP */
+    jes16_bus_write32(&emu, 0x00000004u, 0x00000100u); /* PC  */
+    jes16_bus_write32(&emu, 0x00000064u, 0x00000200u); /* Level 1 Autovector (PIC #1 = gftty0) */
+
+    /* Main @ 0x0100: enable PIC #1 bit 31 (0xFF000010 <- 0x80000000), enable TTY IRQ, lower SR to 0x2000 */
+    uint32_t pc = 0x0100u;
+    /* move.l #0x80000000, 0xFF000010 (GFPIC_ENABLE bit 31) */
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2;
+    jes16_bus_write32(&emu, pc, 0x80000000u); pc += 4;
+    jes16_bus_write32(&emu, pc, 0xFF000010u); pc += 4;
+    /* move.l #1, 0xFF008008 (TTY INT_ENABLE) */
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2;
+    jes16_bus_write32(&emu, pc, 0x00000001u); pc += 4;
+    jes16_bus_write32(&emu, pc, 0xFF008008u); pc += 4;
+    /* move #0x2000, sr (enable interrupts!) */
+    jes16_bus_write16(&emu, pc, 0x46FCu); pc += 2;
+    jes16_bus_write16(&emu, pc, 0x2000u); pc += 2;
+    /* bra.s -2 (spin) */
+    jes16_bus_write16(&emu, pc, 0x60FEu);
+
+    /* ISR @ 0x0200: DMA read 4 RX bytes to 0x0400, DMA write them right back out, set flag @ 0x0300, RTE */
+    pc = 0x0200u;
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2; jes16_bus_write32(&emu, pc, 0x00000400u); pc += 4; jes16_bus_write32(&emu, pc, 0xFF008010u); pc += 4;
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2; jes16_bus_write32(&emu, pc, 0x00000004u); pc += 4; jes16_bus_write32(&emu, pc, 0xFF008014u); pc += 4;
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2; jes16_bus_write32(&emu, pc, 0x00000003u); pc += 4; jes16_bus_write32(&emu, pc, 0xFF008008u); pc += 4;
+    /* DMA WRITE_BUFFER (2) back to TTY TX! */
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2; jes16_bus_write32(&emu, pc, 0x00000002u); pc += 4; jes16_bus_write32(&emu, pc, 0xFF008008u); pc += 4;
+    /* Set flag 0xDEADBEEF @ 0x0300 */
+    jes16_bus_write16(&emu, pc, 0x23FCu); pc += 2; jes16_bus_write32(&emu, pc, 0xDEADBEEFu); pc += 4; jes16_bus_write32(&emu, pc, 0x00000300u); pc += 4;
+    jes16_bus_write16(&emu, pc, 0x4E73u); /* RTE */
+
+    m68k_pulse_reset();
+    jes16_emu_step_cycles(&emu, 500u);
+    assert(emu.irqs_taken == 0u);
+
+    /* Push "BSD\r" into Goldfish TTY RX -> fires Level-2 autovector IRQ -> ISR echoes via DMA! */
+    jes16_emu_tty_push_str(&emu, "BSD\r");
+    jes16_emu_step_cycles(&emu, 2000u);
+
+    assert(emu.irqs_taken == 1u);
+    assert(jes16_bus_read32(&emu, 0x00000300u) == 0xDEADBEEFu);
+    assert(memcmp(emu.ram + 0x0400u, "BSD\r", 4u) == 0);
+    char tx[16];
+    size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[n] = '\0';
+    assert(strcmp(tx, "BSD\r") == 0);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Goldfish PIC #1 Level-1 autovector IRQ + gftty DMA READ/WRITE_BUFFER verified\n");
+}
+
+/* 4. VirtIO-MMIO v2 Block (ld0) + Dual-NIC Patch Cable (vioif0 <-> vioif1) DMA test! */
+static void test_virtio_blk_and_dual_net(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+
+    /* --- A. VirtIO-blk (ld0 @ 0xFF01_0000): Write sector 5, then read back & verify --- */
+    assert(bswap32(jes16_bus_read32(&emu, 0xFF010000u)) == 0x74726976u);
+    assert(bswap32(jes16_bus_read32(&emu, 0xFF010008u)) == 2u);
+    jes16_bus_write32(&emu, 0xFF010070u, bswap32(0x07u)); /* ACKNOWLEDGE|DRIVER|DRIVER_OK */
+    jes16_bus_write32(&emu, 0xFF010030u, bswap32(0u));    /* QueueSel = 0 */
+    jes16_bus_write32(&emu, 0xFF010038u, bswap32(8u));    /* QueueNum = 8 */
+    jes16_bus_write32(&emu, 0xFF010080u, bswap32(0x00100000u)); /* Desc */
+    jes16_bus_write32(&emu, 0xFF010090u, bswap32(0x00101000u)); /* Avail */
+    jes16_bus_write32(&emu, 0xFF0100A0u, bswap32(0x00102000u)); /* Used */
+    jes16_bus_write32(&emu, 0xFF010044u, bswap32(1u));          /* QueueReady */
+
+    /* Build WRITE request (type=1, LBA=5) with 512B pattern */
+    uint32_t req_hdr = 0x00103000u, wbuf = 0x00104000u, rbuf = 0x00105000u, st_addr = 0x00106000u;
+    wr_le32(emu.ram, req_hdr + 0u, 1u); /* VBLK_T_OUT */
+    wr_le32(emu.ram, req_hdr + 8u, 5u); /* LBA = 5 */
+    for (uint32_t i = 0u; i < 512u; i++) emu.ram[wbuf + i] = (uint8_t)(i ^ 0xA5u);
+
+    /* Desc 0 (hdr), Desc 1 (data), Desc 2 (status) */
+    wr_le32(emu.ram, 0x00100000u + 0u, req_hdr); wr_le32(emu.ram, 0x00100000u + 8u, 16u);
+    wr_le16(emu.ram, 0x00100000u + 12u, 1u);     wr_le16(emu.ram, 0x00100000u + 14u, 1u);
+    wr_le32(emu.ram, 0x00100010u + 0u, wbuf);    wr_le32(emu.ram, 0x00100010u + 8u, 512u);
+    wr_le16(emu.ram, 0x00100010u + 12u, 1u);     wr_le16(emu.ram, 0x00100010u + 14u, 2u);
+    wr_le32(emu.ram, 0x00100020u + 0u, st_addr); wr_le32(emu.ram, 0x00100020u + 8u, 1u);
+    wr_le16(emu.ram, 0x00100020u + 12u, 2u);     wr_le16(emu.ram, 0x00100020u + 14u, 0u);
+    emu.ram[st_addr] = 0xFFu;
+    wr_le16(emu.ram, 0x00101004u, 0u); /* avail.ring[0] = desc 0 */
+    wr_le16(emu.ram, 0x00101002u, 1u); /* avail.idx = 1 */
+    jes16_bus_write32(&emu, 0xFF010050u, bswap32(0u)); /* QueueNotify */
+    assert(emu.ram[st_addr] == 0u);
+    assert(emu.blk.sectors_written == 1u);
+
+    /* Now READ sector 5 back into rbuf */
+    wr_le32(emu.ram, req_hdr + 0u, 0u); /* VBLK_T_IN */
+    wr_le32(emu.ram, 0x00100010u + 0u, rbuf);
+    wr_le16(emu.ram, 0x00100010u + 12u, 3u); /* NEXT|WRITE */
+    emu.ram[st_addr] = 0xFFu;
+    wr_le16(emu.ram, 0x00101006u, 0u);
+    wr_le16(emu.ram, 0x00101002u, 2u);
+    jes16_bus_write32(&emu, 0xFF010050u, bswap32(0u));
+    assert(emu.ram[st_addr] == 0u);
+    assert(emu.blk.sectors_read == 1u);
+    assert(memcmp(emu.ram + wbuf, emu.ram + rbuf, 512u) == 0);
+
+    /* --- B. Dual-NIC VirtIO-net: vioif0 TX -> virtual patch cable -> vioif1 RX! --- */
+    emu.nic_patch_cable = true;
+    /* Configure vioif1 RXQ (Q0) @ 0x0020_0000 */
+    jes16_bus_write32(&emu, 0xFF010470u, bswap32(0x07u));
+    jes16_bus_write32(&emu, 0xFF010430u, bswap32(0u));
+    jes16_bus_write32(&emu, 0xFF010438u, bswap32(8u));
+    jes16_bus_write32(&emu, 0xFF010480u, bswap32(0x00200000u));
+    jes16_bus_write32(&emu, 0xFF010490u, bswap32(0x00201000u));
+    jes16_bus_write32(&emu, 0xFF0104A0u, bswap32(0x00202000u));
+    jes16_bus_write32(&emu, 0xFF010444u, bswap32(1u));
+    /* Post 1 RX buffer @ 0x0020_4000 (256B) */
+    wr_le32(emu.ram, 0x00200000u + 0u, 0x00204000u);
+    wr_le32(emu.ram, 0x00200000u + 8u, 256u);
+    wr_le16(emu.ram, 0x00200000u + 12u, 2u);
+    wr_le16(emu.ram, 0x00201004u, 0u);
+    wr_le16(emu.ram, 0x00201002u, 1u);
+
+    /* Configure vioif0 TXQ (Q1) @ 0x0021_0000 and transmit 64B frame with 12B vnet hdr */
+    jes16_bus_write32(&emu, 0xFF010270u, bswap32(0x07u));
+    jes16_bus_write32(&emu, 0xFF010230u, bswap32(1u));
+    jes16_bus_write32(&emu, 0xFF010238u, bswap32(8u));
+    jes16_bus_write32(&emu, 0xFF010280u, bswap32(0x00210000u));
+    jes16_bus_write32(&emu, 0xFF010290u, bswap32(0x00211000u));
+    jes16_bus_write32(&emu, 0xFF0102A0u, bswap32(0x00212000u));
+    jes16_bus_write32(&emu, 0xFF010244u, bswap32(1u));
+    memset(emu.ram + 0x00214000u, 0, 12u);
+    memcpy(emu.ram + 0x00214000u + 12u, "HELLO-FROM-VIOIF0-TO-VIOIF1!", 28u);
+    wr_le32(emu.ram, 0x00210000u + 0u, 0x00214000u);
+    wr_le32(emu.ram, 0x00210000u + 8u, 40u);
+    wr_le16(emu.ram, 0x00210000u + 12u, 0u);
+    wr_le16(emu.ram, 0x00211004u, 0u);
+    wr_le16(emu.ram, 0x00211002u, 1u);
+    jes16_bus_write32(&emu, 0xFF010250u, bswap32(1u)); /* Kick TXQ */
+
+    assert(emu.net[0].tx_packets == 1u);
+    assert(emu.net[1].rx_packets == 1u);
+    assert(memcmp(emu.ram + 0x00204000u + 12u, "HELLO-FROM-VIOIF0-TO-VIOIF1!", 28u) == 0);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] VirtIO-MMIO v2 ld0 (512B R/W) & Dual-NIC vioif0 <-> vioif1 DMA verified\n");
+}
+
+/* 5. ELF32 Big-Endian EM_68K kernel + bootinfo TLV + Multi-Mode peripherals test! */
+static void test_elf_loader_and_modes(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+
+    /* Construct a tiny valid ELF32 Big-Endian EM_68K kernel @ 0x00020000:
+     * Reads bootinfo first tag (A0) into 0x00000500, prints "ELF\n" to gftty, halts cleanly!
+     */
+    uint8_t elf[256];
+    memset(elf, 0, sizeof(elf));
+    elf[0] = 0x7Fu; elf[1] = 'E'; elf[2] = 'L'; elf[3] = 'F';
+    elf[4] = 1u; elf[5] = 2u; elf[6] = 1u; /* ELF32 BE */
+    elf[17] = 2u; /* ET_EXEC */
+    elf[19] = 4u; /* EM_68K */
+    /* Entry = 0x00020000 */
+    elf[24] = 0x00; elf[25] = 0x02; elf[26] = 0x00; elf[27] = 0x00;
+    /* phoff = 52, phentsize = 32, phnum = 1 */
+    elf[31] = 52u; elf[43] = 32u; elf[45] = 1u;
+    /* PT_LOAD: offset=128, paddr=0x00020000, filesz=64, memsz=64 */
+    elf[55] = 1u;
+    elf[59] = 128u;
+    elf[64] = 0x00; elf[65] = 0x02; elf[66] = 0x00; elf[67] = 0x00;
+    elf[71] = 64u; elf[75] = 64u;
+    /* Kernel machine code @ offset 128:
+     *   move.l (a0), 0x00000500.l  ; 23D0 0000 0500 (copy bootinfo tag0)
+     *   move.l #'E', 0xFF008000.l  ; 23FC 0000 0045 FF00 8000
+     *   move.l #3,   0xFF009000.l  ; 23FC 0000 0003 FF00 9000 (CTRL_HALT)
+     *   stop #0x2700               ; 4E72 2700
+     */
+    const uint8_t code[] = {
+        0x23, 0xD0, 0x00, 0x00, 0x05, 0x00,
+        0x23, 0xFC, 0x00, 0x00, 0x00, 'E', 0xFF, 0x00, 0x80, 0x00,
+        0x23, 0xFC, 0x00, 0x00, 0x00, 0x03, 0xFF, 0x00, 0x90, 0x00,
+        0x4E, 0x72, 0x27, 0x00,
+    };
+    memcpy(elf + 128u, code, sizeof(code));
+
+    assert(jes16_emu_load_elf32_m68k(&emu, elf, sizeof(elf), "root=ld0a console=tty0"));
+    jes16_emu_step_cycles(&emu, 5000u);
+    assert(emu.sys_halted);
+    /* First bootinfo record is BI_MACHTYPE (tag=0x0001, size=0x0008 -> 0x00010008) */
+    assert(jes16_bus_read32(&emu, 0x00000500u) == 0x00010008u);
+    char tx[16];
+    size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[n] = '\0';
+    assert(strcmp(tx, "E") == 0);
+
+    /* Verify Multi-Mode Peripherals (Mac II VIA1 overlay + Crossover knock + TI-68k LCD DMA) */
+    jes16_emu_set_mode(&emu, JES16_EMU_MODE_MAC_II);
+    assert(jes16_bus_read32(&emu, 0x40800000u) == 0x9779D2C4u);
+    assert(emu.modes.mac_rom_overlay);
+    (void)jes16_bus_read32(&emu, 0x50000000u);
+    assert(!emu.modes.mac_rom_overlay);
+    jes16_bus_write32(&emu, 0x500F41FCu, 0x4A455316u);
+    assert(emu.modes.crossover_unlocked);
+    jes16_bus_write32(&emu, 0x500F4200u, 0x28u);
+    jes16_bus_write32(&emu, 0x500F4204u, 0xF0u);
+    assert(emu.modes.ym2612_writes == 1u);
+
+    jes16_emu_set_mode(&emu, JES16_EMU_MODE_TI68K);
+    jes16_bus_write32(&emu, 0x00600010u, 0x0A00u);
+    assert(jes16_bus_read32(&emu, 0x00600010u) == 0x0A00u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] ELF32 EM_68K kernel + NetBSD/virt68k bootinfo + Mac II / Crossover / TI-68k modes verified\n");
+}
+
+/* 6. Sega Genesis / Mega Drive MC68000 + VDP + 3/6-Button Joypad + PSG/YM2612 Audio + SMD loader! */
+static void test_sega_genesis_core(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_genesis_demo(&emu));
+    assert(emu.mode == JES16_EMU_MODE_GENESIS);
+    assert(strstr(emu.gen.cart_title, "JES-16 GENESIS DEMO") != NULL);
+
+    /* Run 4 frames: VDP initializes H40 320x224, draws checkerboard + HUD + sprite, VBlank fires */
+    for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
+    assert(emu.gen.vdp.frame_cnt == 4u);
+    assert(emu.gen.vdp.reg[12] == 0x81u); /* H40 320x224 */
+    assert((emu.gen.vdp.reg[1] & 0x60u) == 0x60u); /* Display ON + VInt ON */
+    assert(emu.irqs_taken >= 3u);
+    /* Verify initial sprite coords in WRAM ($FF0010=152, $FF0012=104) */
+    uint16_t sx0 = jes16_genesis_read16(&emu.gen, 0xFF0010u);
+    uint16_t sy0 = jes16_genesis_read16(&emu.gen, 0xFF0012u);
+    assert(sx0 == 152u && sy0 == 104u);
+
+    /* Verify non-uniform crisp RGBA pixels rendered to 640x480 framebuffer (rainbow + checkerboard) */
+    uint32_t uniq_sample = 0u;
+    uint32_t first_px = emu.vt.fb_rgba[16u * 640u];
+    for (uint32_t y = 16u; y < 464u; y += 8u) {
+        for (uint32_t x = 0u; x < 640u; x += 8u) {
+            if (emu.vt.fb_rgba[y * 640u + x] != first_px) uniq_sample++;
+        }
+    }
+    assert(uniq_sample > 200u);
+
+    /* Hold D-Pad RIGHT + Button A for 5 frames -> sprite moves +10 px right & PSG+YM2612 play! */
+    float al[4096], ar[4096];
+    (void)jes16_emu_drain_audio_f32(&emu, al, ar, 4096u); /* Flush initial silent frames */
+    jes16_genesis_set_pad(&emu.gen, 0, JES16_PAD_RIGHT | JES16_PAD_A);
+    for (int f = 0; f < 5; f++) jes16_emu_step_frame(&emu);
+    uint16_t sx1 = jes16_genesis_read16(&emu.gen, 0xFF0010u);
+    assert(sx1 > sx0);
+    assert(emu.gen.psg.writes >= 3u);
+    assert(emu.gen.ym.writes >= 20u);
+
+    /* Drain stereo 44.1 kHz audio ring buffer & confirm non-zero live PSG+FM waveform! */
+    uint32_t af = jes16_emu_drain_audio_f32(&emu, al, ar, 4096u);
+    assert(af > 0u);
+    float peak = 0.0f;
+    for (uint32_t i = 0u; i < af; i++) {
+        float v = al[i] < 0.0f ? -al[i] : al[i];
+        if (v > peak) peak = v;
+    }
+    assert(peak > 0.02f);
+
+    /* Verify .smd (Super Magic Drive) 16 KB odd/even deinterleaving loader */
+    uint8_t *smd = (uint8_t *)calloc(1u, 512u + 16384u);
+    assert(smd != NULL);
+    smd[8] = 0xAAu; smd[9] = 0xBBu;
+    smd[512u + 0x80u] = 'E';           /* Odd byte @ 0x101 */
+    smd[512u + 8192u + 0x80u] = 'S';   /* Even byte @ 0x100 */
+    assert(jes16_genesis_load_rom(&emu.gen, smd, 512u + 16384u));
+    assert(emu.gen.rom[0x100u] == 'S' && emu.gen.rom[0x101u] == 'E');
+    free(smd);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Sega Genesis MC68000 + VDP H40 + Joypad + SN76489 PSG + YM2612 FM + SMD loader verified\n");
+}
+
+/* 7. Classic Macintosh IIci / System 7 MC68030 + RBV 640x480 + VIA1/ADB + NCR5380 SCSI + ASC! */
+static void test_mac_iici_core(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_mac_selftest(&emu));
+    assert(emu.mode == JES16_EMU_MODE_MAC_II);
+    assert(emu.mac.rom_loaded && emu.mac.rom_overlay);
+
+    /* Run 16 frames (~0.26s): ROM paints 640x480 Desktop + Finder window, runs SCSI INQUIRY, chimes ASC, enables VBL */
+    for (int f = 0; f < 16; f++) jes16_emu_step_frame(&emu);
+    assert(!emu.mac.rom_overlay);
+    assert(m68k_get_reg(NULL, M68K_REG_VBR) == 0x00100000u);
+    assert(emu.mac.rbv.mon_p == 0x33u); /* 13" RGB 640x480 8-bit */
+    assert(emu.irqs_taken >= 3u);
+
+    /* Verify NCR5380 SCSI INQUIRY executed by native 68030 ROM & returned Quantum Fireball JES-16! */
+    assert(emu.mac.scsi.cmds_executed >= 1u);
+    assert(memcmp(emu.ram + 0x00100908u, "QUANTUM FIREBALL JES-16", 23u) == 0);
+
+    /* Verify RBV + Ariel CLUT rendered Classic White Menu Bar + Black Divider + Apple Green Rainbow Stripe */
+    assert(emu.vt.fb_rgba[0u * 640u + 0u]   == 0xFFFFFFFFu); /* Menu bar pure white */
+    assert(emu.vt.fb_rgba[20u * 640u + 0u]  == 0xFF141212u); /* Menu bar 1px crisp black divider */
+    assert(emu.vt.fb_rgba[4u * 640u + 14u]  == 0xFF46BB61u); /* Apple Rainbow Green #61BB46 */
+
+    /* Verify ASC Apple Sound Chip generated non-zero stereo chime audio */
+    float al[1024], ar[1024];
+    uint32_t af = jes16_emu_drain_audio_f32(&emu, al, ar, 1024u);
+    assert(af > 0u);
+    float peak = 0.0f;
+    for (uint32_t i = 0u; i < af; i++) {
+        float v = al[i] < 0.0f ? -al[i] : al[i];
+        if (v > peak) peak = v;
+    }
+    assert(peak > 0.02f);
+
+    /* Move ADB Mouse (+20, -15) & press authentic Apple ADB keycode 0x26 ('J') -> verify cursor & text! */
+    jes16_mac_adb_mouse(&emu.mac, 20, -15, 0);
+    jes16_mac_adb_key(&emu.mac, 0x26u, true); /* Apple ADB 0x26 = 'J' */
+    for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
+    uint16_t mx = jes16_mac_read16(&emu, 0x00100804u);
+    uint16_t my = jes16_mac_read16(&emu, 0x00100806u);
+    assert(mx == 340u && my == 225u);
+    assert(emu.ram[0x00100820u] == 'J');
+
+    /* Verify NCR5380 SCSI READ(10) sector 0 from our shared 512 MB sparse disk ("JES16-SDHC-512M ") */
+    jes16_mac_write8(&emu, 0x50010000u, 0x01u); /* Target ID 0 */
+    jes16_mac_write8(&emu, 0x50010010u, 0x05u); /* Assert SEL */
+    jes16_mac_write8(&emu, 0x50010010u, 0x01u); /* Deassert SEL -> COMMAND phase */
+    const uint8_t read10[10] = { 0x28, 0, 0, 0, 0, 0, 0, 0, 1, 0 };
+    for (int i = 0; i < 10; i++) jes16_mac_write8(&emu, 0x50006000u, read10[i]);
+    uint8_t sec0[512];
+    for (int i = 0; i < 512; i++) sec0[i] = jes16_mac_read8(&emu, 0x50006000u);
+    assert(jes16_mac_read8(&emu, 0x50006000u) == 0x00u); /* Status GOOD */
+    assert(jes16_mac_read8(&emu, 0x50006000u) == 0x00u); /* Message COMPLETE */
+    assert(memcmp(sec0, "JES16-SDHC-512M ", 16u) == 0);
+    assert(emu.mac.scsi.sectors_read == 1u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Classic Mac IIci MC68030 + RBV 640x480 CLUT + VIA1/ADB + NCR5380 SCSI + ASC verified\n");
+}
+
+/* 8. TI-89 / TI-92 Plus / Voyage 200 MC68000 + $600010 4-Level Grayscale LCD + 10x8 Keypad + PWM Audio! */
+static void test_ti68k_core(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_ti68k_builtin(&emu));
+    assert(emu.mode == JES16_EMU_MODE_TI68K);
+    assert(emu.ti.rom_loaded && emu.ti.rom_overlay);
+
+    /* Boot built-in bare-metal MC68000 TI-92 Plus Calc/Graph/CAS OS across 12 frames */
+    for (int f = 0; f < 12; f++) jes16_emu_step_frame(&emu);
+    assert(!emu.ti.rom_overlay);
+    assert(emu.ti.lcd_dma_base == (0x4C00u >> 3));
+    assert(emu.ti.ai1_count >= 30u); /* Auto-Int 1 @ 180 Hz (3 exact 2:1 grayscale slices/frame) */
+
+    /* Verify non-blank LCD pixels rendered inside the 240x128 sage-olive LCD area (x=80..560, y=108..364) */
+    uint32_t dark_px = 0u, light_px = 0u;
+    for (uint32_t y = 108u; y < 364u; y += 2u) {
+        for (uint32_t x = 80u; x < 560u; x += 2u) {
+            uint32_t p = emu.vt.fb_rgba[y * 640u + x];
+            if (p == 0xFF18241Au) dark_px++;
+            else if (p == 0xFFB6D1C4u) light_px++;
+        }
+    }
+    assert(dark_px > 500u && light_px > 5000u);
+
+    /* Anti-flicker check: step 30 idle frames (across multiple cursor blinks) & assert top chrome/history stay 100% static! */
+    uint32_t ref_top[640u * 180u];
+    memcpy(ref_top, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_top));
+    for (int f = 0; f < 30; f++) {
+        jes16_emu_step_frame(&emu);
+        assert(memcmp(ref_top, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_top)) == 0);
+    }
+
+    /* Press F4 (col 8, row 4) via real $600018/$60001B hardware matrix -> verify 4-level grayscale plane swaps! */
+    jes16_ti68k_set_key(&emu.ti, 8, 4, true);
+    for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
+    jes16_ti68k_set_key(&emu.ti, 8, 4, false);
+    for (int f = 0; f < 16; f++) jes16_emu_step_frame(&emu);
+    assert(emu.ti.plane_swaps >= 4u); /* Auto-Int 1 actively swapping $600010 between 0x4C00 & 0x5C00! */
+
+    /* Confirm all 4 grayscale shades appear AND stay 100% identical across 10 consecutive frames (zero beat flicker!) */
+    bool seen[4] = { false, false, false, false };
+    for (uint32_t y = 108u; y < 364u; y += 2u) {
+        for (uint32_t x = 80u; x < 560u; x += 2u) {
+            uint32_t p = emu.vt.fb_rgba[y * 640u + x];
+            if (p == 0xFFB6D1C4u) seen[0] = true;
+            else if (p == 0xFF88A494u) seen[1] = true;
+            else if (p == 0xFF506858u) seen[2] = true;
+            else if (p == 0xFF18241Au) seen[3] = true;
+        }
+    }
+    assert(seen[0] && seen[1] && seen[2] && seen[3]);
+    uint32_t ref_gray[640u * 256u];
+    memcpy(ref_gray, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_gray));
+    for (int f = 0; f < 10; f++) {
+        jes16_emu_step_frame(&emu);
+        assert(memcmp(ref_gray, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_gray)) == 0);
+    }
+
+    /* Verify "**TIFL**" TI-89 (.89u) header auto-detection places OS at $212000 & sets TI-89 160x100 model */
+    uint8_t fake_89u[2048];
+    memset(fake_89u, 0, sizeof(fake_89u));
+    memcpy(fake_89u, "**TIFL**", 8u);
+    fake_89u[16] = 0x98u; /* TI-89 device ID */
+    fake_89u[78 + 4] = 0x00u; fake_89u[78 + 5] = 0x21u; fake_89u[78 + 6] = 0x20u; fake_89u[78 + 7] = 0x40u;
+    assert(jes16_ti68k_load_rom(&emu.ti, fake_89u, sizeof(fake_89u), "ams209.89u"));
+    assert(emu.ti.model == JES16_TI_MODEL_89 && emu.ti.rom_base == 0x00200000u && emu.ti.boot_vec_off == 0x012000u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] TI-89 / TI-92 Plus MC68000 + 4-Level Grayscale LCD ($600010) + 10x8 Keypad + .89u loader verified\n");
+}
+
+/* 9. Dual-100M Ethernet Virtual Gateway: ARP, DHCP, ICMP, Cross-NIC L3 Routing, DNS, HTTP/TCP & Host Bridge! */
+static uint16_t test_csum(const uint8_t *b, uint32_t len) {
+    uint32_t s = 0u;
+    for (uint32_t i = 0u; i + 1u < len; i += 2u) s += ((uint32_t)b[i] << 8) | b[i + 1u];
+    if (len & 1u) s += (uint32_t)b[len - 1u] << 8;
+    while (s >> 16) s = (s & 0xFFFFu) + (s >> 16);
+    return (uint16_t)(~s & 0xFFFFu);
+}
+
+static void setup_vnet_queues(jes16_emu_t *emu, uint32_t base, uint32_t rx_base, uint32_t tx_base) {
+    jes16_bus_write32(emu, base + 0x70u, bswap32(0x07u)); /* ACKNOWLEDGE|DRIVER|DRIVER_OK */
+    /* Queue 0 = RXQ */
+    jes16_bus_write32(emu, base + 0x30u, bswap32(0u));
+    jes16_bus_write32(emu, base + 0x38u, bswap32(16u));
+    jes16_bus_write32(emu, base + 0x80u, bswap32(rx_base + 0x0000u));
+    jes16_bus_write32(emu, base + 0x90u, bswap32(rx_base + 0x1000u));
+    jes16_bus_write32(emu, base + 0xA0u, bswap32(rx_base + 0x2000u));
+    jes16_bus_write32(emu, base + 0x44u, bswap32(1u));
+    for (uint16_t i = 0u; i < 16u; i++) {
+        wr_le32(emu->ram, rx_base + i * 16u + 0u, rx_base + 0x4000u + (uint32_t)i * 2048u);
+        wr_le32(emu->ram, rx_base + i * 16u + 8u, 2048u);
+        wr_le16(emu->ram, rx_base + i * 16u + 12u, 2u); /* VRING_DESC_F_WRITE */
+        wr_le16(emu->ram, rx_base + 0x1004u + i * 2u, i);
+    }
+    wr_le16(emu->ram, rx_base + 0x1002u, 16u);
+    /* Queue 1 = TXQ */
+    jes16_bus_write32(emu, base + 0x30u, bswap32(1u));
+    jes16_bus_write32(emu, base + 0x38u, bswap32(16u));
+    jes16_bus_write32(emu, base + 0x80u, bswap32(tx_base + 0x0000u));
+    jes16_bus_write32(emu, base + 0x90u, bswap32(tx_base + 0x1000u));
+    jes16_bus_write32(emu, base + 0xA0u, bswap32(tx_base + 0x2000u));
+    jes16_bus_write32(emu, base + 0x44u, bswap32(1u));
+}
+
+static void send_vnet_frame(jes16_emu_t *emu, uint32_t base, uint32_t tx_base,
+                            uint16_t *tx_avail, const uint8_t *frame, uint16_t len) {
+    uint16_t slot = (uint16_t)(*tx_avail & 15u);
+    uint32_t buf  = tx_base + 0x4000u + (uint32_t)slot * 2048u;
+    memset(emu->ram + buf, 0, 12u);
+    memcpy(emu->ram + buf + 12u, frame, len);
+    wr_le32(emu->ram, tx_base + slot * 16u + 0u, buf);
+    wr_le32(emu->ram, tx_base + slot * 16u + 8u, 12u + (uint32_t)len);
+    wr_le16(emu->ram, tx_base + slot * 16u + 12u, 0u);
+    wr_le16(emu->ram, tx_base + 0x1004u + slot * 2u, slot);
+    (*tx_avail)++;
+    wr_le16(emu->ram, tx_base + 0x1002u, *tx_avail);
+    jes16_bus_write32(emu, base + 0x50u, bswap32(1u));
+}
+
+static const uint8_t *recv_vnet_frame(jes16_emu_t *emu, uint32_t rx_base, uint16_t idx, uint32_t *out_len) {
+    uint16_t used_idx = (uint16_t)(emu->ram[rx_base + 0x2002u] | ((uint16_t)emu->ram[rx_base + 0x2003u] << 8));
+    assert(idx < used_idx);
+    uint32_t ent = rx_base + 0x2004u + (uint32_t)(idx & 15u) * 8u;
+    uint32_t id  = (uint32_t)emu->ram[ent] | ((uint32_t)emu->ram[ent + 1u] << 8);
+    uint32_t len = (uint32_t)emu->ram[ent + 4u] | ((uint32_t)emu->ram[ent + 5u] << 8);
+    assert(len >= 12u + 42u);
+    if (out_len) *out_len = len - 12u;
+    return emu->ram + rx_base + 0x4000u + id * 2048u + 12u;
+}
+
+static void build_ipv4_pkt(uint8_t *out, const uint8_t dst_mac[6], const uint8_t src_mac[6],
+                           uint32_t src_ip, uint32_t dst_ip, uint8_t proto,
+                           const uint8_t *l4, uint16_t l4_len) {
+    memcpy(out + 0u, dst_mac, 6u);
+    memcpy(out + 6u, src_mac, 6u);
+    out[12] = 0x08u; out[13] = 0x00u;
+    uint8_t *ip = out + 14u;
+    memset(ip, 0, 20u);
+    ip[0] = 0x45u;
+    uint16_t tot = (uint16_t)(20u + l4_len);
+    ip[2] = (uint8_t)(tot >> 8); ip[3] = (uint8_t)(tot & 0xFFu);
+    ip[8] = 64u; ip[9] = proto;
+    ip[12] = (uint8_t)(src_ip >> 24); ip[13] = (uint8_t)(src_ip >> 16);
+    ip[14] = (uint8_t)(src_ip >> 8);  ip[15] = (uint8_t)(src_ip & 0xFFu);
+    ip[16] = (uint8_t)(dst_ip >> 24); ip[17] = (uint8_t)(dst_ip >> 16);
+    ip[18] = (uint8_t)(dst_ip >> 8);  ip[19] = (uint8_t)(dst_ip & 0xFFu);
+    uint16_t cs = test_csum(ip, 20u);
+    ip[10] = (uint8_t)(cs >> 8); ip[11] = (uint8_t)(cs & 0xFFu);
+    memcpy(ip + 20u, l4, l4_len);
+}
+
+static void test_virtual_gateway_networking(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(!emu.nic_patch_cable && emu.net_gw.mode == JES16_NET_MODE_GATEWAY);
+
+    setup_vnet_queues(&emu, 0xFF010200u, 0x00300000u, 0x00320000u); /* vioif0 */
+    setup_vnet_queues(&emu, 0xFF010400u, 0x00340000u, 0x00360000u); /* vioif1 */
+    uint16_t tx0 = 0u, rx0 = 0u, rx1 = 0u;
+
+    const uint8_t bcast[6] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+    const uint8_t *m0 = emu.net[0].mac;
+    const uint8_t *gw0_mac = emu.net_gw.gw_mac[0];
+    uint8_t pkt[1500];
+    uint32_t rlen = 0u;
+
+    /* 1. ARP Request for 10.16.0.254 -> ARP Reply with gw_mac[0] */
+    memset(pkt, 0, 42u);
+    memcpy(pkt + 0u, bcast, 6u); memcpy(pkt + 6u, m0, 6u);
+    pkt[12] = 0x08u; pkt[13] = 0x06u;
+    pkt[15] = 1u; pkt[16] = 0x08u; pkt[18] = 6u; pkt[19] = 4u; pkt[21] = 1u;
+    memcpy(pkt + 22u, m0, 6u);
+    pkt[28] = 10u; pkt[29] = 16u; pkt[30] = 0u; pkt[31] = 1u;
+    pkt[38] = 10u; pkt[39] = 16u; pkt[40] = 0u; pkt[41] = 254u;
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, 42u);
+    const uint8_t *arp_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    assert(arp_rep[12] == 0x08u && arp_rep[13] == 0x06u && arp_rep[21] == 2u);
+    assert(memcmp(arp_rep + 22u, gw0_mac, 6u) == 0);
+
+    /* 2. DHCP DISCOVER -> DHCPOFFER (yiaddr = 10.16.0.10) */
+    uint8_t dhcp[308];
+    memset(dhcp, 0, sizeof(dhcp));
+    dhcp[0] = 0u; dhcp[1] = 68u; dhcp[2] = 0u; dhcp[3] = 67u;
+    dhcp[4] = (uint8_t)(sizeof(dhcp) >> 8); dhcp[5] = (uint8_t)(sizeof(dhcp) & 0xFFu);
+    uint8_t *bp = dhcp + 8u;
+    bp[0] = 1u; bp[1] = 1u; bp[2] = 6u; bp[4] = 0x12u; bp[5] = 0x34u; bp[6] = 0x56u; bp[7] = 0x78u;
+    memcpy(bp + 28u, m0, 6u);
+    bp[236] = 0x63u; bp[237] = 0x82u; bp[238] = 0x53u; bp[239] = 0x63u;
+    bp[240] = 53u; bp[241] = 1u; bp[242] = 1u; bp[243] = 255u;
+    build_ipv4_pkt(pkt, bcast, m0, 0x00000000u, 0xFFFFFFFFu, 17u, dhcp, (uint16_t)sizeof(dhcp));
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + sizeof(dhcp)));
+    const uint8_t *dh_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    const uint8_t *rbp = dh_rep + 14u + 20u + 8u;
+    assert(rbp[0] == 2u && rbp[16] == 10u && rbp[17] == 16u && rbp[18] == 0u && rbp[19] == 10u);
+    assert(rbp[240] == 53u && rbp[242] == 2u); /* DHCPOFFER */
+
+    /* 3. ICMP Echo Request to 10.16.0.254 -> Echo Reply */
+    uint8_t icmp[16] = { 8, 0, 0, 0, 0x16, 0x01, 0x00, 0x01, 'J', 'E', 'S', '1', '6', '!', 0, 0 };
+    uint16_t ics = test_csum(icmp, sizeof(icmp));
+    icmp[2] = (uint8_t)(ics >> 8); icmp[3] = (uint8_t)(ics & 0xFFu);
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x0A1000FEu, 1u, icmp, (uint16_t)sizeof(icmp));
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + sizeof(icmp)));
+    const uint8_t *ic_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    assert(ic_rep[14 + 20] == 0u && memcmp(ic_rep + 14 + 28, "JES16!", 6u) == 0);
+
+    /* 4. Cross-NIC L3 Routing: 10.16.0.1 (vioif0) -> 10.16.1.1 (lands on vioif1 with TTL 63!) */
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x0A100101u, 1u, icmp, (uint16_t)sizeof(icmp));
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + sizeof(icmp)));
+    const uint8_t *routed = recv_vnet_frame(&emu, 0x00340000u, rx1++, &rlen);
+    assert(memcmp(routed + 0u, emu.net[1].mac, 6u) == 0);
+    assert(memcmp(routed + 6u, emu.net_gw.gw_mac[1], 6u) == 0);
+    assert(routed[14 + 8] == 63u); /* TTL decremented 64 -> 63 */
+    assert(emu.net_gw.routed_packets == 1u);
+
+    /* 5. Built-In Local DNS: jes16.local -> 10.16.0.254 */
+    const uint8_t dns_q[] = {
+        0xAB, 0xCD, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        5, 'j','e','s','1','6', 5, 'l','o','c','a','l', 0,
+        0x00, 0x01, 0x00, 0x01
+    };
+    uint8_t udp_dns[8 + sizeof(dns_q)];
+    udp_dns[0] = 0xD0u; udp_dns[1] = 0x00u; udp_dns[2] = 0x00u; udp_dns[3] = 53u;
+    udp_dns[4] = 0u; udp_dns[5] = (uint8_t)sizeof(udp_dns); udp_dns[6] = 0u; udp_dns[7] = 0u;
+    memcpy(udp_dns + 8u, dns_q, sizeof(dns_q));
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x0A1000FEu, 17u, udp_dns, (uint16_t)sizeof(udp_dns));
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + sizeof(udp_dns)));
+    const uint8_t *dns_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    const uint8_t *dr = dns_rep + 14u + 20u + 8u;
+    assert(dr[0] == 0xABu && dr[1] == 0xCDu && dr[7] == 1u); /* ANCOUNT = 1 */
+    assert(dr[sizeof(dns_q) + 12u] == 10u && dr[sizeof(dns_q) + 13u] == 16u &&
+           dr[sizeof(dns_q) + 14u] == 0u  && dr[sizeof(dns_q) + 15u] == 254u);
+
+    /* 6. Built-In HTTP/1.0 TCP Server on 10.16.0.254:80 (SYN -> SYN|ACK -> GET -> 200 OK!) */
+    uint8_t syn[20] = { 0xC0, 0x01, 0x00, 80, 0,0,0x04,0x00, 0,0,0,0, 0x50, 0x02, 0x20, 0x00, 0,0, 0,0 };
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x0A1000FEu, 6u, syn, 20u);
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, 54u);
+    const uint8_t *sa = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    assert(sa[14 + 20 + 13] == 0x12u); /* SYN|ACK */
+    uint32_t srv_seq = ((uint32_t)sa[38] << 24) | ((uint32_t)sa[39] << 16) |
+                       ((uint32_t)sa[40] << 8)  | (uint32_t)sa[41];
+    const char *http_get = "GET / HTTP/1.0\r\n\r\n";
+    uint8_t get_seg[64];
+    memset(get_seg, 0, 20u);
+    get_seg[0] = 0xC0u; get_seg[1] = 0x01u; get_seg[3] = 80u;
+    get_seg[6] = 0x04u; get_seg[7] = 0x01u;
+    uint32_t ack_val = srv_seq + 1u;
+    get_seg[8]  = (uint8_t)(ack_val >> 24); get_seg[9]  = (uint8_t)(ack_val >> 16);
+    get_seg[10] = (uint8_t)(ack_val >> 8);  get_seg[11] = (uint8_t)(ack_val & 0xFFu);
+    get_seg[12] = 0x50u; get_seg[13] = 0x18u; get_seg[14] = 0x20u;
+    memcpy(get_seg + 20u, http_get, strlen(http_get));
+    uint16_t glen = (uint16_t)(20u + strlen(http_get));
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x0A1000FEu, 6u, get_seg, glen);
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + glen));
+    const uint8_t *http_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
+    assert(strstr((const char *)(http_rep + 54u), "HTTP/1.0 200 OK") != NULL);
+    assert(strstr((const char *)(http_rep + 54u), "JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway") != NULL);
+
+    /* 7. Host Bridge TX Frame Queue (external traffic 1.1.1.1 -> host_tx ring!) */
+    emu.net_gw.host_bridge_connected = true;
+    build_ipv4_pkt(pkt, gw0_mac, m0, 0x0A100001u, 0x01010101u, 1u, icmp, (uint16_t)sizeof(icmp));
+    send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + sizeof(icmp)));
+    uint8_t drained[256];
+    uint32_t dlen = jes16_net_host_drain_tx(&emu.net_gw, drained, sizeof(drained));
+    assert(dlen == 1u + 34u + sizeof(icmp) && drained[0] == 0u);
+    assert(drained[1 + 14 + 16] == 1u && drained[1 + 14 + 19] == 1u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Dual-100M Ethernet Virtual Gateway (ARP, DHCP, ICMP, L3 Router, DNS, HTTP/TCP & Host Bridge) verified\n");
+}
+
+int main(void) {
+    test_stage1_and_stage2_monitor();
+    test_day1_bringup_rom();
+    test_gftty_dma_and_pic_irq();
+    test_virtio_blk_and_dual_net();
+    test_elf_loader_and_modes();
+    test_sega_genesis_core();
+    test_mac_iici_core();
+    test_ti68k_core();
+    test_virtual_gateway_networking();
+    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
+    return 0;
+}

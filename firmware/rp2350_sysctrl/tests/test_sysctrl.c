@@ -1,0 +1,350 @@
+/*
+ * Unit Tests for JES-16 RP2350B System Controller:
+ *  - Unbrickable microSD SPI0 -> ECP5 QSPI Flash bitstream loader sequencing
+ *  - Bus-contention proof: RP2350B NEVER claims SD SPI0 while FPGA_PROGRAM_N is HIGH
+ *  - ECP5 sync-word validation (0xBD 0xB3) & CRC-32 tracking
+ *  - USB-A / J_ACC AP2171 overcurrent fault latch & immediate shutdown
+ */
+
+#include "jes16_hw.h"
+#include "jes16_cli.h"
+#include "jes16_fat32.h"
+#include "jes16_hid_kbd.h"
+#include "jes16_w25q.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    bool     fpga_prog_n;
+    bool     fpga_init_n;
+    bool     fpga_done;
+    bool     sd_claimed;
+    bool     sd_present;
+    bool     usb_pwr;
+    bool     usb_fault_n;
+    bool     hub_rst_n;
+    bool     contention_detected;
+    bool     corrupt_bitstream;
+    uint32_t flash_writes;
+    uint8_t  flashed[4096];
+    uint32_t flashed_len;
+} mock_sys_t;
+
+static mock_sys_t g_m;
+
+static void m_prog_n(bool hi) {
+    if (hi && g_m.sd_claimed) {
+        /* FATAL HARDWARE CONTENTION: released FPGA before RP2350B tri-stated SD SPI0! */
+        g_m.contention_detected = true;
+    }
+    g_m.fpga_prog_n = hi;
+}
+static bool m_init_n(void) { return g_m.fpga_init_n; }
+static bool m_done(void)   { return g_m.fpga_done; }
+static void m_sd_claim(bool c) {
+    if (c && g_m.fpga_prog_n) {
+        /* FATAL HARDWARE CONTENTION: RP2350B claimed SD bus while FPGA was active! */
+        g_m.contention_detected = true;
+    }
+    g_m.sd_claimed = c;
+}
+static bool m_sd_present(void) { return g_m.sd_present; }
+static int m_sd_read(jes16_mode_t mode, uint8_t *buf, uint32_t max_len, uint32_t *out_len) {
+    assert(g_m.sd_claimed && !g_m.fpga_prog_n);
+    uint32_t len = 128u;
+    if (len > max_len) return -1;
+    memset(buf, 0xFF, len);
+    if (!g_m.corrupt_bitstream) {
+        buf[8] = 0xBDu;
+        buf[9] = 0xB3u;
+    }
+    buf[16] = (uint8_t)mode;
+    *out_len = len;
+    return 0;
+}
+static int m_flash_prog(const uint8_t *buf, uint32_t len) {
+    assert(!g_m.fpga_prog_n); /* FPGA MUST stay in reset during SPI Flash programming! */
+    memcpy(g_m.flashed, buf, len);
+    g_m.flashed_len = len;
+    g_m.flash_writes++;
+    return 0;
+}
+static void m_usb_pwr(bool en)  { g_m.usb_pwr = en; }
+static bool m_usb_flt_n(void)   { return g_m.usb_fault_n; }
+static void m_hub_rst(bool hi)  { g_m.hub_rst_n = hi; }
+
+static const jes16_sys_hal_t MOCK_HAL = {
+    .set_fpga_prog_n         = m_prog_n,
+    .get_fpga_init_n         = m_init_n,
+    .get_fpga_done           = m_done,
+    .sd_spi_claim            = m_sd_claim,
+    .sd_card_present         = m_sd_present,
+    .sd_read_bitstream       = m_sd_read,
+    .flash_program_bitstream = m_flash_prog,
+    .set_usb_host_pwr        = m_usb_pwr,
+    .get_usb_fault_n         = m_usb_flt_n,
+    .set_hub_reset_n         = m_hub_rst,
+};
+
+static void reset_mock(void) {
+    memset(&g_m, 0, sizeof(g_m));
+    g_m.fpga_prog_n = true;
+    g_m.fpga_init_n = true;
+    g_m.fpga_done   = true;
+    g_m.sd_present  = true;
+    g_m.usb_fault_n = true;
+}
+
+/* -------------------------------------------------------------------------
+ * Virtual MBR + FAT32 SD Card & Virtual Winbond W25Q128JVSIQ Flash Models
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint8_t *img;
+    uint32_t sectors;
+} vdisk_t;
+
+static int vdisk_read_sector(void *ctx, uint32_t lba, uint8_t out[512]) {
+    const vdisk_t *d = (const vdisk_t *)ctx;
+    if (lba >= d->sectors) return -1;
+    memcpy(out, d->img + (size_t)lba * 512u, 512u);
+    return 0;
+}
+
+static void put_le16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static void put_le32(uint8_t *p, uint32_t v) {
+    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+
+static void build_virtual_fat32(vdisk_t *d, const char *name83_11, const uint8_t *payload, uint32_t plen) {
+    const uint32_t part_lba = 32u, rsv = 32u, nfats = 2u, fatsz = 16u, spc = 4u;
+    const uint32_t fat0 = part_lba + rsv, data_lba = fat0 + nfats * fatsz;
+    memset(d->img, 0, (size_t)d->sectors * 512u);
+
+    /* MBR @ LBA 0 */
+    d->img[446 + 4] = 0x0Cu;
+    put_le32(&d->img[446 + 8], part_lba);
+    put_le32(&d->img[446 + 12], d->sectors - part_lba);
+    d->img[510] = 0x55u; d->img[511] = 0xAAu;
+
+    /* FAT32 VBR @ part_lba */
+    uint8_t *v = &d->img[part_lba * 512u];
+    put_le16(&v[11], 512u);
+    v[13] = (uint8_t)spc;
+    put_le16(&v[14], (uint16_t)rsv);
+    v[16] = (uint8_t)nfats;
+    put_le32(&v[36], fatsz);
+    put_le32(&v[44], 2u); /* root cluster = 2 */
+    v[510] = 0x55u; v[511] = 0xAAu;
+
+    /* FAT entries: cl 2=/, cl 3=/JES16, cl 4=/JES16/BIT, cl 5..=file */
+    uint8_t *f = &d->img[fat0 * 512u];
+    put_le32(&f[0], 0x0FFFFFF8u); put_le32(&f[4], 0x0FFFFFFFu);
+    put_le32(&f[8], 0x0FFFFFFFu); put_le32(&f[12], 0x0FFFFFFFu); put_le32(&f[16], 0x0FFFFFFFu);
+
+    uint8_t *cl2 = &d->img[(data_lba + 0u * spc) * 512u];
+    memcpy(cl2, "JES16      ", 11u); cl2[11] = 0x10u; put_le16(&cl2[26], 3u);
+
+    uint8_t *cl3 = &d->img[(data_lba + 1u * spc) * 512u];
+    memcpy(cl3, "BIT        ", 11u); cl3[11] = 0x10u; put_le16(&cl3[26], 4u);
+
+    uint8_t *cl4 = &d->img[(data_lba + 2u * spc) * 512u];
+    memcpy(cl4, name83_11, 11u); cl4[11] = 0x20u; put_le16(&cl4[26], 5u); put_le32(&cl4[28], plen);
+
+    uint32_t cl_bytes = spc * 512u;
+    uint32_t n_cl = (plen + cl_bytes - 1u) / cl_bytes;
+    for (uint32_t c = 0u; c < n_cl; c++) {
+        uint32_t cur = 5u + c;
+        put_le32(&f[cur * 4u], (c + 1u < n_cl) ? (cur + 1u) : 0x0FFFFFFFu);
+        uint32_t chunk = (plen - c * cl_bytes > cl_bytes) ? cl_bytes : (plen - c * cl_bytes);
+        memcpy(&d->img[(data_lba + (cur - 2u) * spc) * 512u], payload + c * cl_bytes, chunk);
+    }
+}
+
+typedef struct {
+    uint8_t  mem[65536];
+    bool     cs;
+    bool     wel;
+    uint8_t  cmd;
+    uint32_t addr;
+    uint32_t phase;
+    uint32_t erases;
+    uint32_t page_progs;
+} vw25q_t;
+
+static void vw25q_cs(void *ctx, bool act) {
+    vw25q_t *fl = (vw25q_t *)ctx;
+    if (!act && fl->cs) {
+        if (fl->cmd == 0x20u || fl->cmd == 0x02u) fl->wel = false;
+        fl->cmd = 0u; fl->phase = 0u;
+    }
+    fl->cs = act;
+}
+
+static void vw25q_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
+    vw25q_t *fl = (vw25q_t *)ctx;
+    for (uint32_t i = 0u; i < len; i++) {
+        uint8_t b = tx ? tx[i] : 0xFFu;
+        uint8_t r = 0xFFu;
+        if (fl->phase == 0u) {
+            fl->cmd = b; fl->addr = 0u;
+            if (b == 0x06u) fl->wel = true;
+        } else if (fl->cmd == 0x9Fu) {
+            if (fl->phase == 1u) r = JES16_W25Q128_JEDEC_MFR;
+            else if (fl->phase == 2u) r = JES16_W25Q128_JEDEC_TYPE;
+            else if (fl->phase == 3u) r = JES16_W25Q128_JEDEC_CAP;
+        } else if (fl->cmd == 0x05u) {
+            r = 0x00u; /* Ready */
+        } else if (fl->cmd == 0x20u || fl->cmd == 0x02u || fl->cmd == 0x03u) {
+            if (fl->phase <= 3u) {
+                fl->addr = (fl->addr << 8) | b;
+                if (fl->cmd == 0x20u && fl->phase == 3u && fl->wel) {
+                    uint32_t base = fl->addr & ~0xFFFu;
+                    if (base + 4096u <= sizeof(fl->mem)) {
+                        memset(fl->mem + base, 0xFF, 4096u);
+                        fl->erases++;
+                    }
+                }
+            } else if (fl->cmd == 0x02u && fl->wel) {
+                uint32_t off = fl->phase - 4u;
+                uint32_t paddr = (fl->addr & ~0xFFu) | ((fl->addr + off) & 0xFFu);
+                if (paddr < sizeof(fl->mem)) fl->mem[paddr] &= b; /* Real NOR flash AND behavior! */
+                if (off == 0u) fl->page_progs++;
+            } else if (fl->cmd == 0x03u) {
+                uint32_t raddr = fl->addr + (fl->phase - 4u);
+                if (raddr < sizeof(fl->mem)) r = fl->mem[raddr];
+            }
+        }
+        if (rx) rx[i] = r;
+        fl->phase++;
+    }
+}
+
+typedef struct {
+    const jes16_fat32_t *fs;
+    jes16_fat32_file_t  *file;
+} test_stream_t;
+
+static int32_t test_fat_stream(void *ctx, uint8_t *buf, uint32_t max_len) {
+    test_stream_t *ts = (test_stream_t *)ctx;
+    return jes16_fat32_read(ts->fs, ts->file, buf, max_len);
+}
+
+int main(void) {
+    jes16_sys_state_t st;
+
+    /* Test 1: Clean boot + load all 4 JES-16 modes from microSD with ZERO bus contention */
+    reset_mock();
+    jes16_sys_init(&st, &MOCK_HAL);
+    assert(st.usb_power_enabled && g_m.hub_rst_n && !st.usb_fault_latched);
+
+    for (int m = 0; m < JES16_MODE_COUNT; m++) {
+        int rc = jes16_sys_load_mode_from_sd(&st, &MOCK_HAL, (jes16_mode_t)m);
+        assert(rc == 0);
+        assert(st.fpga_configured);
+        assert(st.active_mode == (jes16_mode_t)m);
+        assert(!g_m.sd_claimed);
+        assert(g_m.fpga_prog_n);
+        assert(!g_m.contention_detected);
+        assert(st.last_bitstream_crc32 != 0u);
+    }
+    assert(g_m.flash_writes == 4u);
+    printf("  [PASS] All 4 modes (virt68k, Mac System 7, Genesis, TI-68k) loaded with 0 SD/Flash contention\n");
+
+    /* Test 2: Corrupt bitstream rejected BEFORE erasing/programming flash */
+    reset_mock();
+    g_m.corrupt_bitstream = true;
+    jes16_sys_init(&st, &MOCK_HAL);
+    assert(jes16_sys_load_mode_from_sd(&st, &MOCK_HAL, JES16_MODE_MAC_SYSTEM7) == -4);
+    assert(g_m.flash_writes == 0u);
+    assert(!g_m.sd_claimed && !g_m.contention_detected);
+    printf("  [PASS] Corrupt bitstream missing ECP5 0xBDB3 sync rejected prior to flash write\n");
+
+    /* Test 3: Missing microSD handled safely */
+    reset_mock();
+    g_m.sd_present = false;
+    jes16_sys_init(&st, &MOCK_HAL);
+    assert(jes16_sys_load_mode_from_sd(&st, &MOCK_HAL, JES16_MODE_NETBSD_VIRT68K) == -2);
+    assert(!g_m.sd_claimed && !g_m.contention_detected);
+    printf("  [PASS] Missing microSD handled cleanly without bus lock\n");
+
+    /* Test 4: AP2171 USB overcurrent fault immediately cuts host power & resets FE1.1s hub */
+    reset_mock();
+    jes16_sys_init(&st, &MOCK_HAL);
+    assert(st.usb_power_enabled);
+    g_m.usb_fault_n = false;
+    jes16_sys_poll_usb_safety(&st, &MOCK_HAL);
+    assert(!st.usb_power_enabled && st.usb_fault_latched && !g_m.usb_pwr && !g_m.hub_rst_n);
+    printf("  [PASS] USB-A / J_ACC overcurrent fault triggers immediate power shutdown\n");
+
+    /* Test 5: USB HID Boot Keyboard -> VT100/ANSI stream translator for HDMI console */
+    jes16_hid_kbd_t kbd;
+    jes16_hid_kbd_init(&kbd);
+    uint8_t out[16];
+    uint8_t rpt_r[8]      = { 0x00, 0x00, 0x15, 0, 0, 0, 0, 0 }; /* 'r' */
+    uint8_t rpt_hold[8]   = { 0x00, 0x00, 0x15, 0, 0, 0, 0, 0 }; /* still held -> 0 bytes */
+    uint8_t rpt_up[8]     = { 0x00, 0x00, 0x52, 0, 0, 0, 0, 0 }; /* Arrow Up -> ESC[A */
+    uint8_t rpt_ctrlc[8]  = { 0x01, 0x00, 0x06, 0, 0, 0, 0, 0 }; /* Ctrl-C -> 0x03 */
+    uint8_t rpt_sh_a[8]   = { 0x02, 0x00, 0x04, 0, 0, 0, 0, 0 }; /* Shift+A -> 'A' */
+    uint8_t rpt_rel[8]    = { 0 };
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_r, out, sizeof(out)) == 1u && out[0] == 'r');
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_hold, out, sizeof(out)) == 0u);
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_rel, out, sizeof(out)) == 0u);
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_up, out, sizeof(out)) == 3u && memcmp(out, "\x1B[A", 3) == 0);
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_ctrlc, out, sizeof(out)) == 1u && out[0] == 0x03u);
+    assert(jes16_hid_kbd_process_report(&kbd, rpt_sh_a, out, sizeof(out)) == 1u && out[0] == 'A');
+    printf("  [PASS] USB HID keyboard -> VT100/ANSI stream translator (ASCII/Ctrl-C/Arrows) verified\n");
+
+    /* Test 6: Zero-malloc MBR+FAT32 SD Card -> 4 KB Streaming W25Q128 Flash (24 KB multi-cluster ECP5 bitstream!) */
+    uint8_t *sd_raw = (uint8_t *)calloc(512u, 512u);
+    assert(sd_raw != NULL);
+    vdisk_t vdisk = { .img = sd_raw, .sectors = 512u };
+    uint8_t big_bit[24576];
+    for (uint32_t i = 0u; i < sizeof(big_bit); i++) big_bit[i] = (uint8_t)((i * 37u) ^ 0xA5u);
+    big_bit[16] = 0xBDu; big_bit[17] = 0xB3u; /* Valid Lattice ECP5 sync preamble */
+    build_virtual_fat32(&vdisk, "VIRT68K BIT", big_bit, (uint32_t)sizeof(big_bit));
+
+    jes16_fat32_t fs;
+    jes16_fat32_file_t f;
+    assert(jes16_fat32_mount(&fs, vdisk_read_sector, &vdisk) == 0);
+    assert(jes16_fat32_open(&fs, "/JES16/BIT/VIRT68K.BIT", &f) == 0);
+    assert(f.size_bytes == sizeof(big_bit));
+
+    vw25q_t vfl;
+    memset(&vfl, 0, sizeof(vfl));
+    memset(vfl.mem, 0xFF, sizeof(vfl.mem));
+    const jes16_w25q_hal_t fhal = { .cs_set = vw25q_cs, .spi_txrx = vw25q_txrx, .ctx = &vfl };
+    test_stream_t ts = { .fs = &fs, .file = &f };
+    uint32_t prog_bytes = 0u, prog_crc = 0u;
+    assert(jes16_w25q_stream_program_ecp5(&fhal, test_fat_stream, &ts, &prog_bytes, &prog_crc) == 0);
+    assert(prog_bytes == sizeof(big_bit));
+    assert(prog_crc == jes16_crc32(big_bit, (uint32_t)sizeof(big_bit)));
+    assert(vfl.erases == 6u && vfl.page_progs == 96u);
+    assert(memcmp(vfl.mem, big_bit, sizeof(big_bit)) == 0);
+    printf("  [PASS] MBR+FAT32 -> 4KB streaming W25Q128 erase/program/verify (24KB, 6 sectors, CRC-32 match) verified\n");
+
+    /* Test 7: Corrupt bitstream in FAT32 rejected BEFORE erasing a single flash sector! */
+    big_bit[16] = 0x00u; big_bit[17] = 0x00u;
+    build_virtual_fat32(&vdisk, "BADBIT  BIT", big_bit, 4096u);
+    assert(jes16_fat32_open(&fs, "/JES16/BIT/BADBIT.BIT", &f) == 0);
+    uint32_t prev_erases = vfl.erases;
+    assert(jes16_w25q_stream_program_ecp5(&fhal, test_fat_stream, &ts, &prog_bytes, &prog_crc) == -3);
+    assert(vfl.erases == prev_erases); /* ZERO sectors erased! */
+    free(sd_raw);
+    printf("  [PASS] Corrupt FAT32 bitstream rejected prior to W25Q128 sector erase (unbrickable proof)\n");
+
+    /* Test 8: USB-CDC Port 1 System Controller CLI commands */
+    reset_mock();
+    jes16_sys_init(&st, &MOCK_HAL);
+    char resp[256];
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "help", resp, sizeof(resp)) == 0 && strstr(resp, "mode netbsd") != NULL);
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "mode genesis", resp, sizeof(resp)) == 0 && st.active_mode == JES16_MODE_SEGA_GENESIS);
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "status", resp, sizeof(resp)) == 0 && strstr(resp, "Sega Genesis") != NULL);
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "usb off", resp, sizeof(resp)) == 0 && !st.usb_power_enabled);
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "usb on", resp, sizeof(resp)) == 0 && st.usb_power_enabled);
+    printf("  [PASS] USB-CDC1 System Controller CLI (help/status/mode/usb) verified\n");
+
+    printf("ALL JES-16 RP2350B SYSTEM CONTROLLER UNIT TESTS PASSED!\n");
+    return 0;
+}

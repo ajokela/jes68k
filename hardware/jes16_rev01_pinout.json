@@ -1,0 +1,3999 @@
+{
+  "board": "JES-16 Rev 0.1",
+  "size_mm": [
+    150.0,
+    108.0
+  ],
+  "layers": 6,
+  "component_count": 269,
+  "net_count": 448,
+  "fpga_io_used": 205,
+  "fpga_lpf": [
+    {
+      "net": "FPGA_A0",
+      "ball": "A2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A1",
+      "ball": "A3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A2",
+      "ball": "A4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A3",
+      "ball": "A5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A4",
+      "ball": "B1",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A5",
+      "ball": "B2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A6",
+      "ball": "B3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A7",
+      "ball": "B4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A8",
+      "ball": "B5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A9",
+      "ball": "C1",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A10",
+      "ball": "C2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A11",
+      "ball": "C3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A12",
+      "ball": "C4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A13",
+      "ball": "C5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A14",
+      "ball": "D1",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A15",
+      "ball": "D2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A16",
+      "ball": "D3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A17",
+      "ball": "D5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A18",
+      "ball": "E1",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A19",
+      "ball": "E2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A20",
+      "ball": "E3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A21",
+      "ball": "E4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A22",
+      "ball": "E5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A23",
+      "ball": "F2",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A24",
+      "ball": "F3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A25",
+      "ball": "F4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A26",
+      "ball": "F5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A27",
+      "ball": "G3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A28",
+      "ball": "G5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A29",
+      "ball": "H3",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A30",
+      "ball": "H4",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "FPGA_A31",
+      "ball": "H5",
+      "bank": "VCCIO7"
+    },
+    {
+      "net": "CLK_50M",
+      "ball": "G2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D0",
+      "ball": "F1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D1",
+      "ball": "G1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D2",
+      "ball": "H1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D3",
+      "ball": "H2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D4",
+      "ball": "J1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D5",
+      "ball": "J3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D6",
+      "ball": "J4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D7",
+      "ball": "J5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D8",
+      "ball": "K1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D9",
+      "ball": "K2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D10",
+      "ball": "K3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D11",
+      "ball": "K4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D12",
+      "ball": "K5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D13",
+      "ball": "L1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D14",
+      "ball": "L2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D15",
+      "ball": "L3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D16",
+      "ball": "L4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D17",
+      "ball": "L5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D18",
+      "ball": "M1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D19",
+      "ball": "M3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D20",
+      "ball": "M4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D21",
+      "ball": "M5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D22",
+      "ball": "N1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D23",
+      "ball": "N2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D24",
+      "ball": "N3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D25",
+      "ball": "N4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D26",
+      "ball": "N5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D27",
+      "ball": "P1",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D28",
+      "ball": "P2",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D29",
+      "ball": "P3",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D30",
+      "ball": "P4",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_D31",
+      "ball": "P5",
+      "bank": "VCCIO6"
+    },
+    {
+      "net": "FPGA_RW",
+      "ball": "A6",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_AS_N",
+      "ball": "A7",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_DS_N",
+      "ball": "A8",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_SIZ0",
+      "ball": "A9",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_SIZ1",
+      "ball": "A10",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_FC0",
+      "ball": "A11",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_FC1",
+      "ball": "B6",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_FC2",
+      "ball": "B8",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_RMC_N",
+      "ball": "B9",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_BG_N",
+      "ball": "B10",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_CBREQ_N",
+      "ball": "B11",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_ECS_N",
+      "ball": "C6",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_CIOUT_N",
+      "ball": "C7",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_IPEND_N",
+      "ball": "C8",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_DSACK0_N",
+      "ball": "C9",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_DSACK1_N",
+      "ball": "C10",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_STERM_N",
+      "ball": "C11",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_BERR_N",
+      "ball": "D6",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_IPL0_N",
+      "ball": "D7",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_IPL1_N",
+      "ball": "D8",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_IPL2_N",
+      "ball": "D9",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_BR_N",
+      "ball": "D10",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_BGACK_N",
+      "ball": "E6",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_AVEC_N",
+      "ball": "E7",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_CIIN_N",
+      "ball": "E8",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_CBACK_N",
+      "ball": "E9",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "FPGA_DATA_DIR",
+      "ball": "E10",
+      "bank": "VCCIO0"
+    },
+    {
+      "net": "HDMI_D0_P_RAW",
+      "ball": "A16",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_D0_N_RAW",
+      "ball": "B16",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_D1_P_RAW",
+      "ball": "A14",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_D1_N_RAW",
+      "ball": "C14",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_D2_P_RAW",
+      "ball": "A12",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_D2_N_RAW",
+      "ball": "A13",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_CLK_P_RAW",
+      "ball": "A17",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "HDMI_CLK_N_RAW",
+      "ball": "B18",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_TXD0",
+      "ball": "A15",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_TXD1",
+      "ball": "A18",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_TXEN",
+      "ball": "A19",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_RXD0",
+      "ball": "B12",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_RXD1",
+      "ball": "B13",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_CRS_DV",
+      "ball": "B15",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_RXER",
+      "ball": "B17",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_MDC",
+      "ball": "B19",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_MDIO",
+      "ball": "B20",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH_RST_N",
+      "ball": "C12",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_TXD0",
+      "ball": "C13",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_TXD1",
+      "ball": "C15",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_TXEN",
+      "ball": "C16",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_RXD0",
+      "ball": "C17",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_RXD1",
+      "ball": "D11",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "ETH1_CRS_DV",
+      "ball": "D12",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "I2S_BCK",
+      "ball": "D13",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "I2S_LRCK",
+      "ball": "D14",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "I2S_DATA",
+      "ball": "D15",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "AUDIO_MUTE_N",
+      "ball": "D16",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "FPGA_DATA_OE_N",
+      "ball": "E11",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "FPGA_CPU_CLK",
+      "ball": "E12",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "FPGA_CPU_RST_N",
+      "ball": "E13",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "FPGA_CPU_HALT_N",
+      "ball": "E14",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "IPC_UART_RX",
+      "ball": "E15",
+      "bank": "VCCIO1"
+    },
+    {
+      "net": "SDRAM_A0",
+      "ball": "C18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A1",
+      "ball": "C20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A2",
+      "ball": "D17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A3",
+      "ball": "D18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A4",
+      "ball": "D19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A5",
+      "ball": "D20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A6",
+      "ball": "E16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A7",
+      "ball": "E17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A8",
+      "ball": "E18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A9",
+      "ball": "E19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A10",
+      "ball": "E20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A11",
+      "ball": "F16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_A12",
+      "ball": "F17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_BA0",
+      "ball": "F18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_BA1",
+      "ball": "F19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_CLK",
+      "ball": "F20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_CKE",
+      "ball": "G16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_CS_N",
+      "ball": "G18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_RAS_N",
+      "ball": "G19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_CAS_N",
+      "ball": "G20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_WE_N",
+      "ball": "H16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQM0",
+      "ball": "H17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQM1",
+      "ball": "H18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQM2",
+      "ball": "H20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQM3",
+      "ball": "J16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ0",
+      "ball": "J17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ1",
+      "ball": "J18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ2",
+      "ball": "J19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ3",
+      "ball": "J20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ4",
+      "ball": "K16",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ5",
+      "ball": "K17",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ6",
+      "ball": "K18",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ7",
+      "ball": "K19",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ8",
+      "ball": "K20",
+      "bank": "VCCIO2"
+    },
+    {
+      "net": "SDRAM_DQ9",
+      "ball": "L16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ10",
+      "ball": "L17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ11",
+      "ball": "L18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ12",
+      "ball": "L19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ13",
+      "ball": "L20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ14",
+      "ball": "M17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ15",
+      "ball": "M18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ16",
+      "ball": "M19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ17",
+      "ball": "M20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ18",
+      "ball": "N16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ19",
+      "ball": "N17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ20",
+      "ball": "N18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ21",
+      "ball": "N19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ22",
+      "ball": "N20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ23",
+      "ball": "P16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ24",
+      "ball": "P17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ25",
+      "ball": "P18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ26",
+      "ball": "P19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ27",
+      "ball": "P20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ28",
+      "ball": "R16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ29",
+      "ball": "R17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ30",
+      "ball": "R18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SDRAM_DQ31",
+      "ball": "R20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_CLK",
+      "ball": "T16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_CMD",
+      "ball": "T17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_D0",
+      "ball": "T18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_D1",
+      "ball": "T19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_D2",
+      "ball": "T20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_D3",
+      "ball": "U16",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "SD_CD_N",
+      "ball": "U17",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "LED_68K",
+      "ball": "U18",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "LED_Z80",
+      "ball": "U19",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "LED_ETH",
+      "ball": "U20",
+      "bank": "VCCIO3"
+    },
+    {
+      "net": "FPGA_FL_CS_N",
+      "ball": "R2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "FPGA_FL_MOSI",
+      "ball": "W2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "FPGA_FL_MISO",
+      "ball": "V2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "FPGA_FL_WP_N",
+      "ball": "Y2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "FPGA_FL_HOLD_N",
+      "ball": "W1",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_CLK",
+      "ball": "R1",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_CS_N",
+      "ball": "R3",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_D0",
+      "ball": "T1",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_D1",
+      "ball": "T2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_D2",
+      "ball": "T3",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_D3",
+      "ball": "U1",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_IRQ_N",
+      "ball": "U2",
+      "bank": "VCCIO8"
+    },
+    {
+      "net": "IPC_UART_TX",
+      "ball": "V1",
+      "bank": "VCCIO8"
+    }
+  ],
+  "bom_items": [
+    {
+      "ref": "H1",
+      "value": "M3_MountingHole",
+      "footprint": "MountingHole_3.2mm_M3_Pad_Via",
+      "mpn": "M3_NPTH_PAD",
+      "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
+      "dnp": "DNP",
+      "x": 30.5,
+      "y": 45.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "H2",
+      "value": "M3_MountingHole",
+      "footprint": "MountingHole_3.2mm_M3_Pad_Via",
+      "mpn": "M3_NPTH_PAD",
+      "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
+      "dnp": "DNP",
+      "x": 169.5,
+      "y": 45.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "H3",
+      "value": "M3_MountingHole",
+      "footprint": "MountingHole_3.2mm_M3_Pad_Via",
+      "mpn": "M3_NPTH_PAD",
+      "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
+      "dnp": "DNP",
+      "x": 30.5,
+      "y": 142.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "H4",
+      "value": "M3_MountingHole",
+      "footprint": "MountingHole_3.2mm_M3_Pad_Via",
+      "mpn": "M3_NPTH_PAD",
+      "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
+      "dnp": "DNP",
+      "x": 169.5,
+      "y": 142.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U1",
+      "value": "MC68030RC_PGA128_Socket",
+      "footprint": "Motorola_PGA-128_13x13_P2.54mm_Socket",
+      "mpn": "PGA-128-13X13-MC68030",
+      "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, DNP for SMT)",
+      "dnp": "DNP",
+      "x": 46.0,
+      "y": 96.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 31.0,
+      "y": 76.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 40.0,
+      "y": 76.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 52.0,
+      "y": 76.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU4",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 61.0,
+      "y": 76.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU5",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 31.0,
+      "y": 116.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU6",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 46.0,
+      "y": 116.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU7",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 61.0,
+      "y": 116.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CPU_BULK",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 116.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CDIS",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 57.0,
+      "y": 118.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_MMUDIS",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 62.0,
+      "y": 118.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LS4",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 A[31:16] 5V->3.3V",
+      "dnp": "POP",
+      "x": 72.0,
+      "y": 79.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS1A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 78.1,
+      "y": 76.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_LS1B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 78.1,
+      "y": 82.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "U_LS3",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 A[15:0] 5V->3.3V",
+      "dnp": "POP",
+      "x": 72.0,
+      "y": 95.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS2A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 75.0,
+      "y": 87.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS2B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 69.0,
+      "y": 87.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LS2",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 D[31:16] Bidirectional 5V<->3.3V",
+      "dnp": "POP",
+      "x": 72.0,
+      "y": 112.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS3A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 75.0,
+      "y": 104.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS3B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 69.0,
+      "y": 104.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LS1",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 D[15:0] Bidirectional 5V<->3.3V",
+      "dnp": "POP",
+      "x": 72.0,
+      "y": 128.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS4A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 75.0,
+      "y": 120.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS4B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 69.0,
+      "y": 120.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LS5",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 CPU->FPGA Ctrl 5V->3.3V",
+      "dnp": "POP",
+      "x": 84.5,
+      "y": 82.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS5A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 87.5,
+      "y": 74.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS5B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 81.5,
+      "y": 74.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LS6",
+      "value": "SN74LVCH16T245DGG",
+      "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
+      "mpn": "SN74LVCH16T245DGG",
+      "description": "MC68030 FPGA->CPU Ctrl 3.3V->5V (Hi-Z while FPGA_DONE=0)",
+      "dnp": "POP",
+      "x": 84.5,
+      "y": 98.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS6A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 87.5,
+      "y": 90.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_LS6B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 81.5,
+      "y": 90.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_CLKBUF",
+      "value": "SN74AHCT1G125DBVR",
+      "footprint": "SOT-23-5",
+      "mpn": "SN74AHCT1G125DBVR",
+      "description": "5V TTL-Input Clock Buffer for MC68030 CLK",
+      "dnp": "POP",
+      "x": 84.5,
+      "y": 109.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CLK_SER",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "x": 80.0,
+      "y": 109.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CLK_PD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 88.5,
+      "y": 106.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CLKBUF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 88.5,
+      "y": 109.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q1",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "Bidirectional Open-Drain Level Shifter (CPU_RESET_5V_N)",
+      "dnp": "POP",
+      "x": 82.0,
+      "y": 115.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OD1A",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 80.5,
+      "y": 118.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OD1B",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 83.5,
+      "y": 118.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q2",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "Bidirectional Open-Drain Level Shifter (CPU_HALT_5V_N)",
+      "dnp": "POP",
+      "x": 88.5,
+      "y": 115.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OD2A",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 87.0,
+      "y": 118.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OD2B",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 90.0,
+      "y": 118.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_DONE",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "Invert FPGA_DONE -> FPGA_NOT_DONE",
+      "dnp": "POP",
+      "x": 94.5,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DONE_N",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 104.0,
+      "y": 117.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_RST_HOLD",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "Auto-Hold MC68030 /RESET LOW While FPGA_DONE=0",
+      "dnp": "POP",
+      "x": 84.5,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_HALT_HOLD",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "Auto-Hold MC68030 /HALT LOW While FPGA_DONE=0",
+      "dnp": "POP",
+      "x": 89.5,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DATA_OE",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 79.0,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U2",
+      "value": "LFE5U-85F-6BG381C",
+      "footprint": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
+      "mpn": "LFE5U-85F-6BG381C",
+      "description": "Lattice ECP5-85F FPGA (85K LUT, caBGA-381, 0.8mm pitch)",
+      "dnp": "POP",
+      "x": 110.0,
+      "y": 96.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 100.5,
+      "y": 85.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 105.0,
+      "y": 85.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 110.0,
+      "y": 85.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA4",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 115.0,
+      "y": 85.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA5",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 100.5,
+      "y": 107.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA6",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 105.0,
+      "y": 107.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA7",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 110.0,
+      "y": 107.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA8",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 115.0,
+      "y": 107.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA9",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 88.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA10",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 93.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA11",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 99.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA12",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 104.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA13",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 98.5,
+      "y": 100.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA14",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 98.5,
+      "y": 104.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA_1V1B",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 84.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FPGA_3V3B",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 122.0,
+      "y": 108.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CFG0",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 104.0,
+      "y": 111.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CFG1",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 104.0,
+      "y": 113.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CFG2",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 104.0,
+      "y": 115.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_PROGN",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 108.0,
+      "y": 111.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_INITN",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 108.0,
+      "y": 113.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DONE",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 108.0,
+      "y": 115.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Y1",
+      "value": "50.000MHz",
+      "footprint": "Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm",
+      "mpn": "ASE-50.000MHZ-LC-T",
+      "description": "50MHz CMOS Oscillator (ECP5 PCLK G2 + LAN8720A RMII)",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 92.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OSC_FPGA",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 89.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OSC_ETH",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 86.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OSC_ETH1",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 84.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_Y1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 96.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FL_FPGA",
+      "value": "W25Q128JVSIQ",
+      "footprint": "SOIC-8_5.3x5.3mm_P1.27mm",
+      "mpn": "W25Q128JVSIQ",
+      "description": "16MB QSPI Configuration Flash for ECP5-85F",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 112.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FL_FPGA",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 117.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FL_CS",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 107.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FL_HOLD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 108.0,
+      "y": 117.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FL_WP",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 112.0,
+      "y": 117.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_JTAG",
+      "value": "JTAG_2x5",
+      "footprint": "PinHeader_2x05_P2.54mm_Vertical",
+      "mpn": "61301021121",
+      "description": "Lattice ECP5 JTAG Header (Wurth WR-PHD 2x5 2.54mm)",
+      "dnp": "POP",
+      "x": 80.5,
+      "y": 129.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "U_SDRAM0",
+      "value": "W9825G6KH-6",
+      "footprint": "TSOP-II-54_22.2x10.16mm_P0.8mm",
+      "mpn": "W9825G6KH-6",
+      "description": "32MB 16Mx16 SDRAM (Bits 0..15)",
+      "dnp": "POP",
+      "x": 137.0,
+      "y": 96.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD1A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 133.0,
+      "y": 83.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD1B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 141.0,
+      "y": 83.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD1C",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 133.0,
+      "y": 108.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD1D",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 141.0,
+      "y": 108.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD1E",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 137.0,
+      "y": 111.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_SDRAM1",
+      "value": "W9825G6KH-6",
+      "footprint": "TSOP-II-54_22.2x10.16mm_P0.8mm",
+      "mpn": "W9825G6KH-6",
+      "description": "32MB 16Mx16 SDRAM (Bits 16..31)",
+      "dnp": "POP",
+      "x": 157.0,
+      "y": 96.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD2A",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 153.0,
+      "y": 83.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD2B",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 161.0,
+      "y": 83.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD2C",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 153.0,
+      "y": 108.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD2D",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 161.0,
+      "y": 108.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD2E",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 157.0,
+      "y": 111.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_HDMI",
+      "value": "HDMI_TypeA",
+      "footprint": "HDMI_A_Molex_208658-1001_Horizontal",
+      "mpn": "208658-1001",
+      "description": "HDMI Type-A Video + Digital Audio Output",
+      "dnp": "POP",
+      "x": 156.8,
+      "y": 47.03,
+      "rot": 90.0
+    },
+    {
+      "ref": "D_HDMI_5V",
+      "value": "MBR0520",
+      "footprint": "D_SOD-123",
+      "mpn": "MBR0520LT1G",
+      "description": "HDMI +5V Reverse-Blocking Low-Vf Schottky Diode",
+      "dnp": "POP",
+      "x": 167.5,
+      "y": 55.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DDC_SCL",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 167.5,
+      "y": 58.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DDC_SDA",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 167.5,
+      "y": 61.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HPD_T",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 167.5,
+      "y": 64.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HPD_B",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 167.5,
+      "y": 67.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HD2P",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 150.5,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HD2N",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 152.3,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HD1P",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 154.1,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HD1N",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 155.9,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HD0P",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 157.7,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HD0N",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 159.5,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HCKP",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 161.3,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HCKN",
+      "value": "270R",
+      "footprint": "R_0402_1005Metric",
+      "mpn": "RC0402FR-07270RL",
+      "description": "Resistor 270R 1% 0402",
+      "dnp": "POP",
+      "x": 163.1,
+      "y": 63.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "D_ESD_H0",
+      "value": "PRTR5V0U4D",
+      "footprint": "SOT-23-6",
+      "mpn": "PRTR5V0U4D,125",
+      "description": "HDMI D2/D1 4-Ch 1pF ESD Protection",
+      "dnp": "POP",
+      "x": 152.5,
+      "y": 56.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ESD_H0",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 152.5,
+      "y": 59.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ESD_H1",
+      "value": "PRTR5V0U4D",
+      "footprint": "SOT-23-6",
+      "mpn": "PRTR5V0U4D,125",
+      "description": "HDMI D0/CLK 4-Ch 1pF ESD Protection",
+      "dnp": "POP",
+      "x": 160.5,
+      "y": 56.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ESD_H1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 160.5,
+      "y": 59.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_AUDIO",
+      "value": "SJ-3523-SMT",
+      "footprint": "Jack_3.5mm_CUI_SJ-3523-SMT_Horizontal",
+      "mpn": "SJ-3523-SMT",
+      "description": "3.5mm Stereo Headphone/Line Audio Jack",
+      "dnp": "POP",
+      "x": 141.6,
+      "y": 48.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_AMP",
+      "value": "TPA6132A2RTE",
+      "footprint": "Texas_RTE_WQFN-16-1EP_3x3mm_P0.5mm_EP1.2x0.8mm",
+      "mpn": "TPA6132A2RTER",
+      "description": "DirectPath Stereo Headphone/Line Amplifier",
+      "dnp": "POP",
+      "x": 141.6,
+      "y": 62.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AMP_CP",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 137.0,
+      "y": 62.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AMP_VSS",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 137.0,
+      "y": 65.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AMP_VDD",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 146.2,
+      "y": 62.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AMP_HPVDD",
+      "value": "2.2uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C225KE15D",
+      "description": "Capacitor 2.2uF 0603",
+      "dnp": "POP",
+      "x": 146.2,
+      "y": 65.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AC_L",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 139.2,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_AC_R",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 144.0,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_DAC",
+      "value": "PCM5102A",
+      "footprint": "TSSOP-20_4.4x6.5mm_P0.65mm",
+      "mpn": "PCM5102APWR",
+      "description": "32-Bit 384kHz Stereo I2S DAC (Internal PLL SCK=GND)",
+      "dnp": "POP",
+      "x": 144.5,
+      "y": 73.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_DAC_CP",
+      "value": "2.2uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C225KE15D",
+      "description": "Capacitor 2.2uF 0603",
+      "dnp": "POP",
+      "x": 138.2,
+      "y": 72.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_DAC_VN",
+      "value": "2.2uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C225KE15D",
+      "description": "Capacitor 2.2uF 0603",
+      "dnp": "POP",
+      "x": 138.2,
+      "y": 74.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_DAC_LDO",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 150.8,
+      "y": 72.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_DAC_AV",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 150.8,
+      "y": 74.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_DAC_DV",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 150.8,
+      "y": 77.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_CON",
+      "value": "54602-908LF",
+      "footprint": "RJ45_Amphenol_54602-x08_Horizontal",
+      "mpn": "54602-908LF",
+      "description": "Cisco-Pinout RJ45 RS-232 Dedicated TTY Console",
+      "dnp": "POP",
+      "x": 130.9,
+      "y": 54.0,
+      "rot": 180.0
+    },
+    {
+      "ref": "U_RS232",
+      "value": "MAX3232CSE",
+      "footprint": "SOIC-16_3.9x9.9mm_P1.27mm",
+      "mpn": "MAX3232CSE+T",
+      "description": "3.3V True RS-232 Transceiver for Cisco RJ45 Console",
+      "dnp": "POP",
+      "x": 126.5,
+      "y": 68.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RS_C1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 65.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RS_VP",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 67.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RS_C2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 70.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RS_VN",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 72.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RS_VCC",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 132.0,
+      "y": 65.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_UART_OR",
+      "value": "BAT54A",
+      "footprint": "SOT-23",
+      "mpn": "BAT54A,215",
+      "description": "Common-Anode Dual Schottky Wired-AND (RS-232 + RP2350B -> TTY RX)",
+      "dnp": "POP",
+      "x": 133.2,
+      "y": 72.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_IPC_RX_PU",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 132.0,
+      "y": 68.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "FB_ETH",
+      "value": "120R_2A_FB",
+      "footprint": "L_0603_1608Metric",
+      "mpn": "BLM18PG121SN1D",
+      "description": "Ferrite Bead 120R@100MHz 2A (+3V3 -> +3V3_ETH)",
+      "dnp": "POP",
+      "x": 78.8,
+      "y": 67.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_BULK",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 78.8,
+      "y": 70.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_ETH",
+      "value": "HR911105A",
+      "footprint": "RJ45_Hanrun_HR911105A_Horizontal",
+      "mpn": "HR911105A",
+      "description": "RJ45 #1 10/100 Ethernet MagJack (vioif0, PHYAD=0)",
+      "dnp": "POP",
+      "x": 91.6,
+      "y": 57.3,
+      "rot": 180.0
+    },
+    {
+      "ref": "C_ETH_CHS",
+      "value": "1nF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "C0805C102KDRACTU",
+      "description": "Capacitor 1nF 0805",
+      "dnp": "POP",
+      "x": 78.8,
+      "y": 64.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_CT",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 82.2,
+      "y": 64.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_ETH",
+      "value": "LAN8720A",
+      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias",
+      "mpn": "LAN8720A-CP-TR",
+      "description": "10/100 Ethernet RMII PHY #0 (PHYAD=0, vioif0)",
+      "dnp": "POP",
+      "x": 88.2,
+      "y": 69.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_TXP",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 85.4,
+      "y": 63.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_TXN",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 88.8,
+      "y": 63.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_RXP",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 92.2,
+      "y": 63.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_RXN",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 95.6,
+      "y": 63.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_V1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 82.2,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_BIAS",
+      "value": "12.1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0712K1L",
+      "description": "Resistor 12.1K 1% 0603",
+      "dnp": "POP",
+      "x": 82.2,
+      "y": 69.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_L2",
+      "value": "330R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07330RL",
+      "description": "Resistor 330R 1% 0603",
+      "dnp": "POP",
+      "x": 82.2,
+      "y": 72.3,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_S2",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 98.2,
+      "y": 72.3,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_V2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 94.2,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_CR",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 94.2,
+      "y": 69.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_CR_HF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 98.2,
+      "y": 69.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_L1",
+      "value": "330R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07330RL",
+      "description": "Resistor 330R 1% 0603",
+      "dnp": "POP",
+      "x": 94.2,
+      "y": 72.3,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_S1",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 94.2,
+      "y": 74.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_MDIO",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 98.2,
+      "y": 74.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_AD0",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 98.2,
+      "y": 77.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH_RST_PD",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "x": 101.8,
+      "y": 77.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_ETH1",
+      "value": "HR911105A",
+      "footprint": "RJ45_Hanrun_HR911105A_Horizontal",
+      "mpn": "HR911105A",
+      "description": "RJ45 #2 10/100 Ethernet MagJack (vioif1, PHYAD=1)",
+      "dnp": "POP",
+      "x": 111.9,
+      "y": 57.3,
+      "rot": 180.0
+    },
+    {
+      "ref": "C_ETH1_CHS",
+      "value": "1nF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "C0805C102KDRACTU",
+      "description": "Capacitor 1nF 0805",
+      "dnp": "POP",
+      "x": 99.2,
+      "y": 63.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH1_CT",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 103.0,
+      "y": 63.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_ETH1",
+      "value": "LAN8720A",
+      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias",
+      "mpn": "LAN8720A-CP-TR",
+      "description": "10/100 Ethernet RMII PHY #1 (PHYAD=1, vioif1)",
+      "dnp": "POP",
+      "x": 108.5,
+      "y": 70.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_TXP",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 106.2,
+      "y": 64.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_TXN",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 109.6,
+      "y": 64.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_RXP",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 113.0,
+      "y": 64.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_RXN",
+      "value": "49.9R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0749R9L",
+      "description": "Resistor 49.9R 1% 0603",
+      "dnp": "POP",
+      "x": 116.4,
+      "y": 64.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH1_V1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 102.5,
+      "y": 67.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_BIAS",
+      "value": "12.1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0712K1L",
+      "description": "Resistor 12.1K 1% 0603",
+      "dnp": "POP",
+      "x": 102.5,
+      "y": 70.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_L2",
+      "value": "330R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07330RL",
+      "description": "Resistor 330R 1% 0603",
+      "dnp": "POP",
+      "x": 102.5,
+      "y": 73.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_S2",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 105.0,
+      "y": 76.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH1_V2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 114.5,
+      "y": 67.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH1_CR",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 114.5,
+      "y": 70.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ETH1_CR_HF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 117.6,
+      "y": 70.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_ETH1_L1",
+      "value": "330R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07330RL",
+      "description": "Resistor 330R 1% 0603",
+      "dnp": "POP",
+      "x": 114.5,
+      "y": 73.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_S1",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 114.5,
+      "y": 76.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_ETH1_AD0",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 109.5,
+      "y": 76.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_PWR",
+      "value": "USB4105-GF-A",
+      "footprint": "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+      "mpn": "USB4105-GF-A",
+      "description": "Rear USB-C 5V/3A Power + RP2350B Debug/Console",
+      "dnp": "POP",
+      "x": 40.2,
+      "y": 43.68,
+      "rot": 180.0
+    },
+    {
+      "ref": "R_CC_P1",
+      "value": "5.1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-075K1L",
+      "description": "Resistor 5.1K 1% 0603",
+      "dnp": "POP",
+      "x": 36.2,
+      "y": 49.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CC_P2",
+      "value": "5.1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-075K1L",
+      "description": "Resistor 5.1K 1% 0603",
+      "dnp": "POP",
+      "x": 45.2,
+      "y": 49.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ESD_PWR",
+      "value": "USBLC6-2SC6",
+      "footprint": "SOT-23-6",
+      "mpn": "USBLC6-2SC6",
+      "description": "USB-C Power/Debug ESD",
+      "dnp": "POP",
+      "x": 40.8,
+      "y": 51.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_ACC",
+      "value": "USB4105-GF-A",
+      "footprint": "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
+      "mpn": "USB4105-GF-A",
+      "description": "Rear USB-C J_ACC Host (JES-DG64 Genesis Cart Dock)",
+      "dnp": "POP",
+      "x": 52.1,
+      "y": 43.68,
+      "rot": 180.0
+    },
+    {
+      "ref": "R_CC_A1",
+      "value": "56K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0756KL",
+      "description": "Resistor 56K 1% 0603",
+      "dnp": "POP",
+      "x": 48.8,
+      "y": 50.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CC_A2",
+      "value": "56K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0756KL",
+      "description": "Resistor 56K 1% 0603",
+      "dnp": "POP",
+      "x": 56.5,
+      "y": 50.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ESD_ACC",
+      "value": "USBLC6-2SC6",
+      "footprint": "SOT-23-6",
+      "mpn": "USBLC6-2SC6",
+      "description": "USB-C J_ACC ESD",
+      "dnp": "POP",
+      "x": 52.6,
+      "y": 51.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_SW_ACC",
+      "value": "AP2171WG-7",
+      "footprint": "SOT-23-5",
+      "mpn": "AP2171WG-7",
+      "description": "J_ACC 5V 1A Power Switch",
+      "dnp": "POP",
+      "x": 56.5,
+      "y": 55.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_VACC",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 51.8,
+      "y": 54.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_USBA",
+      "value": "UJ2-ADH-TH",
+      "footprint": "USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked",
+      "mpn": "UJ2-ADH-1-TH",
+      "description": "Dual Stacked Rear USB-A Host Ports",
+      "dnp": "POP",
+      "x": 71.0,
+      "y": 53.0,
+      "rot": 270.0
+    },
+    {
+      "ref": "D_ESD_UA1",
+      "value": "USBLC6-2SC6",
+      "footprint": "SOT-23-6",
+      "mpn": "USBLC6-2SC6",
+      "description": "USB-A Port 1 ESD",
+      "dnp": "POP",
+      "x": 64.0,
+      "y": 60.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ESD_UA2",
+      "value": "USBLC6-2SC6",
+      "footprint": "SOT-23-6",
+      "mpn": "USBLC6-2SC6",
+      "description": "USB-A Port 2 ESD",
+      "dnp": "POP",
+      "x": 69.5,
+      "y": 60.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_SW_UA1",
+      "value": "AP2171WG-7",
+      "footprint": "SOT-23-5",
+      "mpn": "AP2171WG-7",
+      "description": "USB-A1 5V 1A Power Switch",
+      "dnp": "POP",
+      "x": 58.5,
+      "y": 60.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_SW_UA2",
+      "value": "AP2171WG-7",
+      "footprint": "SOT-23-5",
+      "mpn": "AP2171WG-7",
+      "description": "USB-A2 5V 1A Power Switch",
+      "dnp": "POP",
+      "x": 74.5,
+      "y": 60.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_VUA1",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 58.5,
+      "y": 65.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_VUA2",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 74.5,
+      "y": 65.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_USB_EN",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 99.5,
+      "y": 124.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_USB_FLG",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 103.5,
+      "y": 124.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_HUB",
+      "value": "FE1.1s",
+      "footprint": "SSOP-28_3.9x9.9mm_P0.635mm",
+      "mpn": "FE1.1S-BSOP28BCN",
+      "description": "4-Port USB 2.0 Hub Controller (SSOP-28)",
+      "dnp": "POP",
+      "x": 66.0,
+      "y": 67.2,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_HUB_EXT",
+      "value": "2.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
+      "dnp": "POP",
+      "x": 74.0,
+      "y": 68.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HUB_RST",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 74.0,
+      "y": 71.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_HUB_33",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 63.0,
+      "y": 71.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_HUB_18",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 58.2,
+      "y": 72.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "Y3",
+      "value": "12.000MHz",
+      "footprint": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
+      "mpn": "ABM8-272-T3",
+      "description": "12MHz Crystal for FE1.1s Hub",
+      "dnp": "POP",
+      "x": 45.0,
+      "y": 72.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_Y3A",
+      "value": "15pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H150JA01D",
+      "description": "Capacitor 15pF 0603",
+      "dnp": "DNP",
+      "x": 49.2,
+      "y": 71.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_Y3B",
+      "value": "15pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H150JA01D",
+      "description": "Capacitor 15pF 0603",
+      "dnp": "DNP",
+      "x": 49.2,
+      "y": 73.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "F1",
+      "value": "3A_Polyfuse",
+      "footprint": "R_0805_2012Metric",
+      "mpn": "0805L300SLWR",
+      "description": "3A 0805 Resettable USB-C VBUS Polyfuse",
+      "dnp": "POP",
+      "x": 35.2,
+      "y": 52.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_5V_IN",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 30.5,
+      "y": 52.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_BUCK33",
+      "value": "AP63203WU-7",
+      "footprint": "TSOT-23-6",
+      "mpn": "AP63203WU-7",
+      "description": "3.3V 2A Synchronous Buck",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 58.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "L1",
+      "value": "3.3uH",
+      "footprint": "L_Bourns-SRN4018",
+      "mpn": "SRN4018-3R3M",
+      "description": "3.3uH 2.3A Buck Inductor (+3V3)",
+      "dnp": "POP",
+      "x": 43.0,
+      "y": 58.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B33_IN",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 30.5,
+      "y": 58.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B33_BST",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 55.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B33_O1",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 48.0,
+      "y": 56.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B33_O2",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 48.0,
+      "y": 59.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_BUCK11",
+      "value": "AP63200WU-7",
+      "footprint": "TSOT-23-6",
+      "mpn": "AP63200WU-7",
+      "description": "1.1V 2A Synchronous Buck (ECP5 Core)",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 66.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "L2",
+      "value": "3.3uH",
+      "footprint": "L_Bourns-SRN4018",
+      "mpn": "SRN4018-3R3M",
+      "description": "3.3uH 2.3A Buck Inductor (+1V1)",
+      "dnp": "POP",
+      "x": 43.0,
+      "y": 66.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B11_IN",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 30.5,
+      "y": 66.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B11_BST",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 63.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FB11_T",
+      "value": "3.74K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-073K74L",
+      "description": "Resistor 3.74K 1% 0603",
+      "dnp": "POP",
+      "x": 35.5,
+      "y": 70.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FB11_B",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 39.5,
+      "y": 70.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B11_O1",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 48.0,
+      "y": 65.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B11_O2",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805",
+      "dnp": "POP",
+      "x": 48.0,
+      "y": 68.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LDO25",
+      "value": "AP2112K-2.5",
+      "footprint": "SOT-23-5",
+      "mpn": "AP2112K-2.5TRG1",
+      "description": "2.5V 600mA LDO (ECP5 VCCAUX)",
+      "dnp": "POP",
+      "x": 53.5,
+      "y": 60.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_L25_I",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 52.2,
+      "y": 57.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_L25_O",
+      "value": "4.7uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C475KAAJD",
+      "description": "Capacitor 4.7uF 0603",
+      "dnp": "POP",
+      "x": 53.5,
+      "y": 64.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_LDO33A",
+      "value": "AP2112K-3.3",
+      "footprint": "SOT-23-5",
+      "mpn": "AP2112K-3.3TRG1",
+      "description": "3.3V Low-Noise Analog LDO (Audio DAC/Amp Only)",
+      "dnp": "POP",
+      "x": 53.5,
+      "y": 68.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_L33A_I",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "x": 58.2,
+      "y": 69.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_L33A_O",
+      "value": "4.7uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C475KAAJD",
+      "description": "Capacitor 4.7uF 0603",
+      "dnp": "POP",
+      "x": 53.5,
+      "y": 72.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_RP",
+      "value": "RP2350B",
+      "footprint": "QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm",
+      "mpn": "SC1510-A4",
+      "description": "RP2350B System Controller, Bitstream Loader & USB Host Coprocessor",
+      "dnp": "POP",
+      "x": 112.0,
+      "y": 132.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "L_RP",
+      "value": "3.3uH",
+      "footprint": "L_Cenker_CKCS201610",
+      "mpn": "AOTA-B201610S3R3-101-T",
+      "description": "RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016)",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 128.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_DV",
+      "value": "4.7uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C475KAAJD",
+      "description": "Capacitor 4.7uF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 131.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_VIN",
+      "value": "4.7uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C475KAAJD",
+      "description": "Capacitor 4.7uF 0603",
+      "dnp": "POP",
+      "x": 121.0,
+      "y": 125.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_3V1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 104.2,
+      "y": 128.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_3V2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 104.2,
+      "y": 136.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_3V3",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 112.0,
+      "y": 140.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_DV1",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 108.5,
+      "y": 140.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_DV2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 115.5,
+      "y": 140.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_RUN",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 116.0,
+      "y": 124.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_U1",
+      "value": "27R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727RL",
+      "description": "Resistor 27R 1% 0603",
+      "dnp": "POP",
+      "x": 108.5,
+      "y": 124.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_U2",
+      "value": "27R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727RL",
+      "description": "Resistor 27R 1% 0603",
+      "dnp": "POP",
+      "x": 112.0,
+      "y": 124.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_H1",
+      "value": "27R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727RL",
+      "description": "Resistor 27R 1% 0603",
+      "dnp": "POP",
+      "x": 103.0,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_H2",
+      "value": "27R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727RL",
+      "description": "Resistor 27R 1% 0603",
+      "dnp": "POP",
+      "x": 106.0,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HOST_DP_PD",
+      "value": "15K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0715KL",
+      "description": "Resistor 15K 1% 0603",
+      "dnp": "POP",
+      "x": 103.0,
+      "y": 119.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_HOST_DM_PD",
+      "value": "15K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0715KL",
+      "description": "Resistor 15K 1% 0603",
+      "dnp": "POP",
+      "x": 106.0,
+      "y": 119.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "Y2",
+      "value": "12.000MHz",
+      "footprint": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
+      "mpn": "ABM8-272-T3",
+      "description": "12MHz Crystal for RP2350B",
+      "dnp": "POP",
+      "x": 124.5,
+      "y": 136.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_XOUT",
+      "value": "1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-071KL",
+      "description": "Resistor 1K 1% 0603",
+      "dnp": "POP",
+      "x": 120.2,
+      "y": 136.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_Y2A",
+      "value": "15pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H150JA01D",
+      "description": "Capacitor 15pF 0603",
+      "dnp": "POP",
+      "x": 124.5,
+      "y": 140.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_Y2B",
+      "value": "15pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H150JA01D",
+      "description": "Capacitor 15pF 0603",
+      "dnp": "POP",
+      "x": 124.5,
+      "y": 142.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FL_RP",
+      "value": "W25Q128JVSIQ",
+      "footprint": "SOIC-8_5.3x5.3mm_P1.27mm",
+      "mpn": "W25Q128JVSIQ",
+      "description": "16MB QSPI Program Flash for RP2350B",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 134.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FL_RP",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "x": 96.5,
+      "y": 139.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_QSPI_CS",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 90.5,
+      "y": 134.0,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_RP_BOOT",
+      "value": "1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-071KL",
+      "description": "Resistor 1K 1% 0603",
+      "dnp": "POP",
+      "x": 104.2,
+      "y": 132.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_BOOT",
+      "value": "BOOTSEL_1x2",
+      "footprint": "PinHeader_1x02_P2.54mm_Vertical",
+      "mpn": "61300211121",
+      "description": "RP2350B USB UF2 BOOTSEL Recovery Jumper (Wurth WR-PHD 1x2 2.54mm)",
+      "dnp": "POP",
+      "x": 103.5,
+      "y": 142.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "J_SWD",
+      "value": "SWD_1x4",
+      "footprint": "PinHeader_1x04_P2.54mm_Vertical",
+      "mpn": "61300411121",
+      "description": "RP2350B SWD Debug Header (Wurth WR-PHD 1x4 2.54mm)",
+      "dnp": "POP",
+      "x": 131.5,
+      "y": 123.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_UART",
+      "value": "UART_1x4",
+      "footprint": "PinHeader_1x04_P2.54mm_Vertical",
+      "mpn": "61300411121",
+      "description": "Console TTL UART Header (Wurth WR-PHD 1x4 2.54mm)",
+      "dnp": "POP",
+      "x": 131.5,
+      "y": 138.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_SD",
+      "value": "DM3AT-SF-PEJM5",
+      "footprint": "microSD_HC_Hirose_DM3AT-SF-PEJM5",
+      "mpn": "DM3AT-SF-PEJM5",
+      "description": "Front microSD Slot (4-bit SDIO to ECP5)",
+      "dnp": "POP",
+      "x": 149.0,
+      "y": 139.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_SD_3V",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "x": 138.0,
+      "y": 134.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_SD_CD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 138.0,
+      "y": 138.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_SD_D2",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 142.5,
+      "y": 127.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_SD_D3",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 145.7,
+      "y": 127.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_SD_CMD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 148.9,
+      "y": 127.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_SD_D0",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 152.1,
+      "y": 127.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_SD_D1",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "x": 155.3,
+      "y": 127.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "SW_RST",
+      "value": "SW_RST",
+      "footprint": "SW_SPST_EVQP7A",
+      "mpn": "EVQ-P7A01P",
+      "description": "Front System Reset Side-Push Tactile Switch",
+      "dnp": "POP",
+      "x": 42.0,
+      "y": 145.9,
+      "rot": 0.0
+    },
+    {
+      "ref": "SW_MODE",
+      "value": "SW_MODE",
+      "footprint": "SW_SPST_EVQP7A",
+      "mpn": "EVQ-P7A01P",
+      "description": "Front Mode / Bitstream Side-Push Tactile Switch",
+      "dnp": "POP",
+      "x": 84.0,
+      "y": 145.9,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_PWR",
+      "value": "D_PWR",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191KGKT",
+      "description": "Green Power LED",
+      "dnp": "POP",
+      "x": 53.0,
+      "y": 144.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_PWR",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "x": 53.0,
+      "y": 142.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_68K",
+      "value": "D_68K",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191KFKT",
+      "description": "Amber 68030 Activity LED",
+      "dnp": "POP",
+      "x": 60.0,
+      "y": 144.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_68K",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "x": 60.0,
+      "y": 142.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_Z80",
+      "value": "D_Z80",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191TBKT",
+      "description": "Blue Genesis/TI Mode LED",
+      "dnp": "POP",
+      "x": 67.0,
+      "y": 144.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_Z80",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "x": 67.0,
+      "y": 142.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ETH",
+      "value": "D_ETH",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191KGKT",
+      "description": "Green LAN/SD Activity LED",
+      "dnp": "POP",
+      "x": 74.0,
+      "y": 144.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_ETH",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "x": 74.0,
+      "y": 142.0,
+      "rot": 0.0
+    }
+  ]
+}

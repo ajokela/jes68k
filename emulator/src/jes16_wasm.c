@@ -1,0 +1,340 @@
+/*
+ * JES-16 (jes68k) — Emscripten WebAssembly (WASM) Export Bridge
+ * Exposes the full-speed C11 MC68030 + ECP5 SoC, 640x480 HDMI VT100 RGBA
+ * framebuffer, RP2350B HID->VT100 keyboard translator, ELF32/disk loaders,
+ * and live 68030 register + disassembler telemetry to JavaScript.
+ */
+#include "jes16_emu.h"
+#include "jes16_bootinfo.h"
+#include "jes16_hid_kbd.h"
+#include "m68k.h"
+
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#define WASM_EXPORT EMSCRIPTEN_KEEPALIVE
+#else
+#define WASM_EXPORT
+#endif
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static jes16_emu_t     g_wasm_emu;
+static jes16_hid_kbd_t g_wasm_kbd;
+static bool            g_wasm_ready = false;
+static char            g_telem_buf[2048];
+
+WASM_EXPORT int jes16_wasm_init(void) {
+    if (g_wasm_ready) {
+        jes16_emu_destroy(&g_wasm_emu);
+        g_wasm_ready = false;
+    }
+    jes16_hid_kbd_init(&g_wasm_kbd);
+    if (!jes16_emu_init(&g_wasm_emu)) return 0;
+    g_wasm_ready = true;
+    return 1;
+}
+
+WASM_EXPORT void jes16_wasm_reset(void) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.stage2_monitor_enabled = true;
+    jes16_emu_reset(&g_wasm_emu);
+}
+
+WASM_EXPORT void jes16_wasm_step_frame(void) {
+    if (!g_wasm_ready) return;
+    jes16_emu_step_frame(&g_wasm_emu);
+}
+
+WASM_EXPORT void jes16_wasm_render_vt100(void) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.vt.frame_cnt++;
+    bool cursor_on = ((g_wasm_emu.vt.frame_cnt / 22u) & 1u) == 0u;
+    jes16_vt100_render_rgba(&g_wasm_emu.vt, cursor_on);
+}
+
+WASM_EXPORT uint32_t jes16_wasm_step_cycles(uint32_t cycles) {
+    if (!g_wasm_ready) return 0u;
+    return jes16_emu_step_cycles(&g_wasm_emu, cycles);
+}
+
+WASM_EXPORT uintptr_t jes16_wasm_fb_ptr(void) {
+    if (!g_wasm_ready) return 0u;
+    return (uintptr_t)&g_wasm_emu.vt.fb_rgba[0];
+}
+
+WASM_EXPORT uint32_t jes16_wasm_fb_size(void) {
+    return JES16_EMU_FB_W * JES16_EMU_FB_H * 4u;
+}
+
+WASM_EXPORT void jes16_wasm_key_byte(uint8_t b) {
+    if (!g_wasm_ready) return;
+    jes16_emu_tty_push_rx(&g_wasm_emu, b);
+}
+
+/* Forward a standard 8-byte USB HID boot keyboard report through real RP2350B firmware translator */
+WASM_EXPORT void jes16_wasm_hid_key(uint8_t mod, uint8_t usage) {
+    if (!g_wasm_ready) return;
+    uint8_t rep[8] = { mod, 0u, usage, 0u, 0u, 0u, 0u, 0u };
+    uint8_t seq[16];
+    size_t n = jes16_hid_kbd_process_report(&g_wasm_kbd, rep, seq, sizeof(seq));
+    for (size_t i = 0u; i < n; i++) {
+        jes16_emu_tty_push_rx(&g_wasm_emu, seq[i]);
+    }
+    /* Release report so next identical keypress edges cleanly */
+    uint8_t rel[8] = { 0u };
+    (void)jes16_hid_kbd_process_report(&g_wasm_kbd, rel, seq, sizeof(seq));
+}
+
+WASM_EXPORT void jes16_wasm_set_mode(int mode) {
+    if (!g_wasm_ready || mode < 0 || mode > 3) return;
+    jes16_emu_set_mode(&g_wasm_emu, (jes16_emu_mode_t)mode);
+}
+
+WASM_EXPORT uint32_t jes16_wasm_get_leds(void) {
+    return g_wasm_ready ? g_wasm_emu.led_mask : 0u;
+}
+
+WASM_EXPORT int jes16_wasm_is_halted(void) {
+    return (g_wasm_ready && g_wasm_emu.sys_halted) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_is_idle(void) {
+    return (g_wasm_ready && g_wasm_emu.cpu_idle) ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_load_day1_rom(void) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.stage2_monitor_enabled = false;
+    jes16_emu_reset(&g_wasm_emu);
+    uint8_t rom[256];
+    size_t rlen = jes16_build_68030_bringup_rom(rom, sizeof(rom));
+    jes16_emu_load_raw_ram(&g_wasm_emu, 0u, rom, rlen);
+    g_wasm_emu.rom_overlay = false;
+    m68k_pulse_reset();
+}
+
+WASM_EXPORT int jes16_wasm_load_elf(const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len < 52u) return 0;
+    return jes16_emu_load_elf32_m68k(&g_wasm_emu, buf, len, "root=ld0a console=tty0") ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_load_netbsd(const uint8_t *elf, uint32_t elf_len,
+                                       const uint8_t *rd, uint32_t rd_len) {
+    if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
+    const char *cmd = (rd && rd_len > 0u) ? "root=md0a console=tty0" : "root=ld0a console=tty0";
+    return jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
+                                      const uint8_t *rd, uint32_t rd_len) {
+    if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
+    const char *cmd = (rd && rd_len > 0u)
+        ? "console=ttyGF0 earlycon=early_gf_tty,0xff008000 rdinit=/init"
+        : "root=/dev/vda rw console=ttyGF0 earlycon=early_gf_tty,0xff008000";
+    return jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_disk_init_sparse(uint32_t sectors) {
+    if (!g_wasm_ready || sectors == 0u) return 0;
+    return jes16_emu_attach_sparse_disk(&g_wasm_emu, (uint64_t)sectors) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_disk_write_chunk(uint32_t off_lo, uint32_t off_hi,
+                                            const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len == 0u) return 0;
+    uint64_t off = ((uint64_t)off_hi << 32) | (uint64_t)off_lo;
+    return jes16_emu_disk_write_bytes(&g_wasm_emu, off, buf, (size_t)len) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_load_raw(uint32_t addr, const uint8_t *buf, uint32_t len, int boot_direct) {
+    if (!g_wasm_ready || !buf || len == 0u) return 0;
+    if (!jes16_emu_load_raw_ram(&g_wasm_emu, addr, buf, len)) return 0;
+    if (boot_direct) {
+        g_wasm_emu.stage2_monitor_enabled = false;
+        g_wasm_emu.rom_overlay = false;
+        g_wasm_emu.sys_halted  = false;
+        m68k_pulse_reset();
+    }
+    return 1;
+}
+
+WASM_EXPORT int jes16_wasm_load_disk(const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len < 512u) return 0;
+    return jes16_emu_attach_disk(&g_wasm_emu, buf, len) ? 1 : 0;
+}
+
+/* Sega Genesis / Mega Drive Mode WASM Hooks */
+WASM_EXPORT int jes16_wasm_boot_genesis_demo(void) {
+    if (!g_wasm_ready) return 0;
+    return jes16_emu_boot_genesis_demo(&g_wasm_emu) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_boot_genesis_rom(const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len < 512u) return 0;
+    return jes16_emu_boot_genesis_rom(&g_wasm_emu, buf, len) ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_genesis_pad(int port, uint32_t buttons) {
+    if (!g_wasm_ready) return;
+    jes16_genesis_set_pad(&g_wasm_emu.gen, port, (uint16_t)(buttons & 0xFFFFu));
+}
+
+/* Classic Macintosh IIci / System 7 Mode WASM Hooks */
+WASM_EXPORT int jes16_wasm_boot_mac_selftest(void) {
+    if (!g_wasm_ready) return 0;
+    return jes16_emu_boot_mac_selftest(&g_wasm_emu) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_boot_mac_rom(const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len < 65536u) return 0;
+    return jes16_emu_boot_mac_rom(&g_wasm_emu, buf, len, "User Mac IIci ROM") ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_mac_adb_key(uint8_t keycode, int down) {
+    if (!g_wasm_ready) return;
+    jes16_mac_adb_key(&g_wasm_emu.mac, keycode, down != 0);
+}
+
+WASM_EXPORT void jes16_wasm_mac_adb_mouse(int dx, int dy, int btn) {
+    if (!g_wasm_ready) return;
+    jes16_mac_adb_mouse(&g_wasm_emu.mac, dx, dy, btn);
+}
+
+WASM_EXPORT void jes16_wasm_mac_mouse_abs(int x, int y, int btn) {
+    if (!g_wasm_ready) return;
+    jes16_mac_set_mouse_abs(&g_wasm_emu, x, y, btn);
+}
+
+/* Returns 1 while a real Mac IIci ROM is in silent POST RAM test (video disabled, chime finished) */
+WASM_EXPORT int jes16_wasm_mac_in_post(void) {
+    if (!g_wasm_ready) return 0;
+    if (g_wasm_emu.mode != JES16_EMU_MODE_MAC_II || !g_wasm_emu.mac.rom_loaded || g_wasm_emu.mac.is_selftest_rom) {
+        return 0;
+    }
+    return ((g_wasm_emu.mac.rbv.mon_p & 0x40u) != 0u && g_wasm_emu.mac.asc.mode == 0u) ? 1 : 0;
+}
+
+/* TI-89 / TI-92 Plus / Voyage 200 Mode WASM Hooks */
+WASM_EXPORT int jes16_wasm_boot_ti68k_builtin(void) {
+    if (!g_wasm_ready) return 0;
+    return jes16_emu_boot_ti68k_builtin(&g_wasm_emu) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_boot_ti68k_rom(const uint8_t *buf, uint32_t len, int is_ti89_hint) {
+    if (!g_wasm_ready || !buf || len < 1024u) return 0;
+    return jes16_emu_boot_ti68k_rom(&g_wasm_emu, buf, len, is_ti89_hint ? "user_ti89.tib" : "user_ti92p.rom") ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_ti68k_key(int col, int row, int down) {
+    if (!g_wasm_ready) return;
+    jes16_ti68k_set_key(&g_wasm_emu.ti, col, row, down != 0);
+}
+
+WASM_EXPORT void jes16_wasm_ti68k_clear_keys(void) {
+    if (!g_wasm_ready) return;
+    jes16_ti68k_clear_keys(&g_wasm_emu.ti);
+}
+
+/* Unified 44.1 kHz Stereo Audio Drain (Genesis PSG+YM2612 & Mac ASC -> WebAudio) */
+WASM_EXPORT uint32_t jes16_wasm_audio_drain(float *out_l, float *out_r, uint32_t max_frames) {
+    if (!g_wasm_ready || !out_l || !out_r || max_frames == 0u) return 0u;
+    return jes16_emu_drain_audio_f32(&g_wasm_emu, out_l, out_r, max_frames);
+}
+
+WASM_EXPORT uint32_t jes16_wasm_drain_tty(uint8_t *out, uint32_t max_len) {
+    if (!g_wasm_ready || !out || max_len == 0u) return 0u;
+    return (uint32_t)jes16_emu_tty_drain_tx(&g_wasm_emu, out, max_len);
+}
+
+/* Dual-100M Ethernet Virtual Gateway & Host WebSocket Bridge Hooks */
+WASM_EXPORT void jes16_wasm_net_set_mode(int mode) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.net_gw.mode = (mode == 1) ? JES16_NET_MODE_PATCH : JES16_NET_MODE_GATEWAY;
+    g_wasm_emu.nic_patch_cable = (mode == 1);
+}
+
+WASM_EXPORT void jes16_wasm_net_set_bridge(int connected) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.net_gw.host_bridge_connected = (connected != 0);
+}
+
+WASM_EXPORT uint32_t jes16_wasm_net_drain_tx(uint8_t *out, uint32_t max_len) {
+    if (!g_wasm_ready || !out || max_len < 2u) return 0u;
+    return jes16_net_host_drain_tx(&g_wasm_emu.net_gw, out, max_len);
+}
+
+WASM_EXPORT int jes16_wasm_net_inject_rx(int nic_idx, const uint8_t *frame, uint32_t len) {
+    if (!g_wasm_ready || !frame || len < 14u || len > JES16_NET_MAX_FRAME) return 0;
+    return jes16_net_host_inject_rx(&g_wasm_emu, nic_idx, frame, (uint16_t)len) ? 1 : 0;
+}
+
+WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
+    if (!g_wasm_ready) return "{}";
+    uint32_t pc = m68k_get_reg(NULL, M68K_REG_PC);
+    char dasm[96];
+    (void)jes16_emu_disasm(&g_wasm_emu, pc, dasm, sizeof(dasm));
+    /* Escape double quotes if any in disassembly */
+    for (size_t i = 0u; dasm[i]; i++) {
+        if (dasm[i] == '"' || dasm[i] == '\\') dasm[i] = '\'';
+    }
+
+    char gtitle[49], mlabel[49], tlabel[49];
+    strncpy(gtitle, g_wasm_emu.gen.cart_title, 48u); gtitle[48] = '\0';
+    strncpy(mlabel, g_wasm_emu.mac.rom_label, 48u);  mlabel[48] = '\0';
+    strncpy(tlabel, g_wasm_emu.ti.rom_label, 48u);   tlabel[48] = '\0';
+    for (size_t i = 0u; gtitle[i]; i++) if (gtitle[i] == '"' || gtitle[i] == '\\') gtitle[i] = ' ';
+    for (size_t i = 0u; mlabel[i]; i++) if (mlabel[i] == '"' || mlabel[i] == '\\') mlabel[i] = ' ';
+    for (size_t i = 0u; tlabel[i]; i++) if (tlabel[i] == '"' || tlabel[i] == '\\') tlabel[i] = ' ';
+
+    snprintf(g_telem_buf, sizeof(g_telem_buf),
+        "{\"pc\":%u,\"sr\":%u,\"sp\":%u,\"vbr\":%u,\"cacr\":%u,"
+        "\"d\":[%u,%u,%u,%u,%u,%u,%u,%u],"
+        "\"a\":[%u,%u,%u,%u,%u,%u,%u,%u],"
+        "\"dasm\":\"%s\","
+        "\"cycles\":%.0f,\"rtc_ns\":%.0f,"
+        "\"reads\":%.0f,\"writes\":%.0f,\"berr\":%u,\"irqs\":%u,"
+        "\"overlay\":%d,\"halted\":%d,\"mode\":%d,\"leds\":%u,"
+        "\"disk_sec\":%.0f,\"disk_alloc_kb\":%u,\"blk_rd\":%u,\"blk_wr\":%u,"
+        "\"net0_tx\":%u,\"net0_rx\":%u,\"net1_tx\":%u,\"net1_rx\":%u,"
+        "\"net_mode\":%u,\"net_bridge\":%d,\"net_gw_rep\":%u,\"net_routed\":%u,"
+        "\"gen_loaded\":%d,\"gen_title\":\"%s\",\"gen_frames\":%u,\"gen_psg\":%u,\"gen_ym\":%u,"
+        "\"mac_loaded\":%d,\"mac_label\":\"%s\",\"mac_scsi_cmds\":%u,\"mac_scsi_rd\":%u,\"mac_depth\":%u,"
+        "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u}",
+        pc,
+        m68k_get_reg(NULL, M68K_REG_SR),
+        m68k_get_reg(NULL, M68K_REG_SP),
+        m68k_get_reg(NULL, M68K_REG_VBR),
+        m68k_get_reg(NULL, M68K_REG_CACR),
+        m68k_get_reg(NULL, M68K_REG_D0), m68k_get_reg(NULL, M68K_REG_D1),
+        m68k_get_reg(NULL, M68K_REG_D2), m68k_get_reg(NULL, M68K_REG_D3),
+        m68k_get_reg(NULL, M68K_REG_D4), m68k_get_reg(NULL, M68K_REG_D5),
+        m68k_get_reg(NULL, M68K_REG_D6), m68k_get_reg(NULL, M68K_REG_D7),
+        m68k_get_reg(NULL, M68K_REG_A0), m68k_get_reg(NULL, M68K_REG_A1),
+        m68k_get_reg(NULL, M68K_REG_A2), m68k_get_reg(NULL, M68K_REG_A3),
+        m68k_get_reg(NULL, M68K_REG_A4), m68k_get_reg(NULL, M68K_REG_A5),
+        m68k_get_reg(NULL, M68K_REG_A6), m68k_get_reg(NULL, M68K_REG_A7),
+        dasm,
+        (double)g_wasm_emu.total_cycles, (double)g_wasm_emu.rtc_ns,
+        (double)g_wasm_emu.bus_reads, (double)g_wasm_emu.bus_writes,
+        g_wasm_emu.bus_errors, g_wasm_emu.irqs_taken,
+        g_wasm_emu.rom_overlay ? 1 : 0,
+        g_wasm_emu.sys_halted ? 1 : 0,
+        (int)g_wasm_emu.mode,
+        g_wasm_emu.led_mask,
+        (double)g_wasm_emu.blk.disk_sectors,
+        g_wasm_emu.blk.disk_alloc_chunks * (JES16_DISK_CHUNK_SIZE / 1024u),
+        g_wasm_emu.blk.sectors_read, g_wasm_emu.blk.sectors_written,
+        g_wasm_emu.net[0].tx_packets, g_wasm_emu.net[0].rx_packets,
+        g_wasm_emu.net[1].tx_packets, g_wasm_emu.net[1].rx_packets,
+        g_wasm_emu.net_gw.mode, g_wasm_emu.net_gw.host_bridge_connected ? 1 : 0,
+        g_wasm_emu.net_gw.gw_replies, g_wasm_emu.net_gw.routed_packets,
+        g_wasm_emu.gen.rom_loaded ? 1 : 0, gtitle, g_wasm_emu.gen.vdp.frame_cnt,
+        g_wasm_emu.gen.psg.writes, g_wasm_emu.gen.ym.writes,
+        g_wasm_emu.mac.rom_loaded ? 1 : 0, mlabel, g_wasm_emu.mac.scsi.cmds_executed,
+        g_wasm_emu.mac.scsi.sectors_read, (unsigned)(1u << (g_wasm_emu.mac.rbv.mon_p & 3u)),
+        g_wasm_emu.ti.rom_loaded ? 1 : 0, tlabel, (int)g_wasm_emu.ti.model,
+        (unsigned)g_wasm_emu.ti.lcd_dma_base, g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.plane_swaps);
+    return g_telem_buf;
+}

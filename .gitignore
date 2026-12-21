@@ -2,6 +2,8 @@
 .DS_Store
 *.swp
 *~
+__pycache__/
+*.pyc
 
 # Build & CAD Outputs
 build/
@@ -13,7 +15,10 @@ dist/
 *.glb
 *.step
 
-# Never commit copyrighted Apple Macintosh ROMs, disk images, or commercial Sega ROMs
+# Large downloaded NetBSD OS images (re-fetch via `make fetch-netbsd`)
+emulator/web/os/*.gz
+
+# Never commit copyrighted Apple Macintosh ROMs, disk images, commercial Sega ROMs, or TI AMS ROMs
 roms/
 *.rom
 *.dsk
@@ -21,3 +26,7 @@ roms/
 *.img
 *.gen
 *.smd
+*.89u
+*.9xu
+*.v2u
+*.tib

@@ -1,0 +1,101 @@
+#ifndef JES16_HW_H
+#define JES16_HW_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/*
+ * Canonical RP2350B (U_RP) GPIO Pin Map for JES-16 (jes68k) Motherboard Rev 0.1.
+ * Every #define below is cross-audited 1:1 against hardware/jes16_rev01.kicad_pcb
+ * by hardware/verify_all_ics.py.
+ */
+
+/* Fast QSPI IPC Bus to Lattice ECP5 Bank 8 + Hardware UART1 Console Bridge */
+#define JES16_PIN_IPC_CLK       0u
+#define JES16_PIN_IPC_CS_N      1u
+#define JES16_PIN_IPC_D0        2u
+#define JES16_PIN_IPC_D1        3u
+#define JES16_PIN_IPC_D2        4u
+#define JES16_PIN_IPC_D3        5u
+#define JES16_PIN_IPC_IRQ_N     6u
+#define JES16_PIN_FPGA_PROG_N   7u
+#define JES16_PIN_IPC_UART_TX   8u   /* RP2350B UART1_TX -> D_UART_OR (BAT54A) -> ECP5 IPC_UART_RX */
+#define JES16_PIN_IPC_UART_RX   9u   /* RP2350B UART1_RX <- ECP5 IPC_UART_TX */
+
+/* Lattice ECP5 Dynamic Configuration & Hardware SPI1 Flash Bridge (GPIO12..15) */
+#define JES16_PIN_FPGA_INIT_N   10u
+#define JES16_PIN_FPGA_DONE     11u
+#define JES16_PIN_FPGA_FL_MISO  12u  /* RP2350B SPI1_RX  */
+#define JES16_PIN_FPGA_FL_CS_N  13u  /* RP2350B SPI1_CSn */
+#define JES16_PIN_FPGA_CCLK     14u  /* RP2350B SPI1_SCK */
+#define JES16_PIN_FPGA_FL_MOSI  15u  /* RP2350B SPI1_TX  */
+
+/* Hardware I2C0 HDMI EDID / DDC / CEC / HPD (4.7K/10K scaled) */
+#define JES16_PIN_HDMI_SDA      16u
+#define JES16_PIN_HDMI_SCL      17u
+#define JES16_PIN_HDMI_CEC      18u
+#define JES16_PIN_HDMI_HPD      19u
+
+/* USB Host Power Switch Control & Front Panel Buttons */
+#define JES16_PIN_USB_PWR_EN    20u
+#define JES16_PIN_USB_FLG_N     21u
+#define JES16_PIN_BTN_RST_N     22u
+#define JES16_PIN_BTN_MODE_N    23u
+
+/* FE1.1s USB Hub Reset & Hardware UART0 Console Debug Header (J_UART) */
+#define JES16_PIN_HUB_RST_N     26u
+#define JES16_PIN_DBG_UART_TX   28u  /* RP2350B UART0_TX */
+#define JES16_PIN_DBG_UART_RX   29u  /* RP2350B UART0_RX */
+
+/* PIO-USB Host Differential Pair to FE1.1s 4-Port Hub */
+#define JES16_PIN_PIO_USB_DP    30u
+#define JES16_PIN_PIO_USB_DM    31u
+
+/* Unbrickable microSD Hardware SPI0 Fallback (active only while FPGA_PROG_N=0) */
+#define JES16_PIN_SD_MISO       32u
+#define JES16_PIN_SD_CS_N       33u
+#define JES16_PIN_SD_CLK        34u
+#define JES16_PIN_SD_MOSI       35u
+#define JES16_PIN_SD_CD_N       36u
+
+typedef enum {
+    JES16_MODE_NETBSD_VIRT68K = 0,
+    JES16_MODE_MAC_SYSTEM7    = 1,
+    JES16_MODE_SEGA_GENESIS   = 2,
+    JES16_MODE_TI68K_CAS      = 3,
+    JES16_MODE_COUNT          = 4
+} jes16_mode_t;
+
+typedef struct {
+    void (*set_fpga_prog_n)(bool high);
+    bool (*get_fpga_init_n)(void);
+    bool (*get_fpga_done)(void);
+    void (*sd_spi_claim)(bool claim);
+    bool (*sd_card_present)(void);
+    int  (*sd_read_bitstream)(jes16_mode_t mode, uint8_t *buf, uint32_t max_len, uint32_t *out_len);
+    int  (*flash_program_bitstream)(const uint8_t *buf, uint32_t len);
+    /* Optional streaming loader for multi-MB ECP5-85F bitstreams (FAT32 -> W25Q128 in 4 KB chunks) */
+    int  (*stream_sd_to_flash)(jes16_mode_t mode, uint32_t *out_bytes, uint32_t *out_crc32);
+    void (*set_usb_host_pwr)(bool en);
+    bool (*get_usb_fault_n)(void);
+    void (*set_hub_reset_n)(bool high);
+    /* Optional millisecond sleep used while polling ECP5 INIT_N & DONE (~20-50 ms boot) */
+    void (*delay_ms)(uint32_t ms);
+} jes16_sys_hal_t;
+
+typedef struct {
+    jes16_mode_t active_mode;
+    bool         fpga_configured;
+    bool         usb_power_enabled;
+    bool         usb_fault_latched;
+    bool         sd_bus_owned_by_rp;
+    uint32_t     last_bitstream_crc32;
+} jes16_sys_state_t;
+
+uint32_t jes16_crc32(const uint8_t *data, uint32_t len);
+const char *jes16_mode_name(jes16_mode_t mode);
+void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
+int  jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *hal, jes16_mode_t mode);
+void jes16_sys_poll_usb_safety(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
+
+#endif /* JES16_HW_H */

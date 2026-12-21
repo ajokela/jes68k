@@ -1,0 +1,159 @@
+CC         := /usr/bin/clang
+CFLAGS     := -O2 -Wall -Wextra -Werror -std=c11
+KICAD_PY   := /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
+IVERILOG   := iverilog
+VVP        := vvp
+YOSYS      := yosys
+
+.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd netbsd-disk linux-m68k test test-fw test-emu test-rtl test-hw clean
+
+all: test
+
+pcb:
+	$(KICAD_PY) hardware/build_jes16_pcb.py --stage finalize --ses hardware/jes16_rev01.ses
+	$(KICAD_PY) hardware/cart_dock_genesis/build_genesis_dock_pcb.py --stage finalize --ses hardware/cart_dock_genesis/jes_dg64_cart_dock.ses
+
+fab:
+	$(KICAD_PY) hardware/export_fab_and_renders.py
+
+enclosures:
+	python3 enclosures/build_enclosures.py
+
+bitstream:
+	mkdir -p build
+	$(YOSYS) -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
+	nextpnr-ecp5 --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_ecp5_top.json --textcfg build/jes16_virt68k.config
+	ecppack --compress build/jes16_virt68k.config build/jes16_virt68k.bit
+
+MUSASHI_SRCS := \
+	emulator/third_party/musashi/m68kcpu.c \
+	emulator/third_party/musashi/m68kops.c \
+	emulator/third_party/musashi/m68kdasm.c \
+	emulator/third_party/musashi/softfloat/softfloat.c
+
+EMU_SRCS := \
+	emulator/src/jes16_vt100.c \
+	emulator/src/jes16_virtio.c \
+	emulator/src/jes16_net.c \
+	emulator/src/jes16_genesis.c \
+	emulator/src/jes16_mac.c \
+	emulator/src/jes16_ti68k.c \
+	emulator/src/jes16_soc.c \
+	emulator/src/jes16_stage2_rom.c \
+	boot/m68k_bootrom/jes16_bootinfo.c
+
+wasm:
+	mkdir -p /tmp/jes16_wasm_obj
+	@for f in $(MUSASHI_SRCS); do \
+	  emcc -O3 -flto -std=c11 -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_wasm_obj/$$(basename $$f .c).o; \
+	done
+	emcc -O3 -flto -Wall -Wextra -Werror -std=c11 \
+	  -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include \
+	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
+	  $(EMU_SRCS) emulator/src/jes16_wasm.c firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  /tmp/jes16_wasm_obj/*.o \
+	  -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=JES16Module \
+	  -sINITIAL_MEMORY=134217728 -sALLOW_MEMORY_GROWTH=1 \
+	  -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
+	  -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","HEAPU8","HEAPF32"]' \
+	  -o emulator/web/jes16.js
+	rm -rf /tmp/jes16_wasm_obj
+
+serve:
+	python3 tools/jes16_dev_server.py --host 127.0.0.1 --port 8080
+
+fetch-netbsd:
+	mkdir -p emulator/web/os
+	curl -fsSL https://nycdn.netbsd.org/pub/NetBSD-daily/netbsd-11/latest/virt68k/binary/kernel/netbsd-GENERIC.gz -o emulator/web/os/netbsd-GENERIC.gz
+	curl -fsSL https://nycdn.netbsd.org/pub/NetBSD-daily/netbsd-11/latest/virt68k/installation/ramdisks/inst-ramdisk.fs | gzip -9 -c > emulator/web/os/inst-ramdisk.fs.gz
+	ls -lh emulator/web/os/
+
+netbsd-disk:
+	python3 tools/build_netbsd_disk.py
+
+linux-m68k:
+	python3 tools/build_linux_m68k.py
+
+test-emu:
+	@echo "--- [3b/5] JES-16 Full-Speed MC68030 + ECP5 C11 & WebAssembly (WASM) Emulator Tests ---"
+	mkdir -p /tmp/jes16_emu_obj
+	@for f in $(MUSASHI_SRCS); do \
+	  $(CC) -O2 -std=c11 -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_emu_obj/$$(basename $$f .c).o; \
+	done
+	$(CC) $(CFLAGS) -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include \
+	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
+	  $(EMU_SRCS) emulator/tests/test_jes16_emu.c \
+	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_emu && /tmp/jes16_test_emu && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu
+	node emulator/tests/test_wasm.mjs
+	python3 tools/jes16_dev_server.py --selftest
+
+test-fw:
+	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID), Bootinfo & MC68030 ROM Tests ---"
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	  firmware/rp2350_sysctrl/src/jes16_boot.c \
+	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
+	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
+	  firmware/rp2350_sysctrl/src/jes16_cli.c \
+	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/tests/test_sysctrl.c \
+	  -o /tmp/jes16_test_sysctrl && /tmp/jes16_test_sysctrl && rm -f /tmp/jes16_test_sysctrl
+	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
+	  boot/m68k_bootrom/jes16_bootinfo.c \
+	  boot/m68k_bootrom/test_bootinfo.c \
+	  -o /tmp/jes16_test_bootinfo && /tmp/jes16_test_bootinfo && rm -f /tmp/jes16_test_bootinfo
+	@echo "--- [2/5] JES-DG64 Virtual Sega Genesis Cart Dock + JECD Protocol Unit Tests ---"
+	$(CC) $(CFLAGS) -Ifirmware/cart_dock_genesis/include \
+	  firmware/cart_dock_genesis/src/genesis_reader.c \
+	  firmware/cart_dock_genesis/src/jecd_protocol.c \
+	  firmware/cart_dock_genesis/tests/test_genesis_dock.c \
+	  -o /tmp/jes16_test_dg64 && /tmp/jes16_test_dg64 && rm -f /tmp/jes16_test_dg64
+	@echo "--- [3/5] Python Host Cart CLI & microSD Packager Self-Tests ---"
+	python3 tools/jes16_cart_tool.py --selftest
+	python3 tools/jes16_sd_builder.py --selftest
+
+test-rtl:
+	@echo "--- [4/5] Lattice ECP5 Verilog Simulation (Bridge, Modes, Dual-NIC Ethernet, SDRAM, SD, HDMI/I2S) & 205-Pin ECP5 Synthesis ---"
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_bridge \
+	  rtl/jes16_bootrom.v rtl/jes16_m68030_virt68k_bridge.v rtl/tb_jes16_bridge.v \
+	  && $(VVP) /tmp/jes16_tb_bridge && rm -f /tmp/jes16_tb_bridge
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_bootrom \
+	  rtl/jes16_bootrom.v rtl/jes16_m68030_virt68k_bridge.v rtl/tb_jes16_bootrom.v \
+	  && $(VVP) /tmp/jes16_tb_bootrom && rm -f /tmp/jes16_tb_bootrom
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_modes \
+	  rtl/jes16_mac_ti_genesis_modes.v rtl/tb_jes16_modes.v \
+	  && $(VVP) /tmp/jes16_tb_modes && rm -f /tmp/jes16_tb_modes
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_eth \
+	  rtl/jes16_bootrom.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v \
+	  rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_virt68k_eth_soc.v \
+	  rtl/tb_jes16_eth_virtio.v \
+	  && $(VVP) /tmp/jes16_tb_eth && rm -f /tmp/jes16_tb_eth
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_dual_eth \
+	  rtl/jes16_eth_rmii_mac.v rtl/tb_jes16_dual_eth.v \
+	  && $(VVP) /tmp/jes16_tb_dual_eth && rm -f /tmp/jes16_tb_dual_eth
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_sdram_blk \
+	  rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v \
+	  rtl/tb_jes16_sdram_blk.v \
+	  && $(VVP) /tmp/jes16_tb_sdram_blk && rm -f /tmp/jes16_tb_sdram_blk
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_hdmi \
+	  rtl/jes16_hdmi_audio.v rtl/tb_jes16_hdmi_audio.v \
+	  && $(VVP) /tmp/jes16_tb_hdmi && rm -f /tmp/jes16_tb_hdmi
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_vt100 \
+	  rtl/jes16_bootrom.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/tb_jes16_hdmi_vt100.v \
+	  && $(VVP) /tmp/jes16_tb_vt100 && rm -f /tmp/jes16_tb_vt100
+	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
+	python3 -c 'import json, re; lpf=set(re.findall(r"LOCATE COMP \"([^\"]+)\"", open("hardware/jes16_rev01.lpf").read())); rtl=set(json.load(open("/tmp/jes16_ecp5_top.json"))["modules"]["jes16_ecp5_top"]["ports"].keys()); assert lpf==rtl, f"LPF mismatch: {lpf^rtl}"; print(f"  [PASS] 100% 1:1 LPF <-> jes16_ecp5_top.v synthesized netlist parity ({len(lpf)}/205 pins)")'
+	rm -f /tmp/jes16_ecp5_top.json
+	$(YOSYS) -q -p "read_verilog rtl/jes16_mac_ti_genesis_modes.v; synth_ecp5 -top jes16_mac_ti_genesis_modes"
+
+test-hw:
+	@echo "--- [5/5] KiCad 10 Hardware IC, Pinout, GPIO-Parity, BOM/CPL & DRC Audit ---"
+	$(KICAD_PY) hardware/verify_all_ics.py
+
+test: test-fw test-emu test-rtl test-hw
+	@echo ""
+	@echo "=================================================================="
+	@echo "  ALL JES-16 & JES-DG64 FIRMWARE, RTL, SYNTHESIS & PCB TESTS PASS "
+	@echo "=================================================================="
+
+clean:
+	rm -f /tmp/jes16_test_sysctrl /tmp/jes16_test_bootinfo /tmp/jes16_test_dg64 /tmp/jes16_tb_bridge /tmp/jes16_tb_bootrom /tmp/jes16_tb_modes /tmp/jes16_tb_eth /tmp/jes16_tb_dual_eth /tmp/jes16_tb_sdram_blk /tmp/jes16_tb_hdmi /tmp/jes16_tb_vt100 /tmp/jes16_ecp5_top.json

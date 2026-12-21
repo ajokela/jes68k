@@ -1,0 +1,145 @@
+#include "jes16_hw.h"
+#include <stddef.h>
+
+/* Standard IEEE 802.3 CRC-32 for bitstream verification */
+uint32_t jes16_crc32(const uint8_t *data, uint32_t len) {
+    uint32_t crc = 0xFFFFFFFFu;
+    for (uint32_t i = 0; i < len; i++) {
+        crc ^= data[i];
+        for (int b = 0; b < 8; b++) {
+            uint32_t mask = -(crc & 1u);
+            crc = (crc >> 1) ^ (0xEDB88320u & mask);
+        }
+    }
+    return ~crc;
+}
+
+const char *jes16_mode_name(jes16_mode_t mode) {
+    switch (mode) {
+    case JES16_MODE_NETBSD_VIRT68K: return "NetBSD/virt68k (MC68030)";
+    case JES16_MODE_MAC_SYSTEM7:    return "Classic Mac System 7/8 (MC68030)";
+    case JES16_MODE_SEGA_GENESIS:   return "Sega Genesis / Mega Drive";
+    case JES16_MODE_TI68K_CAS:      return "TI-89 / TI-92 Plus CAS";
+    default:                        return "Unknown";
+    }
+}
+
+void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
+    st->active_mode = JES16_MODE_NETBSD_VIRT68K;
+    st->fpga_configured = false;
+    st->usb_power_enabled = false;
+    st->usb_fault_latched = false;
+    st->sd_bus_owned_by_rp = false;
+    st->last_bitstream_crc32 = 0u;
+
+    /* Safe power-on defaults: release SD bus, keep hub reset until power OK */
+    hal->sd_spi_claim(false);
+    hal->set_hub_reset_n(false);
+    hal->set_usb_host_pwr(true);
+    if (!hal->get_usb_fault_n()) {
+        hal->set_usb_host_pwr(false);
+        st->usb_fault_latched = true;
+    } else {
+        st->usb_power_enabled = true;
+        hal->set_hub_reset_n(true);
+    }
+}
+
+/*
+ * Unbrickable microSD -> ECP5 QSPI Config Flash bitstream loader:
+ * 1. Assert FPGA_PROGRAM_N LOW so ECP5 tri-states ALL Bank 3 SDIO & Bank 8 Flash I/Os.
+ * 2. Claim hardware SPI0 on J_SD only while ECP5 is held in reset (zero bus contention!).
+ * 3. Read and validate target mode bitstream from microSD, program U_FL_FPGA.
+ * 4. Release SPI0 back to Hi-Z BEFORE releasing FPGA_PROGRAM_N HIGH!
+ * 5. Wait for INIT_N & DONE HIGH so ECP5 cleanly owns 4-bit SDIO for NetBSD/Mac/Genesis.
+ */
+int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *hal, jes16_mode_t mode) {
+    if (mode >= JES16_MODE_COUNT) return -1;
+
+    /* Step 1: Hold ECP5 in reset (tri-states SDIO & Config Flash pins!) */
+    st->fpga_configured = false;
+    hal->set_fpga_prog_n(false);
+
+    /* Step 2: Claim SPI0 on microSD */
+    hal->sd_spi_claim(true);
+    st->sd_bus_owned_by_rp = true;
+
+    if (!hal->sd_card_present()) {
+        hal->sd_spi_claim(false);
+        st->sd_bus_owned_by_rp = false;
+        return -2;
+    }
+
+    uint32_t crc32 = 0u;
+    int rc = 0;
+
+    if (hal->stream_sd_to_flash) {
+        /* Production multi-MB streaming path: FAT32 -> 4 KB W25Q128 erase/program/verify */
+        uint32_t total_bytes = 0u;
+        rc = hal->stream_sd_to_flash(mode, &total_bytes, &crc32);
+        hal->sd_spi_claim(false);
+        st->sd_bus_owned_by_rp = false;
+        if (rc != 0) return rc;
+    } else {
+        uint8_t buf[4096];
+        uint32_t blen = 0;
+        rc = hal->sd_read_bitstream(mode, buf, (uint32_t)sizeof(buf), &blen);
+        if (rc != 0 || blen < 16u) {
+            hal->sd_spi_claim(false);
+            st->sd_bus_owned_by_rp = false;
+            return -3;
+        }
+
+        /* Verify Lattice ECP5 bitstream magic preamble (0xBD 0xB3 sync word) */
+        bool sync_ok = false;
+        for (uint32_t i = 0; i + 3 < blen; i++) {
+            if (buf[i] == 0xBDu && buf[i + 1] == 0xB3u) {
+                sync_ok = true;
+                break;
+            }
+        }
+        if (!sync_ok) {
+            hal->sd_spi_claim(false);
+            st->sd_bus_owned_by_rp = false;
+            return -4;
+        }
+
+        /* Step 3: Program U_FL_FPGA while ECP5 is still held in reset */
+        rc = hal->flash_program_bitstream(buf, blen);
+
+        /* Step 4: ALWAYS release RP2350B SPI0 to Hi-Z BEFORE releasing FPGA_PROGRAM_N! */
+        hal->sd_spi_claim(false);
+        st->sd_bus_owned_by_rp = false;
+        if (rc != 0) return -5;
+        crc32 = jes16_crc32(buf, blen);
+    }
+
+    /* Step 5: Release FPGA_PROGRAM_N and poll INIT_N & DONE (ECP5-85F Master SPI takes ~20-50 ms) */
+    hal->set_fpga_prog_n(true);
+    bool boot_ok = false;
+    uint32_t max_polls = hal->delay_ms ? 250u : 8u;
+    for (uint32_t p = 0; p < max_polls; p++) {
+        if (hal->get_fpga_init_n() && hal->get_fpga_done()) {
+            boot_ok = true;
+            break;
+        }
+        if (hal->delay_ms) hal->delay_ms(1u);
+    }
+    if (!boot_ok) {
+        return -6;
+    }
+
+    st->active_mode = mode;
+    st->fpga_configured = true;
+    st->last_bitstream_crc32 = crc32;
+    return 0;
+}
+
+void jes16_sys_poll_usb_safety(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
+    if (st->usb_power_enabled && !hal->get_usb_fault_n()) {
+        hal->set_usb_host_pwr(false);
+        hal->set_hub_reset_n(false);
+        st->usb_power_enabled = false;
+        st->usb_fault_latched = true;
+    }
+}

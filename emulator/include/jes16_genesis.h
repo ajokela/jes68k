@@ -1,0 +1,189 @@
+#ifndef JES16_GENESIS_H
+#define JES16_GENESIS_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ============================================================================
+ * JES-16 (jes68k) — Sega Genesis / Mega Drive Hardware Core (MC68000 @ 7.67 MHz)
+ * Authentic VDP (315-5313), 3/6-Button Joypads, SSF2 Mapper + SRAM,
+ * SN76489 PSG, YM2612 6-Ch 4-Op FM + Ch6 DAC, and Open-Source 68k Demo Cart.
+ * ============================================================================ */
+
+#define JES16_GEN_MAX_ROM_SIZE   (8u * 1024u * 1024u) /* Up to 8 MB cart ROM */
+#define JES16_GEN_WRAM_SIZE      (64u * 1024u)        /* 64 KB 68000 Work RAM */
+#define JES16_GEN_Z80_RAM_SIZE   (8u * 1024u)         /* 8 KB Z80 Sound RAM */
+#define JES16_GEN_SRAM_SIZE      (64u * 1024u)        /* 64 KB Battery SRAM */
+#define JES16_GEN_VRAM_SIZE      (64u * 1024u)        /* 64 KB VDP VRAM */
+
+#define JES16_GEN_CPU_HZ         7670454u             /* NTSC MC68000 clock */
+#define JES16_GEN_SCANLINES      262u                 /* NTSC 262 lines @ 60 Hz */
+#define JES16_GEN_CYCLES_PER_LN  488u                 /* ~7.67 MHz / (60 * 262) */
+#define JES16_AUDIO_RATE         44100u
+#define JES16_AUDIO_RING_FRAMES  4096u
+
+/* Genesis 6-button joypad bitmask (active-high in host API) */
+#define JES16_PAD_UP     (1u << 0)
+#define JES16_PAD_DOWN   (1u << 1)
+#define JES16_PAD_LEFT   (1u << 2)
+#define JES16_PAD_RIGHT  (1u << 3)
+#define JES16_PAD_B      (1u << 4)
+#define JES16_PAD_C      (1u << 5)
+#define JES16_PAD_A      (1u << 6)
+#define JES16_PAD_START  (1u << 7)
+#define JES16_PAD_Z      (1u << 8)
+#define JES16_PAD_Y      (1u << 9)
+#define JES16_PAD_X      (1u << 10)
+#define JES16_PAD_MODE   (1u << 11)
+
+/* SN76489 Programmable Sound Generator */
+typedef struct {
+    uint16_t tone_period[3];
+    uint16_t tone_cnt[3];
+    int8_t   tone_out[3];
+    uint8_t  vol[4];           /* 0 = max, 15 = mute */
+    uint8_t  noise_ctrl;
+    uint16_t noise_lfsr;
+    uint16_t noise_cnt;
+    uint8_t  latch_reg;        /* 0..7 */
+    double   clock_accum;
+    uint32_t writes;
+} jes16_psg_t;
+
+/* YM2612 6-Channel 4-Operator FM Synthesizer + Ch6 PCM DAC */
+typedef struct {
+    uint8_t  dt_mul;           /* 0x30 */
+    uint8_t  tl;               /* 0x40 */
+    uint8_t  ks_ar;            /* 0x50 */
+    uint8_t  am_d1r;           /* 0x60 */
+    uint8_t  d2r;              /* 0x70 */
+    uint8_t  d1l_rr;           /* 0x80 */
+    double   phase;
+    double   env;              /* 0.0 .. 1.0 */
+    uint8_t  env_state;        /* 0=OFF, 1=ATTACK, 2=DECAY, 3=SUSTAIN, 4=RELEASE */
+    double   last_out;
+    double   prev_out;
+} jes16_ym_op_t;
+
+typedef struct {
+    jes16_ym_op_t op[4];
+    uint16_t fnum;
+    uint8_t  block;
+    uint8_t  fb_alg;           /* 0xB0: feedback [5:3], algorithm [2:0] */
+    uint8_t  pan;              /* 0xB4: bit7=L, bit6=R */
+    uint8_t  fnum_hi_latch;
+} jes16_ym_ch_t;
+
+typedef struct {
+    uint8_t       addr_latch[2];
+    jes16_ym_ch_t ch[6];
+    uint8_t       dac_sample;
+    bool          dac_enable;
+    uint8_t       timer_a_hi;
+    uint8_t       timer_a_lo;
+    uint8_t       timer_b;
+    uint8_t       timer_ctrl;
+    uint32_t      writes;
+} jes16_ym2612_t;
+
+/* Sega 315-5313 Video Display Processor (VDP) */
+typedef struct {
+    uint8_t  vram[JES16_GEN_VRAM_SIZE];
+    uint16_t cram[64];
+    uint32_t cram_rgba[64];    /* Pre-decoded 0xAABBGGRR little-endian */
+    uint16_t vsram[40];
+    uint8_t  reg[24];
+
+    uint8_t  cmd_code;         /* 6-bit VDP access code */
+    uint16_t cmd_addr;         /* 16-bit VDP address register */
+    bool     cmd_pending;      /* Second control word pending */
+    uint16_t cmd_latch;        /* First control word */
+    bool     dma_fill_pending;
+
+    uint16_t status;
+    bool     vint_pending;
+    bool     hint_pending;
+    int16_t  hint_counter;
+    uint16_t cur_line;
+    uint16_t h_counter;
+    uint32_t frame_cnt;
+    uint32_t dma_transfers;
+} jes16_vdp_t;
+
+/* Complete Sega Genesis Subsystem State */
+typedef struct {
+    uint8_t       *rom;
+    uint32_t       rom_size;
+    uint8_t        rom_banks[8];   /* SSF2 512 KB bank selector */
+    bool           sram_enabled;
+    bool           sram_present;
+    bool           rom_loaded;
+    bool           is_demo_rom;
+    char           cart_title[49];
+
+    uint8_t        wram[JES16_GEN_WRAM_SIZE];
+    uint8_t        z80_ram[JES16_GEN_Z80_RAM_SIZE];
+    uint8_t        sram[JES16_GEN_SRAM_SIZE];
+
+    bool           z80_busreq;
+    bool           z80_reset_n;
+
+    /* 3/6-button joypad state */
+    uint16_t       pad_state[2];
+    uint8_t        io_data[3];
+    uint8_t        io_ctrl[3];
+    uint8_t        pad_th_cnt[2];
+
+    jes16_vdp_t    vdp;
+    jes16_psg_t    psg;
+    jes16_ym2612_t ym;
+
+    /* 44.1 kHz Stereo PCM Ring Buffer (drained by WebAudio) */
+    int16_t        audio_l[JES16_AUDIO_RING_FRAMES];
+    int16_t        audio_r[JES16_AUDIO_RING_FRAMES];
+    uint32_t       audio_head;
+    uint32_t       audio_tail;
+    uint32_t       audio_count;
+    double         audio_phase;
+} jes16_genesis_t;
+
+void     jes16_genesis_init(jes16_genesis_t *gen);
+void     jes16_genesis_destroy(jes16_genesis_t *gen);
+void     jes16_genesis_reset(jes16_genesis_t *gen);
+
+bool     jes16_genesis_load_rom(jes16_genesis_t *gen, const uint8_t *data, size_t len);
+bool     jes16_genesis_load_demo_rom(jes16_genesis_t *gen);
+
+void     jes16_genesis_set_pad(jes16_genesis_t *gen, int port, uint16_t buttons);
+
+/* 24-bit MC68000 Bus Read / Write */
+uint8_t  jes16_genesis_read8(jes16_genesis_t *gen, uint32_t addr);
+uint16_t jes16_genesis_read16(jes16_genesis_t *gen, uint32_t addr);
+uint32_t jes16_genesis_read32(jes16_genesis_t *gen, uint32_t addr);
+void     jes16_genesis_write8(jes16_genesis_t *gen, uint32_t addr, uint8_t val);
+void     jes16_genesis_write16(jes16_genesis_t *gen, uint32_t addr, uint16_t val);
+void     jes16_genesis_write32(jes16_genesis_t *gen, uint32_t addr, uint32_t val);
+uint8_t  jes16_genesis_peek8(const jes16_genesis_t *gen, uint32_t addr);
+
+/* Interrupts, Scanline Video, and 44.1 kHz Audio */
+int      jes16_genesis_active_ipl(const jes16_genesis_t *gen);
+void     jes16_genesis_int_ack(jes16_genesis_t *gen, int level);
+void     jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t *fb_rgba_640x480);
+void     jes16_genesis_fill_overscan(jes16_genesis_t *gen, uint32_t *fb_rgba_640x480);
+void     jes16_genesis_tick_audio(jes16_genesis_t *gen, uint32_t samples);
+uint32_t jes16_genesis_drain_audio_f32(jes16_genesis_t *gen, float *out_l, float *out_r, uint32_t max_frames);
+
+/* Direct audio chip hooks (also usable from JES-16 Crossover Mode!) */
+void     jes16_psg_write(jes16_psg_t *psg, uint8_t val);
+void     jes16_ym2612_write(jes16_ym2612_t *ym, uint32_t port, uint8_t val);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* JES16_GENESIS_H */

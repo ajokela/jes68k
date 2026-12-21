@@ -1,0 +1,1774 @@
+#!/usr/bin/env python3
+"""
+Programmatic KiCad 10 6-Layer PCB Generator + Specctra DSN/SES Pipeline + ECP5 LPF Export
+for JES-16 (jes68k) Rev 0.1 — Physical MC68030RC + Lattice ECP5-85F + 64 MB SDRAM Motherboard.
+
+Target Form Factor: Form Factor A — Mini Macintosh IIci Horizontal Desktop (150 x 108 mm)
+Target OS / Modes:
+  - NetBSD/virt68k (NetBSD 11 M68030: Goldfish + VirtIO-MMIO over 100Mbit RMII + microSD + HDMI)
+  - Classic Apple Macintosh System 7.1-7.5.5 / Mac OS 8.1 (+ NetBSD/mac68k)
+  - Sega Genesis / Mega Drive (+ J_ACC USB-C JES-DG64 64-pin Cart Dock)
+  - TI-89 / TI-92 Plus / Voyage 200 CAS Calculator Mode
+
+Run with KiCad 10's Python:
+  /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 \
+      hardware/build_jes16_pcb.py --stage prepare
+  /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 \
+      hardware/build_jes16_pcb.py --stage finalize [--ses hardware/jes16_rev01.ses]
+"""
+
+import argparse
+import csv
+import json
+import math
+import os
+import re
+from collections import defaultdict
+import pcbnew
+import wx
+
+wx.DisableAsserts()
+_WX_APP = wx.App(False)
+
+FP_DIR = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints"
+SYM_DIR = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols"
+OUT_DIR = os.path.dirname(os.path.abspath(__file__))
+FAB_DIR = os.path.join(OUT_DIR, "fab", "pcbway")
+
+# Board envelope: 150.0 x 108.0 mm (Form Factor A: Mini Mac IIci horizontal desktop)
+BX0, BY0 = 25.0, 40.0
+BW, BH = 150.0, 108.0
+BX1, BY1 = BX0 + BW, BY0 + BH
+CORNER_R = 3.0
+
+
+def mm(val: float) -> int:
+    return pcbnew.FromMM(float(val))
+
+
+def to_mm(val: int) -> float:
+    return pcbnew.ToMM(int(val))
+
+
+def pt(x_mm: float, y_mm: float) -> pcbnew.VECTOR2I:
+    return pcbnew.VECTOR2I(mm(x_mm), mm(y_mm))
+
+
+# =============================================================================
+# 100% VERIFIED MOTOROLA MC68030RC (PGA-128, Case 789C-01) PIN MAP
+# Transcribed verbatim from official Motorola MC68030UM Section 14.2 (p. 14-2)
+# and cross-verified against Table 12-7 (p. 12-46): 128 pins exact (10 VCC, 14 GND,
+# 32 A[31:0], 32 D[31:0], 35 control, 5 NC).
+# =============================================================================
+MC68030_PGA128_PINS = {
+    # Row N (13 pins)
+    "N1": "CPU_D31", "N2": "CPU_D28", "N3": "CPU_D26", "N4": "CPU_D25",
+    "N5": "CPU_D23", "N6": "CPU_D21", "N7": "CPU_D19", "N8": "CPU_D18",
+    "N9": "CPU_D16", "N10": "CPU_D15", "N11": "CPU_D13", "N12": "CPU_D11", "N13": "CPU_D8",
+    # Row M (13 pins)
+    "M1": "CPU_DBEN_N", "M2": "CPU_ECS_N", "M3": "CPU_D29", "M4": "CPU_D27",
+    "M5": "CPU_D24", "M6": "CPU_D22", "M7": "CPU_D20", "M8": "CPU_D17",
+    "M9": "CPU_D14", "M10": "CPU_D12", "M11": "CPU_D9", "M12": "CPU_D6", "M13": "CPU_D3",
+    # Row L (13 pins)
+    "L1": "CPU_CIIN_N", "L2": "CPU_SIZ0", "L3": "CPU_RW", "L4": "CPU_D30",
+    "L5": "GND", "L6": "+5V", "L7": "GND", "L8": "GND", "L9": "GND",
+    "L10": "CPU_D10", "L11": "CPU_D7", "L12": "CPU_D4", "L13": "CPU_D2",
+    # Row K (9 pins)
+    "K1": "CPU_CBREQ_N", "K2": "CPU_DS_N", "K3": "CPU_SIZ1", "K4": "+5V", "K5": "NC",
+    "K10": "+5V", "K11": "CPU_D5", "K12": "CPU_D1", "K13": "CPU_D0",
+    # Row J (6 pins)
+    "J1": "CPU_CBACK_N", "J2": "CPU_AS_N", "J3": "GND",
+    "J11": "GND", "J12": "CPU_STATUS_N", "J13": "CPU_REFILL_N",
+    # Row H (6 pins)
+    "H1": "CPU_BERR_N", "H2": "CPU_HALT_5V_N", "H3": "+5V",
+    "H11": "+5V", "H12": "CPU_CDIS_N", "H13": "CPU_IPL0_N",
+    # Row G (6 pins)
+    "G1": "CPU_STERM_N", "G2": "CPU_DSACK1_N", "G3": "GND",
+    "G11": "GND", "G12": "CPU_IPL2_N", "G13": "CPU_IPL1_N",
+    # Row F (8 pins)
+    "F1": "CPU_DSACK0_N", "F2": "+5V", "F3": "GND", "F4": "NC",
+    "F10": "NC", "F11": "+5V", "F12": "CPU_RESET_5V_N", "F13": "CPU_MMUDIS_N",
+    # Row E (6 pins)
+    "E1": "CPU_CLK_5V", "E2": "CPU_AVEC_N", "E3": "GND",
+    "E11": "GND", "E12": "NC", "E13": "CPU_IPEND_N",
+    # Row D (9 pins)
+    "D1": "CPU_FC2", "D2": "CPU_FC0", "D3": "CPU_OCS_N", "D4": "+5V", "D5": "NC",
+    "D10": "+5V", "D11": "CPU_A6", "D12": "CPU_A3", "D13": "CPU_A2",
+    # Row C (13 pins)
+    "C1": "CPU_FC1", "C2": "CPU_CIOUT_N", "C3": "CPU_BGACK_N", "C4": "CPU_A1",
+    "C5": "GND", "C6": "+5V", "C7": "GND", "C8": "CPU_A18", "C9": "GND",
+    "C10": "CPU_A11", "C11": "CPU_A9", "C12": "CPU_A5", "C13": "CPU_A4",
+    # Row B (13 pins)
+    "B1": "CPU_RMC_N", "B2": "CPU_BG_N", "B3": "CPU_A31", "B4": "CPU_A29",
+    "B5": "CPU_A27", "B6": "CPU_A25", "B7": "CPU_A22", "B8": "CPU_A20",
+    "B9": "CPU_A16", "B10": "CPU_A14", "B11": "CPU_A12", "B12": "CPU_A8", "B13": "CPU_A7",
+    # Row A (13 pins)
+    "A1": "CPU_BR_N", "A2": "CPU_A0", "A3": "CPU_A30", "A4": "CPU_A28",
+    "A5": "CPU_A26", "A6": "CPU_A24", "A7": "CPU_A23", "A8": "CPU_A21",
+    "A9": "CPU_A19", "A10": "CPU_A17", "A11": "CPU_A15", "A12": "CPU_A13", "A13": "CPU_A10",
+}
+assert len(MC68030_PGA128_PINS) == 128
+
+# PGA row letters (standard JEDEC/Motorola: skips 'I')
+PGA_ROWS = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N"]
+
+
+# =============================================================================
+# VERIFIED TI SN74LVCH16T245DGG (TSSOP-48) PIN MAP (TI SCES635B p. 4)
+# VCCA = +3V3 (FPGA Port A + 1DIR/2DIR/1OE#/2OE#), VCCB = +5V (MC68030 Port B)
+# Straight-across flow-through: B_i on left (pins 2..23) <-> A_i on right (pins 47..26)
+# =============================================================================
+LS16T245_CH_PINS = [
+    # (channel_index, pin_B_5V, pin_A_3V3)
+    (0, "2", "47"),   (1, "3", "46"),   (2, "5", "44"),   (3, "6", "43"),
+    (4, "8", "41"),   (5, "9", "40"),   (6, "11", "38"),  (7, "12", "37"),
+    (8, "13", "36"),  (9, "14", "35"),  (10, "16", "33"), (11, "17", "32"),
+    (12, "19", "30"), (13, "20", "29"), (14, "22", "27"), (15, "23", "26"),
+]
+LS16T245_GND_PINS = ["4", "10", "15", "21", "28", "34", "39", "45"]
+LS16T245_VCCB_PINS = ["7", "18"]
+LS16T245_VCCA_PINS = ["31", "42"]
+
+
+def load_ecp5_bg381_symbol_banks():
+    """Parse exact LFE5U-85F-8BG381x ball definitions directly from KiCad 10's official symbol library."""
+    txt = open(os.path.join(SYM_DIR, "FPGA_Lattice.kicad_sym")).read()
+    idx = txt.find('(symbol "LFE5U-85F-8BG381x"')
+    assert idx >= 0, "LFE5U-85F-8BG381x not found in KiCad 10 FPGA_Lattice.kicad_sym"
+    depth = 0
+    for i in range(idx, len(txt)):
+        if txt[i] == "(":
+            depth += 1
+        elif txt[i] == ")":
+            depth -= 1
+            if depth == 0:
+                blk = txt[idx : i + 1]
+                break
+
+    units = re.findall(
+        r'\(symbol "LFE5U-85F-8BG381x_(\d+)_1"(.*?)(?=\n\t\t\(symbol "LFE5U-85F-8BG381x_|\n\t\)$)',
+        blk,
+        re.S,
+    )
+    banks = {}
+    power = defaultdict(list)
+    for _u, ublk in units:
+        pins = []
+        for pblk in ublk.split("(pin ")[1:]:
+            n = re.search(r'\(name\s+"([^"]+)"', pblk)
+            num = re.search(r'\(number\s+"([^"]+)"', pblk)
+            if n and num:
+                pins.append((n.group(1), num.group(1)))
+        vccio = [p[0] for p in pins if p[0].startswith("VCCIO")]
+        if vccio:
+            bank_id = vccio[0]
+            banks[bank_id] = [num for name, num in pins if name.startswith(("PT", "PB", "PL", "PR"))]
+        for name, num in pins:
+            if not name.startswith(("PT", "PB", "PL", "PR")):
+                power[name].append(num)
+    return banks, power
+
+
+class JES16BoardBuilder:
+    def __init__(self):
+        self.board = pcbnew.BOARD()
+        self.nets = {}
+        self.footprints = {}
+        self.bom_meta = {}
+        self.fpga_lpf = []
+        self._configure_board()
+
+    def _configure_board(self):
+        b = self.board
+        b.SetCopperLayerCount(6)
+        b.SetLayerName(pcbnew.F_Cu, "F.Cu")
+        b.SetLayerName(pcbnew.In1_Cu, "In1.Cu")
+        b.SetLayerName(pcbnew.In2_Cu, "In2.Cu")
+        b.SetLayerName(pcbnew.In3_Cu, "In3.Cu")
+        b.SetLayerName(pcbnew.In4_Cu, "In4.Cu")
+        b.SetLayerName(pcbnew.B_Cu, "B.Cu")
+        # Dedicated unbroken reference planes so Specctra DSN marks them (type power)
+        # and Freerouting routes all signals strictly on the 4 signal layers (F/In2/In3/B).
+        b.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
+        b.SetLayerType(pcbnew.In4_Cu, pcbnew.LT_POWER)
+
+        ds = b.GetDesignSettings()
+        # PCBWay Standard 6-Layer FR4 rules (4 mil / 0.10 mm trace & space, 0.20 mm drill / 0.40 mm via)
+        ds.m_TrackMinWidth = mm(0.10)
+        ds.m_MinClearance = mm(0.10)
+        ds.m_ViasMinSize = mm(0.40)
+        ds.m_ViasMinDrill = mm(0.20)
+        ds.m_MinThroughDrill = mm(0.20)
+        ds.m_HoleClearance = mm(0.18)
+        ds.m_HoleToHoleMin = mm(0.20)
+        ds.m_CopperEdgeClearance = mm(0.30)
+
+        nc = ds.m_NetSettings.GetDefaultNetclass()
+        nc.SetClearance(mm(0.10))
+        nc.SetTrackWidth(mm(0.11))
+        nc.SetViaDiameter(mm(0.40))
+        nc.SetViaDrill(mm(0.20))
+
+        # Mathematically pad-pitch-legal high-current netclasses (verified >=65um margin on every pin):
+        #   - PowerSwitch (0.80mm): SW_3V3, SW_1V1 (wide SOT-23-6/inductor pads only)
+        #   - PowerUSB    (0.45mm): VBUS_RAW, VBUS_ACC, VBUS_UA1, VBUS_UA2 (clears USB4105 pads)
+        #   - Power5V     (0.35mm): +5V, +5V_HDMI, +3V3_ANA, +3V3_ETH (clears 0.50mm TSSOP-48/QFN-24/HDMI)
+        #   - PowerQFN    (0.24mm): RP_VREG_LX, RP_DVDD, HUB_VD33, HUB_VD18 (clears 0.40mm QFN-80 pitch)
+        #   - PowerBGA    (0.18mm): +1V1, +2V5 (clears 0.80mm caBGA-381 inner ball channels w/ 0.40mm vias;
+        #                           +1V1 also gets 4x 0.50/0.25mm stitching vias + 1oz B.Cu L-flood!)
+        nc_psw = pcbnew.NETCLASS("PowerSwitch")
+        nc_psw.SetClearance(mm(0.12))
+        nc_psw.SetTrackWidth(mm(0.80))
+        nc_psw.SetViaDiameter(mm(0.60))
+        nc_psw.SetViaDrill(mm(0.30))
+        ds.m_NetSettings.SetNetclass("PowerSwitch", nc_psw)
+        for sw_net in ("SW_3V3", "SW_1V1"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(sw_net, "PowerSwitch")
+
+        nc_pusb = pcbnew.NETCLASS("PowerUSB")
+        nc_pusb.SetClearance(mm(0.12))
+        nc_pusb.SetTrackWidth(mm(0.45))
+        nc_pusb.SetViaDiameter(mm(0.55))
+        nc_pusb.SetViaDrill(mm(0.25))
+        ds.m_NetSettings.SetNetclass("PowerUSB", nc_pusb)
+        for un in ("VBUS_RAW", "VBUS_ACC", "VBUS_UA1", "VBUS_UA2"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(un, "PowerUSB")
+
+        nc_p5 = pcbnew.NETCLASS("Power5V")
+        nc_p5.SetClearance(mm(0.11))
+        nc_p5.SetTrackWidth(mm(0.35))
+        nc_p5.SetViaDiameter(mm(0.50))
+        nc_p5.SetViaDrill(mm(0.25))
+        ds.m_NetSettings.SetNetclass("Power5V", nc_p5)
+        for p5_net in ("+5V", "+5V_HDMI", "+3V3_ANA", "+3V3_ETH"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(p5_net, "Power5V")
+
+        nc_pl = pcbnew.NETCLASS("PowerQFN")
+        nc_pl.SetClearance(mm(0.10))
+        nc_pl.SetTrackWidth(mm(0.24))
+        nc_pl.SetViaDiameter(mm(0.42))
+        nc_pl.SetViaDrill(mm(0.20))
+        ds.m_NetSettings.SetNetclass("PowerQFN", nc_pl)
+        for pl_net in ("RP_VREG_LX", "RP_DVDD", "HUB_VD33", "HUB_VD18"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(pl_net, "PowerQFN")
+
+        nc_pbga = pcbnew.NETCLASS("PowerBGA")
+        nc_pbga.SetClearance(mm(0.10))
+        nc_pbga.SetTrackWidth(mm(0.18))
+        nc_pbga.SetViaDiameter(mm(0.40))
+        nc_pbga.SetViaDrill(mm(0.20))
+        ds.m_NetSettings.SetNetclass("PowerBGA", nc_pbga)
+        for bga_net in ("+1V1", "+2V5"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(bga_net, "PowerBGA")
+
+        tb = b.GetTitleBlock()
+        tb.SetTitle("JES-16 (jes68k) Rev 0.1 — MC68030RC + ECP5-85F + 64MB SDRAM Motherboard")
+        tb.SetRevision("0.1")
+        tb.SetDate("2026-12-20")
+        tb.SetCompany("Joki Entertainment Systems")
+        tb.SetComment(0, "6-Layer PCBWay Standard FR4 | Form Factor A (Mini Mac IIci 150x108mm)")
+        tb.SetComment(1, "NetBSD/virt68k + Classic Mac System 7/8 + Sega Genesis + TI-89/TI-92+")
+
+    def net(self, name: str):
+        if name in ("", "NC", None):
+            return self.board.GetNetInfo().GetNetItem(0)
+        if name not in self.nets:
+            ni = pcbnew.NETINFO_ITEM(self.board, name)
+            self.board.Add(ni)
+            self.nets[name] = ni
+        return self.nets[name]
+
+    def add_fp(
+        self,
+        ref: str,
+        lib: str,
+        name: str,
+        x: float,
+        y: float,
+        rot: float = 0.0,
+        val: str = "",
+        mpn: str = "",
+        desc: str = "",
+        dnp: bool = False,
+    ):
+        fp = pcbnew.FootprintLoad(os.path.join(FP_DIR, lib), name)
+        if fp is None:
+            raise RuntimeError(f"Failed to load footprint {lib}:{name}")
+        fp.SetReference(ref)
+        fp.SetValue(val or name)
+        fp.SetPosition(pt(x, y))
+        fp.SetOrientationDegrees(rot)
+        # Keep silkscreen reference compact and crisp (hide tiny 0402/0603 refs on F.SilkS? Keep visible on F.Fab / compact on F.SilkS)
+        ref_f = fp.Reference()
+        if name.startswith(("C_0", "R_0")):
+            ref_f.SetLayer(pcbnew.F_Fab)
+            ref_f.SetTextSize(pcbnew.VECTOR2I(mm(0.5), mm(0.5)))
+            ref_f.SetTextThickness(mm(0.10))
+        else:
+            ref_f.SetTextSize(pcbnew.VECTOR2I(mm(0.8), mm(0.8)))
+            ref_f.SetTextThickness(mm(0.14))
+        val_f = fp.Value()
+        val_f.SetVisible(False)
+        if dnp:
+            fp.SetDNP(True)
+        self.board.Add(fp)
+        self.footprints[ref] = fp
+        self.bom_meta[ref] = {
+            "ref": ref,
+            "value": val or name,
+            "footprint": name,
+            "mpn": mpn,
+            "description": desc,
+            "dnp": "DNP" if dnp else "POP",
+            "x": round(x, 3),
+            "y": round(y, 3),
+            "rot": round(rot, 1),
+        }
+        return fp
+
+    def add_mc68030_pga128(self, ref: str, x: float, y: float):
+        """
+        Build exact Motorola MC68030RC 128-pin PGA socket footprint (Case 789C-01):
+        - 13x13 grid on 2.54 mm (0.100 in) pitch, 41 inner holes omitted = 128 PTH pads.
+        - Top view on F.Cu: Row A at top (y_idx=0), Row N at bottom (y_idx=12);
+          Col 1 at left (x_idx=0), Col 13 at right (x_idx=12).
+          (Proper 3D rigid flip about X-axis from Motorola's Bottom View on MC68030UM p. 14-2;
+           chamfered A1 index corner sits at top-left!)
+        - Drill 1.00 mm / Pad 1.70 mm (fits machined-pin 128-pin PGA sockets cleanly).
+        - Body outline: 35.05 x 35.05 mm per Case 789C-01 max dimensions.
+        """
+        fp = pcbnew.FOOTPRINT(self.board)
+        fp.SetReference(ref)
+        fp.SetValue("MC68030RC_PGA128_Socket")
+        fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "Motorola_PGA-128_13x13_P2.54mm_Socket"))
+        fp.SetPosition(pt(x, y))
+        fp.SetDNP(True)  # Socket hand-soldered / consigned through-hole (zero SMT risk)
+
+        pitch = 2.54
+        half_span = 6.0 * pitch  # 15.24 mm
+        for r_idx, r_ch in enumerate(PGA_ROWS):
+            for c_idx in range(1, 14):
+                pin_name = f"{r_ch}{c_idx}"
+                if pin_name not in MC68030_PGA128_PINS:
+                    continue
+                px = (c_idx - 1) * pitch - half_span
+                py = r_idx * pitch - half_span
+                pad = pcbnew.PAD(fp)
+                pad.SetNumber(pin_name)
+                pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
+                pad.SetShape(pcbnew.PAD_SHAPE_RECT if pin_name == "A1" else pcbnew.PAD_SHAPE_CIRCLE)
+                pad.SetSize(pcbnew.VECTOR2I(mm(1.70), mm(1.70)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.00), mm(1.00)))
+                pad.SetLayerSet(pcbnew.PAD.PTHMask())
+                pad.SetPosition(pt(x + px, y + py))
+                fp.Add(pad)
+
+        # Draw beveled body outline on F.SilkS & F.Fab + courtyard on F.CrtYd (35.05 x 35.05 mm)
+        hw = 17.525
+        bev = 3.0
+        outline = [
+            (-hw + bev, -hw), (hw, -hw), (hw, hw), (-hw, hw), (-hw, -hw + bev), (-hw + bev, -hw)
+        ]
+        for layer, width in [(pcbnew.F_SilkS, 0.18), (pcbnew.F_Fab, 0.12)]:
+            for (x1, y1), (x2, y2) in zip(outline, outline[1:]):
+                seg = pcbnew.PCB_SHAPE(fp)
+                seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+                seg.SetLayer(layer)
+                seg.SetStart(pt(x + x1, y + y1))
+                seg.SetEnd(pt(x + x2, y + y2))
+                seg.SetWidth(mm(width))
+                fp.Add(seg)
+
+        # Inner hollow cavity outline on F.Fab
+        ihw = 6.5
+        for (x1, y1), (x2, y2) in [
+            ((-ihw, -ihw), (ihw, -ihw)),
+            ((ihw, -ihw), (ihw, ihw)),
+            ((ihw, ihw), (-ihw, ihw)),
+            ((-ihw, ihw), (-ihw, -ihw)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_Fab)
+            seg.SetStart(pt(x + x1, y + y1))
+            seg.SetEnd(pt(x + x2, y + y2))
+            seg.SetWidth(mm(0.12))
+            fp.Add(seg)
+
+        # Courtyard box
+        chw = 17.8
+        for (x1, y1), (x2, y2) in [
+            ((-chw, -chw), (chw, -chw)),
+            ((chw, -chw), (chw, chw)),
+            ((chw, chw), (-chw, chw)),
+            ((-chw, chw), (-chw, -chw)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_CrtYd)
+            seg.SetStart(pt(x + x1, y + y1))
+            seg.SetEnd(pt(x + x2, y + y2))
+            seg.SetWidth(mm(0.05))
+            fp.Add(seg)
+
+        # Pin A1 marker dot & silkscreen label inside center cavity
+        lbl = pcbnew.PCB_TEXT(fp)
+        lbl.SetText("MC68030RC\nPGA-128\nA1=TOP-LEFT")
+        lbl.SetLayer(pcbnew.F_SilkS)
+        lbl.SetPosition(pt(x, y))
+        lbl.SetTextSize(pcbnew.VECTOR2I(mm(1.2), mm(1.2)))
+        lbl.SetTextThickness(mm(0.18))
+        fp.Add(lbl)
+
+        ref_f = fp.Reference()
+        ref_f.SetPosition(pt(x, y - 19.0))
+        ref_f.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        ref_f.SetTextThickness(mm(0.16))
+        fp.Value().SetVisible(False)
+
+        self.board.Add(fp)
+        self.footprints[ref] = fp
+        self.bom_meta[ref] = {
+            "ref": ref,
+            "value": "MC68030RC_PGA128_Socket",
+            "footprint": "Motorola_PGA-128_13x13_P2.54mm_Socket",
+            "mpn": "PGA-128-13X13-MC68030",
+            "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, DNP for SMT)",
+            "dnp": "DNP",
+            "x": round(x, 3),
+            "y": round(y, 3),
+            "rot": 0.0,
+        }
+        return fp
+
+    def add_mounting_hole(self, ref: str, x: float, y: float):
+        fp = self.add_fp(
+            ref,
+            "MountingHole.pretty",
+            "MountingHole_3.2mm_M3_Pad_Via",
+            x,
+            y,
+            val="M3_MountingHole",
+            mpn="M3_NPTH_PAD",
+            desc="M3 Mounting Hole (3.2mm drill, GND stitched)",
+            dnp=True,
+        )
+        for p in fp.Pads():
+            p.SetNet(self.net("GND"))
+        return fp
+
+    def wire(self, ref: str, mapping: dict):
+        fp = self.footprints[ref]
+        by_num = defaultdict(list)
+        for p in fp.Pads():
+            by_num[p.GetNumber()].append(p)
+        for pin_num, net_name in mapping.items():
+            key = str(pin_num)
+            if key not in by_num:
+                raise KeyError(f"{ref}: pad '{key}' not found in {fp.GetFPIDAsString()}")
+            nobj = self.net(net_name)
+            for p in by_num[key]:
+                p.SetNet(nobj)
+
+    def add_cap(self, ref: str, val: str, x: float, y: float, n1: str, n2: str = "GND", rot: float = 0.0, pkg: str = "0603", dnp: bool = False):
+        mpn_map = {
+            ("100nF", "0603"): ("GRM188R71H104KA93D", "C_0603_1608Metric"),
+            ("1uF", "0603"): ("CL10B105KO8NNNC", "C_0603_1608Metric"),
+            ("2.2uF", "0603"): ("GRM188R61C225KE15D", "C_0603_1608Metric"),
+            ("4.7uF", "0603"): ("GRM188R61C475KAAJD", "C_0603_1608Metric"),
+            ("15pF", "0603"): ("GRM1885C1H150JA01D", "C_0603_1608Metric"),
+            ("18pF", "0603"): ("GRM1885C1H180JA01D", "C_0603_1608Metric"),
+            ("1nF", "0805"): ("C0805C102KDRACTU", "C_0805_2012Metric"),
+            ("10uF", "0805"): ("CL21A106KAYNNNE", "C_0805_2012Metric"),
+            ("22uF", "0805"): ("GRM21BR61C226ME44L", "C_0805_2012Metric"),
+        }
+        mpn, fp_name = mpn_map[(val, pkg)]
+        self.add_fp(ref, "Capacitor_SMD.pretty", fp_name, x, y, rot, val=val, mpn=mpn, desc=f"Capacitor {val} {pkg}", dnp=dnp)
+        self.wire(ref, {"1": n1, "2": n2})
+
+    def add_res(self, ref: str, val: str, x: float, y: float, n1: str, n2: str, rot: float = 0.0, pkg: str = "0603"):
+        mpn_map = {
+            ("270R", "0402"): ("RC0402FR-07270RL", "R_0402_1005Metric"),
+            ("27R", "0603"): ("RC0603FR-0727RL", "R_0603_1608Metric"),
+            ("33R", "0603"): ("RC0603FR-0733RL", "R_0603_1608Metric"),
+            ("49.9R", "0603"): ("RC0603FR-0749R9L", "R_0603_1608Metric"),
+            ("330R", "0603"): ("RC0603FR-07330RL", "R_0603_1608Metric"),
+            ("470R", "0603"): ("RC0603FR-07470RL", "R_0603_1608Metric"),
+            ("1K", "0603"): ("RC0603FR-071KL", "R_0603_1608Metric"),
+            ("2.7K", "0603"): ("RC0603FR-072K7L", "R_0603_1608Metric"),
+            ("3.74K", "0603"): ("RC0603FR-073K74L", "R_0603_1608Metric"),
+            ("4.7K", "0603"): ("RC0603FR-074K7L", "R_0603_1608Metric"),
+            ("5.1K", "0603"): ("RC0603FR-075K1L", "R_0603_1608Metric"),
+            ("10K", "0603"): ("RC0603FR-0710KL", "R_0603_1608Metric"),
+            ("12.1K", "0603"): ("RC0603FR-0712K1L", "R_0603_1608Metric"),
+            ("15K", "0603"): ("RC0603FR-0715KL", "R_0603_1608Metric"),
+            ("56K", "0603"): ("RC0603FR-0756KL", "R_0603_1608Metric"),
+        }
+        mpn, fp_name = mpn_map[(val, pkg)]
+        self.add_fp(ref, "Resistor_SMD.pretty", fp_name, x, y, rot, val=val, mpn=mpn, desc=f"Resistor {val} 1% {pkg}")
+        self.wire(ref, {"1": n1, "2": n2})
+
+    def draw_board_outline(self):
+        """Draw rounded 150 x 108 mm Edge.Cuts outline + rear/front silkscreen legend."""
+        r = CORNER_R
+        segs = [
+            ((BX0 + r, BY0), (BX1 - r, BY0)),
+            ((BX1, BY0 + r), (BX1, BY1 - r)),
+            ((BX1 - r, BY1), (BX0 + r, BY1)),
+            ((BX0, BY1 - r), (BX0, BY0 + r)),
+        ]
+        for (x1, y1), (x2, y2) in segs:
+            s = pcbnew.PCB_SHAPE(self.board)
+            s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            s.SetLayer(pcbnew.Edge_Cuts)
+            s.SetStart(pt(x1, y1))
+            s.SetEnd(pt(x2, y2))
+            s.SetWidth(mm(0.15))
+            self.board.Add(s)
+
+        arcs = [
+            ((BX0 + r, BY0 + r), (BX0, BY0 + r), (BX0 + r, BY0)),
+            ((BX1 - r, BY0 + r), (BX1 - r, BY0), (BX1, BY0 + r)),
+            ((BX1 - r, BY1 - r), (BX1, BY1 - r), (BX1 - r, BY1)),
+            ((BX0 + r, BY1 - r), (BX0 + r, BY1), (BX0, BY1 - r)),
+        ]
+        for (cx, cy), (sx, sy), (ex, ey) in arcs:
+            # Midpoint on quarter circle
+            a1 = math.atan2(sy - cy, sx - cx)
+            a2 = math.atan2(ey - cy, ex - cx)
+            if a2 < a1:
+                a2 += 2 * math.pi
+            am = 0.5 * (a1 + a2)
+            mx, my = cx + r * math.cos(am), cy + r * math.sin(am)
+            a = pcbnew.PCB_SHAPE(self.board)
+            a.SetShape(pcbnew.SHAPE_T_ARC)
+            a.SetLayer(pcbnew.Edge_Cuts)
+            a.SetArcGeometry(pt(sx, sy), pt(mx, my), pt(ex, ey))
+            a.SetWidth(mm(0.15))
+            self.board.Add(a)
+
+        # Silkscreen board title & panel labels (all >= 0.80mm height for 0 text_height DRC warnings)
+        labels = [
+            ("JES-16 (jes68k) REV 0.1", 48.0, 125.0, 1.35),
+            ("MC68030RC + ECP5-85F + 64MB SDRAM", 48.0, 128.0, 0.90),
+            ("NetBSD/virt68k | MacOS | Genesis | TI-68k", 48.0, 130.5, 0.80),
+            ("64MB 32-BIT SDRAM", 147.0, 79.0, 1.0),
+            ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
+        ]
+        for text, lx, ly, sz in labels:
+            t = pcbnew.PCB_TEXT(self.board)
+            t.SetText(text)
+            t.SetLayer(pcbnew.F_SilkS)
+            t.SetPosition(pt(lx, ly))
+            t.SetTextSize(pcbnew.VECTOR2I(mm(sz), mm(sz)))
+            t.SetTextThickness(mm(0.16))
+            self.board.Add(t)
+
+    def build_design(self):
+        self.draw_board_outline()
+
+        # ---------------------------------------------------------------------
+        # 1. MOUNTING HOLES (4x M3 for Snow White Form Factor A Bottom Tray)
+        # ---------------------------------------------------------------------
+        for ref, mx, my in [
+            ("H1", BX0 + 5.5, BY0 + 5.5),
+            ("H2", BX1 - 5.5, BY0 + 5.5),
+            ("H3", BX0 + 5.5, BY1 - 5.5),
+            ("H4", BX1 - 5.5, BY1 - 5.5),
+        ]:
+            self.add_mounting_hole(ref, mx, my)
+
+        # ---------------------------------------------------------------------
+        # 2. PHYSICAL MC68030RC (PGA-128 SOCKET) + 5V<->3.3V LEVEL SHIFTERS
+        # ---------------------------------------------------------------------
+        self.add_mc68030_pga128("U1", 46.0, 96.0)
+        self.wire("U1", MC68030_PGA128_PINS)
+
+        # Decoupling caps around MC68030RC (+5V)
+        for idx, (cx, cy) in enumerate([
+            (31.0, 76.0), (40.0, 76.0), (52.0, 76.0), (61.0, 76.0),
+            (31.0, 116.0), (46.0, 116.0), (61.0, 116.0),
+        ], 1):
+            self.add_cap(f"C_CPU{idx}", "100nF", cx, cy, "+5V", "GND")
+        self.add_cap("C_CPU_BULK", "22uF", 35.5, 116.0, "+5V", "GND", pkg="0805")
+
+        # Pull-ups on CPU_CDIS_N & CPU_MMUDIS_N (Caches & MMU enabled at power-on!)
+        self.add_res("R_CDIS", "4.7K", 57.0, 118.5, "+5V", "CPU_CDIS_N")
+        self.add_res("R_MMUDIS", "4.7K", 62.0, 118.5, "+5V", "CPU_MMUDIS_N")
+
+        # 6x SN74LVCH16T245DGG (Port B = +5V MC68030, Port A = +3V3 FPGA, flow-through!)
+        ls_specs = [
+            (
+                "U_LS4", 72.0, 79.0, "GND", "GND",
+                [(f"CPU_A{16+i}", f"FPGA_A{16+i}") for i in range(16)],
+                "MC68030 A[31:16] 5V->3.3V",
+            ),
+            (
+                "U_LS3", 72.0, 95.5, "GND", "GND",
+                [(f"CPU_A{i}", f"FPGA_A{i}") for i in range(16)],
+                "MC68030 A[15:0] 5V->3.3V",
+            ),
+            (
+                "U_LS2", 72.0, 112.0, "FPGA_DATA_DIR", "FPGA_DATA_OE_N",
+                [(f"CPU_D{16+i}", f"FPGA_D{16+i}") for i in range(16)],
+                "MC68030 D[31:16] Bidirectional 5V<->3.3V",
+            ),
+            (
+                "U_LS1", 72.0, 128.5, "FPGA_DATA_DIR", "FPGA_DATA_OE_N",
+                [(f"CPU_D{i}", f"FPGA_D{i}") for i in range(16)],
+                "MC68030 D[15:0] Bidirectional 5V<->3.3V",
+            ),
+            (
+                "U_LS5", 84.5, 82.0, "GND", "GND",
+                [
+                    ("CPU_RW", "FPGA_RW"), ("CPU_AS_N", "FPGA_AS_N"),
+                    ("CPU_DS_N", "FPGA_DS_N"), ("CPU_SIZ0", "FPGA_SIZ0"),
+                    ("CPU_SIZ1", "FPGA_SIZ1"), ("CPU_FC0", "FPGA_FC0"),
+                    ("CPU_FC1", "FPGA_FC1"), ("CPU_FC2", "FPGA_FC2"),
+                    ("CPU_RMC_N", "FPGA_RMC_N"), ("CPU_BG_N", "FPGA_BG_N"),
+                    ("CPU_CBREQ_N", "FPGA_CBREQ_N"), ("CPU_ECS_N", "FPGA_ECS_N"),
+                    ("CPU_CIOUT_N", "FPGA_CIOUT_N"), ("CPU_IPEND_N", "FPGA_IPEND_N"),
+                    ("GND", "NC"), ("GND", "NC"),
+                ],
+                "MC68030 CPU->FPGA Ctrl 5V->3.3V",
+            ),
+            (
+                "U_LS6", 84.5, 98.5, "+3V3", "FPGA_NOT_DONE",
+                [
+                    ("CPU_DSACK0_N", "FPGA_DSACK0_N"), ("CPU_DSACK1_N", "FPGA_DSACK1_N"),
+                    ("CPU_STERM_N", "FPGA_STERM_N"), ("CPU_BERR_N", "FPGA_BERR_N"),
+                    ("CPU_IPL0_N", "FPGA_IPL0_N"), ("CPU_IPL1_N", "FPGA_IPL1_N"),
+                    ("CPU_IPL2_N", "FPGA_IPL2_N"), ("CPU_BR_N", "FPGA_BR_N"),
+                    ("CPU_BGACK_N", "FPGA_BGACK_N"), ("CPU_AVEC_N", "FPGA_AVEC_N"),
+                    ("CPU_CIIN_N", "FPGA_CIIN_N"), ("CPU_CBACK_N", "FPGA_CBACK_N"),
+                    ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
+                ],
+                "MC68030 FPGA->CPU Ctrl 3.3V->5V (Hi-Z while FPGA_DONE=0)",
+            ),
+        ]
+        for idx, (ref, lx, ly, dir_net, oe_net, pairs, desc) in enumerate(ls_specs, 1):
+            self.add_fp(
+                ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, ly, 0.0,
+                val="SN74LVCH16T245DGG", mpn="SN74LVCH16T245DGG", desc=desc,
+            )
+            pmap = {"1": dir_net, "24": dir_net, "48": oe_net, "25": oe_net}
+            for gp in LS16T245_GND_PINS:
+                pmap[gp] = "GND"
+            for vp in LS16T245_VCCB_PINS:
+                pmap[vp] = "+5V"
+            for vp in LS16T245_VCCA_PINS:
+                pmap[vp] = "+3V3"
+            for ch, pb, pa in LS16T245_CH_PINS:
+                nb, na = pairs[ch]
+                pmap[pb] = nb
+                pmap[pa] = na
+            self.wire(ref, pmap)
+            if idx == 1:
+                # U_LS4 top is close to U_HUB; place decoupling caps cleanly in inter-column gap
+                self.add_cap(f"C_LS{idx}A", "100nF", lx + 6.1, ly - 3.0, "+3V3", "GND", rot=90.0)
+                self.add_cap(f"C_LS{idx}B", "100nF", lx + 6.1, ly + 3.0, "+5V", "GND", rot=90.0)
+            else:
+                self.add_cap(f"C_LS{idx}A", "100nF", lx + 3.0, ly - 7.8, "+3V3", "GND")
+                self.add_cap(f"C_LS{idx}B", "100nF", lx - 3.0, ly - 7.8, "+5V", "GND")
+
+        # Dedicated 5V CMOS Clock Driver for MC68030 CLK (E1) — gated off while FPGA_DONE=0 + 10K pull-down
+        self.add_fp(
+            "U_CLKBUF", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 84.5, 109.5, 0.0,
+            val="SN74AHCT1G125DBVR", mpn="SN74AHCT1G125DBVR", desc="5V TTL-Input Clock Buffer for MC68030 CLK",
+        )
+        self.wire("U_CLKBUF", {"1": "FPGA_NOT_DONE", "2": "FPGA_CPU_CLK", "3": "GND", "4": "CPU_CLK_5V_RAW", "5": "+5V"})
+        self.add_res("R_CLK_SER", "33R", 80.0, 109.5, "CPU_CLK_5V_RAW", "CPU_CLK_5V")
+        self.add_res("R_CLK_PD",  "10K", 88.5, 106.5, "FPGA_CPU_CLK",   "GND")
+        self.add_cap("C_CLKBUF", "100nF", 88.5, 109.5, "+5V", "GND")
+
+        # Open-drain bidirectional BSS138 level shifters for MC68030 ~RESET & ~HALT
+        for ref, qx, qy, n33, n5, idx in [
+            ("Q1", 82.0, 115.5, "FPGA_CPU_RST_N", "CPU_RESET_5V_N", 1),
+            ("Q2", 88.5, 115.5, "FPGA_CPU_HALT_N", "CPU_HALT_5V_N", 2),
+        ]:
+            self.add_fp(
+                ref, "Package_TO_SOT_SMD.pretty", "SOT-23", qx, qy, 0.0,
+                val="BSS138", mpn="BSS138LT1G", desc=f"Bidirectional Open-Drain Level Shifter ({n5})",
+            )
+            self.wire(ref, {"1": "+3V3", "2": n33, "3": n5})
+            self.add_res(f"R_OD{idx}A", "4.7K", qx - 1.5, qy + 3.2, "+3V3", n33)
+            self.add_res(f"R_OD{idx}B", "4.7K", qx + 1.5, qy + 3.2, "+5V", n5)
+
+        # Unconfigured-FPGA MC68030 Protection: while FPGA_DONE=0, FPGA_NOT_DONE=+3V3 -> holds CPU_RESET_5V_N
+        # AND CPU_HALT_5V_N LOW via Q_RST_HOLD/Q_HALT_HOLD, AND tri-states U_LS6 & U_CLKBUF!
+        self.add_fp("Q_DONE",      "Package_TO_SOT_SMD.pretty", "SOT-23", 94.5, 122.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="Invert FPGA_DONE -> FPGA_NOT_DONE")
+        self.wire("Q_DONE",      {"1": "FPGA_DONE",     "2": "GND", "3": "FPGA_NOT_DONE"})
+        self.add_res("R_DONE_N",   "10K", 104.0, 117.5, "FPGA_NOT_DONE", "+3V3")
+        self.add_fp("Q_RST_HOLD",  "Package_TO_SOT_SMD.pretty", "SOT-23", 84.5, 122.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="Auto-Hold MC68030 /RESET LOW While FPGA_DONE=0")
+        self.wire("Q_RST_HOLD",  {"1": "FPGA_NOT_DONE", "2": "GND", "3": "FPGA_CPU_RST_N"})
+        self.add_fp("Q_HALT_HOLD", "Package_TO_SOT_SMD.pretty", "SOT-23", 89.5, 122.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="Auto-Hold MC68030 /HALT LOW While FPGA_DONE=0")
+        self.wire("Q_HALT_HOLD", {"1": "FPGA_NOT_DONE", "2": "GND", "3": "FPGA_CPU_HALT_N"})
+
+        # Pull-up on DATA_OE_N so MC68030 data bus is cleanly tri-stated while FPGA configures!
+        self.add_res("R_DATA_OE", "10K", 79.0, 122.0, "+3V3", "FPGA_DATA_OE_N")
+
+        # ---------------------------------------------------------------------
+        # 3. LATTICE ECP5 LFE5U-85F-6BG381C (caBGA-381, 0.8mm) + CLOCK + FLASH
+        # ---------------------------------------------------------------------
+        self.add_fp(
+            "U2", "Package_BGA.pretty", "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm", 110.0, 96.0, 0.0,
+            val="LFE5U-85F-6BG381C", mpn="LFE5U-85F-6BG381C",
+            desc="Lattice ECP5-85F FPGA (85K LUT, caBGA-381, 0.8mm pitch)",
+        )
+        ecp5_banks, ecp5_pwr = load_ecp5_bg381_symbol_banks()
+        fpga_map = {}
+
+        # Power, GND, Dedicated Config & JTAG (verified against KiCad 10 official symbol)
+        for ball in ecp5_pwr["GND"]:
+            fpga_map[ball] = "GND"
+        for ball in ecp5_pwr["VCC"]:
+            fpga_map[ball] = "+1V1"
+        for ball in ecp5_pwr["VCCAUX"]:
+            fpga_map[ball] = "+2V5"
+        for bk in ["VCCIO0", "VCCIO1", "VCCIO2", "VCCIO3", "VCCIO6", "VCCIO7", "VCCIO8"]:
+            for ball in ecp5_pwr[bk]:
+                fpga_map[ball] = "+3V3"
+        for ball in ecp5_pwr["RESERVED"]:
+            fpga_map[ball] = "NC"
+
+        fpga_map.update({
+            "U3": "FPGA_CCLK",
+            "R4": "FPGA_CFG2",
+            "T4": "FPGA_CFG1",
+            "U4": "FPGA_CFG0",
+            "W3": "FPGA_PROGRAM_N",
+            "V3": "FPGA_INIT_N",
+            "Y3": "FPGA_DONE",
+            "T5": "JTAG_TCK",
+            "R5": "JTAG_TDI",
+            "V4": "JTAG_TDO",
+            "U5": "JTAG_TMS",
+        })
+
+        # Helper to assign balls cleanly from a verified ECP5 bank without duplicates
+        used_balls = set(fpga_map.keys())
+
+        def assign_bank(bank_name: str, explicit: dict, seq_nets: list):
+            avail = list(ecp5_banks[bank_name])
+            for ball, nname in explicit.items():
+                assert ball in avail, f"Ball {ball} not in {bank_name}"
+                assert ball not in used_balls, f"Duplicate ball {ball}"
+                fpga_map[ball] = nname
+                used_balls.add(ball)
+                avail.remove(ball)
+                if nname != "NC":
+                    self.fpga_lpf.append((nname, ball, bank_name))
+            assert len(seq_nets) <= len(avail), f"{bank_name} overflow: need {len(seq_nets)}, have {len(avail)}"
+            for ball, nname in zip(avail, seq_nets):
+                assert ball not in used_balls
+                fpga_map[ball] = nname
+                used_balls.add(ball)
+                if nname != "NC":
+                    self.fpga_lpf.append((nname, ball, bank_name))
+
+        # Bank 7 (32 IOs, Left-Top): MC68030 A[31:0]
+        assign_bank("VCCIO7", {}, [f"FPGA_A{i}" for i in range(32)])
+
+        # Bank 6 (33 IOs, Left-Mid): G2 = CLK_50M (ULX3S/ECP5 PCLK!), remaining 32 = MC68030 D[31:0]
+        assign_bank("VCCIO6", {"G2": "CLK_50M"}, [f"FPGA_D{i}" for i in range(32)])
+
+        # Bank 0 (27 IOs, Top-Left): MC68030 Control Bus (14 CPU->FPGA + 12 FPGA->CPU + DATA_DIR)
+        assign_bank("VCCIO0", {}, [
+            "FPGA_RW", "FPGA_AS_N", "FPGA_DS_N", "FPGA_SIZ0", "FPGA_SIZ1",
+            "FPGA_FC0", "FPGA_FC1", "FPGA_FC2", "FPGA_RMC_N", "FPGA_BG_N",
+            "FPGA_CBREQ_N", "FPGA_ECS_N", "FPGA_CIOUT_N", "FPGA_IPEND_N",
+            "FPGA_DSACK0_N", "FPGA_DSACK1_N", "FPGA_STERM_N", "FPGA_BERR_N",
+            "FPGA_IPL0_N", "FPGA_IPL1_N", "FPGA_IPL2_N", "FPGA_BR_N",
+            "FPGA_BGACK_N", "FPGA_AVEC_N", "FPGA_CIIN_N", "FPGA_CBACK_N",
+            "FPGA_DATA_DIR",
+        ])
+
+        # Bank 1 (33 IOs, Top-Right): ULX3S-Verified HDMI LVCMOS33D Pairs + Dual 100M RMII Ethernet + I2S Audio + Ctrl
+        assign_bank("VCCIO1", {
+            "A16": "HDMI_D0_P_RAW", "B16": "HDMI_D0_N_RAW",
+            "A14": "HDMI_D1_P_RAW", "C14": "HDMI_D1_N_RAW",
+            "A12": "HDMI_D2_P_RAW", "A13": "HDMI_D2_N_RAW",
+            "A17": "HDMI_CLK_P_RAW", "B18": "HDMI_CLK_N_RAW",
+        }, [
+            # 100 Mbit Ethernet #0 RMII + Shared MDIO/RST (10 signals, PHYAD=0)
+            "ETH_TXD0", "ETH_TXD1", "ETH_TXEN",
+            "ETH_RXD0", "ETH_RXD1", "ETH_CRS_DV", "ETH_RXER",
+            "ETH_MDC", "ETH_MDIO", "ETH_RST_N",
+            # 100 Mbit Ethernet #1 RMII (6 signals, PHYAD=1 sharing MDC/MDIO/RST_N)
+            "ETH1_TXD0", "ETH1_TXD1", "ETH1_TXEN",
+            "ETH1_RXD0", "ETH1_RXD1", "ETH1_CRS_DV",
+            # I2S Audio DAC + Amp Mute (4 signals)
+            "I2S_BCK", "I2S_LRCK", "I2S_DATA", "AUDIO_MUTE_N",
+            # MC68030 bus OE / CLK / Open-drain RST & HALT (4 signals)
+            "FPGA_DATA_OE_N", "FPGA_CPU_CLK", "FPGA_CPU_RST_N", "FPGA_CPU_HALT_N",
+            # Goldfish TTY Console RX (shared w/ Cisco RJ45 MAX3232 + RP2350B CDC)
+            "IPC_UART_RX",
+        ])
+
+        # Bank 2 (34 IOs, Right-Top): 64 MB SDRAM Shared Addr/Ctrl + DQ[8:0]
+        assign_bank("VCCIO2", {}, [
+            "SDRAM_A0", "SDRAM_A1", "SDRAM_A2", "SDRAM_A3", "SDRAM_A4",
+            "SDRAM_A5", "SDRAM_A6", "SDRAM_A7", "SDRAM_A8", "SDRAM_A9",
+            "SDRAM_A10", "SDRAM_A11", "SDRAM_A12",
+            "SDRAM_BA0", "SDRAM_BA1",
+            "SDRAM_CLK", "SDRAM_CKE", "SDRAM_CS_N", "SDRAM_RAS_N", "SDRAM_CAS_N", "SDRAM_WE_N",
+            "SDRAM_DQM0", "SDRAM_DQM1", "SDRAM_DQM2", "SDRAM_DQM3",
+            "SDRAM_DQ0", "SDRAM_DQ1", "SDRAM_DQ2", "SDRAM_DQ3", "SDRAM_DQ4",
+            "SDRAM_DQ5", "SDRAM_DQ6", "SDRAM_DQ7", "SDRAM_DQ8",
+        ])
+
+        # Bank 3 (33 IOs, Right-Bottom): 64 MB SDRAM DQ[31:9] (23) + microSD 4-bit SDIO (7) + 3 Front LEDs
+        assign_bank("VCCIO3", {}, (
+            [f"SDRAM_DQ{i}" for i in range(9, 32)]
+            + ["SD_CLK", "SD_CMD", "SD_D0", "SD_D1", "SD_D2", "SD_D3", "SD_CD_N"]
+            + ["LED_68K", "LED_Z80", "LED_ETH"]
+        ))
+
+        # Bank 8 (13 IOs, Bottom-Left): Verified sysCONFIG QSPI Flash (5) + RP2350B Fast QSPI IPC (8)
+        assign_bank("VCCIO8", {
+            "R2": "FPGA_FL_CS_N",
+            "W2": "FPGA_FL_MOSI",
+            "V2": "FPGA_FL_MISO",
+            "Y2": "FPGA_FL_WP_N",
+            "W1": "FPGA_FL_HOLD_N",
+        }, [
+            "IPC_CLK", "IPC_CS_N", "IPC_D0", "IPC_D1", "IPC_D2", "IPC_D3", "IPC_IRQ_N", "IPC_UART_TX",
+        ])
+
+        self.wire("U2", fpga_map)
+
+        # ECP5 Decoupling Capacitors (+1V1 core, +2V5 VCCAUX, +3V3 VCCIO)
+        for idx, (cx, cy, rail) in enumerate([
+            (100.5, 85.0, "+1V1"), (105.0, 85.0, "+1V1"), (110.0, 85.0, "+1V1"), (115.0, 85.0, "+1V1"),
+            (100.5, 107.0, "+1V1"), (105.0, 107.0, "+2V5"), (110.0, 107.0, "+2V5"), (115.0, 107.0, "+3V3"),
+            (122.0, 88.0, "+3V3"), (122.0, 93.0, "+3V3"), (122.0, 99.0, "+3V3"), (122.0, 104.0, "+3V3"),
+            (98.5, 100.0, "+3V3"), (98.5, 104.0, "+3V3"),
+        ], 1):
+            self.add_cap(f"C_FPGA{idx}", "100nF", cx, cy, rail, "GND")
+        self.add_cap("C_FPGA_1V1B", "10uF", 122.0, 84.5, "+1V1", "GND", pkg="0805")
+        self.add_cap("C_FPGA_3V3B", "10uF", 122.0, 108.5, "+3V3", "GND", pkg="0805")
+
+        # ECP5 CFG[2:0] = 010 (Master SPI Flash boot) + Pull-ups on PROGRAMN/INITN/DONE
+        self.add_res("R_CFG0", "4.7K", 104.0, 111.0, "FPGA_CFG0", "GND")
+        self.add_res("R_CFG1", "4.7K", 104.0, 113.0, "FPGA_CFG1", "+3V3")
+        self.add_res("R_CFG2", "4.7K", 104.0, 115.0, "FPGA_CFG2", "GND")
+        self.add_res("R_PROGN", "4.7K", 108.0, 111.0, "FPGA_PROGRAM_N", "+3V3")
+        self.add_res("R_INITN", "4.7K", 108.0, 113.0, "FPGA_INIT_N", "+3V3")
+        self.add_res("R_DONE", "4.7K", 108.0, 115.0, "FPGA_DONE", "+3V3")
+
+        # 50.000 MHz Master + Ethernet RMII Clock Oscillator (Abracon ASE-50.000MHZ-LC-T)
+        self.add_fp(
+            "Y1", "Oscillator.pretty", "Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm", 96.5, 92.5, 0.0,
+            val="50.000MHz", mpn="ASE-50.000MHZ-LC-T", desc="50MHz CMOS Oscillator (ECP5 PCLK G2 + LAN8720A RMII)",
+        )
+        self.wire("Y1", {"1": "+3V3", "2": "GND", "3": "CLK_50M_RAW", "4": "+3V3"})
+        self.add_res("R_OSC_FPGA", "33R", 96.5, 89.2, "CLK_50M_RAW", "CLK_50M")
+        self.add_res("R_OSC_ETH",  "33R", 96.5, 86.8, "CLK_50M_RAW", "ETH_REFCLK")
+        self.add_res("R_OSC_ETH1", "33R", 96.5, 84.4, "CLK_50M_RAW", "ETH1_REFCLK")
+        self.add_cap("C_Y1", "100nF", 96.5, 96.0, "+3V3", "GND")
+
+        # FPGA 16 MB QSPI Config Flash (W25Q128JVSIQ, shared with RP2350B for dynamic bitstream updates)
+        self.add_fp(
+            "U_FL_FPGA", "Package_SO.pretty", "SOIC-8_5.3x5.3mm_P1.27mm", 96.5, 112.5, 0.0,
+            val="W25Q128JVSIQ", mpn="W25Q128JVSIQ", desc="16MB QSPI Configuration Flash for ECP5-85F",
+        )
+        self.wire("U_FL_FPGA", {
+            "1": "FPGA_FL_CS_N", "2": "FPGA_FL_MISO", "3": "FPGA_FL_WP_N", "4": "GND",
+            "5": "FPGA_FL_MOSI", "6": "FPGA_CCLK", "7": "FPGA_FL_HOLD_N", "8": "+3V3",
+        })
+        self.add_cap("C_FL_FPGA", "100nF", 96.5, 117.5, "+3V3", "GND")
+        self.add_res("R_FL_CS",   "10K",   96.5, 107.2, "FPGA_FL_CS_N",   "+3V3")
+        # Mandatory W25Q128JV /HOLD & /WP pull-ups so unconfigured ECP5 Bank 8 weak pull-downs NEVER freeze flash!
+        self.add_res("R_FL_HOLD", "10K",   108.0, 117.5, "FPGA_FL_HOLD_N", "+3V3")
+        self.add_res("R_FL_WP",   "10K",   112.0, 117.5, "FPGA_FL_WP_N",   "+3V3")
+
+        # Lattice 2x5 JTAG Header (rotated horizontal above SW_MODE)
+        self.add_fp(
+            "J_JTAG", "Connector_PinHeader_2.54mm.pretty", "PinHeader_2x05_P2.54mm_Vertical", 80.5, 129.0, 90.0,
+            val="JTAG_2x5", mpn="61301021121", desc="Lattice ECP5 JTAG Header (Wurth WR-PHD 2x5 2.54mm)",
+        )
+        self.wire("J_JTAG", {
+            "1": "JTAG_TCK", "2": "GND", "3": "JTAG_TDO", "4": "+3V3", "5": "JTAG_TMS",
+            "6": "NC", "7": "NC", "8": "NC", "9": "JTAG_TDI", "10": "GND",
+        })
+
+        # ---------------------------------------------------------------------
+        # 4. 64 MB 32-BIT SDRAM (2x W9825G6KH-6 / MT48LC16M16A2TG, TSOP-II-54)
+        # ---------------------------------------------------------------------
+        sdram_common = {
+            "1": "+3V3", "3": "+3V3", "6": "GND", "9": "+3V3", "12": "GND", "14": "+3V3",
+            "16": "SDRAM_WE_N", "17": "SDRAM_CAS_N", "18": "SDRAM_RAS_N", "19": "SDRAM_CS_N",
+            "20": "SDRAM_BA0", "21": "SDRAM_BA1", "22": "SDRAM_A10",
+            "23": "SDRAM_A0", "24": "SDRAM_A1", "25": "SDRAM_A2", "26": "SDRAM_A3",
+            "27": "+3V3", "28": "GND",
+            "29": "SDRAM_A4", "30": "SDRAM_A5", "31": "SDRAM_A6", "32": "SDRAM_A7",
+            "33": "SDRAM_A8", "34": "SDRAM_A9", "35": "SDRAM_A11", "36": "SDRAM_A12",
+            "37": "SDRAM_CKE", "38": "SDRAM_CLK", "40": "NC", "41": "GND",
+            "43": "+3V3", "46": "GND", "49": "+3V3", "52": "GND", "54": "GND",
+        }
+        dq_pins = ["2", "4", "5", "7", "8", "10", "11", "13", "42", "44", "45", "47", "48", "50", "51", "53"]
+
+        for s_idx, (ref, sx, sy, bit_off, dqml, dqmh) in enumerate([
+            ("U_SDRAM0", 137.0, 96.0, 0, "SDRAM_DQM0", "SDRAM_DQM1"),
+            ("U_SDRAM1", 157.0, 96.0, 16, "SDRAM_DQM2", "SDRAM_DQM3"),
+        ], 1):
+            self.add_fp(
+                ref, "Package_SO.pretty", "TSOP-II-54_22.2x10.16mm_P0.8mm", sx, sy, 0.0,
+                val="W9825G6KH-6", mpn="W9825G6KH-6", desc=f"32MB 16Mx16 SDRAM (Bits {bit_off}..{bit_off+15})",
+            )
+            smap = dict(sdram_common)
+            smap["15"] = dqml
+            smap["39"] = dqmh
+            for b, pnum in enumerate(dq_pins):
+                smap[pnum] = f"SDRAM_DQ{bit_off + b}"
+            self.wire(ref, smap)
+            self.add_cap(f"C_SD{s_idx}A", "100nF", sx - 4.0, sy - 12.8, "+3V3", "GND")
+            self.add_cap(f"C_SD{s_idx}B", "100nF", sx + 4.0, sy - 12.8, "+3V3", "GND")
+            self.add_cap(f"C_SD{s_idx}C", "100nF", sx - 4.0, sy + 12.8, "+3V3", "GND")
+            self.add_cap(f"C_SD{s_idx}D", "100nF", sx + 4.0, sy + 12.8, "+3V3", "GND")
+            self.add_cap(f"C_SD{s_idx}E", "10uF", sx, sy + 15.2, "+3V3", "GND", pkg="0805")
+
+        # ---------------------------------------------------------------------
+        # 5. REAR PANEL (8 Ports across 150mm, flush at Y=BY0=40.0):
+        #    J_PWR | J_ACC | J_USBA | J_ETH0 | J_ETH1 | J_CON (RS232) | J_AUDIO | J_HDMI
+        # ---------------------------------------------------------------------
+        # 5A. HDMI Type-A (Molex 208658-1001, rot=90 -> mating edge flush at Y=BY0=40.0)
+        self.add_fp(
+            "J_HDMI", "Connector_Video.pretty", "HDMI_A_Molex_208658-1001_Horizontal", 156.8, BY0 + 7.03, 90.0,
+            val="HDMI_TypeA", mpn="208658-1001", desc="HDMI Type-A Video + Digital Audio Output",
+        )
+        self.wire("J_HDMI", {
+            "1": "HDMI_D2_P", "2": "GND", "3": "HDMI_D2_N",
+            "4": "HDMI_D1_P", "5": "GND", "6": "HDMI_D1_N",
+            "7": "HDMI_D0_P", "8": "GND", "9": "HDMI_D0_N",
+            "10": "HDMI_CLK_P", "11": "GND", "12": "HDMI_CLK_N",
+            "13": "HDMI_CEC", "14": "NC",
+            "15": "HDMI_DDC_SCL", "16": "HDMI_DDC_SDA", "17": "GND",
+            "18": "+5V_HDMI", "19": "HDMI_HPD_5V", "SH": "GND",
+        })
+        # Low-Vf Schottky (MBR0520LT1G, Vf~0.28V @ 55mA) prevents TV back-power while meeting HDMI 5V spec
+        self.add_fp(
+            "D_HDMI_5V", "Diode_SMD.pretty", "D_SOD-123", 167.5, 55.5, 0.0,
+            val="MBR0520", mpn="MBR0520LT1G", desc="HDMI +5V Reverse-Blocking Low-Vf Schottky Diode",
+        )
+        self.wire("D_HDMI_5V", {"1": "+5V_HDMI", "2": "+5V"})
+        self.add_res("R_DDC_SCL", "4.7K", 167.5, 58.5, "+3V3", "HDMI_DDC_SCL")
+        self.add_res("R_DDC_SDA", "4.7K", 167.5, 61.5, "+3V3", "HDMI_DDC_SDA")
+        # 4.7K/10K divider scales 5V monitor HPD cleanly to ~3.0-3.3V for RP2350B GPIO19
+        self.add_res("R_HPD_T",   "4.7K", 167.5, 64.5, "HDMI_HPD_5V", "HDMI_HPD")
+        self.add_res("R_HPD_B",   "10K",  167.5, 67.5, "HDMI_HPD",    "GND")
+
+        # 8x 270R 0402 TMDS Series Resistors (ULX3S LVCMOS33D standard)
+        tmds_pairs = [
+            ("R_HD2P", "HDMI_D2_P_RAW", "HDMI_D2_P"), ("R_HD2N", "HDMI_D2_N_RAW", "HDMI_D2_N"),
+            ("R_HD1P", "HDMI_D1_P_RAW", "HDMI_D1_P"), ("R_HD1N", "HDMI_D1_N_RAW", "HDMI_D1_N"),
+            ("R_HD0P", "HDMI_D0_P_RAW", "HDMI_D0_P"), ("R_HD0N", "HDMI_D0_N_RAW", "HDMI_D0_N"),
+            ("R_HCKP", "HDMI_CLK_P_RAW", "HDMI_CLK_P"), ("R_HCKN", "HDMI_CLK_N_RAW", "HDMI_CLK_N"),
+        ]
+        for idx, (rref, n_in, n_out) in enumerate(tmds_pairs):
+            self.add_res(rref, "270R", 150.5 + idx * 1.8, 63.0, n_in, n_out, rot=90.0, pkg="0402")
+
+        # HDMI ESD Arrays (2x Nexperia PRTR5V0U4D 4-channel 1.0pF SOT-23-6, floating-VCC decoupled via 100nF
+        # per Nexperia Sec 9.1 so powered HDMI monitors can NEVER back-power JES-16's +3V3 rail!)
+        self.add_fp("D_ESD_H0", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 152.5, 56.5, 0.0, val="PRTR5V0U4D", mpn="PRTR5V0U4D,125", desc="HDMI D2/D1 4-Ch 1pF ESD Protection")
+        self.wire("D_ESD_H0", {"1": "HDMI_D2_P", "2": "GND", "3": "HDMI_D2_N", "4": "HDMI_D1_N", "5": "HDMI_ESD_V0", "6": "HDMI_D1_P"})
+        self.add_cap("C_ESD_H0", "100nF", 152.5, 59.8, "HDMI_ESD_V0", "GND")
+        self.add_fp("D_ESD_H1", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 160.5, 56.5, 0.0, val="PRTR5V0U4D", mpn="PRTR5V0U4D,125", desc="HDMI D0/CLK 4-Ch 1pF ESD Protection")
+        self.wire("D_ESD_H1", {"1": "HDMI_D0_P", "2": "GND", "3": "HDMI_D0_N", "4": "HDMI_CLK_N", "5": "HDMI_ESD_V1", "6": "HDMI_CLK_P"})
+        self.add_cap("C_ESD_H1", "100nF", 160.5, 59.8, "HDMI_ESD_V1", "GND")
+
+        # 5B. 3.5mm Stereo Audio Jack (SJ-3523-SMT) + TPA6132A2RTE Amp + PCM5102A I2S DAC
+        self.add_fp(
+            "J_AUDIO", "Connector_Audio.pretty", "Jack_3.5mm_CUI_SJ-3523-SMT_Horizontal", 141.6, BY0 + 8.5, 0.0,
+            val="SJ-3523-SMT", mpn="SJ-3523-SMT", desc="3.5mm Stereo Headphone/Line Audio Jack",
+        )
+        self.wire("J_AUDIO", {"S": "GND", "T": "HP_OUTL", "R": "HP_OUTR"})
+
+        self.add_fp(
+            "U_AMP", "Package_DFN_QFN.pretty", "Texas_RTE_WQFN-16-1EP_3x3mm_P0.5mm_EP1.2x0.8mm", 141.6, 62.5, 0.0,
+            val="TPA6132A2RTE", mpn="TPA6132A2RTER", desc="DirectPath Stereo Headphone/Line Amplifier",
+        )
+        # TI TPA6132A2RTE (SLOS597): Pin 12 HPVDD is an INTERNALLY generated rail (2.2uF to GND ONLY;
+        # NEVER tie to external VDD!). Single-ended input: INL-(1)/INR-(4) via AC caps, INL+(2)/INR+(3)=GND.
+        self.wire("U_AMP", {
+            "1": "AMP_INL", "2": "GND", "3": "GND", "4": "AMP_INR",
+            "5": "HP_OUTR", "6": "GND", "7": "GND", "8": "AMP_HPVSS",
+            "9": "AMP_CPN", "10": "GND", "11": "AMP_CPP", "12": "AMP_HPVDD",
+            "13": "AUDIO_MUTE_N", "14": "+3V3_ANA", "15": "GND", "16": "HP_OUTL", "17": "GND",
+        })
+        self.add_cap("C_AMP_CP",    "1uF",   137.0, 62.5, "AMP_CPP",   "AMP_CPN")
+        self.add_cap("C_AMP_VSS",   "1uF",   137.0, 65.0, "AMP_HPVSS", "GND")
+        self.add_cap("C_AMP_VDD",   "1uF",   146.2, 62.5, "+3V3_ANA",  "GND")
+        self.add_cap("C_AMP_HPVDD", "2.2uF", 146.2, 65.0, "AMP_HPVDD", "GND")
+        self.add_cap("C_AC_L",      "1uF",   139.2, 67.2, "DAC_OUTL",  "AMP_INL")
+        self.add_cap("C_AC_R",      "1uF",   144.0, 67.2, "DAC_OUTR",  "AMP_INR")
+
+        self.add_fp(
+            "U_DAC", "Package_SO.pretty", "TSSOP-20_4.4x6.5mm_P0.65mm", 144.5, 73.5, 0.0,
+            val="PCM5102A", mpn="PCM5102APWR", desc="32-Bit 384kHz Stereo I2S DAC (Internal PLL SCK=GND)",
+        )
+        self.wire("U_DAC", {
+            "1": "+3V3_ANA", "2": "DAC_CAPP", "3": "GND", "4": "DAC_CAPM", "5": "DAC_VNEG",
+            "6": "DAC_OUTL", "7": "DAC_OUTR", "8": "+3V3_ANA", "9": "GND",
+            "10": "GND", "11": "GND", "12": "GND",  # DEMP=0, FLT=0, SCK=GND (internal PLL)
+            "13": "I2S_BCK", "14": "I2S_DATA", "15": "I2S_LRCK",
+            "16": "GND", "17": "AUDIO_MUTE_N", "18": "DAC_LDOO", "19": "GND", "20": "+3V3",
+        })
+        self.add_cap("C_DAC_CP",  "2.2uF", 138.2, 72.0, "DAC_CAPP",  "DAC_CAPM")
+        self.add_cap("C_DAC_VN",  "2.2uF", 138.2, 74.5, "DAC_VNEG",  "GND")
+        self.add_cap("C_DAC_LDO", "100nF", 150.8, 72.0, "DAC_LDOO",  "GND")
+        self.add_cap("C_DAC_AV",  "100nF", 150.8, 74.5, "+3V3_ANA",  "GND")
+        self.add_cap("C_DAC_DV",  "100nF", 150.8, 77.0, "+3V3",      "GND")
+
+        # 5C-0. Dedicated Cisco-Pinout RJ45 RS-232 Hardware Console (J_CON + MAX3232CSE @ +3V3)
+        # Standard Cisco Yost Pinout: Pin 3=TXD (out), Pins 4&5=GND, Pin 6=RXD (in) -> Zero Jumpers!
+        self.add_fp(
+            "J_CON", "Connector_RJ.pretty", "RJ45_Amphenol_54602-x08_Horizontal", 130.9, BY0 + 14.0, 180.0,
+            val="54602-908LF", mpn="54602-908LF", desc="Cisco-Pinout RJ45 RS-232 Dedicated TTY Console",
+        )
+        self.wire("J_CON", {
+            "1": "NC", "2": "NC", "3": "CON_RS232_TX", "4": "GND",
+            "5": "GND", "6": "CON_RS232_RX", "7": "NC", "8": "NC",
+        })
+        self.add_fp(
+            "U_RS232", "Package_SO.pretty", "SOIC-16_3.9x9.9mm_P1.27mm", 126.5, 68.5, 0.0,
+            val="MAX3232CSE", mpn="MAX3232CSE+T", desc="3.3V True RS-232 Transceiver for Cisco RJ45 Console",
+        )
+        # Verified pinout against KiCad 10 Interface_UART.kicad_sym ("MAX3232" -> "MAX232")
+        self.wire("U_RS232", {
+            "1": "RS_C1P", "2": "RS_VP", "3": "RS_C1N", "4": "RS_C2P", "5": "RS_C2N", "6": "RS_VN",
+            "7": "NC", "8": "GND", "9": "NC", "10": "GND",  # Unused Ch2 inputs tied to GND
+            "11": "IPC_UART_TX", "12": "CON_UART_RX_R", "13": "CON_RS232_RX", "14": "CON_RS232_TX",
+            "15": "GND", "16": "+3V3",
+        })
+        self.add_cap("C_RS_C1",  "100nF", 121.0, 65.0, "RS_C1P", "RS_C1N")
+        self.add_cap("C_RS_VP",  "100nF", 121.0, 67.5, "RS_VP",  "GND")
+        self.add_cap("C_RS_C2",  "100nF", 121.0, 70.0, "RS_C2P", "RS_C2N")
+        self.add_cap("C_RS_VN",  "100nF", 121.0, 72.5, "RS_VN",  "GND")
+        self.add_cap("C_RS_VCC", "100nF", 132.0, 65.0, "+3V3",   "GND")
+        # Contention-free Schottky wired-AND (BAT54A common-anode + 4.7K pull-up) so BOTH Cisco RJ45 RS-232
+        # AND RP2350B USB-CDC/USB-HID Keyboard can drive ECP5 Goldfish TTY IPC_UART_RX simultaneously!
+        self.add_fp(
+            "D_UART_OR", "Package_TO_SOT_SMD.pretty", "SOT-23", 133.2, 72.5, 0.0,
+            val="BAT54A", mpn="BAT54A,215", desc="Common-Anode Dual Schottky Wired-AND (RS-232 + RP2350B -> TTY RX)",
+        )
+        self.wire("D_UART_OR", {"1": "CON_UART_RX_R", "2": "RP_IPC_UART_TX", "3": "IPC_UART_RX"})
+        self.add_res("R_IPC_RX_PU", "4.7K", 132.0, 68.2, "IPC_UART_RX", "+3V3")
+
+        # 5C-1. Dedicated Ferrite-Filtered +3V3_ETH Rail (from 2A +3V3 Buck -> keeps U_LDO33A cool & audio quiet,
+        # AND ramps VDD2A in lockstep with VDDIO for clean LAN8720A nINTSEL strapping!)
+        self.add_fp(
+            "FB_ETH", "Inductor_SMD.pretty", "L_0603_1608Metric", 78.8, 67.8, 0.0,
+            val="120R_2A_FB", mpn="BLM18PG121SN1D", desc="Ferrite Bead 120R@100MHz 2A (+3V3 -> +3V3_ETH)",
+        )
+        self.wire("FB_ETH", {"1": "+3V3", "2": "+3V3_ETH"})
+        self.add_cap("C_ETH_BULK", "10uF", 78.8, 70.8, "+3V3_ETH", "GND", pkg="0805")
+
+        # RJ45 #1: 100 Mbit/s Ethernet MagJack (J_ETH, vioif0, PHYAD=0)
+        # HR911105A verified LED polarity: Green Pin 9=Anode (+3V3_ETH), Pin 10=Cathode; Yellow Pin 12=A, Pin 11=K(GND)
+        self.add_fp(
+            "J_ETH", "Connector_RJ.pretty", "RJ45_Hanrun_HR911105A_Horizontal", 91.6, BY0 + 17.3, 180.0,
+            val="HR911105A", mpn="HR911105A", desc="RJ45 #1 10/100 Ethernet MagJack (vioif0, PHYAD=0)",
+        )
+        self.wire("J_ETH", {
+            "1": "ETH_TXP", "2": "ETH_TXN", "3": "ETH_RXP",
+            "4": "+3V3_ETH", "5": "+3V3_ETH", "6": "ETH_RXN",
+            "7": "NC", "8": "ETH_CHS_GND",
+            "9": "+3V3_ETH", "10": "ETH_GLED_K",
+            "11": "GND", "12": "ETH_YLED_A",
+            "SH": "GND",
+        })
+        self.add_cap("C_ETH_CHS", "1nF",   78.8, 64.5, "ETH_CHS_GND", "GND", pkg="0805")
+        self.add_cap("C_ETH_CT",  "100nF", 82.2, 64.2, "+3V3_ETH",    "GND")
+
+        self.add_fp(
+            "U_ETH", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias", 88.2, 69.5, 0.0,
+            val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #0 (PHYAD=0, vioif0)",
+        )
+        self.wire("U_ETH", {
+            "1": "+3V3_ETH", "2": "ETH_LED2_INTSEL", "3": "ETH_LED1_REGOFF",
+            "4": "NC", "5": "ETH_REFCLK", "6": "ETH_VDDCR",
+            "7": "ETH_RXD1", "8": "ETH_RXD0", "9": "+3V3", "10": "ETH_RXER",
+            "11": "ETH_CRS_DV", "12": "ETH_MDIO", "13": "ETH_MDC",
+            "14": "NC", "15": "ETH_RST_N", "16": "ETH_TXEN", "17": "ETH_TXD0", "18": "ETH_TXD1",
+            "19": "+3V3_ETH", "20": "ETH_TXN", "21": "ETH_TXP", "22": "ETH_RXN", "23": "ETH_RXP",
+            "24": "ETH_RBIAS", "25": "GND",
+        })
+        self.add_res("R_ETH_TXP",   "49.9R", 85.4, 63.8, "ETH_TXP",         "+3V3_ETH")
+        self.add_res("R_ETH_TXN",   "49.9R", 88.8, 63.8, "ETH_TXN",         "+3V3_ETH")
+        self.add_res("R_ETH_RXP",   "49.9R", 92.2, 63.8, "ETH_RXP",         "+3V3_ETH")
+        self.add_res("R_ETH_RXN",   "49.9R", 95.6, 63.8, "ETH_RXN",         "+3V3_ETH")
+        self.add_cap("C_ETH_V1",    "100nF", 82.2, 67.2, "+3V3_ETH",        "GND")
+        self.add_res("R_ETH_BIAS",  "12.1K", 82.2, 69.8, "ETH_RBIAS",       "GND")
+        self.add_res("R_ETH_L2",    "330R",  82.2, 72.3, "ETH_GLED_K",      "ETH_LED2_INTSEL")
+        self.add_res("R_ETH_S2",    "10K",   98.2, 72.3, "ETH_LED2_INTSEL", "+3V3_ETH")
+        self.add_cap("C_ETH_V2",    "100nF", 94.2, 67.2, "+3V3",            "GND")
+        self.add_cap("C_ETH_CR",    "1uF",   94.2, 69.8, "ETH_VDDCR",       "GND")
+        self.add_cap("C_ETH_CR_HF", "100nF", 98.2, 69.8, "ETH_VDDCR",       "GND")
+        self.add_res("R_ETH_L1",    "330R",  94.2, 72.3, "ETH_LED1_REGOFF", "ETH_YLED_A")
+        self.add_res("R_ETH_S1",    "10K",   94.2, 74.8, "ETH_LED1_REGOFF", "GND")
+        self.add_res("R_ETH_MDIO",  "4.7K",  98.2, 74.8, "ETH_MDIO",        "+3V3")
+        # Deterministic PHYAD0 = 0 pull-down + ETH_RST_N pull-down (holds PHYs in reset until ECP5 boots with MODE=111!)
+        self.add_res("R_ETH_AD0",    "10K",  98.2, 77.4, "ETH_RXER",        "GND")
+        self.add_res("R_ETH_RST_PD", "4.7K", 101.8, 77.4, "ETH_RST_N",      "GND")
+
+        # 5C-2. RJ45 #2: Independent 100 Mbit/s Ethernet MagJack (J_ETH1, vioif1, PHYAD=1)
+        self.add_fp(
+            "J_ETH1", "Connector_RJ.pretty", "RJ45_Hanrun_HR911105A_Horizontal", 111.9, BY0 + 17.3, 180.0,
+            val="HR911105A", mpn="HR911105A", desc="RJ45 #2 10/100 Ethernet MagJack (vioif1, PHYAD=1)",
+        )
+        self.wire("J_ETH1", {
+            "1": "ETH1_TXP", "2": "ETH1_TXN", "3": "ETH1_RXP",
+            "4": "+3V3_ETH", "5": "+3V3_ETH", "6": "ETH1_RXN",
+            "7": "NC", "8": "ETH1_CHS_GND",
+            "9": "+3V3_ETH", "10": "ETH1_GLED_K",
+            "11": "GND", "12": "ETH1_YLED_A",
+            "SH": "GND",
+        })
+        self.add_cap("C_ETH1_CHS", "1nF",   99.2, 63.5, "ETH1_CHS_GND", "GND", pkg="0805")
+        self.add_cap("C_ETH1_CT",  "100nF", 103.0, 63.5, "+3V3_ETH",    "GND")
+
+        self.add_fp(
+            "U_ETH1", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias", 108.5, 70.5, 0.0,
+            val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #1 (PHYAD=1, vioif1)",
+        )
+        self.wire("U_ETH1", {
+            "1": "+3V3_ETH", "2": "ETH1_LED2_INTSEL", "3": "ETH1_LED1_REGOFF",
+            "4": "NC", "5": "ETH1_REFCLK", "6": "ETH1_VDDCR",
+            "7": "ETH1_RXD1", "8": "ETH1_RXD0", "9": "+3V3", "10": "ETH1_PHYAD0",
+            "11": "ETH1_CRS_DV", "12": "ETH_MDIO", "13": "ETH_MDC",
+            "14": "NC", "15": "ETH_RST_N", "16": "ETH1_TXEN", "17": "ETH1_TXD0", "18": "ETH1_TXD1",
+            "19": "+3V3_ETH", "20": "ETH1_TXN", "21": "ETH1_TXP", "22": "ETH1_RXN", "23": "ETH1_RXP",
+            "24": "ETH1_RBIAS", "25": "GND",
+        })
+        self.add_res("R_ETH1_TXP",   "49.9R", 106.2, 64.2, "ETH1_TXP",         "+3V3_ETH")
+        self.add_res("R_ETH1_TXN",   "49.9R", 109.6, 64.2, "ETH1_TXN",         "+3V3_ETH")
+        self.add_res("R_ETH1_RXP",   "49.9R", 113.0, 64.2, "ETH1_RXP",         "+3V3_ETH")
+        self.add_res("R_ETH1_RXN",   "49.9R", 116.4, 64.2, "ETH1_RXN",         "+3V3_ETH")
+        self.add_cap("C_ETH1_V1",    "100nF", 102.5, 67.8, "+3V3_ETH",         "GND")
+        self.add_res("R_ETH1_BIAS",  "12.1K", 102.5, 70.5, "ETH1_RBIAS",       "GND")
+        self.add_res("R_ETH1_L2",    "330R",  102.5, 73.2, "ETH1_GLED_K",      "ETH1_LED2_INTSEL")
+        self.add_res("R_ETH1_S2",    "10K",   105.0, 76.2, "ETH1_LED2_INTSEL", "+3V3_ETH")
+        self.add_cap("C_ETH1_V2",    "100nF", 114.5, 67.8, "+3V3",             "GND")
+        self.add_cap("C_ETH1_CR",    "1uF",   114.5, 70.5, "ETH1_VDDCR",       "GND")
+        self.add_cap("C_ETH1_CR_HF", "100nF", 117.6, 70.5, "ETH1_VDDCR",       "GND", rot=90.0)
+        self.add_res("R_ETH1_L1",    "330R",  114.5, 73.2, "ETH1_LED1_REGOFF", "ETH1_YLED_A")
+        self.add_res("R_ETH1_S1",    "10K",   114.5, 76.2, "ETH1_LED1_REGOFF", "GND")
+        # Strap PHYAD0 = 1 (pull-up to +3V3) so U_ETH1 answers at MDIO address 1 while U_ETH0 is address 0!
+        self.add_res("R_ETH1_AD0",   "10K",   109.5, 76.2, "ETH1_PHYAD0",      "+3V3")
+
+        # 5D. Rear USB-C #1 (5V/3A Power + RP2350B Native USB CDC Console/UF2)
+        self.add_fp(
+            "J_PWR", "Connector_USB.pretty", "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal", 40.2, BY0 + 3.68, 180.0,
+            val="USB4105-GF-A", mpn="USB4105-GF-A", desc="Rear USB-C 5V/3A Power + RP2350B Debug/Console",
+        )
+        self.wire("J_PWR", {
+            "A1": "GND", "B1": "GND", "A12": "GND", "B12": "GND", "SH": "GND",
+            "A4": "VBUS_RAW", "B4": "VBUS_RAW", "A9": "VBUS_RAW", "B9": "VBUS_RAW",
+            "A5": "PWR_CC1", "B5": "PWR_CC2",
+            "A6": "USB_DBG_DP", "B6": "USB_DBG_DP", "A7": "USB_DBG_DM", "B7": "USB_DBG_DM",
+            "A8": "NC", "B8": "NC",
+        })
+        self.add_res("R_CC_P1", "5.1K", 36.2, 49.8, "PWR_CC1", "GND")
+        self.add_res("R_CC_P2", "5.1K", 45.2, 49.8, "PWR_CC2", "GND")
+        self.add_fp("D_ESD_PWR", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 40.8, 51.2, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB-C Power/Debug ESD")
+        self.wire("D_ESD_PWR", {"1": "USB_DBG_DM", "2": "GND", "3": "USB_DBG_DP", "4": "USB_DBG_DP", "5": "+5V", "6": "USB_DBG_DM"})
+
+        # 5E. Rear USB-C #2 (J_ACC Host for JES-DG64 64-Pin Genesis Cart Dock!)
+        self.add_fp(
+            "J_ACC", "Connector_USB.pretty", "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal", 52.1, BY0 + 3.68, 180.0,
+            val="USB4105-GF-A", mpn="USB4105-GF-A", desc="Rear USB-C J_ACC Host (JES-DG64 Genesis Cart Dock)",
+        )
+        self.wire("J_ACC", {
+            "A1": "GND", "B1": "GND", "A12": "GND", "B12": "GND", "SH": "GND",
+            "A4": "VBUS_ACC", "B4": "VBUS_ACC", "A9": "VBUS_ACC", "B9": "VBUS_ACC",
+            "A5": "ACC_CC1", "B5": "ACC_CC2",
+            "A6": "USB_P3_DP", "B6": "USB_P3_DP", "A7": "USB_P3_DM", "B7": "USB_P3_DM",
+            "A8": "NC", "B8": "NC",
+        })
+        # Standard USB-C DFP Default-Current Rp = 56K to VBUS_ACC (valid 0.42V w/ 5.1K Rd, within AP2171 1A switch!)
+        self.add_res("R_CC_A1", "56K", 48.8, 50.5, "ACC_CC1", "VBUS_ACC")
+        self.add_res("R_CC_A2", "56K", 56.5, 50.5, "ACC_CC2", "VBUS_ACC")
+        self.add_fp("D_ESD_ACC", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 52.6, 51.5, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB-C J_ACC ESD")
+        self.wire("D_ESD_ACC", {"1": "USB_P3_DM", "2": "GND", "3": "USB_P3_DP", "4": "USB_P3_DP", "5": "VBUS_ACC", "6": "USB_P3_DM"})
+        self.add_fp("U_SW_ACC", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 56.5, 55.2, 0.0, val="AP2171WG-7", mpn="AP2171WG-7", desc="J_ACC 5V 1A Power Switch")
+        self.wire("U_SW_ACC", {"1": "VBUS_ACC", "2": "GND", "3": "USB_FLG_N", "4": "RP_USB_PWR_EN", "5": "+5V"})
+        self.add_cap("C_VACC", "10uF", 51.8, 54.4, "VBUS_ACC", "GND", pkg="0805")
+
+        # 5F. Rear Dual Stacked USB-A Host (Keyboard, Mouse, Storage)
+        self.add_fp(
+            "J_USBA", "Connector_USB.pretty", "USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked", 71.0, BY0 + 13.0, 270.0,
+            val="UJ2-ADH-TH", mpn="UJ2-ADH-1-TH", desc="Dual Stacked Rear USB-A Host Ports",
+        )
+        self.wire("J_USBA", {
+            "1": "VBUS_UA1", "2": "USB_P1_DM", "3": "USB_P1_DP", "4": "GND",
+            "5": "VBUS_UA2", "6": "USB_P2_DM", "7": "USB_P2_DP", "8": "GND", "SH": "GND",
+        })
+        self.add_fp("D_ESD_UA1", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 64.0, 60.5, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB-A Port 1 ESD")
+        self.wire("D_ESD_UA1", {"1": "USB_P1_DM", "2": "GND", "3": "USB_P1_DP", "4": "USB_P1_DP", "5": "VBUS_UA1", "6": "USB_P1_DM"})
+        self.add_fp("D_ESD_UA2", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 69.5, 60.5, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB-A Port 2 ESD")
+        self.wire("D_ESD_UA2", {"1": "USB_P2_DM", "2": "GND", "3": "USB_P2_DP", "4": "USB_P2_DP", "5": "VBUS_UA2", "6": "USB_P2_DM"})
+        self.add_fp("U_SW_UA1", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 58.5, 60.5, 0.0, val="AP2171WG-7", mpn="AP2171WG-7", desc="USB-A1 5V 1A Power Switch")
+        self.wire("U_SW_UA1", {"1": "VBUS_UA1", "2": "GND", "3": "USB_FLG_N", "4": "RP_USB_PWR_EN", "5": "+5V"})
+        self.add_fp("U_SW_UA2", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 74.5, 60.5, 0.0, val="AP2171WG-7", mpn="AP2171WG-7", desc="USB-A2 5V 1A Power Switch")
+        self.wire("U_SW_UA2", {"1": "VBUS_UA2", "2": "GND", "3": "USB_FLG_N", "4": "RP_USB_PWR_EN", "5": "+5V"})
+        self.add_cap("C_VUA1", "10uF", 58.5, 65.2, "VBUS_UA1", "GND", pkg="0805")
+        self.add_cap("C_VUA2", "10uF", 74.5, 65.2, "VBUS_UA2", "GND", pkg="0805")
+        # Safe POR state: USB host power switches default OFF and open-drain FLG_N cleanly pulled up
+        self.add_res("R_USB_EN",  "10K", 99.5, 124.5, "RP_USB_PWR_EN", "GND")
+        self.add_res("R_USB_FLG", "10K", 103.5, 124.5, "USB_FLG_N",    "+3V3")
+
+        # 4-Port USB 2.0 Hub IC (FE1.1s SSOP-28) feeding USB-A #1, USB-A #2, and USB-C J_ACC
+        self.add_fp(
+            "U_HUB", "Package_SO.pretty", "SSOP-28_3.9x9.9mm_P0.635mm", 66.0, 67.2, 90.0,
+            val="FE1.1s", mpn="FE1.1S-BSOP28BCN", desc="4-Port USB 2.0 Hub Controller (SSOP-28)",
+        )
+        self.wire("U_HUB", {
+            "1": "GND", "2": "HUB_XOUT", "3": "HUB_XIN",
+            "4": "NC", "5": "NC",
+            "6": "USB_P3_DM", "7": "USB_P3_DP",
+            "8": "USB_P2_DM", "9": "USB_P2_DP",
+            "10": "USB_P1_DM", "11": "USB_P1_DP",
+            "12": "HUB_VD18", "13": "HUB_VD33", "14": "HUB_REXT",
+            "15": "RP_HOST_DM", "16": "RP_HOST_DP",
+            "17": "HUB_RST_N", "18": "HUB_VD33", "19": "HUB_VD33", "20": "+5V",
+            "21": "HUB_VD33", "22": "NC", "23": "NC", "24": "NC",
+            "25": "NC", "26": "USB_FLG_N", "27": "NC", "28": "HUB_VD18",  # Pin 27 TESTJ active-LOW -> MUST stay NC!
+        })
+        self.add_res("R_HUB_EXT", "2.7K", 74.0, 68.8, "HUB_REXT", "GND")
+        self.add_res("R_HUB_RST", "10K",  74.0, 71.2, "HUB_RST_N", "HUB_VD33")
+        self.add_cap("C_HUB_33",  "10uF", 63.0, 71.8, "HUB_VD33", "GND", pkg="0805")
+        self.add_cap("C_HUB_18",  "10uF", 58.2, 72.5, "HUB_VD18", "GND", pkg="0805")
+        self.add_fp("Y3", "Crystal.pretty", "Crystal_SMD_3225-4Pin_3.2x2.5mm", 45.0, 72.2, 0.0, val="12.000MHz", mpn="ABM8-272-T3", desc="12MHz Crystal for FE1.1s Hub")
+        self.wire("Y3", {"1": "HUB_XIN", "2": "GND", "3": "HUB_XOUT", "4": "GND"})
+        # FE1.1s integrates internal crystal load caps (~16pF); keep C_Y3A/B DNP for 10pF ABM8-272-T3!
+        self.add_cap("C_Y3A", "15pF", 49.2, 71.0, "HUB_XIN",  "GND", dnp=True)
+        self.add_cap("C_Y3B", "15pF", 49.2, 73.4, "HUB_XOUT", "GND", dnp=True)
+
+        # ---------------------------------------------------------------------
+        # 6. POWER TREE (+5V Fused, +3V3 Buck, +1V1 Buck, +2V5 LDO, +3V3_ANA LDO)
+        # ---------------------------------------------------------------------
+        self.add_fp("F1", "Resistor_SMD.pretty", "R_0805_2012Metric", 35.2, 52.8, 0.0, val="3A_Polyfuse", mpn="0805L300SLWR", desc="3A 0805 Resettable USB-C VBUS Polyfuse")
+        self.wire("F1", {"1": "VBUS_RAW", "2": "+5V"})
+        self.add_cap("C_5V_IN", "22uF", 30.5, 52.8, "+5V", "GND", pkg="0805")
+
+        # +3V3 Buck (AP63203WU-7 fixed 3.3V / 2A, SRN4018-3R3M 2.3A Isat)
+        self.add_fp("U_BUCK33", "Package_TO_SOT_SMD.pretty", "TSOT-23-6", 35.5, 58.0, 0.0, val="AP63203WU-7", mpn="AP63203WU-7", desc="3.3V 2A Synchronous Buck")
+        self.wire("U_BUCK33", {"1": "+3V3", "2": "+5V", "3": "+5V", "4": "GND", "5": "SW_3V3", "6": "BST_3V3"})
+        self.add_fp("L1", "Inductor_SMD.pretty", "L_Bourns-SRN4018", 43.0, 58.0, 0.0, val="3.3uH", mpn="SRN4018-3R3M", desc="3.3uH 2.3A Buck Inductor (+3V3)")
+        self.wire("L1", {"1": "SW_3V3", "2": "+3V3"})
+        self.add_cap("C_B33_IN", "10uF", 30.5, 58.0, "+5V", "GND", pkg="0805")
+        self.add_cap("C_B33_BST", "100nF", 35.5, 55.2, "SW_3V3", "BST_3V3")
+        self.add_cap("C_B33_O1", "22uF", 48.0, 56.5, "+3V3", "GND", pkg="0805")
+        self.add_cap("C_B33_O2", "22uF", 48.0, 59.5, "+3V3", "GND", pkg="0805")
+
+        # +1V1 Core Buck (AP63200WU-7 adj. 1.10V / 2A for ECP5 VCC: Vfb=0.8V, 3.74k/10.0k = 1.0992V)
+        self.add_fp("U_BUCK11", "Package_TO_SOT_SMD.pretty", "TSOT-23-6", 35.5, 66.5, 0.0, val="AP63200WU-7", mpn="AP63200WU-7", desc="1.1V 2A Synchronous Buck (ECP5 Core)")
+        self.wire("U_BUCK11", {"1": "FB_1V1", "2": "+5V", "3": "+5V", "4": "GND", "5": "SW_1V1", "6": "BST_1V1"})
+        self.add_fp("L2", "Inductor_SMD.pretty", "L_Bourns-SRN4018", 43.0, 66.5, 0.0, val="3.3uH", mpn="SRN4018-3R3M", desc="3.3uH 2.3A Buck Inductor (+1V1)")
+        self.wire("L2", {"1": "SW_1V1", "2": "+1V1"})
+        self.add_cap("C_B11_IN", "10uF", 30.5, 66.5, "+5V", "GND", pkg="0805")
+        self.add_cap("C_B11_BST", "100nF", 35.5, 63.5, "SW_1V1", "BST_1V1")
+        self.add_res("R_FB11_T", "3.74K", 35.5, 70.0, "+1V1", "FB_1V1")
+        self.add_res("R_FB11_B", "10K", 39.5, 70.0, "FB_1V1", "GND")
+        self.add_cap("C_B11_O1", "22uF", 48.0, 65.0, "+1V1", "GND", pkg="0805")
+        self.add_cap("C_B11_O2", "22uF", 48.0, 68.0, "+1V1", "GND", pkg="0805")
+
+        # +2V5 LDO (AP2112K-2.5TRG1 for ECP5 VCCAUX) + local 1uF input bypass
+        self.add_fp("U_LDO25", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 53.5, 60.5, 0.0, val="AP2112K-2.5", mpn="AP2112K-2.5TRG1", desc="2.5V 600mA LDO (ECP5 VCCAUX)")
+        self.wire("U_LDO25", {"1": "+3V3", "2": "GND", "3": "+3V3", "4": "NC", "5": "+2V5"})
+        self.add_cap("C_L25_I", "1uF",   52.2, 57.5, "+3V3", "GND")
+        self.add_cap("C_L25_O", "4.7uF", 53.5, 64.0, "+2V5", "GND")
+
+        # +3V3_ANA Low-Noise Audio-Dedicated LDO (~55mA cool operation; Ethernet moved to ferrite-filtered +3V3_ETH!)
+        self.add_fp("U_LDO33A", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 53.5, 68.5, 0.0, val="AP2112K-3.3", mpn="AP2112K-3.3TRG1", desc="3.3V Low-Noise Analog LDO (Audio DAC/Amp Only)")
+        self.wire("U_LDO33A", {"1": "+5V", "2": "GND", "3": "+5V", "4": "NC", "5": "+3V3_ANA"})
+        self.add_cap("C_L33A_I", "1uF", 58.2, 69.5, "+5V", "GND")
+        self.add_cap("C_L33A_O", "4.7uF", 53.5, 72.2, "+3V3_ANA", "GND")
+
+        # ---------------------------------------------------------------------
+        # 7. RP2350B SYSTEM CONTROLLER + FLASH + microSD + FRONT PANEL I/O
+        # ---------------------------------------------------------------------
+        self.add_fp(
+            "U_RP", "Package_DFN_QFN.pretty", "QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm", 112.0, 132.0, 0.0,
+            val="RP2350B", mpn="SC1510-A4", desc="RP2350B System Controller, Bitstream Loader & USB Host Coprocessor",
+        )
+        # Verified pinout against KiCad 10 MCU_RaspberryPi.kicad_sym ("RP2350B") & RP2350 Datasheet Table 9
+        rp_map = {
+            "5": "+3V3", "15": "+3V3", "24": "+3V3", "29": "+3V3", "41": "+3V3", "50": "+3V3", "60": "+3V3", "76": "+3V3",
+            "59": "+3V3", "61": "+3V3", "64": "+3V3", "68": "+3V3", "69": "+3V3",
+            "10": "RP_DVDD", "32": "RP_DVDD", "51": "RP_DVDD", "65": "RP_DVDD",
+            "62": "GND", "63": "RP_VREG_LX", "81": "GND",
+            "30": "RP_XIN", "31": "RP_XOUT_R",
+            "33": "SWD_CLK", "34": "SWD_DIO", "35": "RP_RUN_N",
+            "66": "RP_USB_DM_R", "67": "RP_USB_DP_R",
+            "70": "RP_QSPI_SD3", "71": "RP_QSPI_SCLK", "72": "RP_QSPI_SD0",
+            "73": "RP_QSPI_SD2", "74": "RP_QSPI_SD1", "75": "RP_QSPI_CS_N",
+            # Fast QSPI IPC to ECP5 Bank 8 (GPIO0..6 -> pins 77..80, 1..3) + FPGA_PROGRAM_N (GPIO7 -> pin 4)
+            "77": "IPC_CLK", "78": "IPC_CS_N", "79": "IPC_D0", "80": "IPC_D1",
+            "1": "IPC_D2", "2": "IPC_D3", "3": "IPC_IRQ_N", "4": "FPGA_PROGRAM_N",
+            # Hardware UART1 (GPIO8=UART1_TX -> D_UART_OR, GPIO9=UART1_RX <- ECP5) + FPGA INIT/DONE (GPIO10/11)
+            "6": "RP_IPC_UART_TX", "7": "IPC_UART_TX", "8": "FPGA_INIT_N", "9": "FPGA_DONE",
+            # Hardware SPI1 to W25Q128 (GPIO12=SPI1_RX, GPIO13=SPI1_CSn, GPIO14=SPI1_SCK, GPIO15=SPI1_TX)
+            "11": "FPGA_FL_MISO", "12": "FPGA_FL_CS_N", "13": "FPGA_CCLK", "14": "FPGA_FL_MOSI",
+            # Hardware I2C0 HDMI EDID/DDC (GPIO16=SDA, GPIO17=SCL) + CEC/HPD + USB Power + Front Buttons
+            "16": "HDMI_DDC_SDA", "17": "HDMI_DDC_SCL", "18": "HDMI_CEC", "19": "HDMI_HPD",
+            "20": "RP_USB_PWR_EN", "21": "USB_FLG_N", "22": "BTN_RST_N", "23": "BTN_MODE_N",
+            # Hub Reset (GPIO26 -> pin 27) + Hardware UART0 Debug (GPIO28=TX, GPIO29=RX -> pins 36/37)
+            # + PIO-USB Host Differential Pair (GPIO30=DP, GPIO31=DM -> pins 38/39)
+            "25": "NC", "26": "NC", "27": "HUB_RST_N", "28": "NC",
+            "36": "DBG_UART_TX", "37": "DBG_UART_RX",
+            "38": "RP_HOST_DP_R", "39": "RP_HOST_DM_R",
+            # Unbrickable microSD Hardware SPI0 Fallback (GPIO32..36 -> pins 40,42,43,44,45)
+            # ECP5 tri-states all I/Os while ~PROGRAM is low, letting RP2350B read .bit files straight from SD!
+            "40": "SD_D0", "42": "SD_D3", "43": "SD_CLK", "44": "SD_CMD", "45": "SD_CD_N",
+        }
+        # Remaining unused RP2350B GPIOs explicitly NC
+        for p in ["46", "47", "48", "49", "52", "53", "54", "55", "56", "57", "58"]:
+            rp_map[p] = "NC"
+        self.wire("U_RP", rp_map)
+
+        # RP2350B Support: 3.3uH VREG inductor, 12MHz Crystal + 1K XOUT damping, 27R USB series resistors, 16MB QSPI Flash, BOOTSEL jumper
+        self.add_fp("L_RP", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", 121.0, 128.5, 0.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016)")
+        self.wire("L_RP", {"1": "RP_VREG_LX", "2": "RP_DVDD"})
+        self.add_cap("C_RP_DV",  "4.7uF", 121.0, 131.5, "RP_DVDD", "GND")
+        self.add_cap("C_RP_VIN", "4.7uF", 121.0, 125.0, "+3V3",    "GND")
+        self.add_cap("C_RP_3V1", "100nF", 104.2, 128.0, "+3V3",    "GND")
+        self.add_cap("C_RP_3V2", "100nF", 104.2, 136.0, "+3V3",    "GND")
+        self.add_cap("C_RP_3V3", "100nF", 112.0, 140.0, "+3V3",    "GND")
+        self.add_cap("C_RP_DV1", "100nF", 108.5, 140.0, "RP_DVDD", "GND")
+        self.add_cap("C_RP_DV2", "100nF", 115.5, 140.0, "RP_DVDD", "GND")
+        self.add_res("R_RP_RUN", "10K", 116.0, 124.5, "RP_RUN_N", "+3V3")
+        self.add_res("R_RP_U1", "27R", 108.5, 124.0, "RP_USB_DP_R", "USB_DBG_DP")
+        self.add_res("R_RP_U2", "27R", 112.0, 124.0, "RP_USB_DM_R", "USB_DBG_DM")
+        self.add_res("R_RP_H1", "27R", 103.0, 122.0, "RP_HOST_DP_R", "RP_HOST_DP")
+        self.add_res("R_RP_H2", "27R", 106.0, 122.0, "RP_HOST_DM_R", "RP_HOST_DM")
+        # Mandatory USB 2.0 Host 15K pull-downs for Pico-PIO-USB upstream to FE1.1s Hub!
+        self.add_res("R_HOST_DP_PD", "15K", 103.0, 119.5, "RP_HOST_DP", "GND")
+        self.add_res("R_HOST_DM_PD", "15K", 106.0, 119.5, "RP_HOST_DM", "GND")
+
+        self.add_fp("Y2", "Crystal.pretty", "Crystal_SMD_3225-4Pin_3.2x2.5mm", 124.5, 136.5, 0.0, val="12.000MHz", mpn="ABM8-272-T3", desc="12MHz Crystal for RP2350B")
+        self.wire("Y2", {"1": "RP_XIN", "2": "GND", "3": "RP_XOUT", "4": "GND"})
+        self.add_res("R_RP_XOUT", "1K", 120.2, 136.5, "RP_XOUT_R", "RP_XOUT", rot=90.0)
+        self.add_cap("C_Y2A", "15pF", 124.5, 140.2, "RP_XIN", "GND")
+        self.add_cap("C_Y2B", "15pF", 124.5, 142.8, "RP_XOUT", "GND")
+
+        self.add_fp("U_FL_RP", "Package_SO.pretty", "SOIC-8_5.3x5.3mm_P1.27mm", 96.5, 134.0, 0.0, val="W25Q128JVSIQ", mpn="W25Q128JVSIQ", desc="16MB QSPI Program Flash for RP2350B")
+        self.wire("U_FL_RP", {
+            "1": "RP_QSPI_CS_N", "2": "RP_QSPI_SD1", "3": "RP_QSPI_SD2", "4": "GND",
+            "5": "RP_QSPI_SD0", "6": "RP_QSPI_SCLK", "7": "RP_QSPI_SD3", "8": "+3V3",
+        })
+        self.add_cap("C_FL_RP", "100nF", 96.5, 139.0, "+3V3", "GND")
+        self.add_res("R_RP_QSPI_CS", "10K", 90.5, 134.0, "RP_QSPI_CS_N", "+3V3", rot=90.0)
+        # Unbrickable USB UF2 BOOTSEL recovery jumper (pull RP_QSPI_CS_N low via 1K at plug-in)
+        self.add_res("R_RP_BOOT", "1K", 104.2, 132.0, "RP_QSPI_CS_N", "RP_BOOTSEL_N")
+        self.add_fp("J_BOOT", "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x02_P2.54mm_Vertical", 103.5, 142.5, 90.0, val="BOOTSEL_1x2", mpn="61300211121", desc="RP2350B USB UF2 BOOTSEL Recovery Jumper (Wurth WR-PHD 1x2 2.54mm)")
+        self.wire("J_BOOT", {"1": "RP_BOOTSEL_N", "2": "GND"})
+
+        # Debug Headers (RP2350B SWD & Console TTL UART)
+        self.add_fp("J_SWD", "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x04_P2.54mm_Vertical", 131.5, 123.5, 0.0, val="SWD_1x4", mpn="61300411121", desc="RP2350B SWD Debug Header (Wurth WR-PHD 1x4 2.54mm)")
+        self.wire("J_SWD", {"1": "+3V3", "2": "SWD_CLK", "3": "GND", "4": "SWD_DIO"})
+        self.add_fp("J_UART", "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x04_P2.54mm_Vertical", 131.5, 138.0, 0.0, val="UART_1x4", mpn="61300411121", desc="Console TTL UART Header (Wurth WR-PHD 1x4 2.54mm)")
+        self.wire("J_UART", {"1": "+3V3", "2": "DBG_UART_TX", "3": "DBG_UART_RX", "4": "GND"})
+
+        # Front Edge microSD Card Slot (Hirose DM3AT-SF-PEJM5, 4-bit SDIO -> ECP5 Bank 3)
+        # Placed at BY1 - 9.0 so shield pads keep >= 0.65 mm copper-to-edge clearance (DRC-clean!)
+        self.add_fp(
+            "J_SD", "Connector_Card.pretty", "microSD_HC_Hirose_DM3AT-SF-PEJM5", 149.0, BY1 - 9.0, 0.0,
+            val="DM3AT-SF-PEJM5", mpn="DM3AT-SF-PEJM5", desc="Front microSD Slot (4-bit SDIO to ECP5)",
+        )
+        self.wire("J_SD", {
+            "1": "SD_D2", "2": "SD_D3", "3": "SD_CMD", "4": "+3V3",
+            "5": "SD_CLK", "6": "GND", "7": "SD_D0", "8": "SD_D1",
+            "9": "SD_CD_N", "10": "GND", "SH": "GND",
+        })
+        self.add_cap("C_SD_3V", "10uF", 138.0, 134.5, "+3V3", "GND", pkg="0805")
+        self.add_res("R_SD_CD", "10K", 138.0, 138.5, "SD_CD_N", "+3V3")
+        # External 10K pull-ups on SD_CMD & SD_D[3:0] for rock-solid 4-bit SDIO + SPI fallback init
+        for idx, (rref, net_sd) in enumerate([
+            ("R_SD_D2", "SD_D2"), ("R_SD_D3", "SD_D3"), ("R_SD_CMD", "SD_CMD"),
+            ("R_SD_D0", "SD_D0"), ("R_SD_D1", "SD_D1"),
+        ]):
+            self.add_res(rref, "10K", 142.5 + idx * 3.2, 127.5, net_sd, "+3V3", rot=90.0)
+
+        # Front Panel Side-Actuated Tactile Switches (Panasonic EVQ-P7A01P facing Y=BY1) + 4x Optical Light-Pipe LEDs
+        self.add_fp("SW_RST", "Button_Switch_SMD.pretty", "SW_SPST_EVQP7A", 42.0, BY1 - 2.1, 0.0, val="SW_RST", mpn="EVQ-P7A01P", desc="Front System Reset Side-Push Tactile Switch")
+        self.wire("SW_RST", {"1": "BTN_RST_N", "2": "GND"})
+        self.add_fp("SW_MODE", "Button_Switch_SMD.pretty", "SW_SPST_EVQP7A", 84.0, BY1 - 2.1, 0.0, val="SW_MODE", mpn="EVQ-P7A01P", desc="Front Mode / Bitstream Side-Push Tactile Switch")
+        self.wire("SW_MODE", {"1": "BTN_MODE_N", "2": "GND"})
+
+        leds = [
+            ("D_PWR", 53.0, "+3V3", "LED_PWR_A", "LTST-C191KGKT", "Green Power LED"),
+            ("D_68K", 60.0, "LED_68K", "LED_68K_A", "LTST-C191KFKT", "Amber 68030 Activity LED"),
+            ("D_Z80", 67.0, "LED_Z80", "LED_Z80_A", "LTST-C191TBKT", "Blue Genesis/TI Mode LED"),
+            ("D_ETH", 74.0, "LED_ETH", "LED_ETH_A", "LTST-C191KGKT", "Green LAN/SD Activity LED"),
+        ]
+        for lref, lx, drv_net, anode_net, lmpn, ldesc in leds:
+            # Lite-On LTST-C191 0603 LED: Pin 1 = Cathode, Pin 2 = Anode
+            self.add_fp(lref, "LED_SMD.pretty", "LED_0603_1608Metric", lx, BY1 - 3.5, 0.0, val=lref, mpn=lmpn, desc=ldesc)
+            self.wire(lref, {"1": "GND", "2": anode_net})
+            self.add_res(f"R_{lref}", "470R", lx, BY1 - 6.0, drv_net, anode_net)
+
+    def check_courtyard_overlaps(self):
+        """Automated physical geometry collision audit across all footprints."""
+        boxes = {}
+        for ref, fp in self.footprints.items():
+            xs, ys = [], []
+            for g in fp.GraphicalItems():
+                if g.GetLayer() == pcbnew.F_CrtYd:
+                    bb = g.GetBoundingBox()
+                    xs += [to_mm(bb.GetLeft()), to_mm(bb.GetRight())]
+                    ys += [to_mm(bb.GetTop()), to_mm(bb.GetBottom())]
+            if not xs:
+                for p in fp.Pads():
+                    bb = p.GetBoundingBox()
+                    xs += [to_mm(bb.GetLeft()), to_mm(bb.GetRight())]
+                    ys += [to_mm(bb.GetTop()), to_mm(bb.GetBottom())]
+            boxes[ref] = (min(xs), min(ys), max(xs), max(ys))
+
+        refs = sorted(boxes.keys())
+        overlaps = []
+        for i in range(len(refs)):
+            r1 = refs[i]
+            x1a, y1a, x1b, y1b = boxes[r1]
+            for j in range(i + 1, len(refs)):
+                r2 = refs[j]
+                x2a, y2a, x2b, y2b = boxes[r2]
+                ox = min(x1b, x2b) - max(x1a, x2a)
+                oy = min(y1b, y2b) - max(y1a, y2a)
+                if ox > 0.05 and oy > 0.05:
+                    overlaps.append((r1, r2, round(ox, 2), round(oy, 2)))
+        return overlaps
+
+    def add_locked_diff_preroutes(self):
+        """Pre-route critical HDMI TMDS (270R -> J_HDMI) and Ethernet TX/RX pairs cleanly on F.Cu."""
+        def route_pad_to_pad(r1, p1, r2, p2, net_name, width_mm=0.14):
+            pad1 = self.footprints[r1].FindPadByNumber(str(p1))
+            pad2 = self.footprints[r2].FindPadByNumber(str(p2))
+            a, b = pad1.GetPosition(), pad2.GetPosition()
+            # Clean 45-degree dogleg on F.Cu
+            dx, dy = b.x - a.x, b.y - a.y
+            mid_y = a.y + (dy // 2)
+            pts = [a, pcbnew.VECTOR2I(a.x, mid_y), pcbnew.VECTOR2I(b.x, mid_y), b]
+            nobj = self.net(net_name)
+            for p_a, p_b in zip(pts, pts[1:]):
+                if p_a == p_b:
+                    continue
+                trk = pcbnew.PCB_TRACK(self.board)
+                trk.SetStart(p_a)
+                trk.SetEnd(p_b)
+                trk.SetLayer(pcbnew.F_Cu)
+                trk.SetWidth(mm(width_mm))
+                trk.SetNet(nobj)
+                trk.SetLocked(True)
+                self.board.Add(trk)
+
+        # Short direct HDMI traces from 270R series resistors -> ESD -> HDMI connector
+        hdmi_links = [
+            ("R_HD2P", "2", "D_ESD_H0", "1", "HDMI_D2_P"),
+            ("D_ESD_H0", "1", "J_HDMI", "1", "HDMI_D2_P"),
+            ("R_HD2N", "2", "D_ESD_H0", "3", "HDMI_D2_N"),
+            ("D_ESD_H0", "3", "J_HDMI", "3", "HDMI_D2_N"),
+            ("R_HD1P", "2", "D_ESD_H0", "6", "HDMI_D1_P"),
+            ("D_ESD_H0", "6", "J_HDMI", "4", "HDMI_D1_P"),
+            ("R_HD1N", "2", "D_ESD_H0", "4", "HDMI_D1_N"),
+            ("D_ESD_H0", "4", "J_HDMI", "6", "HDMI_D1_N"),
+            ("R_HD0P", "2", "D_ESD_H1", "1", "HDMI_D0_P"),
+            ("D_ESD_H1", "1", "J_HDMI", "7", "HDMI_D0_P"),
+            ("R_HD0N", "2", "D_ESD_H1", "3", "HDMI_D0_N"),
+            ("D_ESD_H1", "3", "J_HDMI", "9", "HDMI_D0_N"),
+            ("R_HCKP", "2", "D_ESD_H1", "6", "HDMI_CLK_P"),
+            ("D_ESD_H1", "6", "J_HDMI", "10", "HDMI_CLK_P"),
+            ("R_HCKN", "2", "D_ESD_H1", "4", "HDMI_CLK_N"),
+            ("D_ESD_H1", "4", "J_HDMI", "12", "HDMI_CLK_N"),
+        ]
+        for r1, p1, r2, p2, nname in hdmi_links:
+            route_pad_to_pad(r1, p1, r2, p2, nname, width_mm=0.14)
+
+    def add_bga_dogbone_fanout(self):
+        """
+        Deterministic 4-quadrant 0.80mm caBGA-381 dogbone fanout (0.38mm pad / 0.20mm drill):
+        - Drops every power/GND ball and every inner signal ball directly onto internal layers/planes.
+        - Outer-perimeter signal balls stay free to escape directly outward on F.Cu without extra vias.
+        - Leaves wide central cross channels (dx=0, dy=0) open on In2.Cu & B.Cu for Freerouting!
+        """
+        u2 = self.footprints["U2"]
+        ux, uy = to_mm(u2.GetPosition().x), to_mm(u2.GetPosition().y)
+        pwr_nets = {"GND", "+1V1", "+2V5", "+3V3"}
+        count = 0
+        for p in u2.Pads():
+            nn = p.GetNetname()
+            if not nn:
+                continue
+            bx, by = to_mm(p.GetPosition().x), to_mm(p.GetPosition().y)
+            dx, dy = bx - ux, by - uy
+            is_outer = (abs(dx) > 7.1) or (abs(dy) > 7.1)
+            if is_outer and (nn not in pwr_nets):
+                continue
+            vx = bx + (0.40 if dx >= 0 else -0.40)
+            vy = by + (0.40 if dy >= 0 else -0.40)
+            nobj = p.GetNet()
+
+            trk = pcbnew.PCB_TRACK(self.board)
+            trk.SetStart(pt(bx, by))
+            trk.SetEnd(pt(vx, vy))
+            trk.SetLayer(pcbnew.F_Cu)
+            trk.SetWidth(mm(0.11))
+            trk.SetNet(nobj)
+            trk.SetLocked(True)
+            self.board.Add(trk)
+
+            via = pcbnew.PCB_VIA(self.board)
+            via.SetPosition(pt(vx, vy))
+            via.SetWidth(mm(0.40))
+            via.SetDrill(mm(0.20))
+            via.SetViaType(pcbnew.VIATYPE_THROUGH)
+            via.SetNet(nobj)
+            via.SetLocked(True)
+            self.board.Add(via)
+            count += 1
+        print(f"Placed {count} deterministic 4-quadrant caBGA-381 dogbone fanout vias (0.40/0.20 mm).")
+
+    def add_power_reinforcement(self):
+        """
+        Lock wide low-inductance 1 oz F.Cu traces on critical 2A-3A power/switching nodes
+        and place multi-via stitching arrays from Buck +3V3/+1V1 outputs into internal/bottom copper!
+        """
+        def add_trk(p1, p2, net_name, width_mm, layer=pcbnew.F_Cu):
+            if p1 == p2:
+                return
+            t = pcbnew.PCB_TRACK(self.board)
+            t.SetStart(p1)
+            t.SetEnd(p2)
+            t.SetLayer(layer)
+            t.SetWidth(mm(width_mm))
+            t.SetNet(self.net(net_name))
+            t.SetLocked(True)
+            self.board.Add(t)
+
+        def add_via(x_mm, y_mm, net_name, dia=0.55, drill=0.25):
+            v = pcbnew.PCB_VIA(self.board)
+            v.SetPosition(pt(x_mm, y_mm))
+            v.SetWidth(mm(dia))
+            v.SetDrill(mm(drill))
+            v.SetViaType(pcbnew.VIATYPE_THROUGH)
+            v.SetNet(self.net(net_name))
+            v.SetLocked(True)
+            self.board.Add(v)
+
+        # Wide 0.80 mm locked F.Cu switching loops: U_BUCK33.5 -> L1.1 and U_BUCK11.5 -> L2.1
+        for r_buck, r_ind, net_n in [("U_BUCK33", "L1", "SW_3V3"), ("U_BUCK11", "L2", "SW_1V1")]:
+            p_sw = self.footprints[r_buck].FindPadByNumber("5").GetPosition()
+            p_l1 = self.footprints[r_ind].FindPadByNumber("1").GetPosition()
+            add_trk(p_sw, pcbnew.VECTOR2I(p_sw.x, p_l1.y), net_n, 0.80)
+            add_trk(pcbnew.VECTOR2I(p_sw.x, p_l1.y), p_l1, net_n, 0.80)
+
+        # 4x +3V3 stitching vias right at L1.2 -> In4.Cu solid +3V3 plane
+        p_l1_o = self.footprints["L1"].FindPadByNumber("2").GetPosition()
+        lx, ly = to_mm(p_l1_o.x), to_mm(p_l1_o.y)
+        for dy in (-1.2, -0.4, 0.4, 1.2):
+            add_via(lx + 1.5, ly + dy, "+3V3", dia=0.50, drill=0.25)
+            add_trk(p_l1_o, pt(lx + 1.5, ly + dy), "+3V3", 0.50)
+
+        # 4x +1V1 stitching vias right at L2.2 -> B.Cu +1V1 feed to ECP5 core
+        p_l2_o = self.footprints["L2"].FindPadByNumber("2").GetPosition()
+        lx2, ly2 = to_mm(p_l2_o.x), to_mm(p_l2_o.y)
+        for dy in (-1.2, -0.4, 0.4, 1.2):
+            add_via(lx2 + 1.5, ly2 + dy, "+1V1", dia=0.50, drill=0.25)
+            add_trk(p_l2_o, pt(lx2 + 1.5, ly2 + dy), "+1V1", 0.50)
+
+    def add_6layer_planes(self, include_bottom_power_pours: bool = False):
+        """
+        High-density 6-layer BGA stackup (4 signal layers + 2 dedicated solid reference planes):
+          - L1 F.Cu   : Top components, outer BGA ring, HDMI/USB/ETH controlled-impedance pairs
+          - L2 In1.Cu : Solid unbroken GND reference plane (LT_POWER, zero signal splits)
+          - L3 In2.Cu : Dedicated internal signal layer (horizontal bus escape)
+          - L4 In3.Cu : Dedicated internal signal layer (vertical bus escape)
+          - L5 In4.Cu : Solid unbroken +3V3 power plane (LT_POWER, zero overlapping zones)
+          - L6 B.Cu   : Bottom signal layer + post-route +1V1 (ECP5 core) & +5V (MC68030) copper pours!
+
+        BGA-safe plane math: 0.80 mm pitch - 0.40 mm via - 2 * 0.11 mm clearance = 0.18 mm copper
+        web (> 0.10 mm min thickness), ensuring unbroken plane connectivity through the caBGA-381!
+        """
+        def add_zone(net_name: str, layer, x0, y0, x1, y1, prio=0, clr=0.11):
+            z = pcbnew.ZONE(self.board)
+            z.SetNet(self.net(net_name))
+            z.SetLayer(layer)
+            z.SetAssignedPriority(prio)
+            z.SetMinThickness(mm(0.10))
+            z.SetLocalClearance(mm(clr))
+            z.SetThermalReliefGap(mm(0.14))
+            z.SetThermalReliefSpokeWidth(mm(0.22))
+            z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+            ol = z.Outline()
+            ol.NewOutline()
+            for vx, vy in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]:
+                ol.Append(mm(vx), mm(vy))
+            self.board.Add(z)
+
+        ins = 0.45
+        # Solid unbroken GND plane on In1.Cu (LT_POWER)
+        add_zone("GND", pcbnew.In1_Cu, BX0 + ins, BY0 + ins, BX1 - ins, BY1 - ins, prio=0)
+        # Solid unbroken +3V3 plane on In4.Cu (LT_POWER)
+        add_zone("+3V3", pcbnew.In4_Cu, BX0 + ins, BY0 + ins, BX1 - ins, BY1 - ins, prio=0)
+        if include_bottom_power_pours:
+            # Post-route 1 oz B.Cu low-impedance power floods:
+            # 1) Continuous L-shaped +1V1 flood from L2 stitching vias (48,66.5) straight under U2 ECP5 core (<5 mOhm!)
+            z11 = pcbnew.ZONE(self.board)
+            z11.SetNet(self.net("+1V1"))
+            z11.SetLayer(pcbnew.B_Cu)
+            z11.SetAssignedPriority(1)
+            z11.SetMinThickness(mm(0.12))
+            z11.SetLocalClearance(mm(0.14))
+            z11.SetThermalReliefGap(mm(0.16))
+            z11.SetThermalReliefSpokeWidth(mm(0.24))
+            z11.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+            ol11 = z11.Outline()
+            ol11.NewOutline()
+            for vx, vy in [(46.0, 62.5), (124.0, 62.5), (124.0, 110.0), (96.0, 110.0), (96.0, 74.0), (46.0, 74.0)]:
+                ol11.Append(mm(vx), mm(vy))
+            self.board.Add(z11)
+            # 2) Solid +5V B.Cu flood directly under MC68030RC PGA-128 & bulk caps!
+            add_zone("+5V", pcbnew.B_Cu, 27.0, 75.5, 65.0, 118.0, prio=1, clr=0.14)
+
+    def export_lpf(self, lpf_path: str):
+        lines = [
+            "# Auto-generated from hardware/build_jes16_pcb.py — 100% PCB-to-Verilog Pin Parity",
+            "# Target: Lattice LFE5U-85F-6BG381C (JES-16 Rev 0.1)",
+            "",
+            'SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 MASTER_SPI_PORT=ENABLE;',
+            "",
+        ]
+        eth_mode_nets = {"ETH_RXD0", "ETH_RXD1", "ETH_CRS_DV", "ETH1_RXD0", "ETH1_RXD1", "ETH1_CRS_DV"}
+        for net_name, ball, bank in sorted(self.fpga_lpf, key=lambda x: (x[2], x[0])):
+            sig = net_name.lower()
+            lines.append(f'LOCATE COMP "{sig}" SITE "{ball}"; # {bank}')
+            if net_name.startswith("HDMI_") and net_name.endswith("_RAW"):
+                # Explicit dual-port complementary LVCMOS33 (nextpnr-ecp5 clean; pairs w/ 270R series resistors)
+                lines.append(f'IOBUF PORT "{sig}" IO_TYPE=LVCMOS33 DRIVE=4;')
+            elif net_name in eth_mode_nets:
+                # Deterministic LAN8720A MODE[2:0] = 111 (10/100 AutoNeg) strap when ETH_RST_N releases!
+                lines.append(f'IOBUF PORT "{sig}" IO_TYPE=LVCMOS33 PULLMODE=UP;')
+            else:
+                lines.append(f'IOBUF PORT "{sig}" IO_TYPE=LVCMOS33;')
+        lines.append('FREQUENCY PORT "clk_50m" 50 MHZ;')
+        with open(lpf_path, "w") as f:
+            f.write("\n".join(lines) + "\n")
+
+    def export_fab_and_manifest(self):
+        os.makedirs(FAB_DIR, exist_ok=True)
+        # Group BOM by (MPN, Footprint, Value, DNP)
+        groups = defaultdict(list)
+        for ref in sorted(self.bom_meta):
+            m = self.bom_meta[ref]
+            groups[(m["mpn"], m["footprint"], m["value"], m["dnp"], m["description"])].append(ref)
+
+        bom_path = os.path.join(FAB_DIR, "jes16_rev01_bom.csv")
+        with open(bom_path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["Designator", "Qty", "Value", "Footprint", "MPN", "Populate", "Description"])
+            for (mpn, fp, val, dnp, desc), refs in sorted(groups.items(), key=lambda x: x[1][0]):
+                w.writerow([" ".join(refs), len(refs), val, fp, mpn, dnp, desc])
+
+        cpl_path = os.path.join(FAB_DIR, "jes16_rev01_cpl.csv")
+        with open(cpl_path, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["Designator", "Mid X(mm)", "Mid Y(mm)", "Layer", "Rotation", "Populate"])
+            for ref in sorted(self.bom_meta):
+                m = self.bom_meta[ref]
+                fp = self.footprints[ref]
+                # Use true geometric pad-bbox centroid for asymmetric SMD connectors/headers (PCBWay pick-and-place)
+                cx_mm, cy_mm = m["x"], m["y"]
+                pads = [p for p in fp.Pads() if p.GetNumber()]
+                if pads and (fp.GetAttributes() & pcbnew.FP_SMD):
+                    xs = [to_mm(p.GetPosition().x) for p in pads]
+                    ys = [to_mm(p.GetPosition().y) for p in pads]
+                    cx_mm = 0.5 * (min(xs) + max(xs))
+                    cy_mm = 0.5 * (min(ys) + max(ys))
+                rot_norm = round(m["rot"] % 360.0, 1)
+                w.writerow([ref, round(cx_mm - BX0, 3), round(BY1 - cy_mm, 3), "Top", rot_norm, m["dnp"]])
+
+        manifest_path = os.path.join(OUT_DIR, "jes16_rev01_pinout.json")
+        manifest = {
+            "board": "JES-16 Rev 0.1",
+            "size_mm": [BW, BH],
+            "layers": 6,
+            "component_count": len(self.footprints),
+            "net_count": len(self.nets),
+            "fpga_io_used": len(self.fpga_lpf),
+            "fpga_lpf": [{"net": n, "ball": b, "bank": bk} for n, b, bk in self.fpga_lpf],
+            "bom_items": list(self.bom_meta.values()),
+        }
+        with open(manifest_path, "w") as f:
+            json.dump(manifest, f, indent=2)
+
+        return bom_path, cpl_path, manifest_path
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stage", choices=["prepare", "finalize"], default="prepare")
+    ap.add_argument("--ses", default="", help="Optional Freerouting .ses file for finalize stage")
+    args = ap.parse_args()
+
+    pcb_path = os.path.join(OUT_DIR, "jes16_rev01.kicad_pcb")
+    dsn_path = os.path.join(OUT_DIR, "jes16_rev01.dsn")
+    lpf_path = os.path.join(OUT_DIR, "jes16_rev01.lpf")
+
+    builder = JES16BoardBuilder()
+    builder.build_design()
+
+    overlaps = builder.check_courtyard_overlaps()
+    if overlaps:
+        print(f"WARNING: {len(overlaps)} courtyard overlap(s) detected:")
+        for r1, r2, ox, oy in overlaps:
+            print(f"  OVERLAP: {r1} <-> {r2} ({ox} x {oy} mm)")
+    else:
+        print("Courtyard collision check: 0 overlaps across all footprints!")
+
+    builder.add_bga_dogbone_fanout()
+    builder.add_power_reinforcement()
+    builder.add_6layer_planes(include_bottom_power_pours=(args.stage == "finalize"))
+    if args.stage == "finalize":
+        if args.ses and os.path.exists(args.ses):
+            pcbnew.ImportSpecctraSES(builder.board, args.ses)
+            clamped = 0
+            via_fixed = 0
+            for t in builder.board.GetTracks():
+                tname = type(t).__name__
+                if tname == "PCB_TRACK" and t.GetWidth() < mm(0.10):
+                    t.SetWidth(mm(0.10))
+                    clamped += 1
+                elif tname == "PCB_VIA":
+                    vw = t.GetWidth(pcbnew.F_Cu)
+                    vd = t.GetDrillValue()
+                    # Imported 0.40 mm vias on Power5V can inherit 0.25 mm netclass drill on reload;
+                    # explicitly pin every <= 0.45 mm via to the board-standard 0.20 mm drill (>= 0.10 mm annular ring).
+                    if vw <= mm(0.45) and (t.GetDrill() <= 0 or t.GetDrill() > mm(0.20) or (vw - vd) < mm(0.20)):
+                        t.SetDrill(mm(0.20))
+                        if vw < mm(0.40):
+                            t.SetWidth(mm(0.40))
+                        via_fixed += 1
+            if clamped:
+                print(f"Clamped {clamped} Freerouting neckdown track(s) to >= 0.10 mm.")
+            if via_fixed:
+                print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
+            print(f"Imported Freerouting SES: {args.ses}")
+        pcbnew.ZONE_FILLER(builder.board).Fill(builder.board.Zones())
+
+    pcbnew.SaveBoard(pcb_path, builder.board)
+    pcbnew.ExportSpecctraDSN(builder.board, dsn_path)
+    builder.export_lpf(lpf_path)
+    bom_path, cpl_path, manifest_path = builder.export_fab_and_manifest()
+
+    print(f"Saved KiCad 10 6-layer PCB: {pcb_path}")
+    print(f"  Components: {len(builder.footprints)}, Nets: {len(builder.nets)}, ECP5 User I/Os: {len(builder.fpga_lpf)}/205")
+    print(f"Exported Specctra DSN: {dsn_path}")
+    print(f"Exported Lattice ECP5 LPF: {lpf_path}")
+    print(f"Exported PCBWay BOM: {bom_path}")
+    print(f"Exported PCBWay CPL: {cpl_path}")
+    print(f"Exported Pinout Manifest: {manifest_path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,271 @@
+// End-to-end Node.js test of the compiled emulator/web/jes16.wasm binary
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import zlib from "node:zlib";
+import { createRequire } from "node:module";
+import { performance } from "node:perf_hooks";
+
+const require = createRequire(import.meta.url);
+const JES16Module = require("../web/jes16.js");
+
+const Mod = await JES16Module();
+assert.equal(Mod._jes16_wasm_init(), 1, "WASM init failed");
+
+// Boot Stage-1 Boot ROM + Stage-2 Monitor across 2 frames & measure speed
+const t0 = performance.now();
+Mod._jes16_wasm_step_frame();
+Mod._jes16_wasm_step_frame();
+const dtMs = performance.now() - t0;
+
+// Drain TTY output & confirm Boot ROM + SDRAM OK + Monitor prompt
+const outPtr = Mod._malloc(4096);
+const n1 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+const bootTxt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n1));
+assert.ok(bootTxt.includes("JES-16 (jes68k) MC68030 Boot ROM v1.0"), "Missing Stage-1 banner");
+assert.ok(bootTxt.includes("64MB SDRAM:"), "Missing SDRAM probe");
+assert.ok(bootTxt.includes("jes16>"), "Missing Stage-2 prompt");
+
+// Verify 640x480 RGBA framebuffer has rendered ANSI bright-green 'J' at row 0 col 0
+const fbPtr = Mod._jes16_wasm_fb_ptr();
+const fb = Mod.HEAPU8.subarray(fbPtr, fbPtr + 640 * 480 * 4);
+assert.equal(fb[0], 0x0C); // Deep slate BG R
+assert.equal(fb[1], 0x10); // Deep slate BG G
+assert.equal(fb[2], 0x17); // Deep slate BG B
+assert.equal(fb[3 * 4 + 0], 0x55); // Bright green 'J' R
+assert.equal(fb[3 * 4 + 1], 0xFF); // Bright green 'J' G
+assert.equal(fb[3 * 4 + 2], 0x77); // Bright green 'J' B
+
+// Send USB HID key 'i' (usage 0x0C) through real RP2350B HID translator + 'm' & 'q'
+Mod._jes16_wasm_hid_key(0, 0x0C); // HID 'i' -> Probe HW
+Mod._jes16_wasm_key_byte("m".charCodeAt(0));
+Mod._jes16_wasm_key_byte("q".charCodeAt(0));
+Mod._jes16_wasm_step_frame();
+const n2 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+const cmdTxt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n2));
+assert.ok(cmdTxt.includes("0x4A160101"), "CTRL probe missing");
+assert.ok(cmdTxt.includes("0x76697274"), "VirtIO-blk magic missing");
+assert.ok(cmdTxt.includes("0x024A4553"), "vioif0 MAC missing");
+assert.ok(cmdTxt.includes("PASS"), "64MB SDRAM stride test did not PASS");
+assert.equal(Mod._jes16_wasm_is_halted(), 1, "CTRL_HALT did not halt CPU");
+
+// Verify live JSON telemetry + 68030 disassembler
+const telem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.equal(telem.overlay, 0);
+assert.equal(telem.halted, 1);
+assert.ok(telem.dasm.length > 0);
+assert.ok(telem.cycles > 500000);
+
+// Test standalone Day-1 MC68030 bring-up ROM loader
+Mod._jes16_wasm_load_day1_rom();
+Mod._jes16_wasm_step_cycles(20000);
+const n3 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+const d1Txt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n3));
+assert.equal(d1Txt, "JES-16 M68030 OK\r\n");
+
+// Verify 512 MB sparse paged VirtIO-blk ld0 init & high-offset chunk write/telemetry
+assert.equal(Mod._jes16_wasm_disk_init_sparse(512 * 2048), 1, "512 MB sparse ld0 init failed");
+const chkPtr = Mod._malloc(512);
+Mod.HEAPU8.fill(0x5A, chkPtr, chkPtr + 512);
+assert.equal(Mod._jes16_wasm_disk_write_chunk(0, 0, chkPtr, 512), 1, "sparse write @0 failed");
+assert.equal(Mod._jes16_wasm_disk_write_chunk(256 * 1024 * 1024, 0, chkPtr, 512), 1, "sparse write @256MB failed");
+Mod._free(chkPtr);
+const spTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.equal(spTelem.disk_sec, 512 * 2048, "ld0 capacity should be 512 MB (1,048,576 sectors)");
+assert.equal(spTelem.disk_alloc_kb, 128, "Only 2 touched 64 KB chunks should be allocated in sparse ld0");
+
+// Verify Sega Genesis MC68000 Mode (VDP + Joypad + SN76489 PSG + YM2612 FM + Audio Drain) in WASM!
+assert.equal(Mod._jes16_wasm_boot_genesis_demo(), 1, "WASM Sega Genesis demo boot failed");
+for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
+Mod._jes16_wasm_genesis_pad(0, 0x48); // Right (bit 3) + Button A (bit 6)
+for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
+const genTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.equal(genTelem.mode, 2, "Expected Genesis mode 2");
+assert.equal(genTelem.gen_loaded, 1);
+assert.ok(genTelem.gen_title.includes("JES-16 GENESIS DEMO"), "Missing Genesis demo cart title");
+assert.ok(genTelem.gen_frames >= 8, "Genesis VDP frames did not advance");
+assert.ok(genTelem.gen_psg >= 3, "Genesis SN76489 PSG writes missing");
+assert.ok(genTelem.gen_ym >= 20, "Genesis YM2612 FM writes missing");
+const aLPtr = Mod._malloc(1024 * 4);
+const aRPtr = Mod._malloc(1024 * 4);
+const genAudioN = Mod._jes16_wasm_audio_drain(aLPtr, aRPtr, 1024);
+assert.ok(genAudioN > 0, "Genesis audio ring buffer empty");
+
+// Verify Classic Macintosh IIci / System 7 Mode (MC68030 + RBV 640x480 + VIA1/ADB + NCR5380 SCSI + ASC) in WASM!
+assert.equal(Mod._jes16_wasm_boot_mac_selftest(), 1, "WASM Mac IIci self-test boot failed");
+for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
+Mod._jes16_wasm_mac_adb_mouse(24, -12, 0);
+Mod._jes16_wasm_mac_adb_key(0x26, 1); // Apple ADB 'J'
+for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
+const macTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.equal(macTelem.mode, 1, "Expected Mac IIci mode 1");
+assert.equal(macTelem.mac_loaded, 1);
+assert.equal(macTelem.mac_depth, 8, "Expected 8-bit 640x480 QuickDraw depth");
+assert.ok(macTelem.mac_scsi_cmds >= 1, "Mac NCR5380 SCSI INQUIRY did not run");
+const macAudioN = Mod._jes16_wasm_audio_drain(aLPtr, aRPtr, 1024);
+assert.ok(macAudioN > 0, "Mac ASC audio ring buffer empty");
+Mod._free(aLPtr);
+Mod._free(aRPtr);
+
+// Verify TI-89 / TI-92 Plus Mode (MC68000 + 240x128 4-Level Grayscale LCD + 10x8 Keypad) in WASM!
+assert.equal(Mod._jes16_wasm_boot_ti68k_builtin(), 1, "WASM TI-92+ built-in OS boot failed");
+for (let f = 0; f < 12; f++) Mod._jes16_wasm_step_frame();
+Mod._jes16_wasm_ti68k_key(8, 4, 1); // F4 (4-Level Grayscale Demo)
+for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
+Mod._jes16_wasm_ti68k_key(8, 4, 0);
+for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
+const tiTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.equal(tiTelem.mode, 3, "Expected TI-68k mode 3");
+assert.equal(tiTelem.ti_loaded, 1);
+assert.ok(tiTelem.ti_ai1 >= 40, "TI-68k Auto-Int 1 ticks missing");
+assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps missing");
+
+// Reset back to NetBSD/virt68k mode cleanly before OS boot tests
+Mod._jes16_wasm_reset();
+
+// If MC68030 Linux 6.12 LTS kernel + BusyBox initramfs are staged, boot real Linux 6.12 to shell in WASM!
+const lxKernPath = new URL("../web/os/linux-vmlinux.gz", import.meta.url);
+const lxRdPath   = new URL("../web/os/linux-initrd.cpio.gz", import.meta.url);
+let lxMsg = "";
+if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
+  const lk = zlib.gunzipSync(fs.readFileSync(lxKernPath));
+  const lr = fs.readFileSync(lxRdPath);
+  const lkp = Mod._malloc(lk.length);
+  const lrp = Mod._malloc(lr.length);
+  Mod.HEAPU8.set(lk, lkp);
+  Mod.HEAPU8.set(lr, lrp);
+  assert.equal(Mod._jes16_wasm_load_linux(lkp, lk.length, lrp, lr.length), 1, "load_linux failed");
+  Mod._free(lrp);
+  Mod._free(lkp);
+
+  const lxT0 = performance.now();
+  let lxOut = "";
+  let lxStage = 0;
+  for (let f = 0; f < 3000; f++) {
+    Mod._jes16_wasm_step_cycles(500000);
+    const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+    if (n > 0) lxOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
+    if (lxStage === 0 && lxOut.includes("root@jes16:~# ")) {
+      for (const ch of "cat /proc/cpuinfo && ifconfig eth0 && ls -l /dev/vda && ping -c 2 -W 2 10.16.0.254 && ping -c 1 -W 2 10.16.1.254 && wget -qO- http://10.16.0.254/ && udhcpc -n -q -i eth0 && ifconfig eth0 && echo LX_\"\"NET_OK\n") {
+        Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      }
+      lxStage = 1;
+    } else if (lxStage === 1 && lxOut.includes("LX_NET_OK")) {
+      break;
+    }
+  }
+  const lxDt = ((performance.now() - lxT0) / 1000).toFixed(2);
+  const lxTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.ok(lxOut.includes("Linux version 6.12.22-jes16"), "Missing Linux 6.12 banner");
+  assert.ok(lxOut.includes("virtio_blk virtio0: [vda] 1048576"), "Missing 512 MB VirtIO-blk vda");
+  assert.ok(lxOut.includes("CPU:\t\t68030"), "Missing MC68030 /proc/cpuinfo");
+  assert.ok(lxOut.includes("MMU:\t\t68030"), "Missing MC68030 MMU in /proc/cpuinfo");
+  assert.ok(lxOut.includes("FPU:\t\t68882"), "Missing MC68882 FPU in /proc/cpuinfo");
+  assert.ok(lxOut.includes("10.16.0.1"), "Missing eth0 10.16.0.1");
+  assert.ok(lxOut.includes("brw-"), "Missing /dev/vda block device");
+  assert.ok(lxOut.includes("2 packets transmitted, 2 packets received, 0% packet loss"), "Linux eth0 ping 10.16.0.254 failed");
+  assert.ok(lxOut.includes("1 packets transmitted, 1 packets received, 0% packet loss"), "Linux eth1 ping 10.16.1.254 failed");
+  assert.ok(lxOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "Linux wget http://10.16.0.254/ failed");
+  assert.ok(lxOut.includes("10.16.0.10"), "Linux udhcpc DHCP lease 10.16.0.10 failed");
+  assert.equal(lxTelem.berr, 0, "Unexpected bus errors during Linux 6.12 boot");
+  const lxMhz = (lxTelem.cycles / (parseFloat(lxDt) * 1e6)).toFixed(1);
+  lxMsg = ` + real Linux 6.12.22 LTS (MC68030+68882 -> eth0/eth1 ping+HTTP+DHCP in ${lxDt}s @ ${lxMhz} MHz, 0 berr)`;
+}
+
+// If NetBSD 11 kernel + pre-installed 512 MB root disk are staged, boot real NetBSD off ld0a in WASM!
+const nbKernPath = new URL("../web/os/netbsd-GENERIC.gz", import.meta.url);
+const nbDiskPath = new URL("../web/os/netbsd-root.img.gz", import.meta.url);
+const nbRdPath   = new URL("../web/os/inst-ramdisk.fs.gz", import.meta.url);
+let nbMsg = "";
+if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
+  assert.equal(Mod._jes16_wasm_disk_init_sparse(512 * 2048), 1);
+  const cBuf = Mod._malloc(65536);
+  let byteOff = 0n;
+  await new Promise((resolve, reject) => {
+    const rs = fs.createReadStream(nbDiskPath).pipe(zlib.createGunzip());
+    rs.on("data", (chunk) => {
+      for (let pos = 0; pos < chunk.length; pos += 65536) {
+        const n = Math.min(65536, chunk.length - pos);
+        Mod.HEAPU8.set(chunk.subarray(pos, pos + n), cBuf);
+        Mod._jes16_wasm_disk_write_chunk(Number(byteOff & 0xFFFFFFFFn), Number(byteOff >> 32n), cBuf, n);
+        byteOff += BigInt(n);
+      }
+    });
+    rs.on("end", resolve);
+    rs.on("error", reject);
+  });
+  Mod._free(cBuf);
+
+  const k = zlib.gunzipSync(fs.readFileSync(nbKernPath));
+  const kp = Mod._malloc(k.length);
+  Mod.HEAPU8.set(k, kp);
+  assert.equal(Mod._jes16_wasm_load_netbsd(kp, k.length, 0, 0), 1, "load_netbsd (ld0a) failed");
+  Mod._free(kp);
+
+  const nbT0 = performance.now();
+  let nbOut = "";
+  let nbStage = 0;
+  for (let f = 0; f < 4200; f++) {
+    Mod._jes16_wasm_step_cycles(500000);
+    const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+    if (n > 0) nbOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
+    if (nbStage === 0 && nbOut.includes("login:")) {
+      for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      nbStage = 1;
+    } else if (nbStage === 1 && nbOut.includes("jes16# ")) {
+      for (const ch of "uname -a && df -h / && ifconfig vioif0 && ping -c 2 -w 2 10.16.0.254 && ping -c 1 -w 2 10.16.1.254 && ftp -o - http://10.16.0.254/ && echo NB_\"\"NET_OK\r") {
+        Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      }
+      nbStage = 2;
+    } else if (nbStage === 2 && nbOut.includes("NB_NET_OK")) {
+      break;
+    }
+  }
+  const nbDt = ((performance.now() - nbT0) / 1000).toFixed(2);
+  const nbTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.ok(nbOut.includes("NetBSD 11."), "Missing NetBSD 11 banner");
+  assert.ok(nbOut.includes("MC68030+MMU"), "Missing MC68030+MMU probe");
+  assert.ok(nbOut.includes("ld0: 512 MB"), "Missing 512 MB VirtIO-blk ld0");
+  assert.ok(nbOut.includes("vioif0 at virtio1"), "Missing VirtIO-net vioif0");
+  assert.ok(nbOut.includes("vioif1 at virtio2"), "Missing VirtIO-net vioif1");
+  assert.ok(nbOut.includes("root on ld0a dumps on ld0b"), "Missing ld0a root mount");
+  assert.ok(nbOut.includes("/dev/rld0a: file system is clean"), "Did not reach /etc/rc fsck on ld0a");
+  assert.ok(nbOut.includes("NetBSD jes16 11.1_STABLE"), "uname -a failed in root shell");
+  assert.ok(nbOut.includes("/dev/ld0a"), "df -h / missing /dev/ld0a");
+  assert.ok(nbOut.includes("inet 10.16.0.1"), "ifconfig vioif0 missing 10.16.0.1");
+  assert.ok(nbOut.includes("2 packets transmitted, 2 packets received, 0.0% packet loss"), "NetBSD vioif0 ping 10.16.0.254 failed");
+  assert.ok(nbOut.includes("1 packets transmitted, 1 packets received, 0.0% packet loss"), "NetBSD vioif1 ping 10.16.1.254 failed");
+  assert.ok(nbOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "NetBSD ftp http://10.16.0.254/ failed");
+  assert.equal(nbTelem.berr, 0, "Unexpected bus errors during NetBSD boot");
+  const nbMhz = (nbTelem.cycles / (parseFloat(nbDt) * 1e6)).toFixed(1);
+  nbMsg = ` + real NetBSD 11.1_STABLE (MC68030+PMMU -> vioif0/1 ping+HTTP in ${nbDt}s @ ${nbMhz} MHz, 0 berr)`;
+} else if (fs.existsSync(nbKernPath) && fs.existsSync(nbRdPath)) {
+  const k = zlib.gunzipSync(fs.readFileSync(nbKernPath));
+  const r = zlib.gunzipSync(fs.readFileSync(nbRdPath));
+  const kp = Mod._malloc(k.length);
+  const rp = Mod._malloc(r.length);
+  Mod.HEAPU8.set(k, kp);
+  Mod.HEAPU8.set(r, rp);
+  assert.equal(Mod._jes16_wasm_load_netbsd(kp, k.length, rp, r.length), 1, "load_netbsd failed");
+  Mod._free(rp);
+  Mod._free(kp);
+
+  const nbT0 = performance.now();
+  let nbOut = "";
+  for (let f = 0; f < 1600; f++) {
+    Mod._jes16_wasm_step_cycles(500000);
+    const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+    if (n > 0) nbOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
+    if (nbOut.includes("Created tmpfs /dev")) break;
+  }
+  const nbDt = ((performance.now() - nbT0) / 1000).toFixed(2);
+  const nbTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.ok(nbOut.includes("NetBSD 11."), "Missing NetBSD 11 banner");
+  assert.ok(nbOut.includes("root on md0a"), "Missing md0a FFS root mount");
+  assert.equal(nbTelem.berr, 0, "Unexpected bus errors during NetBSD boot");
+  nbMsg = ` + real NetBSD 11.1_STABLE installer (md0a in ${nbDt}s, 0 berr)`;
+}
+
+Mod._free(outPtr);
+const wasmKb = Math.round(fs.statSync(new URL("../web/jes16.wasm", import.meta.url)).size / 1024);
+const effMhz = ((2 * 25000000 / 60) / (dtMs * 1000)).toFixed(1);
+console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${lxMsg}${nbMsg})`);

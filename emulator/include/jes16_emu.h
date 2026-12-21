@@ -1,0 +1,315 @@
+#ifndef JES16_EMU_H
+#define JES16_EMU_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#include "jes16_genesis.h"
+#include "jes16_mac.h"
+#include "jes16_ti68k.h"
+#include "jes16_net.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* ============================================================================
+ * JES-16 (jes68k) Rev 0.1 — Full-Speed C11 / WebAssembly System Emulator
+ * Exact 1:1 register & memory-map match against hardware/jes16_rev01.kicad_pcb
+ * and rtl/jes16_m68030_virt68k_bridge.v + jes16_hdmi_vt100.v + VirtIO-MMIO v2.
+ * ============================================================================ */
+
+#define JES16_EMU_RAM_SIZE       (64u * 1024u * 1024u) /* 64 MB 32-bit SDRAM */
+#define JES16_EMU_FB_W           640u
+#define JES16_EMU_FB_H           480u
+#define JES16_EMU_VT_COLS        80u
+#define JES16_EMU_VT_ROWS        30u
+
+#define JES16_EMU_CPU_HZ         25000000u  /* 25 MHz MC68030RC (or 50 MHz turbo) */
+#define JES16_EMU_FPS            60u
+
+/* Physical Address Map (identical to rtl/jes16_m68030_virt68k_bridge.v) */
+#define JES16_ADDR_SDRAM_BASE    0x00000000u
+#define JES16_ADDR_SDRAM_END     0x03FFFFFFu
+#define JES16_ADDR_GFPIC_BASE    0xFF000000u
+#define JES16_ADDR_BOOTROM_BASE  0xFF004000u
+#define JES16_ADDR_GFRTC_BASE    0xFF006000u
+#define JES16_ADDR_GFTTY_BASE    0xFF008000u
+#define JES16_ADDR_CTRL_BASE     0xFF009000u
+#define JES16_ADDR_VIO_BLK_BASE  0xFF010000u
+#define JES16_ADDR_VIO_NET0_BASE 0xFF010200u
+#define JES16_ADDR_VIO_NET1_BASE 0xFF010400u
+
+/* Goldfish PIC #1..#6 (IPL 1..6) & IRQ Topology (matches NetBSD/virt68k & QEMU hw/m68k/virt.c) */
+#define JES16_NPICS              6u
+#define JES16_PIC_TTY            0u /* PIC #1 (IPL 1, 0xFF00_0000), bit 31 = gftty0 (IRQ 39) */
+#define JES16_PIC_VIRTIO0        1u /* PIC #2 (IPL 2, 0xFF00_1000), bits 0..31 = virtio slots 0..31 */
+#define JES16_PIC_RTC            5u /* PIC #6 (IPL 6, 0xFF00_5000), bits 0..1  = gfrtc0/gfrtc1 */
+
+typedef struct {
+    uint32_t enable;
+    uint32_t raw_irq;
+} jes16_gfpic_t;
+
+typedef struct {
+    uint64_t time_offset_ns;
+    uint32_t time_high_latch;
+    uint32_t time_write_high;
+    uint64_t alarm_ns;
+    uint32_t alarm_high_latch;
+    bool     alarm_armed;
+    bool     irq_enabled;
+    bool     irq_pending;
+} jes16_gfrtc_t;
+
+typedef enum {
+    JES16_EMU_MODE_VIRT68K = 0,
+    JES16_EMU_MODE_MAC_II  = 1,
+    JES16_EMU_MODE_GENESIS = 2,
+    JES16_EMU_MODE_TI68K   = 3,
+} jes16_emu_mode_t;
+
+/* ----------------------------------------------------------------------------
+ * 1. Pixel-Exact 80x30 HDMI VT100 Console (mirrors rtl/jes16_hdmi_vt100.v)
+ * ---------------------------------------------------------------------------- */
+typedef struct {
+    uint16_t vram[JES16_EMU_VT_ROWS * JES16_EMU_VT_COLS]; /* {bg[3:0], fg[3:0], ascii[7:0]} */
+    uint8_t  row_base;
+    uint8_t  cur_c;
+    uint8_t  cur_r;
+    uint8_t  cur_fg;
+    uint8_t  cur_bg;
+    bool     cur_bold;
+    bool     cur_rev;
+    uint8_t  esc_st;       /* 0=NONE, 1=GOT_ESC, 2=CSI, 3=CHARSET */
+    bool     dec_gfx;      /* DEC Special Graphics box-drawing charset (ESC ( 0) */
+    uint8_t  csi_p0;
+    uint8_t  csi_p1;
+    bool     csi_p0_set;
+    bool     csi_p1_set;
+    bool     csi_param_idx;
+    uint32_t frame_cnt;
+    uint32_t fb_rgba[JES16_EMU_FB_W * JES16_EMU_FB_H]; /* 0xAABBGGRR little-endian for Canvas ImageData */
+} jes16_vt100_t;
+
+void jes16_vt100_reset(jes16_vt100_t *vt);
+void jes16_vt100_putc(jes16_vt100_t *vt, uint8_t ch);
+void jes16_vt100_puts(jes16_vt100_t *vt, const char *s);
+void jes16_vt100_render_rgba(jes16_vt100_t *vt, bool cursor_visible);
+
+/* ----------------------------------------------------------------------------
+ * 2. VirtIO-MMIO v2 Block (ld0) & Dual Ethernet (vioif0 / vioif1) Engines
+ *    Mirrors rtl/jes16_virtio_blk_sd.v & rtl/jes16_virtio_net_mmio.v
+ * ---------------------------------------------------------------------------- */
+typedef struct {
+    uint16_t num;
+    bool     ready;
+    uint32_t desc_lo;
+    uint32_t desc_hi;
+    uint32_t avail_lo;
+    uint32_t avail_hi;
+    uint32_t used_lo;
+    uint32_t used_hi;
+    uint16_t last_avail;
+    uint16_t used_idx;
+} jes16_virtq_t;
+
+#define JES16_DISK_CHUNK_SHIFT 16u /* 64 KB sparse chunk */
+#define JES16_DISK_CHUNK_SIZE  (1u << JES16_DISK_CHUNK_SHIFT)
+#define JES16_DISK_MAX_CHUNKS  16384u /* Up to 1 GB virtual microSD */
+
+typedef struct {
+    uint32_t      dev_feat_sel;
+    uint32_t      drv_feat_sel;
+    uint32_t      drv_feat_lo;
+    uint32_t      drv_feat_hi;
+    uint32_t      queue_sel;
+    uint8_t       status;
+    uint8_t       irq_status;
+    jes16_virtq_t q;
+
+    uint8_t     **disk_chunks;
+    uint32_t      disk_num_chunks;
+    uint32_t      disk_alloc_chunks;
+    uint64_t      disk_sectors;
+    uint32_t      sectors_read;
+    uint32_t      sectors_written;
+} jes16_virtio_blk_t;
+
+#define JES16_NET_MAX_FRAME 2048u
+#define JES16_NET_RX_SLOTS  64u
+
+typedef struct {
+    uint32_t      dev_feat_sel;
+    uint32_t      drv_feat_sel;
+    uint32_t      drv_feat_lo;
+    uint32_t      drv_feat_hi;
+    uint32_t      queue_sel;
+    uint8_t       status;
+    uint8_t       irq_status;
+    uint8_t       config_gen;
+    uint8_t       mac[6];
+    bool          link_up;
+    jes16_virtq_t q[2]; /* 0 = RXQ, 1 = TXQ */
+
+    uint8_t       rx_ring[JES16_NET_RX_SLOTS][JES16_NET_MAX_FRAME];
+    uint16_t      rx_len[JES16_NET_RX_SLOTS];
+    uint8_t       rx_head;
+    uint8_t       rx_tail;
+    uint8_t       rx_cnt;
+
+    uint32_t      tx_packets;
+    uint32_t      rx_packets;
+} jes16_virtio_net_t;
+
+/* ----------------------------------------------------------------------------
+ * 3. Multi-Mode Peripheral Block (Mac II / Genesis Crossover / TI-68k)
+ *    Mirrors rtl/jes16_mac_ti_genesis_modes.v
+ * ---------------------------------------------------------------------------- */
+typedef struct {
+    bool     mac_rom_overlay;
+    uint8_t  mac_via1_orb;
+    uint8_t  mac_scsi_cmd;
+    bool     crossover_unlocked;
+    uint8_t  ym2612_addr;
+    uint8_t  ym2612_data;
+    uint32_t ym2612_writes;
+    uint16_t vdp_scroll_a_x;
+
+    uint16_t ti_lcd_dma_base;
+    uint16_t ti_key_col_mask;
+    uint8_t  ti_key_row_state;
+    uint8_t  ti_link_ctrl;
+    uint8_t  ti_timer_val;
+    bool     ti_pwm_audio;
+} jes16_modes_hw_t;
+
+/* ----------------------------------------------------------------------------
+ * 4. Complete JES-16 System State
+ * ---------------------------------------------------------------------------- */
+#define JES16_TTY_FIFO_SIZE 1024u
+
+typedef struct jes16_emu {
+    uint8_t           *ram;             /* 64 MB Big-Endian SDRAM */
+    uint32_t           bootrom[1024];   /* 4 KB Stage-1 Boot ROM (jes16_bootrom.v) */
+    bool               rom_overlay;     /* 0x00000000..7 -> bootrom until CTRL write 1 */
+    bool               bootrom_mapped;  /* true = 0xFF004000 is Boot ROM, false = PIC #5 (NetBSD) */
+    bool               sys_halted;      /* Latched by CTRL_HALT */
+    bool               cpu_idle;        /* True when MC68030 executed STOP waiting for IRQ */
+    jes16_emu_mode_t   mode;
+
+    /* 6 Goldfish PICs (IPL 1..6 @ 0xFF00_0000..5FFF) & 2 Goldfish RTCs (0xFF00_6000..7FFF) */
+    jes16_gfpic_t      pic[JES16_NPICS];
+    jes16_gfrtc_t      rtc[2];
+    uint64_t           rtc_ns;          /* Monotonic simulation nanoseconds */
+
+    bool               tty_irq_en;
+    uint32_t           tty_data_ptr;
+    uint32_t           tty_data_ptr_hi;
+    uint32_t           tty_data_len;
+    uint8_t            tty_rx_fifo[JES16_TTY_FIFO_SIZE];
+    uint32_t           tty_rx_head;
+    uint32_t           tty_rx_tail;
+    uint32_t           tty_rx_cnt;
+
+    /* Host-observable TTY TX capture ring (mirrors J_CON RS-232 / J_PWR USB-CDC0) */
+    uint8_t            tty_tx_log[4096];
+    uint32_t           tty_tx_head;
+    uint32_t           tty_tx_tail;
+    uint32_t           tty_tx_cnt;
+
+    /* Peripherals */
+    jes16_vt100_t      vt;
+    jes16_virtio_blk_t blk;
+    jes16_virtio_net_t net[2]; /* net[0] = vioif0, net[1] = vioif1 */
+    bool               nic_patch_cable; /* true = direct vioif0 <-> vioif1 patch cable */
+    jes16_net_gw_t     net_gw;          /* Built-in virtual router/gateway + host WS bridge */
+    jes16_modes_hw_t   modes;
+    jes16_genesis_t    gen;    /* Full Sega Genesis / Mega Drive MC68000 + VDP + PSG/YM2612 */
+    jes16_mac_t        mac;    /* Full Classic Macintosh IIci MC68030 + VIA1/ADB + RBV + NCR5380 */
+    jes16_ti68k_t      ti;     /* Full TI-89 / TI-92 Plus / V200 MC68000 + 4-shade LCD + Keypad */
+
+    /* Front-panel LEDs & Telemetry */
+    uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN */
+    uint64_t           total_cycles;
+    uint64_t           bus_reads;
+    uint64_t           bus_writes;
+    uint32_t           bus_errors;
+    uint32_t           irqs_taken;
+    bool               stage2_monitor_enabled;
+} jes16_emu_t;
+
+/* Lifecycle */
+bool     jes16_emu_init(jes16_emu_t *emu);
+void     jes16_emu_destroy(jes16_emu_t *emu);
+void     jes16_emu_reset(jes16_emu_t *emu);
+void     jes16_emu_set_mode(jes16_emu_t *emu, jes16_emu_mode_t mode);
+
+/* Execution */
+uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles);
+void     jes16_emu_step_frame(jes16_emu_t *emu);
+
+/* Media / Kernel / Boot Loaders */
+void     jes16_emu_stage_monitor(jes16_emu_t *emu);
+bool     jes16_emu_load_raw_ram(jes16_emu_t *emu, uint32_t addr, const uint8_t *data, size_t len);
+bool     jes16_emu_load_elf32_m68k(jes16_emu_t *emu, const uint8_t *elf, size_t len, const char *cmdline);
+bool     jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
+                                            const uint8_t *elf, size_t elf_len,
+                                            const uint8_t *ramdisk, size_t rd_len,
+                                            const char *cmdline);
+bool     jes16_emu_attach_disk(jes16_emu_t *emu, const uint8_t *data, size_t len);
+bool     jes16_emu_attach_sparse_disk(jes16_emu_t *emu, uint64_t sectors);
+bool     jes16_emu_disk_write_bytes(jes16_emu_t *emu, uint64_t byte_off, const uint8_t *data, size_t len);
+void     jes16_emu_attach_default_demo_disk(jes16_emu_t *emu);
+
+/* Sega Genesis & Classic Mac IIci Boot / Audio APIs */
+bool     jes16_emu_boot_genesis_demo(jes16_emu_t *emu);
+bool     jes16_emu_boot_genesis_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len);
+bool     jes16_emu_boot_mac_selftest(jes16_emu_t *emu);
+bool     jes16_emu_boot_mac_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *label);
+bool     jes16_emu_boot_ti68k_builtin(jes16_emu_t *emu);
+bool     jes16_emu_boot_ti68k_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *filename);
+uint32_t jes16_emu_drain_audio_f32(jes16_emu_t *emu, float *out_l, float *out_r, uint32_t max_frames);
+
+/* VirtIO-blk sparse storage helpers */
+void     jes16_virtio_blk_free_disk(jes16_virtio_blk_t *blk);
+bool     jes16_virtio_blk_alloc_sparse(jes16_virtio_blk_t *blk, uint64_t sectors);
+bool     jes16_virtio_blk_read_bytes(const jes16_virtio_blk_t *blk, uint64_t byte_off, uint8_t *dst, uint32_t len);
+bool     jes16_virtio_blk_write_bytes(jes16_virtio_blk_t *blk, uint64_t byte_off, const uint8_t *src, uint32_t len);
+
+/* Console / Keyboard / Serial I/O */
+void     jes16_emu_tty_push_rx(jes16_emu_t *emu, uint8_t byte);
+void     jes16_emu_tty_push_str(jes16_emu_t *emu, const char *s);
+size_t   jes16_emu_tty_drain_tx(jes16_emu_t *emu, uint8_t *out, size_t max_len);
+
+/* Bus Access Helpers (used by Musashi & unit tests) */
+uint8_t  jes16_bus_read8(jes16_emu_t *emu, uint32_t addr);
+uint16_t jes16_bus_read16(jes16_emu_t *emu, uint32_t addr);
+uint32_t jes16_bus_read32(jes16_emu_t *emu, uint32_t addr);
+void     jes16_bus_write8(jes16_emu_t *emu, uint32_t addr, uint8_t val);
+void     jes16_bus_write16(jes16_emu_t *emu, uint32_t addr, uint16_t val);
+void     jes16_bus_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val);
+
+/* VirtIO internal helpers */
+void     jes16_virtio_blk_reset(jes16_virtio_blk_t *blk);
+uint32_t jes16_virtio_blk_read(jes16_emu_t *emu, uint32_t off);
+void     jes16_virtio_blk_write(jes16_emu_t *emu, uint32_t off, uint32_t val);
+
+void     jes16_virtio_net_reset(jes16_virtio_net_t *net, const uint8_t mac[6]);
+uint32_t jes16_virtio_net_read(jes16_emu_t *emu, int idx, uint32_t off);
+void     jes16_virtio_net_write(jes16_emu_t *emu, int idx, uint32_t off, uint32_t val);
+bool     jes16_virtio_net_inject_rx(jes16_emu_t *emu, int idx, const uint8_t *frame, uint16_t len);
+
+/* Built-in Stage-2 MC68030 Interactive Hardware Monitor */
+size_t   jes16_build_stage2_monitor(uint8_t *dst, size_t cap);
+
+/* CPU / Debug Inspection */
+void     jes16_emu_update_irqs(jes16_emu_t *emu);
+uint32_t jes16_emu_disasm(jes16_emu_t *emu, uint32_t pc, char *out, size_t out_cap);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* JES16_EMU_H */

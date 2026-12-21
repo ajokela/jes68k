@@ -1,6 +1,6 @@
 # JES-16 (`jes68k`) — 16-Bit Macintosh + Sega Genesis Hybrid Concept
 
-**Status:** Early Architecture & Industrial Design Seed (December 2026)  
+**Status:** Rev 0.1 6-Layer KiCad 10 PCB & Hardware Architecture Generated (December 2026)  
 **Sibling Project:** [Joki Entertainment System (Model JES-01)](../joki-entertainment-systems) (8-bit `W65C02S` + `Z84C00`)
 
 ---
@@ -15,21 +15,28 @@ Both machines share the **Motorola 68000** family—and remarkably, the Sega Gen
 |---|---|---|---|---|
 | **Classic Macintosh** | `68000` (Plus/SE) or `68020/030` (Mac II) | `512×342` 1-bit B&W or `640×480` 256-color | 22 kHz PWM / Apple Sound Chip (ASC) | microSD SCSI volumes, USB/BT keyboard & mouse, AppleTalk/TCP-IP via ESP32 |
 | **Sega Genesis / Mega Drive** | `68000` @ 7.67 MHz + `Z80` @ 3.58 MHz | `320×224` 9-bit `RGB333` (512 colors) | Yamaha `YM2612` 6-Ch FM + `SN76489` PSG | microSD + optional `J_ACC` USB-C 64-pin Genesis cart dock (`JES-DG64`), 8BitDo M30 BT pad |
+| **TI-89 / TI-92 Plus / Voyage 200** | `68000` @ 10–16 MHz (`128–256 KB` RAM, `1–4 MB` ROM/Flash) | `160×100` (TI-89) or `240×128` (TI-92/V200) 1-bit + 4/7-level grayscale | 1-bit PWM via virtual link port (`$60000E`) | microSD RAM/Flash persistence + virtual link port (`.89z`/`.92p`/`.9xz`), USB/BT QWERTY keyboard |
 | **JES-16 Native Crossover** *(Idea)* | 68K (`System 7` / bare-metal) + `Z80` | Dual-plane hardware scrolling sprite VDP | Direct `YM2612` 6-Ch FM + PCM access | Alternate-universe 1989 Apple × Sega multimedia workstation |
 
 ---
 
-## Documentation Index
+## Documentation & Engineering Index
 
 1. [`docs/01-prior-art-and-silicon-research.md`](docs/01-prior-art-and-silicon-research.md) — Modern zero-donor 68K Mac clones (`ITXPlus`, `DosFox`, `SE/30 Reloaded`, `UNIXintosh68K`), FPGA/MCU implementations (`Plus Too`, `NanoMac`, `Pico-Mac`, `Mac-IIpi`), historical 1980s–90s Mac clones (`Outbound`, `Unitron`, `Akkord`, `NuTek`, Atari ST / Amiga bridges), and PCBWay physical `MC68030` manufacturing findings.
-2. [`docs/02-all-modern-architectures.md`](docs/02-all-modern-architectures.md) — Three 100% modern PCBWay turnkey SMD architecture options (Single-FPGA ECP5/Gowin, Zero-BGA Bare-Metal `RP2350B` / `ESP32-P4` / `i.MX RT1170`, and Bare-Metal ARM SoM carrier) plus the native Mac + Genesis crossover concept.
+2. [`docs/02-all-modern-architectures.md`](docs/02-all-modern-architectures.md) — Three 100% modern PCBWay turnkey SMD architecture options (Single-FPGA ECP5/Gowin, Zero-BGA Bare-Metal `RP2350B` / `ESP32-P4` / `i.MX RT1170`, and Bare-Metal ARM SoM carrier), the **TI-89 / TI-92 Plus / Voyage 200** 68K CAS target mode, and the native Mac + Genesis crossover concept.
 3. [`docs/03-industrial-design-and-enclosure.md`](docs/03-industrial-design-and-enclosure.md) — Hartmut Esslinger / Frog Design **Snow White** reference links, exact 3D-printing geometry rules (`2 mm × 2 mm` ribs on `10 mm` pitch, face-down textured PEI, matte Platinum/Fog filaments, PCBWay SLA/MJF options), and Mini Mac IIci vs. Mini Compact Mac form factors.
+4. [`docs/04-hardware-architecture-and-bom.md`](docs/04-hardware-architecture-and-bom.md) — Locked-in **Rev 0.1 6-layer PCB architecture** (physical `MC68030RC` + `LFE5U-85F-6BG381C` + 64 MB SDRAM + `RP2350B` + HDMI + 3.5 mm I2S audio + 100 Mbit RMII Ethernet + Dual USB-A / Dual USB-C + microSD) and companion **`JES-DG64`** 64-pin Sega Genesis dock.
+5. [`hardware/`](hardware/) — Programmatic KiCad 10 PCB generators ([`build_jes16_pcb.py`](hardware/build_jes16_pcb.py), [`build_genesis_dock_pcb.py`](hardware/cart_dock_genesis/build_genesis_dock_pcb.py)), PCBWay Gerber/render exporter ([`export_fab_and_renders.py`](hardware/export_fab_and_renders.py)), and automated IC/GPIO-parity/DRC audit ([`verify_all_ics.py`](hardware/verify_all_ics.py)).
+6. [`enclosures/`](enclosures/) — Parametric OpenSCAD **Snow White** Mini Mac IIci ([`jes16_console_case.scad`](enclosures/jes16_console_case.scad)) and matching `JES-DG64` Sega Genesis Dock ([`jes_dg64_dock_case.scad`](enclosures/jes_dg64_dock_case.scad)) shells + [`build_enclosures.py`](enclosures/build_enclosures.py) STL/PNG pipeline.
+7. [`rtl/`](rtl/) — Synthesizable Lattice ECP5-85F Verilog SoC ([`jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v), 205/205 LPF pin parity) & Icarus Verilog testbenches for `MC68030` ↔ `NetBSD/virt68k` (64 MB SDRAM, `vioif(4)` Dual 10/100 RMII/MDIO Ethernet, `ld(4)` microSD block DMA, HDMI `LVCMOS33D` + `PCM5102A` I2S audio), Classic Mac II/SE/30, JES-16 Crossover, and TI-89 / TI-92 Plus.
+8. [`firmware/`](firmware/), [`boot/`](boot/) & [`tools/`](tools/) — Flashable Pico SDK + TinyUSB `RP2350B` firmware projects (`jes16_sysctrl` & `jes_dg64_dock`), `NetBSD/virt68k` Big-Endian `bootinfo` & `MC68030` Day-1 bring-up ROM builder ([`boot/m68k_bootrom/`](boot/m68k_bootrom/)), host CLI ([`jes16_cart_tool.py`](tools/jes16_cart_tool.py)), microSD packager ([`jes16_sd_builder.py`](tools/jes16_sd_builder.py)), and unified [`Makefile`](Makefile) (`make test`, `make pcb`, `make fab`, `make enclosures`, `make bitstream`).
+9. [`docs/05-bringup-and-production-guide.md`](docs/05-bringup-and-production-guide.md) — PCBWay 6-layer/4-layer order specs, Snow White FDM 3D-printing settings, firmware/bitstream build commands, and 5-stage hardware bring-up checklist.
 
 ---
 
-## Open Decisions for Kickoff
+## Locked-In Rev 0.1 Decisions
 
-- [ ] **Silicon lane:** Gate-level **FPGA** (ECP5 / Gowin — cycle-accurate Mac Plus B&W + Genesis + bonus Amiga/ST/Neo Geo) vs. **Zero-BGA Bare-Metal MCU** (`RP2350B` / `ESP32-P4` / `i.MX RT1170` — 256-color Mac II System 7.5.5 + 60 fps Genesis, direct JES-01 KiCad reuse) vs. **FPGA + RP2350B hybrid**.
-- [ ] **Macintosh color target:** Crisp B&W `512×342` Mac Plus/SE vs. 256-color `640×480` Mac II / SE/30.
-- [ ] **Enclosure form factor:** Mini **Macintosh IIci** horizontal desktop box + separate `JES-DG64` 64-pin Genesis cart dock vs. Mini **SE/30** upright cube with integrated 4–5" 4:3 IPS LCD.
-- [ ] **ROM policy:** Never commit copyrighted Apple Mac ROMs or commercial Sega ROMs; load user-supplied ROM files from microSD at runtime (same clean legal boundary as JES-01).
+- [x] **Silicon lane:** **Path 1** — Physical socketed **`MC68030RC` (PGA-128)** + **Lattice ECP5 `LFE5U-85F-6BG381C`** (`caBGA-381`) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Coprocessor (`6-layer` PCBWay standard FR4, `150 × 108 mm`).
+- [x] **NetBSD & Retro Targets:** **`NetBSD/virt68k`** (NetBSD 11 `M68030` Goldfish + VirtIO-MMIO over 100 Mbit RMII LAN + microSD + HDMI) + **Classic Macintosh System 7.1–7.5.5 / Mac OS 8.1** (`256-color 640×480` + `NetBSD/mac68k`) + **Sega Genesis** (`JES-DG64` USB-C dock) + **TI-89 / TI-92 Plus / Voyage 200**.
+- [x] **Enclosure form factor:** **Form Factor A** — Mini **Macintosh IIci** horizontal desktop (`150 × 108 mm` PCB, rear-edge HDMI / 3.5 mm audio / 100 Mbit RJ45 / Dual USB-A / Dual USB-C + front microSD & light-pipes).
+- [x] **ROM policy:** Never commit copyrighted Apple Mac ROMs, commercial Sega ROMs, or TI AMS/TI-92 ROMs; load user-supplied ROM files (or official TI `.89u`/`.9xu`/`.v2u` upgrades via a clean-room boot stub, plus optional GPL **PedroM** open-source TI-68k OS) from microSD at runtime (same clean legal boundary as JES-01).

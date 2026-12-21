@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>JES-16 (jes68k) — MC68030 + Lattice ECP5 WebAssembly Console</title>
+<style>
+  :root {
+    --fog: #e6e3da;
+    --fog-hi: #f2f0e8;
+    --fog-lo: #cbc7bc;
+    --fog-deep: #aca79b;
+    --groove: #b9b4a8;
+    --ink: #272623;
+    --muted: #5d5a52;
+    --screen-bg: #0c1017;
+    --bezel: #22252b;
+    --accent-green: #33bb55;
+    --accent-amber: #e69d24;
+    --accent-blue: #3b82f6;
+    --accent-red: #d94444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(circle at 20% 10%, #2a2e35 0%, #15181d 65%, #0e1014 100%);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+  }
+
+  /* Frog Design "Snow White" Horizontal Mini Mac IIci Shell */
+  .chassis {
+    width: 100%;
+    max-width: 1120px;
+    background: linear-gradient(180deg, var(--fog-hi) 0%, var(--fog) 18%, var(--fog) 88%, var(--fog-lo) 100%);
+    border-radius: 14px;
+    border: 1px solid #f7f5ee;
+    box-shadow:
+      0 28px 70px rgba(0, 0, 0, 0.55),
+      inset 0 2px 0 rgba(255, 255, 255, 0.8),
+      inset 0 -3px 0 rgba(0, 0, 0, 0.14);
+    padding: 20px 26px 22px;
+    position: relative;
+  }
+
+  /* Snow White horizontal louver ribs */
+  .snow-white-ribs {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 18px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--groove);
+    margin-bottom: 18px;
+  }
+  .rib-band {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .rib {
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #9d988c 0%, #dcd8ce 100%);
+    box-shadow: inset 0 1px 1px rgba(0,0,0,0.28);
+  }
+
+  .badge-block {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 4px 12px;
+    background: #dcd8cd;
+    border-radius: 6px;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.18);
+  }
+  .rainbow {
+    display: flex;
+    flex-direction: column;
+    width: 10px;
+    height: 28px;
+    border-radius: 2px;
+    overflow: hidden;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .rainbow span { flex: 1; }
+  .badge-title {
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    font-size: 15px;
+    color: #201f1c;
+    line-height: 1.1;
+  }
+  .badge-sub {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
+  /* Main layout: Left HDMI Monitor + Front Panel, Right Live Telemetry */
+  .main-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 680px) minmax(260px, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 960px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+
+  /* HDMI Monitor Bezel */
+  .monitor-bezel {
+    background: linear-gradient(160deg, #2d3139 0%, #171a20 100%);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow:
+      inset 0 2px 6px rgba(0,0,0,0.75),
+      0 2px 0 rgba(255,255,255,0.75);
+    position: relative;
+  }
+  .screen-wrap {
+    position: relative;
+    background: var(--screen-bg);
+    border-radius: 6px;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 2px solid #080a0e;
+    cursor: text;
+  }
+  .screen-wrap:focus {
+    outline: 2px solid var(--accent-green);
+    outline-offset: 2px;
+  }
+  canvas#hdmi {
+    width: 100%;
+    height: 100%;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .scanlines {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0) 0px,
+      rgba(0, 0, 0, 0) 2px,
+      rgba(0, 0, 0, 0.22) 3px
+    );
+    opacity: 0.55;
+    transition: opacity 0.2s;
+  }
+  .scanlines.off { opacity: 0; }
+  .screen-hint {
+    position: absolute;
+    right: 10px;
+    bottom: 8px;
+    font-size: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: rgba(216, 220, 226, 0.55);
+    background: rgba(12, 16, 23, 0.72);
+    padding: 2px 6px;
+    border-radius: 4px;
+    pointer-events: none;
+  }
+
+  /* Front Fascia Strip: LEDs + Tactile Buttons + microSD Drop Slot */
+  .front-panel {
+    margin-top: 14px;
+    background: #d8d4c8;
+    border-radius: 8px;
+    padding: 10px 14px;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.16);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .leds {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+  }
+  .led-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .led-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #44423d;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
+    transition: all 0.15s;
+  }
+  .led-dot.pwr.on { background: #36e068; box-shadow: 0 0 8px #36e068, inset 0 1px 1px #b8ffd0; }
+  .led-dot.m68k.on { background: #ffae2b; box-shadow: 0 0 8px #ffae2b, inset 0 1px 1px #ffe7b8; }
+  .led-dot.z80.on { background: #4696ff; box-shadow: 0 0 8px #4696ff, inset 0 1px 1px #c2ddff; }
+  .led-dot.lan.on { background: #36e068; box-shadow: 0 0 8px #36e068, inset 0 1px 1px #b8ffd0; }
+  .led-lbl {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .hw-buttons {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  button.tactile {
+    background: linear-gradient(180deg, #f3f1ea 0%, #d3cfc2 100%);
+    border: 1px solid #9d988b;
+    border-radius: 5px;
+    padding: 6px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #252420;
+    cursor: pointer;
+    box-shadow: 0 2px 0 #8d887b, inset 0 1px 0 rgba(255,255,255,0.8);
+    transition: transform 0.05s, box-shadow 0.05s;
+  }
+  button.tactile:hover { background: linear-gradient(180deg, #faf8f2 0%, #dcd8cc 100%); }
+  button.tactile:active { transform: translateY(1px); box-shadow: 0 1px 0 #8d887b; }
+  button.tactile.active {
+    background: linear-gradient(180deg, #3b424d 0%, #242931 100%);
+    color: #eef1f5;
+    border-color: #16191f;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.6);
+  }
+  button.tactile.netbsd {
+    background: linear-gradient(180deg, #f37021 0%, #c84b0c 100%);
+    color: #ffffff;
+    border-color: #8f3406;
+    box-shadow: 0 2px 0 #7b2b04, inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  button.tactile.netbsd:hover {
+    background: linear-gradient(180deg, #ff7f32 0%, #d85614 100%);
+  }
+  button.tactile.netbsd:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  button.tactile.linux {
+    background: linear-gradient(180deg, #2ca352 0%, #1c7838 100%);
+    color: #ffffff;
+    border-color: #135427;
+    box-shadow: 0 2px 0 #0e3f1d, inset 0 1px 0 rgba(255,255,255,0.32);
+  }
+  button.tactile.linux:hover {
+    background: linear-gradient(180deg, #35b85f 0%, #228c42 100%);
+  }
+  button.tactile.linux:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  button.tactile.genesis {
+    background: linear-gradient(180deg, #2166e8 0%, #1042a8 100%);
+    color: #ffffff;
+    border-color: #0b2d75;
+    box-shadow: 0 2px 0 #09255e, inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  button.tactile.genesis:hover {
+    background: linear-gradient(180deg, #3278f5 0%, #1750c2 100%);
+  }
+  button.tactile.macii {
+    background: linear-gradient(180deg, #525965 0%, #31363f 100%);
+    color: #f4f5f7;
+    border-color: #1f2329;
+    box-shadow: 0 2px 0 #171a1f, inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  button.tactile.macii:hover {
+    background: linear-gradient(180deg, #626b7a 0%, #3d434f 100%);
+  }
+  .mode-btns button.tactile.selected {
+    outline: 2px solid #16191f;
+    outline-offset: 1px;
+    filter: brightness(1.06);
+  }
+
+  /* Recessed 3.5" Floppy / microSD Drop Slot */
+  .sd-slot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #23221f;
+    color: #d7d3c8;
+    padding: 6px 12px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border: 1px dashed #69655b;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .sd-slot:hover, .sd-slot.drag {
+    border-color: #55ff77;
+    background: #17241c;
+    color: #b7ffca;
+  }
+
+  /* Quick Command Bar */
+  .cmd-bar {
+    margin-top: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .cmd-bar span.lbl {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    margin-right: 4px;
+    text-transform: uppercase;
+  }
+
+  /* Right Side: Live MC68030 & ECP5 Hardware Inspector */
+  .inspector {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .panel {
+    background: #f0eee6;
+    border: 1px solid #c6c1b5;
+    border-radius: 8px;
+    padding: 10px 12px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+  }
+  .panel h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pill {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 99px;
+    background: #252930;
+    color: #55ff77;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .pill.halt { color: #ffdd55; }
+
+  .dasm-box {
+    background: #141820;
+    color: #55eeff;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    margin-bottom: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .reg-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+  .reg-row {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px dotted #d3cec2;
+    padding: 1px 0;
+  }
+  .reg-k { color: #6c685e; font-weight: 700; }
+  .reg-v { color: #1d2026; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+  }
+  .stat-card {
+    background: #e3dfd4;
+    border-radius: 5px;
+    padding: 6px 8px;
+  }
+  .stat-card .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
+  .stat-card .v { font-size: 12px; font-weight: 700; color: #1b1d22; margin-top: 2px; }
+
+  .mode-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .footer-note {
+    margin-top: 16px;
+    color: #9ba3af;
+    font-size: 12px;
+    text-align: center;
+    max-width: 960px;
+  }
+  .footer-note code {
+    color: #d8dce2;
+    background: rgba(255,255,255,0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="chassis">
+  <!-- Frog Design Snow White Header Band -->
+  <div class="snow-white-ribs">
+    <div class="rib-band">
+      <div class="rib"></div>
+      <div class="rib"></div>
+      <div class="rib"></div>
+    </div>
+    <div class="badge-block">
+      <div class="rainbow" aria-hidden="true">
+        <span style="background:#61bb46"></span>
+        <span style="background:#fdb827"></span>
+        <span style="background:#f5821f"></span>
+        <span style="background:#e03a3e"></span>
+        <span style="background:#963d97"></span>
+        <span style="background:#009ddc"></span>
+      </div>
+      <div>
+        <div class="badge-title">MODEL JES-16</div>
+        <div class="badge-sub">MC68030RC + ECP5-85F · WASM REV 0.1</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left Column: 640x480 HDMI VT100 Display & Front Fascia -->
+    <div>
+      <div class="monitor-bezel">
+        <div class="screen-wrap" id="screenWrap" tabindex="0" title="Click to focus keyboard into MC68030 Goldfish TTY">
+          <canvas id="hdmi" width="640" height="480"></canvas>
+          <div class="scanlines" id="scanlines"></div>
+          <div class="screen-hint" id="focusHint">Click screen to type into MC68030</div>
+        </div>
+      </div>
+
+      <!-- Front Panel LEDs, Hardware Switches, and Universal Media Slot -->
+      <div class="front-panel">
+        <div class="leds">
+          <div class="led-item"><div class="led-dot pwr on" id="ledPwr"></div><div class="led-lbl">PWR</div></div>
+          <div class="led-item"><div class="led-dot m68k on" id="led68k"></div><div class="led-lbl">68K</div></div>
+          <div class="led-item"><div class="led-dot z80" id="ledZ80"></div><div class="led-lbl">Z80</div></div>
+          <div class="led-item"><div class="led-dot lan on" id="ledLan"></div><div class="led-lbl">LAN</div></div>
+        </div>
+
+        <div class="hw-buttons">
+          <button class="tactile" id="btnReset" title="Pulse MC68030 /RESET &amp; re-arm Stage-1 Boot ROM">SW_RST</button>
+          <button class="tactile" id="btnLanMode" title="Switch Dual 100M Ethernet between Virtual Gateway/Internet Bridge and Direct Patch Cable (Port 0 <-> Port 1)">LAN: Gateway</button>
+          <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
+          <button class="tactile" id="btnTurbo" title="Toggle 25 MHz authentic clock vs Max-Speed WASM Turbo">Turbo</button>
+          <button class="tactile active" id="btnScan" title="Toggle retro CRT scanlines">Scanlines</button>
+        </div>
+
+        <label class="sd-slot" id="dropZone" title="Drop or click to load Genesis (.md/.gen/.smd), Mac IIci (.rom/.hda/.dsk), TI-89/92+ (.tib/.89u/.9xu/.v2u), ELF32 kernel, or microSD (.img/.img.gz)">
+          <span>&#9635; Load Cart / ROM / Disk / ELF</span>
+          <input type="file" id="fileInput" hidden />
+        </label>
+      </div>
+
+      <!-- Quick MC68030 Native Monitor Triggers -->
+      <div class="cmd-bar" id="cmdBarMon">
+        <span class="lbl">Monitor TTY:</span>
+        <button class="tactile" data-key="h">h (Help)</button>
+        <button class="tactile" data-key="i">i (Probe HW)</button>
+        <button class="tactile" data-key="m">m (64MB SDRAM)</button>
+        <button class="tactile" data-key="r">r (RTC)</button>
+        <button class="tactile" data-key="c">c (Clear)</button>
+        <button class="tactile" data-key="q">q (Halt)</button>
+        <button class="tactile" id="btnDay1" title="Boot standalone Day-1 MC68030 bring-up ROM">Day-1 ROM</button>
+      </div>
+      <!-- Quick NetBSD 11 Installed System Triggers (root=ld0a) -->
+      <div class="cmd-bar" id="cmdBarNetBSD" style="display:none;">
+        <span class="lbl">NetBSD 11 (ld0a):</span>
+        <button class="tactile" data-cmd="root">Login: root</button>
+        <button class="tactile" data-cmd="uname -a">uname -a</button>
+        <button class="tactile" data-cmd="ifconfig -a">ifconfig -a</button>
+        <button class="tactile" data-cmd="ping -c 3 10.16.0.254">ping gw0</button>
+        <button class="tactile" data-cmd="ping -c 3 1.1.1.1">ping 1.1.1.1</button>
+        <button class="tactile" data-cmd="ftp -o - http://10.16.0.254/">ftp gw</button>
+        <button class="tactile" data-cmd="ftp -o - http://example.com/ | head -n 18">ftp web</button>
+        <button class="tactile" data-cmd="dhcpcd -4 -1 vioif0">dhcpcd</button>
+        <button class="tactile" data-cmd="/usr/games/fortune">fortune</button>
+        <button class="tactile" id="btnNetBSDInst" title="Boot official NetBSD 11 sysinst installer ramdisk with a blank 512 MB sparse ld0 disk">Install (sysinst)</button>
+      </div>
+      <!-- Quick NetBSD 11 Installer Triggers (root=md0a sysinst) -->
+      <div class="cmd-bar" id="cmdBarInst" style="display:none;">
+        <span class="lbl">NetBSD Installer (512MB ld0):</span>
+        <button class="tactile" data-key="&#3;">Ctrl-C (Shell)</button>
+        <button class="tactile" data-cmd="disklabel ld0">disklabel ld0</button>
+        <button class="tactile" data-cmd="sysctl kern.version hw.model">sysctl hw</button>
+        <button class="tactile" data-cmd="ifconfig -a">ifconfig -a</button>
+        <button class="tactile" data-cmd="dmesg">dmesg</button>
+      </div>
+      <!-- Quick Linux 6.12 LTS Triggers (MC68030 + BusyBox) -->
+      <div class="cmd-bar" id="cmdBarLinux" style="display:none;">
+        <span class="lbl">Linux 6.12 (MC68030):</span>
+        <button class="tactile" data-cmd="cat /proc/cpuinfo">cpuinfo</button>
+        <button class="tactile" data-cmd="ifconfig">ifconfig</button>
+        <button class="tactile" data-cmd="ping -c 3 10.16.0.254">ping gw0</button>
+        <button class="tactile" data-cmd="ping -c 3 1.1.1.1">ping 1.1.1.1</button>
+        <button class="tactile" data-cmd="wget -qO- http://10.16.0.254/">wget gw</button>
+        <button class="tactile" data-cmd="wget -qO- http://example.com/ | head -n 18">wget web</button>
+        <button class="tactile" data-cmd="udhcpc -n -q -i eth0">udhcpc</button>
+        <button class="tactile" data-cmd="ls -l /dev/vd*">ls /dev/vd*</button>
+      </div>
+      <!-- Quick Sega Genesis Cartridge & Joypad Bar -->
+      <div class="cmd-bar" id="cmdBarGenesis" style="display:none;">
+        <span class="lbl">Genesis (Arrows + Z/X/C/Enter + Gamepad):</span>
+        <button class="tactile" id="btnGenLoadCart">Load .md/.bin/.gen/.smd</button>
+        <button class="tactile" id="btnGenDemo">Built-In Demo Cart</button>
+        <button class="tactile" data-pad="64">Hold A (SFX)</button>
+        <button class="tactile" data-pad="128">Start</button>
+        <input type="file" id="genFileInput" accept=".md,.bin,.gen,.smd" hidden />
+      </div>
+      <!-- Quick Classic Mac IIci / System 7 Bar -->
+      <div class="cmd-bar" id="cmdBarMac" style="display:none;">
+        <span class="lbl">Mac IIci (ADB Mouse &amp; Keyboard on Screen):</span>
+        <button class="tactile" id="btnMacLoadRom">Load Mac IIci .rom</button>
+        <button class="tactile" id="btnMacLoadDisk">Attach Sys 7 .hda/.dsk</button>
+        <button class="tactile" id="btnMacSelfTest">Self-Test Desktop</button>
+        <input type="file" id="macRomInput" accept=".rom,.ROM,.bin" hidden />
+        <input type="file" id="macDiskInput" accept=".hda,.dsk,.img,.hfv,.scsi" hidden />
+      </div>
+      <!-- Quick TI-89 / TI-92 Plus Calculator Bar -->
+      <div class="cmd-bar" id="cmdBarTI" style="display:none;">
+        <span class="lbl">TI-92+ / TI-89 (Type QWERTY + Enter):</span>
+        <button class="tactile" data-tikey="6,4">F1:Calc</button>
+        <button class="tactile" data-tikey="4,4">F2:Graph</button>
+        <button class="tactile" data-tikey="2,4">F3:CAS</button>
+        <button class="tactile" data-tikey="8,4">F4:Gray4</button>
+        <button class="tactile" data-tikey="7,4">F5:HW</button>
+        <button class="tactile" id="btnTILoadRom">Load .tib/.89u/.9xu/.rom</button>
+        <button class="tactile" id="btnTIBuiltin">Built-In TI-92+ OS</button>
+        <input type="file" id="tiRomInput" accept=".tib,.89u,.9xu,.v2u,.rom,.bin" hidden />
+      </div>
+    </div>
+
+    <!-- Right Column: Live MC68030 & ECP5 SoC Inspector -->
+    <div class="inspector">
+      <div class="panel">
+        <h3>
+          <span id="cpuTitle">Motorola MC68030RC (25 MHz)</span>
+          <span class="pill" id="cpuState">BOOTING</span>
+        </h3>
+        <div class="dasm-box" id="dasmBox">Loading jes16.wasm...</div>
+        <div class="reg-grid" id="regGrid"></div>
+      </div>
+
+      <div class="panel">
+        <h3><span>System / OS Launcher</span><span class="pill" id="modeBadge">VIRT68K</span></h3>
+        <div class="mode-btns" id="launcherGrid">
+          <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
+          <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
+          <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
+          <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
+          <button class="tactile selected" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Boot ROM Mon</button>
+          <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3><span>SoC Bus, VirtIO-blk &amp; Dual LAN</span><span class="pill" id="lanBridgePill">LAN: LOCAL GW</span></h3>
+        <div class="stat-grid" id="statGrid"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-16 memory map
+  (<code>0x00000000</code> 64MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
+  <code>0xFF010000</code> VirtIO-blk <code>ld0</code> · <code>0xFF010200/0400</code> Dual 100M <code>vioif0/1</code>).
+</div>
+
+<script src="jes16.js"></script>
+<script>
+(async function () {
+  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K"];
+  const canvas = document.getElementById("hdmi");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const imgData = ctx.createImageData(640, 480);
+  const screenWrap = document.getElementById("screenWrap");
+  const focusHint = document.getElementById("focusHint");
+  const dasmBox = document.getElementById("dasmBox");
+  const regGrid = document.getElementById("regGrid");
+  const statGrid = document.getElementById("statGrid");
+  const cpuState = document.getElementById("cpuState");
+  const modeBadge = document.getElementById("modeBadge");
+
+  const hex32 = (v) => "0x" + (v >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  const hex16 = (v) => "0x" + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, "0");
+
+  const Mod = await JES16Module();
+  if (!Mod._jes16_wasm_init()) {
+    dasmBox.textContent = "ERROR: Failed to initialize 64MB WASM heap.";
+    return;
+  }
+
+  const fbPtr = Mod._jes16_wasm_fb_ptr();
+  const fbSize = Mod._jes16_wasm_fb_size();
+  let turboMode = false;
+  let bootKind = "mon"; /* "mon" | "netbsd_disk" | "netbsd_inst" | "genesis" | "mac" */
+  let statusOverride = "";
+  let kbdPadMask = 0;
+  let touchPadMask = 0;
+
+  const btnTurbo = document.getElementById("btnTurbo");
+  const btnAudio = document.getElementById("btnAudio");
+  const btnLanMode = document.getElementById("btnLanMode");
+  const lanBridgePill = document.getElementById("lanBridgePill");
+  const btnNetBSD = document.getElementById("btnNetBSD");
+  const btnNetBSDInst = document.getElementById("btnNetBSDInst");
+  const btnLinux = document.getElementById("btnLinux");
+  const btnGenesis = document.getElementById("btnGenesis");
+  const btnMacII = document.getElementById("btnMacII");
+  const cpuTitle = document.getElementById("cpuTitle");
+  const cmdBarMon = document.getElementById("cmdBarMon");
+  const cmdBarNetBSD = document.getElementById("cmdBarNetBSD");
+  const cmdBarInst = document.getElementById("cmdBarInst");
+  const cmdBarLinux = document.getElementById("cmdBarLinux");
+  const cmdBarGenesis = document.getElementById("cmdBarGenesis");
+  const cmdBarMac = document.getElementById("cmdBarMac");
+  const cmdBarTI = document.getElementById("cmdBarTI");
+
+  /* WebAudio 44.1 kHz Stereo Engine (Sega Genesis PSG+YM2612 & Classic Mac IIci ASC) */
+  let audioCtx = null;
+  let audioNode = null;
+  let audioEnabled = false;
+  let audioLPtr = 0;
+  let audioRPtr = 0;
+
+  function ensureAudio(enableNow) {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC({ sampleRate: 44100 });
+      audioLPtr = Mod._malloc(1024 * 4);
+      audioRPtr = Mod._malloc(1024 * 4);
+      audioNode = audioCtx.createScriptProcessor(1024, 0, 2);
+      audioNode.onaudioprocess = (ev) => {
+        const outL = ev.outputBuffer.getChannelData(0);
+        const outR = ev.outputBuffer.getChannelData(1);
+        if (!audioEnabled) {
+          outL.fill(0); outR.fill(0);
+          return;
+        }
+        const n = Mod._jes16_wasm_audio_drain(audioLPtr, audioRPtr, outL.length);
+        if (n > 0) {
+          const baseL = audioLPtr >> 2;
+          const baseR = audioRPtr >> 2;
+          for (let i = 0; i < n; i++) {
+            outL[i] = Mod.HEAPF32[baseL + i];
+            outR[i] = Mod.HEAPF32[baseR + i];
+          }
+          for (let i = n; i < outL.length; i++) { outL[i] = 0; outR[i] = 0; }
+        } else {
+          outL.fill(0); outR.fill(0);
+        }
+      };
+      audioNode.connect(audioCtx.destination);
+    }
+    if (enableNow) {
+      audioEnabled = true;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    btnAudio.classList.toggle("active", audioEnabled);
+    btnAudio.textContent = audioEnabled ? "Audio: ON" : "Audio: OFF";
+  }
+
+  btnAudio.addEventListener("click", () => {
+    if (!audioCtx) ensureAudio(true);
+    else {
+      audioEnabled = !audioEnabled;
+      if (audioEnabled && audioCtx.state === "suspended") audioCtx.resume();
+      btnAudio.classList.toggle("active", audioEnabled);
+      btnAudio.textContent = audioEnabled ? "Audio: ON" : "Audio: OFF";
+    }
+  });
+
+  function updateModePills(m, kind) {
+    const activeTarget = (kind === "netbsd_inst") ? "netbsd_disk" : kind;
+    document.querySelectorAll("#launcherGrid [data-target]").forEach((b) => {
+      b.classList.toggle("selected", b.getAttribute("data-target") === activeTarget);
+    });
+    const badges = {
+      mon: "VIRT68K · MON",
+      netbsd_disk: "VIRT68K · NETBSD",
+      netbsd_inst: "VIRT68K · SYSINST",
+      linux: "VIRT68K · LINUX",
+      genesis: "GENESIS · 68000",
+      mac: "MAC II · 68030",
+      ti68k: "TI-92+ · 68000",
+    };
+    modeBadge.textContent = badges[kind] || MODE_NAMES[m] || "VIRT68K";
+  }
+
+  function setBootKind(kind) {
+    bootKind = kind;
+    cmdBarMon.style.display     = (kind === "mon") ? "flex" : "none";
+    cmdBarNetBSD.style.display  = (kind === "netbsd_disk") ? "flex" : "none";
+    cmdBarInst.style.display    = (kind === "netbsd_inst") ? "flex" : "none";
+    cmdBarLinux.style.display   = (kind === "linux") ? "flex" : "none";
+    cmdBarGenesis.style.display = (kind === "genesis") ? "flex" : "none";
+    cmdBarMac.style.display     = (kind === "mac") ? "flex" : "none";
+    cmdBarTI.style.display      = (kind === "ti68k") ? "flex" : "none";
+    screenWrap.style.cursor     = (kind === "mac") ? "none" : (kind === "genesis" ? "default" : "text");
+    cpuTitle.textContent = (kind === "genesis")
+      ? "Motorola MC68000 (7.67 MHz)"
+      : (kind === "ti68k") ? "Motorola MC68000 (12 MHz)"
+      : "Motorola MC68030RC (25 MHz)";
+    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : 0;
+    updateModePills(m, kind);
+  }
+  function setTurbo(on) {
+    turboMode = on;
+    btnTurbo.classList.toggle("active", on);
+    btnTurbo.textContent = on ? "Turbo: MAX" : "Turbo";
+  }
+
+  function sendText(str) {
+    for (let i = 0; i < str.length; i++) {
+      Mod._jes16_wasm_key_byte(str.charCodeAt(i) & 0xFF);
+    }
+  }
+
+  /* Browser KeyboardEvent.code -> Sega Genesis 6-button Joypad Bitmask */
+  const GEN_KEY_MAP = {
+    ArrowUp: 1, KeyW: 1,
+    ArrowDown: 2, KeyS: 2,
+    ArrowLeft: 4, KeyA: 4,
+    ArrowRight: 8, KeyD: 8,
+    KeyX: 16,      /* B */
+    KeyC: 32,      /* C */
+    KeyZ: 64,      /* A */
+    Enter: 128,    /* Start */
+    KeyQ: 256,     /* Z */
+    KeyE: 512,     /* Y */
+    KeyR: 1024,    /* X */
+    ShiftRight: 2048, /* Mode */
+  };
+
+  /* Browser KeyboardEvent.code -> Authentic Apple ADB Hardware Keycodes */
+  const MAC_ADB_MAP = {
+    KeyA:0x00, KeyS:0x01, KeyD:0x02, KeyF:0x03, KeyH:0x04, KeyG:0x05, KeyZ:0x06, KeyX:0x07,
+    KeyC:0x08, KeyV:0x09, KeyB:0x0B, KeyQ:0x0C, KeyW:0x0D, KeyE:0x0E, KeyR:0x0F, KeyY:0x10,
+    KeyT:0x11, Digit1:0x12, Digit2:0x13, Digit3:0x14, Digit4:0x15, Digit6:0x16, Digit5:0x17,
+    Equal:0x18, Digit9:0x19, Digit7:0x1A, Minus:0x1B, Digit8:0x1C, Digit0:0x1D,
+    BracketRight:0x1E, KeyO:0x1F, KeyU:0x20, BracketLeft:0x21, KeyI:0x22, KeyP:0x23,
+    Enter:0x24, KeyL:0x25, KeyJ:0x26, Quote:0x27, KeyK:0x28, Semicolon:0x29, Backslash:0x2A,
+    Comma:0x2B, Slash:0x2C, KeyN:0x2D, KeyM:0x2E, Period:0x2F, Tab:0x30, Space:0x31,
+    Backquote:0x32, Backspace:0x33, Escape:0x35, ShiftLeft:0x38, ShiftRight:0x38,
+    ArrowLeft:0x3B, ArrowRight:0x3C, ArrowDown:0x3D, ArrowUp:0x3E,
+  };
+
+  function pollGamepadMask() {
+    let mask = 0;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = pads && pads[0];
+    if (!gp) return 0;
+    if (gp.axes[1] < -0.4 || (gp.buttons[12] && gp.buttons[12].pressed)) mask |= 1;
+    if (gp.axes[1] >  0.4 || (gp.buttons[13] && gp.buttons[13].pressed)) mask |= 2;
+    if (gp.axes[0] < -0.4 || (gp.buttons[14] && gp.buttons[14].pressed)) mask |= 4;
+    if (gp.axes[0] >  0.4 || (gp.buttons[15] && gp.buttons[15].pressed)) mask |= 8;
+    if (gp.buttons[0] && gp.buttons[0].pressed) mask |= 64;  /* A */
+    if (gp.buttons[1] && gp.buttons[1].pressed) mask |= 16;  /* B */
+    if (gp.buttons[2] && gp.buttons[2].pressed) mask |= 32;  /* C */
+    if (gp.buttons[9] && gp.buttons[9].pressed) mask |= 128; /* Start */
+    return mask;
+  }
+
+  /* Browser key -> Authentic TI-92 Plus 10x8 Hardware Key Matrix (col, row) */
+  function mapTIKey(e) {
+    const k = e.key;
+    const byKey = {
+      " ":[1,0], "z":[1,1], "Z":[1,1], "y":[1,2], "Y":[1,2], "0":[1,3],
+      "x":[2,0], "X":[2,0], "t":[2,1], "T":[2,1], "s":[2,2], "S":[2,2], "1":[2,3],
+      "w":[3,0], "W":[3,0], "r":[3,1], "R":[3,1], "q":[3,2], "Q":[3,2], "2":[3,3],
+      "v":[4,0], "V":[4,0], "p":[4,1], "P":[4,1], "o":[4,2], "O":[4,2], "3":[4,3],
+      "u":[5,0], "U":[5,0], "n":[5,1], "N":[5,1], "m":[5,2], "M":[5,2], "4":[5,3],
+      "l":[6,0], "L":[6,0], "k":[6,1], "K":[6,1], "j":[6,2], "J":[6,2], "5":[6,3],
+      "i":[7,0], "I":[7,0], "h":[7,1], "H":[7,1], "g":[7,2], "G":[7,2], "6":[7,3],
+      "f":[8,0], "F":[8,0], "e":[8,1], "E":[8,1], "d":[8,2], "D":[8,2], "7":[8,3],
+      "c":[9,0], "C":[9,0], "b":[9,1], "B":[9,1], "a":[9,2], "A":[9,2], "8":[9,3], "9":[9,4],
+      "+":[4,5], "-":[5,5], "*":[6,5], "/":[7,5], "^":[5,6], "(":[6,6], ")":[7,6],
+      ",":[6,7], "=":[7,7], ".":[8,6],
+      "Enter":[3,5], "Backspace":[2,5], "Escape":[3,7],
+      "ArrowLeft":[0,4], "ArrowUp":[0,5], "ArrowRight":[0,6], "ArrowDown":[0,7],
+      "F1":[6,4], "F2":[4,4], "F3":[2,4], "F4":[8,4], "F5":[7,4],
+    };
+    return byKey[k] || null;
+  }
+
+  // Keyboard capture -> Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / TI-92+ Matrix
+  screenWrap.addEventListener("focus", () => {
+    if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
+    else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
+    else if (bootKind === "ti68k") focusHint.textContent = "TI-92+ Active · Type Math + Enter · F1-F5 Tabs";
+    else focusHint.textContent = "Keyboard active (MC68030 TTY)";
+  });
+  screenWrap.addEventListener("blur", () => {
+    kbdPadMask = 0;
+    if (bootKind === "genesis") Mod._jes16_wasm_genesis_pad(0, 0);
+    if (bootKind === "ti68k") Mod._jes16_wasm_ti68k_clear_keys();
+    focusHint.textContent = "Click screen to control JES-16";
+  });
+  screenWrap.addEventListener("keydown", (e) => {
+    if (e.metaKey && (e.key === "r" || e.key === "v" || e.key === "c")) return;
+    e.preventDefault();
+    if (bootKind === "genesis") {
+      const bit = GEN_KEY_MAP[e.code];
+      if (bit) {
+        kbdPadMask |= bit;
+        Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+      }
+      return;
+    }
+    if (bootKind === "mac") {
+      const code = MAC_ADB_MAP[e.code];
+      if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 1);
+      return;
+    }
+    if (bootKind === "ti68k") {
+      const pair = mapTIKey(e);
+      if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 1);
+      return;
+    }
+    if (e.key === "Enter") sendText("\r");
+    else if (e.key === "Backspace") sendText(bootKind !== "mon" ? "\x7f" : "\b");
+    else if (e.key === "Tab") sendText("\t");
+    else if (e.key === "Escape") sendText("\x1b");
+    else if (e.key === "ArrowUp") sendText("\x1b[A");
+    else if (e.key === "ArrowDown") sendText("\x1b[B");
+    else if (e.key === "ArrowRight") sendText("\x1b[C");
+    else if (e.key === "ArrowLeft") sendText("\x1b[D");
+    else if (e.key === "PageUp") sendText("\x1b[5~");
+    else if (e.key === "PageDown") sendText("\x1b[6~");
+    else if (e.ctrlKey && e.key.length === 1) {
+      const code = e.key.toUpperCase().charCodeAt(0) - 64;
+      if (code >= 1 && code <= 26) Mod._jes16_wasm_key_byte(code);
+    } else if (e.key.length === 1) {
+      Mod._jes16_wasm_key_byte(e.key.charCodeAt(0) & 0xFF);
+    }
+  });
+  screenWrap.addEventListener("keyup", (e) => {
+    if (bootKind === "genesis") {
+      const bit = GEN_KEY_MAP[e.code];
+      if (bit) {
+        kbdPadMask &= ~bit;
+        Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+      }
+    } else if (bootKind === "mac") {
+      const code = MAC_ADB_MAP[e.code];
+      if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 0);
+    } else if (bootKind === "ti68k") {
+      const pair = mapTIKey(e);
+      if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
+    }
+  });
+
+  // Classic Mac IIci 1:1 Absolute Pointer Sync over the 640x480 canvas (zero drift, edge-to-edge!)
+  let macMouseDown = false;
+  function sendMacMouseAbs(e, btn) {
+    const rect = canvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(639, Math.round((e.clientX - rect.left) * (640 / Math.max(1, rect.width)))));
+    const y = Math.max(0, Math.min(479, Math.round((e.clientY - rect.top) * (480 / Math.max(1, rect.height)))));
+    Mod._jes16_wasm_mac_mouse_abs(x, y, btn);
+  }
+  screenWrap.addEventListener("mousemove", (e) => {
+    if (bootKind !== "mac") return;
+    sendMacMouseAbs(e, -1);
+  });
+  window.addEventListener("mousemove", (e) => {
+    /* Keep tracking smoothly even if dragging a window/menu slightly past the canvas bezel */
+    if (bootKind === "mac" && macMouseDown) sendMacMouseAbs(e, -1);
+  });
+  screenWrap.addEventListener("mousedown", (e) => {
+    screenWrap.focus();
+    if (bootKind === "mac") {
+      macMouseDown = true;
+      sendMacMouseAbs(e, 1);
+    }
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (bootKind === "mac" && macMouseDown) {
+      macMouseDown = false;
+      sendMacMouseAbs(e, 0);
+    }
+  });
+
+  // Fetch & gunzip small blob using native Chrome DecompressionStream
+  async function fetchGunzip(url) {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
+    const ds = new DecompressionStream("gzip");
+    const ab = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
+    return new Uint8Array(ab);
+  }
+
+  // Stream a gzipped disk image straight into sparse 64 KB paged VirtIO-blk ld0 (only 64 KB temp buffer!)
+  async function streamGunzipToSparseDisk(stream, totalSectors, onProgress) {
+    if (!Mod._jes16_wasm_disk_init_sparse(totalSectors)) {
+      throw new Error("Failed to initialize 512 MB sparse ld0 disk");
+    }
+    const reader = stream.pipeThrough(new DecompressionStream("gzip")).getReader();
+    const totalBytes = totalSectors * 512;
+    const tmpPtr = Mod._malloc(65536);
+    let byteOff = 0n;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        let pos = 0;
+        while (pos < value.length) {
+          const take = Math.min(65536, value.length - pos);
+          Mod.HEAPU8.set(value.subarray(pos, pos + take), tmpPtr);
+          const lo = Number(byteOff & 0xFFFFFFFFn);
+          const hi = Number(byteOff >> 32n);
+          if (!Mod._jes16_wasm_disk_write_chunk(lo, hi, tmpPtr, take)) {
+            throw new Error(`Sparse ld0 write failed @ ${byteOff}`);
+          }
+          byteOff += BigInt(take);
+          pos += take;
+        }
+        if (onProgress) onProgress(Math.min(100, Math.floor((Number(byteOff) / totalBytes) * 100)));
+      }
+    } finally {
+      Mod._free(tmpPtr);
+    }
+    return Number(byteOff);
+  }
+
+  // 1. One-click Boot Pre-Installed 512 MB NetBSD/virt68k 11.1_STABLE (root=ld0a, full OS!)
+  btnNetBSD.addEventListener("click", async () => {
+    btnNetBSD.disabled = true;
+    btnNetBSDInst.disabled = true;
+    statusOverride = "Fetching NetBSD 11.1_STABLE kernel + 512 MB FFSv2 root disk...";
+    dasmBox.textContent = statusOverride;
+    focusHint.textContent = "Streaming NetBSD 11 root disk into 512 MB sparse ld0...";
+    try {
+      const [kernel, diskResp] = await Promise.all([
+        fetchGunzip("os/netbsd-GENERIC.gz"),
+        fetch("os/netbsd-root.img.gz"),
+      ]);
+      if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/netbsd-root.img.gz (run 'make netbsd-disk')`);
+      await streamGunzipToSparseDisk(diskResp.body, 512 * 2048, (pct) => {
+        statusOverride = `Streaming 512 MB NetBSD 11 root disk into sparse ld0: ${pct}%`;
+        dasmBox.textContent = statusOverride;
+      });
+      const kPtr = Mod._malloc(kernel.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      const ok = Mod._jes16_wasm_load_netbsd(kPtr, kernel.length, 0, 0);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("ELF32 m68k loader rejected kernel");
+      setBootKind("netbsd_disk");
+      setTurbo(true);
+      statusOverride = "";
+      focusHint.textContent = "Booting NetBSD 11.1_STABLE off 512 MB ld0a...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `NetBSD boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+    } finally {
+      btnNetBSD.disabled = false;
+      btnNetBSDInst.disabled = false;
+    }
+  });
+
+  // 2. One-click Boot Official NetBSD 11 Installer (sysinst) with blank 512 MB sparse ld0!
+  btnNetBSDInst.addEventListener("click", async () => {
+    btnNetBSD.disabled = true;
+    btnNetBSDInst.disabled = true;
+    statusOverride = "Fetching NetBSD 11.1_STABLE installer + creating blank 512 MB ld0...";
+    dasmBox.textContent = statusOverride;
+    try {
+      Mod._jes16_wasm_disk_init_sparse(512 * 2048); /* Fresh blank 512 MB microSD for sysinst! */
+      const [kernel, ramdisk] = await Promise.all([
+        fetchGunzip("os/netbsd-GENERIC.gz"),
+        fetchGunzip("os/inst-ramdisk.fs.gz"),
+      ]);
+      const kPtr = Mod._malloc(kernel.length);
+      const rPtr = Mod._malloc(ramdisk.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      Mod.HEAPU8.set(ramdisk, rPtr);
+      const ok = Mod._jes16_wasm_load_netbsd(kPtr, kernel.length, rPtr, ramdisk.length);
+      Mod._free(rPtr);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("ELF32 m68k loader rejected kernel");
+      setBootKind("netbsd_inst");
+      setTurbo(true);
+      statusOverride = "";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `Installer boot error: ${err.message} (run 'make fetch-netbsd')`;
+      dasmBox.textContent = statusOverride;
+    } finally {
+      btnNetBSD.disabled = false;
+      btnNetBSDInst.disabled = false;
+    }
+  });
+
+  // 2b. One-click Boot Pure MC68030 Linux 6.12.22 LTS + Static BusyBox 1.36.1!
+  btnLinux.addEventListener("click", async () => {
+    btnNetBSD.disabled = true;
+    btnNetBSDInst.disabled = true;
+    btnLinux.disabled = true;
+    statusOverride = "Fetching MC68030 Linux 6.12.22 LTS kernel + BusyBox initramfs...";
+    dasmBox.textContent = statusOverride;
+    focusHint.textContent = "Loading Linux 6.12 LTS (MC68030 + PMMU + MC68882)...";
+    try {
+      const [kernel, initrdResp] = await Promise.all([
+        fetchGunzip("os/linux-vmlinux.gz"),
+        fetch("os/linux-initrd.cpio.gz"),
+      ]);
+      if (!initrdResp.ok) throw new Error(`HTTP ${initrdResp.status} fetching os/linux-initrd.cpio.gz (run 'make linux-m68k')`);
+      const initrd = new Uint8Array(await initrdResp.arrayBuffer());
+      const kPtr = Mod._malloc(kernel.length);
+      const rPtr = Mod._malloc(initrd.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      Mod.HEAPU8.set(initrd, rPtr);
+      const ok = Mod._jes16_wasm_load_linux(kPtr, kernel.length, rPtr, initrd.length);
+      Mod._free(rPtr);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("ELF32 m68k loader rejected Linux kernel");
+      setBootKind("linux");
+      setTurbo(true);
+      statusOverride = "";
+      focusHint.textContent = "Booting Linux 6.12.22-jes16 (MC68030 + PMMU + 68882)...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `Linux boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+    } finally {
+      btnNetBSD.disabled = false;
+      btnNetBSDInst.disabled = false;
+      btnLinux.disabled = false;
+    }
+  });
+
+  // 3. One-click Boot Playable Sega Genesis Mode (Built-in 68000 Demo Cart + WebAudio)
+  function startGenesisDemo() {
+    ensureAudio(true);
+    statusOverride = "";
+    setTurbo(false);
+    if (Mod._jes16_wasm_boot_genesis_demo()) {
+      setBootKind("genesis");
+      focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Drop .md/.bin/.gen/.smd!";
+      screenWrap.focus();
+    }
+  }
+  btnGenesis.addEventListener("click", startGenesisDemo);
+  document.getElementById("btnGenDemo").addEventListener("click", startGenesisDemo);
+  const genFileInput = document.getElementById("genFileInput");
+  document.getElementById("btnGenLoadCart").addEventListener("click", () => genFileInput.click());
+  genFileInput.addEventListener("change", (e) => { if (e.target.files[0]) loadGenesisFile(e.target.files[0]); });
+
+  async function loadGenesisFile(file) {
+    ensureAudio(true);
+    const arr = new Uint8Array(await file.arrayBuffer());
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, arr.length);
+    Mod._free(ptr);
+    if (ok) {
+      setTurbo(false);
+      setBootKind("genesis");
+      statusOverride = "";
+      focusHint.textContent = `Playing Genesis Cart: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid Genesis cart: ${file.name}`;
+    }
+  }
+
+  document.querySelectorAll("[data-pad]").forEach((btn) => {
+    const bit = parseInt(btn.getAttribute("data-pad"), 10);
+    btn.addEventListener("mousedown", () => {
+      ensureAudio(true);
+      touchPadMask |= bit;
+      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+    });
+    const rel = () => {
+      touchPadMask &= ~bit;
+      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+    };
+    btn.addEventListener("mouseup", rel);
+    btn.addEventListener("mouseleave", rel);
+  });
+
+  // 4. One-click Boot Classic Macintosh IIci / System 7.5 (auto-loads staged os/mac-iici.rom + os/system7-world.dsk.gz, falls back to open-source Self-Test ROM)
+  let macAutoBootTurbo = false;
+  let macLastScsiRd = 0;
+  let macIdleScsiTicks = 0;
+
+  function startMacSelfTest() {
+    ensureAudio(true);
+    macAutoBootTurbo = false;
+    statusOverride = "";
+    setTurbo(false);
+    if (Mod._jes16_wasm_boot_mac_selftest()) {
+      setBootKind("mac");
+      focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB) · Drop 512KB .rom + Sys 7 .hda/.dsk";
+      screenWrap.focus();
+    }
+  }
+
+  async function startMacSystem7() {
+    ensureAudio(true);
+    btnMacII.disabled = true;
+    macAutoBootTurbo = false;
+    macLastScsiRd = 0;
+    macIdleScsiTicks = 0;
+    setTurbo(false);
+    try {
+      statusOverride = "Checking staged Mac IIci ROM & System 7.5 disk...";
+      dasmBox.textContent = statusOverride;
+      const romResp = await fetch("os/mac-iici.rom");
+      const dskResp = await fetch("os/system7-world.dsk.gz");
+      if (!romResp.ok || !dskResp.ok) {
+        statusOverride = "";
+        startMacSelfTest();
+        return;
+      }
+      const romArr = new Uint8Array(await romResp.arrayBuffer());
+      statusOverride = "Streaming System 7.5 disk image (224 MB sparse SCSI ID 0)...";
+      focusHint.textContent = statusOverride;
+      await streamGunzipToSparseDisk(dskResp.body, 458752, (pct) => {
+        dasmBox.textContent = `Loading System 7.5 (SCSI ID 0): ${pct}%`;
+        focusHint.textContent = `Loading System 7.5 disk into sparse SCSI ID 0: ${pct}%`;
+      });
+      const ptr = Mod._malloc(romArr.length);
+      Mod.HEAPU8.set(romArr, ptr);
+      const ok = Mod._jes16_wasm_boot_mac_rom(ptr, romArr.length);
+      Mod._free(ptr);
+      if (!ok) throw new Error("Failed to boot Mac IIci ROM");
+      statusOverride = "";
+      macAutoBootTurbo = true; /* Fast-forwards POST & System 7.5 startup after chime, then returns to 1x on Finder! */
+      setBootKind("mac");
+      focusHint.textContent = "Booting Mac IIci + System 7.5 (System 7 World)...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `Mac IIci boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+    } finally {
+      btnMacII.disabled = false;
+    }
+  }
+
+  btnMacII.addEventListener("click", startMacSystem7);
+  document.getElementById("btnMacSelfTest").addEventListener("click", startMacSelfTest);
+  const macRomInput = document.getElementById("macRomInput");
+  const macDiskInput = document.getElementById("macDiskInput");
+  document.getElementById("btnMacLoadRom").addEventListener("click", () => macRomInput.click());
+  document.getElementById("btnMacLoadDisk").addEventListener("click", () => macDiskInput.click());
+  macRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadMacRomFile(e.target.files[0]); });
+  macDiskInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+
+  async function loadMacRomFile(file) {
+    ensureAudio(true);
+    const arr = new Uint8Array(await file.arrayBuffer());
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    const ok = Mod._jes16_wasm_boot_mac_rom(ptr, arr.length);
+    Mod._free(ptr);
+    if (ok) {
+      setTurbo(false);
+      setBootKind("mac");
+      statusOverride = "";
+      focusHint.textContent = `Booting Mac IIci ROM: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid Mac ROM (<64 KB): ${file.name}`;
+    }
+  }
+
+  // Dual-100M Ethernet Host WebSocket NAT Bridge (/net) + Gateway / Patch Cable Mode Toggle
+  const netTxPtr = Mod._malloc(2060);
+  const netRxPtr = Mod._malloc(2060);
+  let netPatchMode = false;
+  let netWs = null;
+  let netBridgeConnected = false;
+
+  function updateLanBadge() {
+    if (netPatchMode) {
+      btnLanMode.classList.add("active");
+      btnLanMode.textContent = "LAN: Patch 0↔1";
+      lanBridgePill.textContent = "PATCH 0↔1";
+      lanBridgePill.classList.add("halt");
+    } else {
+      btnLanMode.classList.remove("active");
+      btnLanMode.textContent = netBridgeConnected ? "LAN: Internet" : "LAN: Local GW";
+      lanBridgePill.textContent = netBridgeConnected ? "BRIDGE ON" : "LOCAL GW";
+      lanBridgePill.classList.toggle("halt", !netBridgeConnected);
+    }
+  }
+
+  btnLanMode.addEventListener("click", () => {
+    netPatchMode = !netPatchMode;
+    Mod._jes16_wasm_net_set_mode(netPatchMode ? 1 : 0);
+    updateLanBadge();
+  });
+
+  function pumpNetTx() {
+    if (!netWs || netWs.readyState !== WebSocket.OPEN) return;
+    for (let i = 0; i < 32; i++) {
+      const n = Mod._jes16_wasm_net_drain_tx(netTxPtr, 2060);
+      if (n <= 1) break;
+      netWs.send(Mod.HEAPU8.slice(netTxPtr, netTxPtr + n));
+    }
+  }
+
+  function connectNetBridge() {
+    if (!location.host || (location.protocol !== "http:" && location.protocol !== "https:")) {
+      updateLanBadge();
+      return;
+    }
+    const wsProto = (location.protocol === "https:") ? "wss:" : "ws:";
+    let ws;
+    try {
+      ws = new WebSocket(`${wsProto}//${location.host}/net`);
+    } catch (_) {
+      updateLanBadge();
+      return;
+    }
+    ws.binaryType = "arraybuffer";
+    netWs = ws;
+    ws.onopen = () => {
+      netBridgeConnected = true;
+      Mod._jes16_wasm_net_set_bridge(1);
+      updateLanBadge();
+    };
+    ws.onmessage = (ev) => {
+      if (!(ev.data instanceof ArrayBuffer)) return;
+      const arr = new Uint8Array(ev.data);
+      if (arr.length < 15 || arr.length > 2049) return;
+      const nic = arr[0] & 1;
+      Mod.HEAPU8.set(arr.subarray(1), netRxPtr);
+      Mod._jes16_wasm_net_inject_rx(nic, netRxPtr, arr.length - 1);
+    };
+    ws.onclose = () => {
+      if (netWs === ws) netWs = null;
+      netBridgeConnected = false;
+      Mod._jes16_wasm_net_set_bridge(0);
+      updateLanBadge();
+      setTimeout(connectNetBridge, 4000);
+    };
+    ws.onerror = () => {
+      try { ws.close(); } catch (_) {}
+    };
+  }
+  updateLanBadge();
+  connectNetBridge();
+
+  // Buttons
+  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); });
+  document.getElementById("btnReset").addEventListener("click", () => {
+    statusOverride = "";
+    setBootKind("mon");
+    setTurbo(false);
+    Mod._jes16_wasm_reset();
+    screenWrap.focus();
+  });
+  document.getElementById("btnDay1").addEventListener("click", () => {
+    statusOverride = "";
+    setBootKind("mon");
+    setTurbo(false);
+    Mod._jes16_wasm_load_day1_rom();
+  });
+  document.getElementById("btnScan").addEventListener("click", (e) => {
+    const sl = document.getElementById("scanlines");
+    sl.classList.toggle("off");
+    e.currentTarget.classList.toggle("active");
+  });
+  document.querySelectorAll("[data-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sendText(btn.getAttribute("data-key"));
+      screenWrap.focus();
+    });
+  });
+  document.querySelectorAll("[data-cmd]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sendText(btn.getAttribute("data-cmd") + "\r");
+      screenWrap.focus();
+    });
+  });
+  document.getElementById("btnMon").addEventListener("click", () => {
+    statusOverride = "";
+    setTurbo(false);
+    Mod._jes16_wasm_reset();
+    setBootKind("mon");
+    screenWrap.focus();
+  });
+  // 5. One-click Boot TI-89 / TI-92 Plus / Voyage 200 Mode (Built-In MC68000 Calc/Graph/CAS + .tib/.89u/.9xu/.rom!)
+  function startTIBuiltin() {
+    ensureAudio(true);
+    statusOverride = "";
+    setTurbo(false);
+    if (Mod._jes16_wasm_boot_ti68k_builtin()) {
+      setBootKind("ti68k");
+      focusHint.textContent = "TI-92+ Active · Type e.g. sin(pi/4) + Enter · F1-F5 Tabs · Drop .tib/.89u/.9xu/.rom";
+      screenWrap.focus();
+    }
+  }
+  document.getElementById("btnTI68k").addEventListener("click", startTIBuiltin);
+  document.getElementById("btnTIBuiltin").addEventListener("click", startTIBuiltin);
+  const tiRomInput = document.getElementById("tiRomInput");
+  document.getElementById("btnTILoadRom").addEventListener("click", () => tiRomInput.click());
+  tiRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadTIRomFile(e.target.files[0]); });
+
+  async function loadTIRomFile(file) {
+    ensureAudio(true);
+    const arr = new Uint8Array(await file.arrayBuffer());
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    const is89 = file.name.toLowerCase().includes("89") ? 1 : 0;
+    const ok = Mod._jes16_wasm_boot_ti68k_rom(ptr, arr.length, is89);
+    Mod._free(ptr);
+    if (ok) {
+      setTurbo(false);
+      setBootKind("ti68k");
+      statusOverride = "";
+      focusHint.textContent = `Booting TI-68k ROM: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid TI-68k ROM: ${file.name}`;
+    }
+  }
+
+  document.querySelectorAll("[data-tikey]").forEach((btn) => {
+    const [col, row] = btn.getAttribute("data-tikey").split(",").map((n) => parseInt(n, 10));
+    btn.addEventListener("click", () => {
+      ensureAudio(true);
+      Mod._jes16_wasm_ti68k_key(col, row, 1);
+      setTimeout(() => Mod._jes16_wasm_ti68k_key(col, row, 0), 80);
+      screenWrap.focus();
+    });
+  });
+
+  // Stream raw (uncompressed) large disk image (.dsk/.hda/.hfv/.img) in 1 MB chunks into sparse 64 KB disk
+  async function streamRawFileToSparseDisk(file, onProgress) {
+    const sectors = Math.max(2048, Math.ceil(file.size / 512));
+    if (!Mod._jes16_wasm_disk_init_sparse(sectors)) {
+      throw new Error(`Failed to init sparse disk (${sectors} sectors)`);
+    }
+    const CHUNK = 1024 * 1024;
+    const ptr = Mod._malloc(CHUNK);
+    let offset = 0;
+    try {
+      while (offset < file.size) {
+        const end = Math.min(offset + CHUNK, file.size);
+        const slice = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+        Mod.HEAPU8.set(slice, ptr);
+        const offLo = offset >>> 0;
+        const offHi = Math.floor(offset / 0x100000000) >>> 0;
+        Mod._jes16_wasm_disk_write_chunk(offLo, offHi, ptr, slice.length);
+        offset = end;
+        if (onProgress) onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
+      }
+    } finally {
+      Mod._free(ptr);
+    }
+    return offset;
+  }
+
+  // Universal Smart File Loader (Genesis carts, Mac IIci ROMs, Sys 7 .hda/.dsk, ELF32 kernels, microSD .img/.img.gz)
+  async function handleFile(file) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".tib") || lower.endsWith(".89u") || lower.endsWith(".9xu") || lower.endsWith(".v2u")) {
+      await loadTIRomFile(file);
+      return;
+    }
+    if (lower.endsWith(".md") || lower.endsWith(".gen") || lower.endsWith(".smd")) {
+      await loadGenesisFile(file);
+      return;
+    }
+    if (lower.endsWith(".rom")) {
+      if (lower.includes("ti89") || lower.includes("ti92") || lower.includes("v200") || file.size > 1048576) {
+        await loadTIRomFile(file);
+      } else {
+        await loadMacRomFile(file);
+      }
+      return;
+    }
+    if (lower.endsWith(".img.gz") || lower.endsWith(".fs.gz")) {
+      statusOverride = `Streaming compressed microSD ${file.name}...`;
+      const bytes = await streamGunzipToSparseDisk(file.stream(), 512 * 2048, (pct) => {
+        dasmBox.textContent = `Loading ${file.name}: ${pct}%`;
+      });
+      statusOverride = "";
+      dasmBox.textContent = `Attached sparse ld0 / SCSI 0: ${file.name} (${(bytes / (1024 * 1024)).toFixed(0)} MB)`;
+      return;
+    }
+    if (lower.endsWith(".dsk") || lower.endsWith(".hda") || lower.endsWith(".hfv") || lower.endsWith(".img") || file.size > 8 * 1024 * 1024) {
+      statusOverride = `Streaming disk ${file.name}...`;
+      const bytes = await streamRawFileToSparseDisk(file, (pct) => {
+        dasmBox.textContent = `Loading ${file.name}: ${pct}%`;
+        focusHint.textContent = `Loading ${file.name} into sparse SCSI 0 / ld0 (${pct}%)...`;
+      });
+      statusOverride = "";
+      const mb = (bytes / (1024 * 1024)).toFixed(1);
+      dasmBox.textContent = `Attached SCSI ID 0 / ld0: ${file.name} (${mb} MB)`;
+      focusHint.textContent = `Attached ${file.name} (${mb} MB) on SCSI ID 0! Load Mac IIci .ROM or wait for boot.`;
+      return;
+    }
+    const arr = new Uint8Array(await file.arrayBuffer());
+    const isElf = arr.length >= 52 && arr[0] === 0x7F && arr[1] === 0x45 && arr[2] === 0x4C && arr[3] === 0x46;
+    const isSegaHdr = arr.length >= 0x110 && (
+      String.fromCharCode(...arr.subarray(0x100, 0x104)) === "SEGA" ||
+      (arr.length >= 16896 && arr[8] === 0xAA && arr[9] === 0xBB)
+    );
+    if (isSegaHdr) {
+      await loadGenesisFile(file);
+      return;
+    }
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    if (isElf) {
+      const ok = Mod._jes16_wasm_load_elf(ptr, arr.length);
+      if (ok) setBootKind("mon");
+      dasmBox.textContent = ok ? `Loaded ELF32 m68k: ${file.name} (${arr.length} B)` : `Invalid m68k ELF: ${file.name}`;
+    } else if (lower.endsWith(".bin") && arr.length <= 524288) {
+      Mod._jes16_wasm_load_raw(0, ptr, arr.length, 1);
+      dasmBox.textContent = `Loaded raw ROM @ 0x0: ${file.name} (${arr.length} B)`;
+    } else {
+      const ok = Mod._jes16_wasm_load_disk(ptr, arr.length);
+      dasmBox.textContent = ok ? `Attached ld0 / Mac SCSI ID 0: ${file.name} (${(arr.length/(1024*1024)).toFixed(1)} MB)` : `Disk too small (<512 B)`;
+    }
+    Mod._free(ptr);
+  }
+
+  const fileInput = document.getElementById("fileInput");
+  const dropZone = document.getElementById("dropZone");
+  fileInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+  dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag"));
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("drag");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  // 60 fps animation loop + 6 Hz telemetry update (smart Turbo: max speed when active, 1x when STOP-idle)
+  let frame = 0;
+  let lastCycles = 0;
+  let lastWallMs = performance.now();
+  let effMhz = 25.0;
+
+  function tick() {
+    if (bootKind === "genesis") {
+      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask | pollGamepadMask());
+    }
+    if (bootKind === "mac" && !Mod._jes16_wasm_is_halted()) {
+      /* Auto fast-forward silent 64 MB Mac IIci POST RAM test (~3s instead of 34s!), or honor Turbo button */
+      const inPost = !!Mod._jes16_wasm_mac_in_post();
+      if (inPost || turboMode) {
+        const t0 = performance.now();
+        let n = 0;
+        do {
+          Mod._jes16_wasm_step_frame();
+          n++;
+          if (inPost && !Mod._jes16_wasm_mac_in_post()) break;
+        } while ((performance.now() - t0) < 12.5 && n < 24);
+      } else {
+        Mod._jes16_wasm_step_frame();
+      }
+    } else if (!turboMode || bootKind === "genesis" || bootKind === "ti68k" || Mod._jes16_wasm_is_halted()) {
+      Mod._jes16_wasm_step_frame();
+      pumpNetTx();
+    } else {
+      const t0 = performance.now();
+      let budgetDone = 0;
+      do {
+        Mod._jes16_wasm_step_cycles(416667);
+        pumpNetTx();
+        budgetDone += 416667;
+        /* If NetBSD is idle in STOP waiting for input, stay at authentic 1x real-time! */
+        if (Mod._jes16_wasm_is_idle()) break;
+      } while ((performance.now() - t0) < 12.5 && budgetDone < 12000000);
+      Mod._jes16_wasm_render_vt100();
+    }
+    imgData.data.set(Mod.HEAPU8.subarray(fbPtr, fbPtr + fbSize));
+    ctx.putImageData(imgData, 0, 0);
+
+    if ((frame++ % 10) === 0) {
+      const rawJson = Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json());
+      const t = JSON.parse(rawJson);
+      const nowMs = performance.now();
+      const dtMs = Math.max(1, nowMs - lastWallMs);
+      if (t.cycles >= lastCycles) {
+        effMhz = ((t.cycles - lastCycles) / (dtMs * 1000.0));
+      }
+      lastCycles = t.cycles;
+      lastWallMs = nowMs;
+
+      const isIdle = !!Mod._jes16_wasm_is_idle();
+      cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(0)} MHz`);
+      cpuState.classList.toggle("halt", !!t.halted);
+      dasmBox.textContent = statusOverride || `${hex32(t.pc)}:  ${t.dasm}`;
+      if (bootKind === "netbsd_inst") {
+        if (!isIdle && t.cycles > 550e6 && t.cycles < 7400e6) {
+          const pct = Math.min(99, Math.floor(((t.cycles - 550e6) / 6650e6) * 100));
+          focusHint.textContent = `Installer MAKEDEV /dev: ${pct}% (${effMhz.toFixed(0)} MHz) — sysinst ready soon`;
+        } else if (isIdle) {
+          focusHint.textContent = "NetBSD 11 sysinst Ready (512 MB ld0) — Type into screen";
+        }
+      } else if (bootKind === "netbsd_disk") {
+        if (isIdle) {
+          focusHint.textContent = "NetBSD 11 Ready (512 MB ld0a) — Login: root (no password)";
+        } else {
+          focusHint.textContent = `Booting NetBSD 11.1_STABLE off ld0a (${effMhz.toFixed(0)} MHz)...`;
+        }
+      } else if (bootKind === "linux") {
+        if (isIdle) {
+          focusHint.textContent = "Linux 6.12.22 LTS Ready (MC68030 + 68882) — Type commands into shell";
+        } else {
+          focusHint.textContent = `Booting MC68030 Linux 6.12.22-jes16 (${effMhz.toFixed(0)} MHz)...`;
+        }
+      } else if (bootKind === "mac") {
+        if (macAutoBootTurbo) {
+          /* Wait ~15M cycles (~0.6s) so authentic 1x Startup Chime plays cleanly, then accelerate until Finder loads! */
+          if (!turboMode && t.cycles > 15e6) setTurbo(true);
+          if (t.mac_scsi_rd >= 4400) {
+            if (t.mac_scsi_rd === macLastScsiRd) {
+              macIdleScsiTicks++;
+              if (macIdleScsiTicks >= 4) {
+                macAutoBootTurbo = false;
+                setTurbo(false);
+              }
+            } else {
+              macIdleScsiTicks = 0;
+            }
+          }
+          macLastScsiRd = t.mac_scsi_rd;
+        }
+        if (Mod._jes16_wasm_mac_in_post()) {
+          focusHint.textContent = `Mac IIci POST: Testing 64 MB RAM (${effMhz.toFixed(0)} MHz fast-forward)...`;
+        } else if (macAutoBootTurbo && t.mac_loaded) {
+          focusHint.textContent = `Booting System 7.5 (${effMhz.toFixed(0)} MHz · SCSI R${t.mac_scsi_rd}) — Finder ready soon...`;
+        } else if (t.mac_loaded && !statusOverride) {
+          focusHint.textContent = `Mac IIci / System 7.5 Ready (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · Move/Click Mouse & Type (ADB)`;
+        }
+      }
+
+      document.getElementById("ledPwr").classList.toggle("on", (t.leds & 1) !== 0);
+      document.getElementById("led68k").classList.toggle("on", (t.leds & 2) !== 0);
+      document.getElementById("ledZ80").classList.toggle("on", (t.leds & 4) !== 0);
+      document.getElementById("ledLan").classList.toggle("on", (t.leds & 8) !== 0);
+
+      let rh = "";
+      rh += `<div class="reg-row"><span class="reg-k">PC</span><span class="reg-v">${hex32(t.pc)}</span></div>`;
+      rh += `<div class="reg-row"><span class="reg-k">SR</span><span class="reg-v">${hex16(t.sr)}</span></div>`;
+      rh += `<div class="reg-row"><span class="reg-k">SP</span><span class="reg-v">${hex32(t.sp)}</span></div>`;
+      rh += `<div class="reg-row"><span class="reg-k">VBR</span><span class="reg-v">${hex32(t.vbr)}</span></div>`;
+      for (let i = 0; i < 4; i++) {
+        rh += `<div class="reg-row"><span class="reg-k">D${i}</span><span class="reg-v">${hex32(t.d[i])}</span></div>`;
+        rh += `<div class="reg-row"><span class="reg-k">A${i}</span><span class="reg-v">${hex32(t.a[i])}</span></div>`;
+      }
+      regGrid.innerHTML = rh;
+
+      const diskMb = (t.disk_sec * 512 / (1024 * 1024)).toFixed(0);
+      const usedMb = ((t.disk_alloc_kb || 0) / 1024).toFixed(0);
+      if (t.mode === 2 && t.gen_loaded) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">Genesis Cart</div><div class="v">${t.gen_title.slice(0, 20)}</div></div>
+          <div class="stat-card"><div class="k">VDP 315-5313</div><div class="v">320×224 · F${t.gen_frames}</div></div>
+          <div class="stat-card"><div class="k">SN76489 PSG</div><div class="v">${t.gen_psg} reg writes</div></div>
+          <div class="stat-card"><div class="k">YM2612 6-Ch FM</div><div class="v">${t.gen_ym} reg writes</div></div>
+          <div class="stat-card"><div class="k">68000 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
+          <div class="stat-card"><div class="k">VBlank / HBlank</div><div class="v">IRQ ${t.irqs}</div></div>
+        `;
+      } else if (t.mode === 1 && t.mac_loaded) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">Mac IIci ROM</div><div class="v">${t.mac_label.slice(0, 20)}</div></div>
+          <div class="stat-card"><div class="k">RBV + Ariel CLUT</div><div class="v">640×480 · ${t.mac_depth}-bit</div></div>
+          <div class="stat-card"><div class="k">NCR5380 SCSI 0</div><div class="v">${diskMb}MB · Cmd ${t.mac_scsi_cmds}</div></div>
+          <div class="stat-card"><div class="k">SCSI Sectors</div><div class="v">R${t.mac_scsi_rd} (${usedMb}MB)</div></div>
+          <div class="stat-card"><div class="k">68030 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
+          <div class="stat-card"><div class="k">VIA1 / RBV IRQ</div><div class="v">IRQ ${t.irqs}</div></div>
+        `;
+      } else if (t.mode === 3 && t.ti_loaded) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">TI-68k OS / ROM</div><div class="v">${t.ti_label.slice(0, 20)}</div></div>
+          <div class="stat-card"><div class="k">Reflective LCD</div><div class="v">${t.ti_model ? "160×100 TI-89" : "240×128 TI-92+"}</div></div>
+          <div class="stat-card"><div class="k">LCD DMA ($600010)</div><div class="v">0x${(t.ti_lcd << 3).toString(16).toUpperCase().padStart(4,"0")} · Swaps ${t.ti_swaps}</div></div>
+          <div class="stat-card"><div class="k">Auto-Int 1 (Gray)</div><div class="v">${t.ti_ai1} ticks @ 180Hz</div></div>
+          <div class="stat-card"><div class="k">68000 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
+          <div class="stat-card"><div class="k">IRQ / Matrix</div><div class="v">IRQ ${t.irqs} · 10×8</div></div>
+        `;
+      } else {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">CPU Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
+          <div class="stat-card"><div class="k">Goldfish RTC</div><div class="v">${(t.rtc_ns / 1e9).toFixed(2)} s</div></div>
+          <div class="stat-card"><div class="k">VirtIO ld0 (SD)</div><div class="v">${diskMb}MB (${usedMb}MB) · R${t.blk_rd}/W${t.blk_wr}</div></div>
+          <div class="stat-card"><div class="k">Dual 100M LAN</div><div class="v">v0:${t.net0_tx}/${t.net0_rx} v1:${t.net1_tx}/${t.net1_rx}</div></div>
+          <div class="stat-card"><div class="k">Bus R / W</div><div class="v">${(t.reads/1e6).toFixed(1)}M / ${(t.writes/1e3).toFixed(1)}K</div></div>
+          <div class="stat-card"><div class="k">Reset Overlay</div><div class="v">${t.overlay ? "ROM @ 0x0" : "RAM @ 0x0"} · IRQ ${t.irqs}</div></div>
+        `;
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  requestAnimationFrame(tick);
+  screenWrap.focus();
+})();
+</script>
+</body>
+</html>
