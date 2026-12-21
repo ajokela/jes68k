@@ -1936,6 +1936,37 @@ class JES16BoardBuilder:
 
         return bom_path, cpl_path, manifest_path
 
+    def attach_3d_models(self):
+        """Attach custom VRML 2.0 3D models for every custom/unmodeled IC & rear connector."""
+        model_map = {
+            "U1":      "MC68030RC_PGA128.wrl",
+            "U_FPU":   "MC68882RC_PGA68.wrl",
+            "U2":      "LFE5U_85F_caBGA381.wrl",
+            "U_RP":    "RP2350B_QFN80.wrl",
+            "J_ETH":   "RJ45_HR911105A.wrl",
+            "J_ETH1":  "RJ45_HR911105A.wrl",
+            "J_CON":   "RJ45_Amphenol_54602.wrl",
+            "J_USBA":  "USB_A_Stacked_UJ2.wrl",
+            "J_AUDIO": "Jack_35mm_SJ3523.wrl",
+            "U_ETH":   "LAN8720A_QFN24.wrl",
+            "U_ETH1":  "LAN8720A_QFN24.wrl",
+            "U_AMP":   "TPA6132A2_WQFN16.wrl",
+            "Y1":      "Oscillator_ASE_3225.wrl",
+        }
+        models_dir = os.path.join(OUT_DIR, "models3d")
+        attached = 0
+        for ref, fname in model_map.items():
+            fp = self.footprints.get(ref)
+            if fp is None or not os.path.exists(os.path.join(models_dir, fname)):
+                continue
+            fp.Models().clear()
+            m = pcbnew.FP_3DMODEL()
+            m.m_Filename = f"${{KIPRJMOD}}/models3d/{fname}"
+            m.m_Show = True
+            fp.Add3DModel(m)
+            attached += 1
+        print(f"Attached {attached} custom VRML 2.0 3D models (MC68030RC, MC68882RC, ECP5, RP2350B, RJ45s, USB-A, Audio).")
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -1988,6 +2019,7 @@ def main():
             print(f"Imported Freerouting SES: {args.ses}")
         pcbnew.ZONE_FILLER(builder.board).Fill(builder.board.Zones())
 
+    builder.attach_3d_models()
     pcbnew.SaveBoard(pcb_path, builder.board)
     pcbnew.ExportSpecctraDSN(builder.board, dsn_path)
     builder.export_lpf(lpf_path)

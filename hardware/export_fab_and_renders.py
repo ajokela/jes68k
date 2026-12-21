@@ -84,21 +84,33 @@ def export_board(cfg):
     ])
     print(f"  [OK] {cfg['name']}: 1:1 Fit-Check PDF -> {pdf_path}")
 
-    # 2. High-quality raytraced Top, Bottom, and Isometric renders
+    # 2. High-quality raytraced Top, Bottom, Front-Iso, and Rear-I/O-Iso renders
+    #    For 3D visualization, show socketed DNP TH chips (MC68030RC U1 & MC68882RC U_FPU) seated in place
+    #    using a temporary render-only PCB copy (the real production PCB keeps FP_DNP intact for PCBWay!).
     views = [
-        ("top",    ["--side", "top", "--zoom", "0.94"]),
-        ("bottom", ["--side", "bottom", "--zoom", "0.94"]),
-        ("iso",    ["--side", "top", "--rotate", "-45,0,24", "--zoom", "0.86", "--perspective", "--floor"]),
+        ("top",      ["--side", "top", "--zoom", "0.94"]),
+        ("bottom",   ["--side", "bottom", "--zoom", "0.94"]),
+        ("iso",      ["--side", "top", "--rotate", "-48,0,26", "--zoom", "0.86", "--perspective", "--floor"]),
+        ("iso_rear", ["--side", "top", "--rotate", "-52,0,156", "--zoom", "0.86", "--perspective", "--floor"]),
     ]
-    for tag, extra in views:
-        out_png = os.path.join(cfg["render_dir"], f"{pref}_{tag}.png")
-        run([
-            KICAD_CLI, "pcb", "render",
-            "--width", "1800", "--height", "1200",
-            "--quality", "basic", "--background", "opaque",
-            *extra, "-o", out_png, pcb,
-        ])
-    print(f"  [OK] {cfg['name']}: Rendered top/bottom/iso views to {cfg['render_dir']}")
+    with tempfile.TemporaryDirectory(prefix=f"{pref}_ren_") as rdir:
+        render_pcb = os.path.join(rdir, os.path.basename(pcb))
+        raw = open(pcb, "r", encoding="utf-8").read()
+        # Show socketed TH DNP chips (U1, U_FPU) in the 3D render without modifying production PCB
+        raw = raw.replace("(attr dnp)", "(attr through_hole)").replace("(attr through_hole dnp)", "(attr through_hole)")
+        with open(render_pcb, "w", encoding="utf-8") as f:
+            f.write(raw)
+        prj_dir = os.path.dirname(pcb)
+        for tag, extra in views:
+            out_png = os.path.join(cfg["render_dir"], f"{pref}_{tag}.png")
+            run([
+                KICAD_CLI, "pcb", "render",
+                "--define-var", f"KIPRJMOD={prj_dir}",
+                "--width", "1800", "--height", "1200",
+                "--quality", "high", "--background", "opaque",
+                *extra, "-o", out_png, render_pcb,
+            ])
+    print(f"  [OK] {cfg['name']}: Rendered top/bottom/iso/iso_rear views to {cfg['render_dir']}")
 
 
 def main():
