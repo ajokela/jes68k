@@ -283,6 +283,19 @@
   button.tactile.macii:hover {
     background: linear-gradient(180deg, #626b7a 0%, #3d434f 100%);
   }
+  button.tactile.sun3x {
+    background: linear-gradient(180deg, #6e4fb2 0%, #482c86 100%);
+    color: #ffffff;
+    border-color: #301b5e;
+    box-shadow: 0 2px 0 #24134a, inset 0 1px 0 rgba(255,255,255,0.32);
+  }
+  button.tactile.sun3x:hover {
+    background: linear-gradient(180deg, #7e5ec4 0%, #57379c 100%);
+  }
+  button.tactile.sun3x:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
   .mode-btns button.tactile.selected {
     outline: 2px solid #16191f;
     outline-offset: 1px;
@@ -445,7 +458,7 @@
       </div>
       <div>
         <div class="badge-title">MODEL JES-16</div>
-        <div class="badge-sub">MC68030RC + ECP5-85F · WASM REV 0.1</div>
+        <div class="badge-sub">MC68030RC + MC68882 + ECP5-85F · WASM REV 0.1</div>
       </div>
     </div>
   </div>
@@ -560,6 +573,19 @@
         <button class="tactile" id="btnTIBuiltin">Built-In TI-92+ OS</button>
         <input type="file" id="tiRomInput" accept=".tib,.89u,.9xu,.v2u,.rom,.bin" hidden />
       </div>
+      <!-- Quick Sun-3/80 / SunOS 4.1.1 Workstation Bar -->
+      <div class="cmd-bar" id="cmdBarSun3x" style="display:none;">
+        <span class="lbl">Sun-3/80 · SunOS 4.1.1 (sd0a):</span>
+        <button class="tactile" data-cmd="root">Login: root</button>
+        <button class="tactile" data-cmd="uname -a">uname -a</button>
+        <button class="tactile" data-cmd="ifconfig -a">ifconfig -a</button>
+        <button class="tactile" data-cmd="/usr/etc/ping -s 10.16.0.254 56 3">ping gw</button>
+        <button class="tactile" data-cmd="/usr/etc/ping -s 1.1.1.1 56 3">ping 1.1.1.1</button>
+        <button class="tactile" data-cmd="/usr/games/fortune">fortune</button>
+        <button class="tactile" id="btnSunVideo" title="Toggle ttya VT100 Serial Console vs bwtwo 1152×900 Monochrome Display">Video: ttya</button>
+        <button class="tactile" id="btnSunLoadProm" title="Load a user-supplied 128 KB Sun-3/80 Boot PROM (.rom/.bin)">Load 3/80 PROM</button>
+        <input type="file" id="sunPromInput" accept=".rom,.ROM,.bin,.303" hidden />
+      </div>
     </div>
 
     <!-- Right Column: Live MC68030 & ECP5 SoC Inspector -->
@@ -578,10 +604,11 @@
         <div class="mode-btns" id="launcherGrid">
           <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
           <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
-          <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
+          <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Boot real SunOS 4.1.1 (sun3x) on Sun-3/80 Hydra (MC68030 + MC68882 + ESP100 SCSI + LANCE le0)">&#9728; SunOS 4.1.1 (3/80)</button>
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
-          <button class="tactile selected" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Boot ROM Mon</button>
+          <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
+          <button class="tactile selected" id="btnMon" data-target="mon" style="grid-column: 1 / -1;" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Boot ROM Hardware Monitor</button>
         </div>
       </div>
 
@@ -602,7 +629,7 @@
 <script src="jes16.js"></script>
 <script>
 (async function () {
-  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K"];
+  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80"];
   const canvas = document.getElementById("hdmi");
   const ctx = canvas.getContext("2d", { alpha: false });
   const imgData = ctx.createImageData(640, 480);
@@ -640,6 +667,8 @@
   const btnLinux = document.getElementById("btnLinux");
   const btnGenesis = document.getElementById("btnGenesis");
   const btnMacII = document.getElementById("btnMacII");
+  const btnSun3x = document.getElementById("btnSun3x");
+  const btnSunVideo = document.getElementById("btnSunVideo");
   const cpuTitle = document.getElementById("cpuTitle");
   const cmdBarMon = document.getElementById("cmdBarMon");
   const cmdBarNetBSD = document.getElementById("cmdBarNetBSD");
@@ -648,6 +677,8 @@
   const cmdBarGenesis = document.getElementById("cmdBarGenesis");
   const cmdBarMac = document.getElementById("cmdBarMac");
   const cmdBarTI = document.getElementById("cmdBarTI");
+  const cmdBarSun3x = document.getElementById("cmdBarSun3x");
+  let sunShowBwtwo = false;
 
   /* WebAudio 44.1 kHz Stereo Engine (Sega Genesis PSG+YM2612 & Classic Mac IIci ASC) */
   let audioCtx = null;
@@ -714,6 +745,7 @@
       netbsd_disk: "VIRT68K · NETBSD",
       netbsd_inst: "VIRT68K · SYSINST",
       linux: "VIRT68K · LINUX",
+      sun3x: "SUN-3/80 · SUNOS",
       genesis: "GENESIS · 68000",
       mac: "MAC II · 68030",
       ti68k: "TI-92+ · 68000",
@@ -730,12 +762,14 @@
     cmdBarGenesis.style.display = (kind === "genesis") ? "flex" : "none";
     cmdBarMac.style.display     = (kind === "mac") ? "flex" : "none";
     cmdBarTI.style.display      = (kind === "ti68k") ? "flex" : "none";
+    cmdBarSun3x.style.display   = (kind === "sun3x") ? "flex" : "none";
     screenWrap.style.cursor     = (kind === "mac") ? "none" : (kind === "genesis" ? "default" : "text");
     cpuTitle.textContent = (kind === "genesis")
       ? "Motorola MC68000 (7.67 MHz)"
       : (kind === "ti68k") ? "Motorola MC68000 (12 MHz)"
+      : (kind === "sun3x") ? "MC68030RC + MC68882 (Sun-3/80)"
       : "Motorola MC68030RC (25 MHz)";
-    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : 0;
+    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : 0;
     updateModePills(m, kind);
   }
   function setTurbo(on) {
@@ -1062,6 +1096,71 @@
       btnLinux.disabled = false;
     }
   });
+
+  // 2c. One-click Boot Real SunOS 4.1.1 (sun3x) on Sun-3/80 "Hydra" (MC68030 + MC68882 + ESP100 + LANCE le0!)
+  async function startSunOS411() {
+    btnSun3x.disabled = true;
+    statusOverride = "Fetching SunOS 4.1.1 (sun3x) vmunix + 68.5 MB SCSI root disk...";
+    dasmBox.textContent = statusOverride;
+    focusHint.textContent = "Streaming SunOS 4.1.1 root disk into sparse ESP100 SCSI sd0...";
+    try {
+      const [kernel, diskResp] = await Promise.all([
+        fetchGunzip("os/sunos411-vmunix.gz"),
+        fetch("os/sunos411-root.img.gz"),
+      ]);
+      if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/sunos411-root.img.gz (run 'make sunos-disk')`);
+      await streamGunzipToSparseDisk(diskResp.body, 274 * 512, (pct) => {
+        statusOverride = `Streaming 68.5 MB SunOS 4.1.1 root disk into SCSI sd0: ${pct}%`;
+        dasmBox.textContent = statusOverride;
+      });
+      const kPtr = Mod._malloc(kernel.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      const ok = Mod._jes16_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("Sun-3/80 loader rejected SunOS 4.1.1 a.out kernel");
+      sunShowBwtwo = false;
+      Mod._jes16_wasm_sun3x_set_video(0);
+      btnSunVideo.classList.remove("active");
+      btnSunVideo.textContent = "Video: ttya";
+      setBootKind("sun3x");
+      setTurbo(true);
+      statusOverride = "";
+      focusHint.textContent = "Booting SunOS 4.1.1 (GENERIC) on Sun-3/80 Hydra...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `SunOS 4.1.1 boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+    } finally {
+      btnSun3x.disabled = false;
+    }
+  }
+  btnSun3x.addEventListener("click", startSunOS411);
+  btnSunVideo.addEventListener("click", () => {
+    sunShowBwtwo = !sunShowBwtwo;
+    Mod._jes16_wasm_sun3x_set_video(sunShowBwtwo ? 1 : 0);
+    btnSunVideo.classList.toggle("active", sunShowBwtwo);
+    btnSunVideo.textContent = sunShowBwtwo ? "Video: bwtwo" : "Video: ttya";
+  });
+  const sunPromInput = document.getElementById("sunPromInput");
+  document.getElementById("btnSunLoadProm").addEventListener("click", () => sunPromInput.click());
+  sunPromInput.addEventListener("change", (e) => { if (e.target.files[0]) loadSun3xPromFile(e.target.files[0]); });
+
+  async function loadSun3xPromFile(file) {
+    const arr = new Uint8Array(await file.arrayBuffer());
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    const ok = Mod._jes16_wasm_load_sun3x_prom(ptr, arr.length);
+    Mod._free(ptr);
+    if (ok) {
+      setBootKind("sun3x");
+      setTurbo(true);
+      statusOverride = "";
+      focusHint.textContent = `Booting Sun-3/80 PROM: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid Sun-3/80 PROM (expect 64–128 KB): ${file.name}`;
+    }
+  }
 
   // 3. One-click Boot Playable Sega Genesis Mode (Built-in 68000 Demo Cart + WebAudio)
   function startGenesisDemo() {
@@ -1400,7 +1499,9 @@
       return;
     }
     if (lower.endsWith(".rom")) {
-      if (lower.includes("ti89") || lower.includes("ti92") || lower.includes("v200") || file.size > 1048576) {
+      if (lower.includes("sun3") || lower.includes("3_80") || (bootKind === "sun3x" && file.size <= 131072)) {
+        await loadSun3xPromFile(file);
+      } else if (lower.includes("ti89") || lower.includes("ti92") || lower.includes("v200") || file.size > 1048576) {
         await loadTIRomFile(file);
       } else {
         await loadMacRomFile(file);
@@ -1541,6 +1642,12 @@
         } else {
           focusHint.textContent = `Booting MC68030 Linux 6.12.22-jes16 (${effMhz.toFixed(0)} MHz)...`;
         }
+      } else if (bootKind === "sun3x") {
+        if (isIdle) {
+          focusHint.textContent = "SunOS 4.1.1 Ready (Sun-3/80 · sd0a + le0) — Login: root (no password)";
+        } else {
+          focusHint.textContent = `Booting SunOS 4.1.1 on Sun-3/80 (${effMhz.toFixed(0)} MHz · sd0 R${t.blk_rd})...`;
+        }
       } else if (bootKind === "mac") {
         if (macAutoBootTurbo) {
           /* Wait ~15M cycles (~0.6s) so authentic 1x Startup Chime plays cleanly, then accelerate until Finder loads! */
@@ -1611,6 +1718,15 @@
           <div class="stat-card"><div class="k">Auto-Int 1 (Gray)</div><div class="v">${t.ti_ai1} ticks @ 180Hz</div></div>
           <div class="stat-card"><div class="k">68000 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
           <div class="stat-card"><div class="k">IRQ / Matrix</div><div class="v">IRQ ${t.irqs} · 10×8</div></div>
+        `;
+      } else if (t.mode === 4 && t.sun3x_active) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">Sun-3/80 Hydra</div><div class="v">32MB · ID 42163880</div></div>
+          <div class="stat-card"><div class="k">ESP100 SCSI sd0</div><div class="v">${diskMb}MB · R${t.blk_rd}/W${t.blk_wr}</div></div>
+          <div class="stat-card"><div class="k">LANCE le0 (10M)</div><div class="v">TX ${t.sun3x_le_tx} · RX ${t.sun3x_le_rx}</div></div>
+          <div class="stat-card"><div class="k">Z8530 / bwtwo0</div><div class="v">${t.sun3x_bwtwo ? "1152×900 Mono" : "ttya 9600 VT100"}</div></div>
+          <div class="stat-card"><div class="k">68030 + 68882</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M cyc</div></div>
+          <div class="stat-card"><div class="k">IOMMU / IRQs</div><div class="v">${t.sun3x_prom ? "User PROM" : "OpenMON 3.0.3"} · ${t.irqs}</div></div>
         `;
       } else {
         statGrid.innerHTML = `

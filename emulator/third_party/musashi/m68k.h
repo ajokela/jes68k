@@ -358,6 +358,7 @@ void m68k_pulse_halt(void);
 
 /* Trigger a bus error exception */
 void m68k_pulse_bus_error(void);
+void m68k_trigger_bus_error(unsigned int phys_addr, int is_write);
 unsigned int m68k_pmmu_peek_pa(unsigned int addr_in);
 
 

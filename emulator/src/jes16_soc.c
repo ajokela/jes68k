@@ -123,6 +123,10 @@ void jes16_emu_update_irqs(jes16_emu_t *emu) {
         if (g_emu == emu) m68k_set_irq(jes16_ti68k_active_ipl(&emu->ti));
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        if (g_emu == emu) m68k_set_irq(jes16_sun3x_active_ipl(&emu->sun3x));
+        return;
+    }
     /* Map exact NetBSD/virt68k & QEMU hw/m68k/virt.c IRQ lines onto PIC #1..#6 (IPL 1..6) */
     for (uint32_t i = 0u; i < JES16_NPICS; i++) emu->pic[i].raw_irq = 0u;
 
@@ -436,6 +440,9 @@ uint8_t jes16_bus_read8(jes16_emu_t *emu, uint32_t addr) {
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         return jes16_ti68k_read8(&emu->ti, addr);
     }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        return jes16_sun3x_read8(emu, addr);
+    }
     if (emu->rom_overlay && addr < 8u) {
         uint32_t w = emu->bootrom[addr >> 2];
         return (uint8_t)(w >> ((3u - (addr & 3u)) * 8u));
@@ -457,6 +464,9 @@ uint16_t jes16_bus_read16(jes16_emu_t *emu, uint32_t addr) {
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         return jes16_ti68k_read16(&emu->ti, addr);
+    }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        return jes16_sun3x_read16(emu, addr);
     }
     if (emu->rom_overlay && addr < 8u) {
         uint32_t w = emu->bootrom[addr >> 2];
@@ -483,6 +493,9 @@ uint32_t jes16_bus_read32(jes16_emu_t *emu, uint32_t addr) {
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         return jes16_ti68k_read32(&emu->ti, addr);
+    }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        return jes16_sun3x_read32(emu, addr);
     }
     if (emu->rom_overlay && addr < 8u) {
         return emu->bootrom[addr >> 2];
@@ -513,6 +526,10 @@ void jes16_bus_write8(jes16_emu_t *emu, uint32_t addr, uint8_t val) {
         jes16_ti68k_write8(&emu->ti, addr, val);
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        jes16_sun3x_write8(emu, addr, val);
+        return;
+    }
     if (addr < JES16_EMU_RAM_SIZE) {
         emu->ram[addr] = val;
         return;
@@ -535,6 +552,10 @@ void jes16_bus_write16(jes16_emu_t *emu, uint32_t addr, uint16_t val) {
         jes16_ti68k_write16(&emu->ti, addr, val);
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        jes16_sun3x_write16(emu, addr, val);
+        return;
+    }
     if (addr + 1u < JES16_EMU_RAM_SIZE) {
         emu->ram[addr]      = (uint8_t)(val >> 8);
         emu->ram[addr + 1u] = (uint8_t)(val & 0xFFu);
@@ -555,6 +576,10 @@ void jes16_bus_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         jes16_ti68k_write32(&emu->ti, addr, val);
+        return;
+    }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        jes16_sun3x_write32(emu, addr, val);
         return;
     }
     if (addr + 3u < JES16_EMU_RAM_SIZE) {
@@ -587,6 +612,9 @@ static uint8_t disasm_peek8(const jes16_emu_t *emu, uint32_t addr) {
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         return jes16_ti68k_peek8(&emu->ti, addr);
     }
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        return jes16_sun3x_peek8(emu, addr);
+    }
     if (emu->bootrom_mapped && (addr & 0xFFFFF000u) == JES16_ADDR_BOOTROM_BASE) {
         uint32_t w = emu->bootrom[(addr >> 2) & 0x3FFu];
         return (uint8_t)(w >> ((3u - (addr & 3u)) * 8u));
@@ -617,6 +645,7 @@ bool jes16_emu_init(jes16_emu_t *emu) {
     jes16_genesis_init(&emu->gen);
     jes16_mac_init(&emu->mac);
     jes16_ti68k_init(&emu->ti);
+    jes16_sun3x_init(&emu->sun3x);
     jes16_emu_attach_default_demo_disk(emu);
 
     g_emu = emu;
@@ -633,6 +662,7 @@ void jes16_emu_destroy(jes16_emu_t *emu) {
     jes16_genesis_destroy(&emu->gen);
     jes16_mac_destroy(&emu->mac);
     jes16_ti68k_destroy(&emu->ti);
+    jes16_sun3x_destroy(&emu->sun3x);
     jes16_virtio_blk_free_disk(&emu->blk);
     if (emu->ram) {
         free(emu->ram);
@@ -693,6 +723,7 @@ void jes16_emu_set_mode(jes16_emu_t *emu, jes16_emu_mode_t mode) {
     if (mode == JES16_EMU_MODE_MAC_II)  emu->led_mask |= 0x02u;         /* 68K */
     if (mode == JES16_EMU_MODE_GENESIS) emu->led_mask |= 0x02u | 0x04u; /* 68K + Z80 */
     if (mode == JES16_EMU_MODE_TI68K)   emu->led_mask |= 0x02u;         /* 68K */
+    if (mode == JES16_EMU_MODE_SUN3X)   emu->led_mask |= 0x02u | 0x08u; /* 68K + LAN */
 }
 
 void jes16_emu_stage_monitor(jes16_emu_t *emu) {
@@ -940,6 +971,10 @@ uint32_t jes16_emu_drain_audio_f32(jes16_emu_t *emu, float *out_l, float *out_r,
 }
 
 void jes16_emu_tty_push_rx(jes16_emu_t *emu, uint8_t byte) {
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        jes16_sun3x_tty_push_rx(emu, byte);
+        return;
+    }
     if (emu->tty_rx_cnt >= JES16_TTY_FIFO_SIZE) return;
     emu->tty_rx_fifo[emu->tty_rx_tail] = byte;
     emu->tty_rx_tail = (emu->tty_rx_tail + 1u) % JES16_TTY_FIFO_SIZE;
@@ -967,6 +1002,28 @@ uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles) {
     g_emu = emu;
     uint32_t done = 0u;
     bool saw_active = false;
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        while (done < cycles && !emu->sys_halted) {
+            uint32_t chunk = cycles - done;
+            if (chunk > 8192u) chunk = 8192u;
+            jes16_emu_update_irqs(emu);
+            int ran = m68k_execute((int)chunk);
+            if (ran <= 0) {
+                emu->total_cycles += (uint64_t)chunk;
+                jes16_sun3x_tick_cycles(emu, chunk);
+                done += chunk;
+                continue;
+            }
+            saw_active = true;
+            emu->total_cycles += (uint64_t)ran;
+            jes16_sun3x_tick_cycles(emu, (uint32_t)ran);
+            done += (uint32_t)ran;
+        }
+        emu->cpu_idle = !saw_active;
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u;
+        return done;
+    }
+
     /* Slice into <= 8192-cycle chunks (~327 us) so NetBSD 100 Hz RTC hardclock alarms fire on time! */
     while (done < cycles && !emu->sys_halted) {
         uint32_t chunk = cycles - done;
@@ -1083,6 +1140,39 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         jes16_ti68k_tick_audio(ti, JES16_AUDIO_RATE / JES16_EMU_FPS);
         emu->cpu_idle = false;
         emu->led_mask = 0x03u; /* PWR + 68K */
+        return;
+    }
+
+    /* Mode 4: Sun-3/80 ("Hydra", sun3x) MC68030 + MC68882 + IOMMU + ESP100 + LANCE */
+    if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
+        uint32_t budget = JES16_EMU_CPU_HZ / JES16_EMU_FPS;
+        uint32_t done = 0u;
+        bool saw_active = false;
+        while (done < budget && !emu->sys_halted) {
+            uint32_t chunk = budget - done;
+            if (chunk > 8192u) chunk = 8192u;
+            jes16_emu_update_irqs(emu);
+            int ran = m68k_execute((int)chunk);
+            if (ran <= 0) {
+                emu->total_cycles += (uint64_t)chunk;
+                jes16_sun3x_tick_cycles(emu, chunk);
+                done += chunk;
+                continue;
+            }
+            saw_active = true;
+            emu->total_cycles += (uint64_t)ran;
+            jes16_sun3x_tick_cycles(emu, (uint32_t)ran);
+            done += (uint32_t)ran;
+        }
+        emu->cpu_idle = !saw_active;
+        emu->vt.frame_cnt++;
+        if (emu->sun3x.show_bwtwo) {
+            jes16_sun3x_render_bwtwo(&emu->sun3x, emu->vt.fb_rgba);
+        } else {
+            bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u;
+            jes16_vt100_render_rgba(&emu->vt, cursor_on);
+        }
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u; /* PWR + 68K + LAN */
         return;
     }
 

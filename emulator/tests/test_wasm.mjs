@@ -265,7 +265,67 @@ if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
   nbMsg = ` + real NetBSD 11.1_STABLE installer (md0a in ${nbDt}s, 0 berr)`;
 }
 
+// If SunOS 4.1.1 (sun3x) kernel + root disk are staged, boot real SunOS 4.1.1 on Sun-3/80 in WASM!
+const sunKernPath = new URL("../web/os/sunos411-vmunix.gz", import.meta.url);
+const sunDiskPath = new URL("../web/os/sunos411-root.img.gz", import.meta.url);
+let sunMsg = "";
+if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
+  assert.equal(Mod._jes16_wasm_disk_init_sparse(274 * 512), 1);
+  const cBuf = Mod._malloc(65536);
+  let byteOff = 0n;
+  await new Promise((resolve, reject) => {
+    const rs = fs.createReadStream(sunDiskPath).pipe(zlib.createGunzip());
+    rs.on("data", (chunk) => {
+      for (let pos = 0; pos < chunk.length; pos += 65536) {
+        const n = Math.min(65536, chunk.length - pos);
+        Mod.HEAPU8.set(chunk.subarray(pos, pos + n), cBuf);
+        Mod._jes16_wasm_disk_write_chunk(Number(byteOff & 0xFFFFFFFFn), Number(byteOff >> 32n), cBuf, n);
+        byteOff += BigInt(n);
+      }
+    });
+    rs.on("end", resolve);
+    rs.on("error", reject);
+  });
+  Mod._free(cBuf);
+
+  const sk = zlib.gunzipSync(fs.readFileSync(sunKernPath));
+  const skp = Mod._malloc(sk.length);
+  Mod.HEAPU8.set(sk, skp);
+  assert.equal(Mod._jes16_wasm_load_sun3x_kernel(skp, sk.length, 0), 1, "load_sun3x_kernel failed");
+  Mod._free(skp);
+
+  const sT0 = performance.now();
+  let sOut = "";
+  let sStage = 0;
+  for (let f = 0; f < 3000; f++) {
+    Mod._jes16_wasm_step_cycles(416667);
+    const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+    if (n > 0) sOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
+    if (sStage === 0 && sOut.includes("login:")) {
+      for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      sStage = 1;
+    } else if (sStage === 1 && sOut.includes("jes16-sun380# ")) {
+      for (const ch of "uname -a; /usr/etc/ping -s 10.16.0.254 56 2; echo SUN_'OK'\r") {
+        Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      }
+      sStage = 2;
+    } else if (sStage === 2 && sOut.includes("SUN_OK")) {
+      break;
+    }
+  }
+  const sDt = ((performance.now() - sT0) / 1000).toFixed(2);
+  const sTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.equal(sTelem.mode, 4, "Expected Sun-3/80 mode 4");
+  assert.ok(sOut.includes("SunOS Release 4.1.1 (GENERIC)"), "Missing SunOS 4.1.1 banner");
+  assert.ok(sOut.includes("root on sd0a fstype 4.2"), "Missing sd0a 4.2BSD root mount");
+  assert.ok(sOut.includes("SunOS") && sOut.includes("4.1.1 1 sun3x"), "SunOS uname -a failed");
+  assert.ok(sOut.includes("2 packets transmitted, 2 packets received, 0% packet loss"), "SunOS le0 ping 10.16.0.254 failed");
+  assert.ok(sTelem.sun3x_le_tx >= 2 && sTelem.sun3x_le_rx >= 2, "SunOS LANCE le0 TX/RX counters missing");
+  const sMhz = (sTelem.cycles / (parseFloat(sDt) * 1e6)).toFixed(1);
+  sunMsg = ` + real SunOS 4.1.1 (Sun-3/80 -> sd0a + LANCE le0 ping in ${sDt}s @ ${sMhz} MHz)`;
+}
+
 Mod._free(outPtr);
 const wasmKb = Math.round(fs.statSync(new URL("../web/jes16.wasm", import.meta.url)).size / 1024);
 const effMhz = ((2 * 25000000 / 60) / (dtMs * 1000)).toFixed(1);
-console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${lxMsg}${nbMsg})`);
+console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${lxMsg}${nbMsg}${sunMsg})`);

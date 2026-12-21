@@ -50,6 +50,10 @@ WASM_EXPORT void jes16_wasm_step_frame(void) {
 WASM_EXPORT void jes16_wasm_render_vt100(void) {
     if (!g_wasm_ready) return;
     g_wasm_emu.vt.frame_cnt++;
+    if (g_wasm_emu.mode == JES16_EMU_MODE_SUN3X && g_wasm_emu.sun3x.active && g_wasm_emu.sun3x.show_bwtwo) {
+        jes16_sun3x_render_bwtwo(&g_wasm_emu.sun3x, g_wasm_emu.vt.fb_rgba);
+        return;
+    }
     bool cursor_on = ((g_wasm_emu.vt.frame_cnt / 22u) & 1u) == 0u;
     jes16_vt100_render_rgba(&g_wasm_emu.vt, cursor_on);
 }
@@ -88,7 +92,7 @@ WASM_EXPORT void jes16_wasm_hid_key(uint8_t mod, uint8_t usage) {
 }
 
 WASM_EXPORT void jes16_wasm_set_mode(int mode) {
-    if (!g_wasm_ready || mode < 0 || mode > 3) return;
+    if (!g_wasm_ready || mode < 0 || mode > 4) return;
     jes16_emu_set_mode(&g_wasm_emu, (jes16_emu_mode_t)mode);
 }
 
@@ -237,6 +241,23 @@ WASM_EXPORT void jes16_wasm_ti68k_clear_keys(void) {
     jes16_ti68k_clear_keys(&g_wasm_emu.ti);
 }
 
+/* Sun-3/80 ("Hydra", sun3x) Mode WASM Hooks (SunOS 4.1.1 + Clean-Room OpenMON / User PROM) */
+WASM_EXPORT int jes16_wasm_load_sun3x_kernel(const uint8_t *aout, uint32_t len, int single_user) {
+    if (!g_wasm_ready || !aout || len < 32u) return 0;
+    const char *args = single_user ? "sd(0,0,0)vmunix -s" : "sd(0,0,0)vmunix";
+    return jes16_sun3x_boot_kernel(&g_wasm_emu, aout, len, args) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_load_sun3x_prom(const uint8_t *prom, uint32_t len) {
+    if (!g_wasm_ready || !prom || len < 65536u || len > JES16_SUN3X_PROM_SIZE) return 0;
+    return jes16_sun3x_load_prom(&g_wasm_emu, prom, len) ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_sun3x_set_video(int show_bwtwo) {
+    if (!g_wasm_ready) return;
+    g_wasm_emu.sun3x.show_bwtwo = (show_bwtwo != 0);
+}
+
 /* Unified 44.1 kHz Stereo Audio Drain (Genesis PSG+YM2612 & Mac ASC -> WebAudio) */
 WASM_EXPORT uint32_t jes16_wasm_audio_drain(float *out_l, float *out_r, uint32_t max_frames) {
     if (!g_wasm_ready || !out_l || !out_r || max_frames == 0u) return 0u;
@@ -301,7 +322,8 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         "\"net_mode\":%u,\"net_bridge\":%d,\"net_gw_rep\":%u,\"net_routed\":%u,"
         "\"gen_loaded\":%d,\"gen_title\":\"%s\",\"gen_frames\":%u,\"gen_psg\":%u,\"gen_ym\":%u,"
         "\"mac_loaded\":%d,\"mac_label\":\"%s\",\"mac_scsi_cmds\":%u,\"mac_scsi_rd\":%u,\"mac_depth\":%u,"
-        "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u}",
+        "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u,"
+        "\"sun3x_active\":%d,\"sun3x_bwtwo\":%d,\"sun3x_prom\":%d,\"sun3x_le_tx\":%u,\"sun3x_le_rx\":%u}",
         pc,
         m68k_get_reg(NULL, M68K_REG_SR),
         m68k_get_reg(NULL, M68K_REG_SP),
@@ -335,6 +357,9 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         g_wasm_emu.mac.rom_loaded ? 1 : 0, mlabel, g_wasm_emu.mac.scsi.cmds_executed,
         g_wasm_emu.mac.scsi.sectors_read, (unsigned)(1u << (g_wasm_emu.mac.rbv.mon_p & 3u)),
         g_wasm_emu.ti.rom_loaded ? 1 : 0, tlabel, (int)g_wasm_emu.ti.model,
-        (unsigned)g_wasm_emu.ti.lcd_dma_base, g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.plane_swaps);
+        (unsigned)g_wasm_emu.ti.lcd_dma_base, g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.plane_swaps,
+        g_wasm_emu.sun3x.active ? 1 : 0, g_wasm_emu.sun3x.show_bwtwo ? 1 : 0,
+        g_wasm_emu.sun3x.real_prom_loaded ? 1 : 0,
+        g_wasm_emu.sun3x.lance.tx_packets, g_wasm_emu.sun3x.lance.rx_packets);
     return g_telem_buf;
 }

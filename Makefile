@@ -5,7 +5,7 @@ IVERILOG   := iverilog
 VVP        := vvp
 YOSYS      := yosys
 
-.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd netbsd-disk linux-m68k test test-fw test-emu test-rtl test-hw clean
+.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw clean
 
 all: test
 
@@ -38,6 +38,7 @@ EMU_SRCS := \
 	emulator/src/jes16_genesis.c \
 	emulator/src/jes16_mac.c \
 	emulator/src/jes16_ti68k.c \
+	emulator/src/jes16_sun3x.c \
 	emulator/src/jes16_soc.c \
 	emulator/src/jes16_stage2_rom.c \
 	boot/m68k_bootrom/jes16_bootinfo.c
@@ -73,6 +74,9 @@ netbsd-disk:
 
 linux-m68k:
 	python3 tools/build_linux_m68k.py
+
+sunos-disk:
+	python3 tools/build_sun3x_disk.py
 
 test-emu:
 	@echo "--- [3b/5] JES-16 Full-Speed MC68030 + ECP5 C11 & WebAssembly (WASM) Emulator Tests ---"

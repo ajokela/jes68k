@@ -979,7 +979,11 @@ int m68k_execute(int num_cycles)
 		/* Return point if we had an address error */
 		m68ki_set_address_error_trap(); /* auto-disable (see m68kcpu.h) */
 
-		m68ki_check_bus_error_trap();
+		if (m68ki_check_bus_error_trap() && (GET_CYCLES() <= 0 || CPU_STOPPED))
+		{
+			REG_PPC = REG_PC;
+			return m68ki_initial_cycles - GET_CYCLES();
+		}
 
 		/* Main loop.  Keep going until we run out of clock cycles */
 		do
@@ -1111,6 +1115,13 @@ void m68k_init(void)
 /* Trigger a Bus Error exception */
 void m68k_pulse_bus_error(void)
 {
+	m68ki_exception_bus_error();
+}
+
+void m68k_trigger_bus_error(unsigned int phys_addr, int is_write)
+{
+	m68ki_cpu.mmu_fault_addr = m68ki_cpu.pmmu_enabled ? m68ki_cpu.mmu_last_va : phys_addr;
+	m68ki_cpu.mmu_fault_ssw  = (uint16)(0x0100u | (is_write ? 0u : 0x0040u) | (m68ki_cpu.s_flag ? 5u : 1u));
 	m68ki_exception_bus_error();
 }
 

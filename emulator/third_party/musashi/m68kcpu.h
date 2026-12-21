@@ -998,6 +998,7 @@ typedef struct
 	uint mmu_tc;
 	uint mmu_tt0, mmu_tt1;
 	uint mmu_fault_addr;
+	uint mmu_last_va;
 	uint16 mmu_fault_ssw;
 	uint16 mmu_sr;
 	uint mmu_ps;

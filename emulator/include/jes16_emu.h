@@ -8,6 +8,7 @@
 #include "jes16_genesis.h"
 #include "jes16_mac.h"
 #include "jes16_ti68k.h"
+#include "jes16_sun3x.h"
 #include "jes16_net.h"
 
 #ifdef __cplusplus
@@ -68,6 +69,7 @@ typedef enum {
     JES16_EMU_MODE_MAC_II  = 1,
     JES16_EMU_MODE_GENESIS = 2,
     JES16_EMU_MODE_TI68K   = 3,
+    JES16_EMU_MODE_SUN3X   = 4,
 } jes16_emu_mode_t;
 
 /* ----------------------------------------------------------------------------
@@ -229,6 +231,7 @@ typedef struct jes16_emu {
     jes16_genesis_t    gen;    /* Full Sega Genesis / Mega Drive MC68000 + VDP + PSG/YM2612 */
     jes16_mac_t        mac;    /* Full Classic Macintosh IIci MC68030 + VIA1/ADB + RBV + NCR5380 */
     jes16_ti68k_t      ti;     /* Full TI-89 / TI-92 Plus / V200 MC68000 + 4-shade LCD + Keypad */
+    jes16_sun3x_t      sun3x;  /* Full Sun-3/80 (sun3x) MC68030 + MC68882 + IOMMU + ESP100 + LANCE */
 
     /* Front-panel LEDs & Telemetry */
     uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN */

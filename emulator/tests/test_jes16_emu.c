@@ -716,6 +716,131 @@ static void test_virtual_gateway_networking(void) {
     printf("  [PASS] Dual-100M Ethernet Virtual Gateway (ARP, DHCP, ICMP, L3 Router, DNS, HTTP/TCP & Host Bridge) verified\n");
 }
 
+/* 10. Sun-3/80 ("Hydra", sun3x): IOMMU, MK48T02 IDPROM 0x42, Z8530 SCC, ESP100 SCSI DMA & LANCE le0! */
+static void test_sun3x_chipset(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    uint8_t img[8192];
+    memset(img, 0, sizeof(img));
+    memcpy(img, "SUN3X-SCSI-TEST!", 16u);
+    assert(jes16_emu_attach_disk(&emu, img, sizeof(img)));
+
+    jes16_sun3x_reset(&emu);
+    emu.sun3x.active = true;
+    emu.mode = JES16_EMU_MODE_SUN3X;
+    memcpy(emu.net[0].mac, &emu.sun3x.nvram[0x7DA], 6u);
+
+    /* 1. Mostek MK48T02 IDPROM (0x640007D8..7E7): version 1, Sun-3/80 (0x42), Sun OUI MAC, XOR==0 */
+    uint8_t xsum = 0u;
+    for (uint32_t i = 0u; i < 16u; i++) xsum ^= jes16_sun3x_read8(&emu, 0x640007D8u + i);
+    assert(xsum == 0u);
+    assert(jes16_sun3x_read8(&emu, 0x640007D8u) == 0x01u);
+    assert(jes16_sun3x_read8(&emu, 0x640007D9u) == 0x42u); /* CPU_SUN3X_80 */
+    assert(jes16_sun3x_read8(&emu, 0x640007DAu) == 0x08u);
+    assert(jes16_sun3x_read8(&emu, 0x640007DCu) == 0x20u);
+    assert(jes16_sun3x_read8(&emu, 0x640007FEu) != 0x00u); /* BCD Month 1..12 */
+
+    /* 2. IOMMU DVMA mapping: DVMA 0x00000000 -> PA 0x00200000 (8 KB), DVMA 0x00010000 -> PA 0x00210000 */
+    jes16_sun3x_write32(&emu, 0x60000000u + 0u * 4u, 0x00200001u);
+    jes16_sun3x_write32(&emu, 0x60000000u + 8u * 4u, 0x00210001u);
+
+    /* 3. ESP100 SCSI READ(6) LBA 0 -> DMA into PA 0x00200000, then WRITE(6) LBA 2 & verify readback! */
+    jes16_sun3x_write8(&emu, 0x61001400u, SUN3X_IREG_ALL);
+    jes16_sun3x_write32(&emu, 0x66001000u, 0x00000010u); /* DMA INT_EN */
+    jes16_sun3x_write8(&emu, 0x66000010u, 0x00u);       /* BUSID = target 0 */
+    const uint8_t r6[6] = { 0x08, 0, 0, 0, 1, 0 };
+    for (int i = 0; i < 6; i++) jes16_sun3x_write8(&emu, 0x66000008u, r6[i]);
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x41u);       /* SELECT WITHOUT ATN */
+    assert(jes16_sun3x_active_ipl(&emu.sun3x) == M68K_IRQ_2);
+    assert((jes16_sun3x_read8(&emu, 0x66000014u) & 0x18u) == 0x18u); /* BS | FC */
+    jes16_sun3x_write32(&emu, 0x66001004u, 0x00000000u);/* DVMA addr 0 */
+    jes16_sun3x_write8(&emu, 0x66000000u, 0x00u);       /* TCL=0 */
+    jes16_sun3x_write8(&emu, 0x66000004u, 0x02u);       /* TCM=2 (512 B) */
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x90u);       /* DMA TRANSFER INFO */
+    assert(memcmp(emu.ram + 0x00200000u, "SUN3X-SCSI-TEST!", 16u) == 0);
+    (void)jes16_sun3x_read8(&emu, 0x66000014u);         /* Clear INTR */
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x11u);       /* ICCS */
+    (void)jes16_sun3x_read8(&emu, 0x66000014u);
+    assert(jes16_sun3x_read8(&emu, 0x66000008u) == 0x00u); /* Status GOOD */
+    assert(jes16_sun3x_read8(&emu, 0x66000008u) == 0x00u); /* Msg COMPLETE */
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x12u);       /* MSG ACCEPTED */
+    (void)jes16_sun3x_read8(&emu, 0x66000014u);
+
+    /* WRITE(6) LBA 2 from PA 0x00200200 -> verify sector written */
+    memcpy(emu.ram + 0x00200200u, "HYDRA-WRITE-OK!!", 16u);
+    const uint8_t w6[6] = { 0x0A, 0, 0, 2, 1, 0 };
+    for (int i = 0; i < 6; i++) jes16_sun3x_write8(&emu, 0x66000008u, w6[i]);
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x41u);
+    (void)jes16_sun3x_read8(&emu, 0x66000014u);
+    jes16_sun3x_write32(&emu, 0x66001004u, 0x00000200u);
+    jes16_sun3x_write8(&emu, 0x66000000u, 0x00u);
+    jes16_sun3x_write8(&emu, 0x66000004u, 0x02u);
+    jes16_sun3x_write8(&emu, 0x6600000Cu, 0x90u);
+    (void)jes16_sun3x_read8(&emu, 0x66000014u);
+    assert(emu.blk.sectors_written == 1u);
+    assert(memcmp(emu.blk.disk_chunks[0] + 1024u, "HYDRA-WRITE-OK!!", 16u) == 0);
+
+    /* 4. Zilog Z8530 SCC2 (ttya @ 0x62002004/6): default 9600 baud (TC=0x000E) + RX/TX Level 6 IRQ */
+    jes16_sun3x_write8(&emu, 0x62002004u, 12u);
+    assert(jes16_sun3x_read8(&emu, 0x62002004u) == 0x0Eu);
+    jes16_sun3x_write8(&emu, 0x62002004u, 9u); jes16_sun3x_write8(&emu, 0x62002004u, 0x09u); /* MIE|VIS */
+    jes16_sun3x_write8(&emu, 0x62002004u, 1u); jes16_sun3x_write8(&emu, 0x62002004u, 0x13u); /* RX|TX|EXT */
+    jes16_sun3x_tty_push_rx(&emu, 'S');
+    assert(jes16_sun3x_active_ipl(&emu.sun3x) == M68K_IRQ_6);
+    jes16_sun3x_write8(&emu, 0x62002004u, 3u);
+    assert(jes16_sun3x_read8(&emu, 0x62002004u) == 0x20u); /* Ch A Rx IP */
+    jes16_sun3x_write8(&emu, 0x62002000u, 2u);
+    assert((jes16_sun3x_read8(&emu, 0x62002000u) & 0x0Eu) == 0x0Cu); /* Ch A Rx vector */
+    assert(jes16_sun3x_read8(&emu, 0x62002006u) == 'S');
+    jes16_sun3x_write8(&emu, 0x62002006u, 'U');
+    uint8_t tx_ch = 0u;
+    assert(jes16_emu_tty_drain_tx(&emu, &tx_ch, 1u) == 1u && tx_ch == 'U');
+    jes16_sun3x_write8(&emu, 0x62002004u, 0x28u); /* Reset Tx IP */
+
+    /* 5. AMD Am7990 LANCE le0 (0x65002000) ARP Request -> jes16_net.c ARP Reply via IOMMU DVMA! */
+    uint8_t *dv = emu.ram + 0x00210000u; /* DVMA 0x00010000 */
+    memset(dv, 0, 4096u);
+    /* Init block @ DVMA 0x00010000: mode=0, PADR=08:00:20:16:38:80 (LE pairs in BE words), RX ring @ +0x100, TX @ +0x200 */
+    dv[2] = 0x00u; dv[3] = 0x08u; dv[4] = 0x16u; dv[5] = 0x20u; dv[6] = 0x80u; dv[7] = 0x38u;
+    dv[16] = 0x01u; dv[17] = 0x00u; dv[18] = 0x00u; dv[19] = 0x01u; /* RX ring DVMA 0x010100, len=1 */
+    dv[20] = 0x02u; dv[21] = 0x00u; dv[22] = 0x00u; dv[23] = 0x01u; /* TX ring DVMA 0x010200, len=1 */
+    /* RX desc 0 @ +0x100 -> buf @ DVMA 0x010800 (len 1536 -> -1536 = 0xFA00) */
+    dv[0x100] = 0x08u; dv[0x101] = 0x00u; dv[0x102] = 0x80u; dv[0x103] = 0x01u;
+    dv[0x104] = 0xFAu; dv[0x105] = 0x00u;
+    /* TX desc 0 @ +0x200 -> buf @ DVMA 0x010400 (ARP Request 42 B -> -42 = 0xFFD6) */
+    dv[0x200] = 0x04u; dv[0x201] = 0x00u; dv[0x202] = 0x83u; dv[0x203] = 0x01u; /* OWN|STP|ENP */
+    dv[0x204] = 0xFFu; dv[0x205] = 0xD6u;
+    uint8_t *arp = dv + 0x400u;
+    memset(arp, 0xFF, 6u);
+    memcpy(arp + 6u, emu.net[0].mac, 6u);
+    arp[12] = 0x08u; arp[13] = 0x06u; arp[15] = 1u; arp[16] = 0x08u; arp[18] = 6u; arp[19] = 4u; arp[21] = 1u;
+    memcpy(arp + 22u, emu.net[0].mac, 6u);
+    arp[28] = 10u; arp[29] = 16u; arp[30] = 0u; arp[31] = 10u;
+    arp[38] = 10u; arp[39] = 16u; arp[40] = 0u; arp[41] = 254u;
+
+    jes16_sun3x_write16(&emu, 0x65002002u, 1u); jes16_sun3x_write16(&emu, 0x65002000u, 0x0000u); /* CSR1=0x0000 */
+    jes16_sun3x_write16(&emu, 0x65002002u, 2u); jes16_sun3x_write16(&emu, 0x65002000u, 0x0001u); /* CSR2=0x0001 */
+    jes16_sun3x_write16(&emu, 0x65002002u, 0u);
+    jes16_sun3x_write16(&emu, 0x65002000u, 0x0043u); /* INIT|STRT|INEA */
+    assert((jes16_sun3x_read16(&emu, 0x65002000u) & 0x0130u) == 0x0130u); /* IDON|RXON|TXON */
+    jes16_sun3x_write16(&emu, 0x65002000u, 0x0148u); /* Clear IDON, set TDMD|INEA */
+    assert(emu.sun3x.lance.tx_packets == 1u && emu.sun3x.lance.rx_packets == 1u);
+    assert((dv[0x102] & 0x80u) == 0u); /* RX OWN cleared by LANCE */
+    const uint8_t *rx_arp = dv + 0x800u;
+    assert(rx_arp[12] == 0x08u && rx_arp[13] == 0x06u && rx_arp[21] == 2u); /* ARP Reply! */
+    assert(memcmp(rx_arp + 22u, emu.net_gw.gw_mac[0], 6u) == 0);
+    assert(jes16_sun3x_active_ipl(&emu.sun3x) == M68K_IRQ_3);
+
+    /* 6. bwtwo0 P4ID & 1152x900 framebuffer renderer */
+    assert(jes16_sun3x_read8(&emu, 0x50300000u) == 0x01u);
+    jes16_sun3x_write8(&emu, 0x50400000u, 0xFFu);
+    jes16_sun3x_render_bwtwo(&emu.sun3x, emu.vt.fb_rgba);
+    assert(emu.vt.fb_rgba[0] == 0xFF181818u && emu.vt.fb_rgba[100] == 0xFFF2F2ECu);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Sun-3/80 (sun3x) IOMMU + MK48T02 IDPROM 0x42 + Z8530 SCC + ESP100 SCSI DMA + LANCE le0 + bwtwo0 verified\n");
+}
+
 int main(void) {
     test_stage1_and_stage2_monitor();
     test_day1_bringup_rom();
@@ -726,6 +851,7 @@ int main(void) {
     test_mac_iici_core();
     test_ti68k_core();
     test_virtual_gateway_networking();
-    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
+    test_sun3x_chipset();
+    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
     return 0;
 }

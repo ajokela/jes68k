@@ -258,6 +258,7 @@ static inline void pmmu_atc_flush(void)
 
 uint pmmu_translate_addr_with_fc(uint addr_in, uint fc, uint is_write, uint is_ifetch)
 {
+	m68ki_cpu.mmu_last_va = addr_in;
 	uint ps = m68ki_cpu.mmu_ps;
 	uint page_mask = m68ki_cpu.mmu_page_mask;
 	uint va_page = addr_in & ~page_mask;
