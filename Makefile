@@ -5,7 +5,7 @@ IVERILOG   := iverilog
 VVP        := vvp
 YOSYS      := yosys
 
-.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -15,6 +15,7 @@ pcb:
 
 fab:
 	$(KICAD_PY) hardware/export_fab_and_renders.py
+	$(KICAD_PY) hardware/generate_bench_schematic.py
 
 enclosures:
 	python3 enclosures/build_enclosures.py
@@ -55,6 +56,7 @@ EMU_SRCS := \
 	emulator/src/jes16_mac.c \
 	emulator/src/jes16_ti68k.c \
 	emulator/src/jes16_sun3x.c \
+	emulator/src/jes16_amiga.c \
 	emulator/src/jes16_soc.c \
 	emulator/src/jes16_stage2_rom.c \
 	boot/m68k_bootrom/jes16_bootinfo.c
@@ -91,6 +93,9 @@ fetch-netbsd:
 
 fetch-genesis:
 	python3 tools/fetch_genesis_homebrew.py
+
+fetch-amiga:
+	python3 tools/fetch_amiga_aros.py
 
 test-genesis-local:
 	node tools/test_genesis_rom.mjs --dir roms/local

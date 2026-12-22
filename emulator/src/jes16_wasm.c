@@ -81,6 +81,9 @@ static const char DEFAULT_WASM_MENU_CFG[] =
     "[SunOS 4.1.1 (Sun-3/80 Hydra)]\n"
     "mode=virt68k\n"
     "kernel=/SUN3X/VMUNIX\n"
+    "[Commodore Amiga 3000 (ECS + AROS/Kickstart)]\n"
+    "mode=amiga\n"
+    "rom=/AMIGA/KICK31.ROM\n"
     "[Macintosh IIci / System 7.5]\n"
     "mode=mac\n"
     "rom=/MAC/MACIICI.ROM\n"
@@ -238,7 +241,7 @@ WASM_EXPORT void jes16_wasm_hid_key(uint8_t mod, uint8_t usage) {
 }
 
 WASM_EXPORT void jes16_wasm_set_mode(int mode) {
-    if (!g_wasm_ready || mode < 0 || mode > 4) return;
+    if (!g_wasm_ready || mode < 0 || mode > 5) return;
     jes16_emu_set_mode(&g_wasm_emu, (jes16_emu_mode_t)mode);
 }
 
@@ -416,6 +419,40 @@ WASM_EXPORT void jes16_wasm_sun3x_set_video(int show_bwtwo) {
     g_wasm_emu.sun3x.show_bwtwo = (show_bwtwo != 0);
 }
 
+/* Commodore Amiga 3000 (ECS + AROS / Kickstart 2.04/3.1 + DF0 .ADF) WASM Hooks */
+WASM_EXPORT int jes16_wasm_boot_amiga_rom(const uint8_t *rom, uint32_t rom_len,
+                                          const uint8_t *ext, uint32_t ext_len) {
+    if (!g_wasm_ready || !rom || (rom_len != 262144u && rom_len != 524288u)) return 0;
+    g_wasm_menu_active = false;
+    const char *lbl = (ext && ext_len > 0u) ? "Amiga 3000 (AROS m68k ECS)" : "Amiga 3000 Kickstart ROM";
+    return jes16_emu_boot_amiga_rom(&g_wasm_emu, rom, rom_len, ext, ext_len, lbl) ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_amiga_insert_adf(const uint8_t *adf, uint32_t len) {
+    if (!g_wasm_ready || !adf || len < 1024u) return 0;
+    return jes16_amiga_insert_adf(&g_wasm_emu.amiga, adf, len) ? 1 : 0;
+}
+
+WASM_EXPORT void jes16_wasm_amiga_eject_adf(void) {
+    if (!g_wasm_ready) return;
+    jes16_amiga_eject_adf(&g_wasm_emu.amiga);
+}
+
+WASM_EXPORT void jes16_wasm_amiga_key(uint8_t rawkey, int down) {
+    if (!g_wasm_ready) return;
+    jes16_amiga_key(&g_wasm_emu.amiga, rawkey, down != 0);
+}
+
+WASM_EXPORT void jes16_wasm_amiga_mouse_delta(int dx, int dy, int lbtn, int rbtn) {
+    if (!g_wasm_ready) return;
+    jes16_amiga_mouse_delta(&g_wasm_emu.amiga, dx, dy, lbtn, rbtn);
+}
+
+WASM_EXPORT void jes16_wasm_amiga_mouse_abs(int x, int y, int lbtn, int rbtn) {
+    if (!g_wasm_ready) return;
+    jes16_amiga_mouse_abs(&g_wasm_emu.amiga, x, y, lbtn, rbtn);
+}
+
 /* Unified 44.1 kHz Stereo Audio Drain (Genesis PSG+YM2612 & Mac ASC -> WebAudio) */
 WASM_EXPORT uint32_t jes16_wasm_audio_drain(float *out_l, float *out_r, uint32_t max_frames) {
     if (!g_wasm_ready || !out_l || !out_r || max_frames == 0u) return 0u;
@@ -481,7 +518,9 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         "\"gen_loaded\":%d,\"gen_title\":\"%s\",\"gen_frames\":%u,\"gen_psg\":%u,\"gen_ym\":%u,\"gen_z80_cyc\":%.0f,\"gen_z80_run\":%d,"
         "\"mac_loaded\":%d,\"mac_label\":\"%s\",\"mac_scsi_cmds\":%u,\"mac_scsi_rd\":%u,\"mac_depth\":%u,"
         "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u,"
-        "\"sun3x_active\":%d,\"sun3x_bwtwo\":%d,\"sun3x_prom\":%d,\"sun3x_le_tx\":%u,\"sun3x_le_rx\":%u}",
+        "\"sun3x_active\":%d,\"sun3x_bwtwo\":%d,\"sun3x_prom\":%d,\"sun3x_le_tx\":%u,\"sun3x_le_rx\":%u,"
+        "\"amiga_loaded\":%d,\"amiga_frames\":%u,\"amiga_blits\":%u,\"amiga_cop\":%u,\"amiga_adf\":%d,"
+        "\"amiga_pal\":%d,\"amiga_cyl\":%u,\"amiga_label\":\"%s\"}",
         pc,
         m68k_get_reg(NULL, M68K_REG_SR),
         m68k_get_reg(NULL, M68K_REG_SP),
@@ -520,6 +559,12 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         (unsigned)g_wasm_emu.ti.lcd_dma_base, g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.plane_swaps,
         g_wasm_emu.sun3x.active ? 1 : 0, g_wasm_emu.sun3x.show_bwtwo ? 1 : 0,
         g_wasm_emu.sun3x.real_prom_loaded ? 1 : 0,
-        g_wasm_emu.sun3x.lance.tx_packets, g_wasm_emu.sun3x.lance.rx_packets);
+        g_wasm_emu.sun3x.lance.tx_packets, g_wasm_emu.sun3x.lance.rx_packets,
+        g_wasm_emu.amiga.rom_loaded ? 1 : 0, g_wasm_emu.amiga.frame_cnt,
+        g_wasm_emu.amiga.blt_ops, g_wasm_emu.amiga.cop_instrs,
+        g_wasm_emu.amiga.df0.inserted ? 1 : 0,
+        g_wasm_emu.amiga.pal_mode ? 1 : 0,
+        (unsigned)g_wasm_emu.amiga.df0.cyl,
+        g_wasm_emu.amiga.rom_label);
     return g_telem_buf;
 }

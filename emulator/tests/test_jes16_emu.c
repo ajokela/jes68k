@@ -879,6 +879,122 @@ static void test_sun3x_chipset(void) {
     printf("  [PASS] Sun-3/80 (sun3x) IOMMU + MK48T02 IDPROM 0x42 + Z8530 SCC + ESP100 SCSI DMA + LANCE le0 + bwtwo0 verified\n");
 }
 
+static void test_amiga3000_chipset(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+
+    /* Minimal valid 512 KB synthetic Kickstart ROM (SP=0x00008000, PC=0x00F80008 -> NOP; STOP #$2000; BRA) */
+    uint8_t *rom = (uint8_t *)calloc(1u, JES16_AMIGA_ROM_SIZE);
+    assert(rom != NULL);
+    rom[0] = 0x11u; rom[1] = 0x14u; rom[2] = 0x4Eu; rom[3] = 0xF9u; /* Standard Kickstart signature */
+    rom[4] = 0x00u; rom[5] = 0xF8u; rom[6] = 0x00u; rom[7] = 0x08u; /* Initial PC -> 0x00F80008 */
+    rom[8] = 0x4Eu; rom[9] = 0x71u; /* NOP */
+    rom[10] = 0x4Eu; rom[11] = 0x72u; rom[12] = 0x20u; rom[13] = 0x00u; /* STOP #$2000 */
+    rom[14] = 0x60u; rom[15] = 0xF8u; /* BRA.S -8 */
+
+    assert(jes16_emu_boot_amiga_rom(&emu, rom, JES16_AMIGA_ROM_SIZE, NULL, 0u, "Amiga 3000 Self-Test"));
+    assert(emu.mode == JES16_EMU_MODE_AMIGA);
+
+    /* 1. Verify ECS Agnus (2MB NTSC 0x3100), Super Denise (0xFFFC), Ramsey Rev 04 (0x0D), 16MB Fast RAM */
+    assert((jes16_amiga_read16(&emu, 0x00DFF004u) & 0x7F00u) == 0x3100u);
+    assert(jes16_amiga_read16(&emu, 0x00DFF07Cu) == 0xFFFCu);
+    assert(jes16_amiga_read8(&emu, 0x00DE0043u) == 0x0Du);
+    jes16_amiga_write32(&emu, 0x07000100u, 0xA3000EC5u);
+    assert(jes16_amiga_read32(&emu, 0x07000100u) == 0xA3000EC5u);
+
+    /* 2. Verify OVL ROM overlay @ 0x00000000 -> Chip RAM switch via CIA-A PRA bit 0 */
+    assert(jes16_amiga_read16(&emu, 0x00000000u) == 0x1114u);
+    jes16_amiga_write8(&emu, 0x00BFE201u, 0x03u); /* CIA-A DDRA */
+    jes16_amiga_write8(&emu, 0x00BFE001u, 0x00u); /* Clear OVL -> 2 MB Chip RAM exposed */
+    jes16_amiga_write32(&emu, 0x00000000u, 0x12345678u);
+    assert(jes16_amiga_read32(&emu, 0x00000000u) == 0x12345678u);
+
+    /* 3. Verify RP5C01 BattClock RTC (year/month/day/hour/min/sec BCD nibbles) */
+    assert(jes16_amiga_read8(&emu, 0x00DC0034u) == 0x08u); /* Mode reg 0xD = timer enabled */
+
+    /* 4. Verify ECS Blitter Area copy (A -> D, minterm 0xF0) + BLIT IRQ flag */
+    jes16_amiga_write32(&emu, 0x00010000u, 0xCAFEBABEu);
+    jes16_amiga_write16(&emu, 0x00DFF040u, 0x09F0u); /* USEA | USED | D=A */
+    jes16_amiga_write16(&emu, 0x00DFF042u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF044u, 0xFFFFu);
+    jes16_amiga_write16(&emu, 0x00DFF046u, 0xFFFFu);
+    jes16_amiga_write16(&emu, 0x00DFF064u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF066u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF050u, 0x0001u); jes16_amiga_write16(&emu, 0x00DFF052u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF054u, 0x0001u); jes16_amiga_write16(&emu, 0x00DFF056u, 0x1000u);
+    jes16_amiga_write16(&emu, 0x00DFF058u, (1u << 6) | 2u); /* 2 words x 1 line */
+    assert(jes16_amiga_read32(&emu, 0x00011000u) == 0xCAFEBABEu);
+    assert(emu.amiga.blt_ops == 1u);
+    assert((jes16_amiga_read16(&emu, 0x00DFF01Eu) & (1u << 6)) != 0u);
+
+    /* 5. Verify MOS 8520 CIA-A One-Shot Timer A TAHI auto-start + PORTS IRQ */
+    jes16_amiga_write16(&emu, 0x00DFF09Au, 0xC008u); /* INTEN | PORTS */
+    jes16_amiga_write8(&emu, 0x00BFED01u, 0x81u);    /* CIA-A ICR enable TA */
+    jes16_amiga_write8(&emu, 0x00BFEE01u, 0x08u);    /* CRA = one-shot, stopped */
+    jes16_amiga_write8(&emu, 0x00BFE401u, 0x20u);    /* TALO = 0x20 */
+    jes16_amiga_write8(&emu, 0x00BFE501u, 0x00u);    /* TAHI = 0x00 -> auto-starts! */
+    assert((emu.amiga.ciaa.cra & 0x01u) != 0u);
+
+    /* 6. Verify Copper + Bitplane rendering + Paula 4-ch Stereo DMA Audio + DF0 .ADF MFM DMA */
+    /* Build simple Copper list @ 0x00004000 setting COLOR00=0x039, COLOR01=0xFFF, BPLCON0=0x9200 (1bp Hires) */
+    const uint16_t cop[] = {
+        0x0180u, 0x0039u, 0x0182u, 0x0FFFu,
+        0x00E0u, 0x0002u, 0x00E2u, 0x0000u,
+        0x0092u, 0x003Cu, 0x0094u, 0x00D4u,
+        0x008Eu, 0x2C81u, 0x0090u, 0xF4C1u,
+        0x0108u, 0x0000u, 0x010Au, 0x0000u,
+        0x0100u, 0x9200u, 0xFFFFu, 0xFFFEu
+    };
+    for (size_t i = 0; i < sizeof(cop) / sizeof(cop[0]); i++) {
+        jes16_amiga_write16(&emu, 0x00004000u + (uint32_t)i * 2u, cop[i]);
+    }
+    memset(emu.ram + 0x00020000u, 0xAA, 80u * 200u);
+    jes16_amiga_write16(&emu, 0x00DFF080u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF082u, 0x4000u);
+    /* Arm Paula Ch 0 audio DMA with simple square wave @ 0x00018000 */
+    jes16_amiga_write16(&emu, 0x00018000u, 0x40C0u);
+    jes16_amiga_write16(&emu, 0x00DFF0A0u, 0x0001u); jes16_amiga_write16(&emu, 0x00DFF0A2u, 0x8000u);
+    jes16_amiga_write16(&emu, 0x00DFF0A4u, 1u);      /* AUD0LEN = 1 word */
+    jes16_amiga_write16(&emu, 0x00DFF0A6u, 200u);    /* AUD0PER = 200 */
+    jes16_amiga_write16(&emu, 0x00DFF0A8u, 64u);     /* AUD0VOL = max */
+    jes16_amiga_write16(&emu, 0x00DFF096u, 0x8391u); /* SET | DMAEN | BPLEN | COPEN | DSKEN | AUD0EN */
+
+    uint8_t *adf = (uint8_t *)calloc(1u, 901120u);
+    assert(adf != NULL);
+    adf[0] = 'D'; adf[1] = 'O'; adf[2] = 'S'; adf[3] = 0u;
+    assert(jes16_amiga_insert_adf(&emu.amiga, adf, 901120u));
+    jes16_amiga_write16(&emu, 0x00DFF09Eu, 0x8400u); /* ADKCON WORDSYNC */
+    jes16_amiga_write16(&emu, 0x00DFF07Eu, 0x4489u); /* DSKSYNC */
+    jes16_amiga_write16(&emu, 0x00DFF020u, 0x0003u); jes16_amiga_write16(&emu, 0x00DFF022u, 0x0000u);
+    jes16_amiga_write16(&emu, 0x00DFF024u, 0x8020u);
+    jes16_amiga_write16(&emu, 0x00DFF024u, 0x8020u); /* Double write triggers DMA! */
+    assert((jes16_amiga_read16(&emu, 0x00DFF01Eu) & (1u << 1)) != 0u); /* DSKBLK IRQ! */
+    assert(jes16_amiga_read16(&emu, 0x00030000u) == 0x4489u); /* Second sync word right after first! */
+
+    jes16_emu_step_frame(&emu);
+    assert(emu.amiga.cop_instrs >= 10u);
+    float al[512], ar[512];
+    uint32_t na = jes16_emu_drain_audio_f32(&emu, al, ar, 512u);
+    assert(na > 0u);
+    bool nonzero_audio = false;
+    for (uint32_t i = 0; i < na; i++) {
+        if (al[i] != 0.0f) { nonzero_audio = true; break; }
+    }
+    assert(nonzero_audio);
+    /* Verify framebuffer rendered both COLOR00 (#003399) and COLOR01 (#FFFFFF) */
+    bool saw_fg = false, saw_bg = false;
+    for (uint32_t i = 0; i < JES16_EMU_FB_W * JES16_EMU_FB_H; i++) {
+        if (emu.vt.fb_rgba[i] == 0xFFFFFFFFu) saw_fg = true;
+        if (emu.vt.fb_rgba[i] == 0xFF993300u) saw_bg = true;
+    }
+    assert(saw_fg && saw_bg);
+
+    free(adf);
+    free(rom);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Amiga 3000 ECS (Agnus/Denise/Paula + Copper + Blitter + Dual 8520 + 16MB Ramsey + MFM DF0) verified\n");
+}
+
 int main(void) {
     test_stage1_and_stage2_monitor();
     test_day1_bringup_rom();
@@ -890,6 +1006,7 @@ int main(void) {
     test_ti68k_core();
     test_virtual_gateway_networking();
     test_sun3x_chipset();
-    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
+    test_amiga3000_chipset();
+    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + AMIGA 3000 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
     return 0;
 }

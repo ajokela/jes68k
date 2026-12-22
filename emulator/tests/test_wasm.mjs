@@ -136,7 +136,7 @@ assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps m
 
 // Verify RP2350B MicroSD On-Screen Boot Menu compiled directly into jes16.wasm!
 const menuCnt = Mod._jes16_wasm_menu_enter(0);
-assert.equal(menuCnt, 7, "Expected 7 default MicroSD boot menu entries");
+assert.equal(menuCnt, 8, "Expected 8 default MicroSD boot menu entries");
 assert.equal(Mod._jes16_wasm_menu_is_active(), 1, "Menu should be active");
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 0, "Default menu item should be 0 (NetBSD)");
 assert.equal(Mod._jes16_wasm_menu_key(0x1B), 0);
@@ -145,9 +145,69 @@ assert.equal(Mod._jes16_wasm_menu_key("B".charCodeAt(0)), 1); // Arrow Down -> R
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 1, "Arrow Down should select item 1 (Linux)");
 assert.equal(Mod._jes16_wasm_menu_key("3".charCodeAt(0)), 2); // '3' -> BOOT SunOS
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 2, "Key '3' should select item 2 (SunOS)");
-Mod._jes16_wasm_menu_select(4);
-assert.equal(Mod._jes16_wasm_menu_get_selected(), 4, "Direct select should highlight item 4 (Genesis)");
+Mod._jes16_wasm_menu_select(3);
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 3, "Direct select should highlight item 3 (Amiga 3000)");
 assert.equal(Mod._jes16_wasm_menu_key("m".charCodeAt(0)), 4); // 'm' -> MONITOR
+
+// Verify Commodore Amiga 3000 Mode (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS m68k + Early Startup) in WASM!
+const arosRomPath = new URL("../web/os/amiga_aros_rom.bin.gz", import.meta.url);
+const arosExtPath = new URL("../web/os/amiga_aros_ext.bin.gz", import.meta.url);
+let amigaMsg = "";
+if (fs.existsSync(arosRomPath) && fs.existsSync(arosExtPath)) {
+  const arom = zlib.gunzipSync(fs.readFileSync(arosRomPath));
+  const aext = zlib.gunzipSync(fs.readFileSync(arosExtPath));
+  const rp = Mod._malloc(arom.length);
+  const ep = Mod._malloc(aext.length);
+  Mod.HEAPU8.set(arom, rp);
+  Mod.HEAPU8.set(aext, ep);
+  Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+  assert.equal(Mod._jes16_wasm_boot_amiga_rom(rp, arom.length, ep, aext.length), 1, "AROS Amiga 3000 boot failed");
+  for (let f = 0; f < 80; f++) Mod._jes16_wasm_step_frame();
+  const amTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.equal(amTelem.mode, 5, "Expected Amiga 3000 mode 5");
+  assert.equal(amTelem.amiga_loaded, 1);
+  assert.ok(amTelem.amiga_cop >= 2000, "Amiga Copper did not run");
+  assert.ok(amTelem.amiga_blits >= 10, "Amiga Blitter did not draw AROS boot screen");
+  const fbAmiga = Mod.HEAPU8.subarray(fbPtr, fbPtr + 640 * 480 * 4);
+  let nonBlack = 0;
+  for (let i = 0; i < 640 * 480 * 4; i += 4) {
+    if (fbAmiga[i] > 16 || fbAmiga[i + 1] > 16 || fbAmiga[i + 2] > 16) nonBlack++;
+  }
+  assert.ok(nonBlack > 4000, `AROS boot screen framebuffer has only ${nonBlack} non-black pixels`);
+  // Also test Early Startup Control (holding LMB+RMB on boot -> Workbench #999 gray background!)
+  Mod._jes16_wasm_amiga_mouse_abs(320, 240, 1, 1);
+  assert.equal(Mod._jes16_wasm_boot_amiga_rom(rp, arom.length, ep, aext.length), 1);
+  for (let f = 0; f < 75; f++) {
+    if (f === 55) Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+    Mod._jes16_wasm_step_frame();
+  }
+  const fbEarly = Mod.HEAPU8.subarray(fbPtr, fbPtr + 640 * 480 * 4);
+  assert.equal(fbEarly[100 * 640 * 4 + 20 * 4], 0x99, "AROS Early Startup Workbench #999 gray screen missing");
+  // If AROS boot floppy ADF is staged, verify DF0 MFM DMA boots straight into AmigaDOS Intuition Shell!
+  const arosAdfPath = new URL("../web/os/amiga_aros_boot.adf.gz", import.meta.url);
+  if (fs.existsSync(arosAdfPath)) {
+    const adf = zlib.gunzipSync(fs.readFileSync(arosAdfPath));
+    const ap = Mod._malloc(adf.length);
+    Mod.HEAPU8.set(adf, ap);
+    Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+    assert.equal(Mod._jes16_wasm_boot_amiga_rom(rp, arom.length, ep, aext.length), 1);
+    assert.equal(Mod._jes16_wasm_amiga_insert_adf(ap, adf.length), 1);
+    Mod._free(ap);
+    for (let f = 0; f < 460; f++) Mod._jes16_wasm_step_frame();
+    const dfTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+    assert.equal(dfTelem.amiga_adf, 1);
+    assert.ok(dfTelem.amiga_blits >= 500, `Expected >=500 Blitter ops booting AROS CLI, got ${dfTelem.amiga_blits}`);
+    const fbShell = Mod.HEAPU8.subarray(fbPtr, fbPtr + 640 * 480 * 4);
+    // Blue Intuition titlebar @ y=44 (#6688BB) + Workbench gray body @ y=200 (#AAAAAA)
+    assert.ok(fbShell[200 * 640 * 4 + 20 * 4] >= 0x90, "AROS Intuition shell window did not render");
+    Mod._jes16_wasm_amiga_eject_adf();
+    amigaMsg = " + Amiga 3000 ECS (AROS m68k + Early Startup + DF0: AmigaDOS CLI)";
+  } else {
+    amigaMsg = " + Amiga 3000 ECS (AROS m68k + Early Startup)";
+  }
+  Mod._free(ep);
+  Mod._free(rp);
+}
 
 // Reset back to NetBSD/virt68k mode cleanly before OS boot tests
 Mod._jes16_wasm_reset();
@@ -359,4 +419,4 @@ if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
 Mod._free(outPtr);
 const wasmKb = Math.round(fs.statSync(new URL("../web/jes16.wasm", import.meta.url)).size / 1024);
 const effMhz = ((2 * 25000000 / 60) / (dtMs * 1000)).toFixed(1);
-console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${lxMsg}${nbMsg}${sunMsg})`);
+console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${amigaMsg}${lxMsg}${nbMsg}${sunMsg})`);

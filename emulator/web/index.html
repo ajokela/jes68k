@@ -294,6 +294,19 @@
     opacity: 0.65;
     cursor: wait;
   }
+  button.tactile.amiga {
+    background: linear-gradient(180deg, #dc322f 0%, #9f1818 100%);
+    color: #ffffff;
+    border-color: #6b0d0d;
+    box-shadow: 0 2px 0 #500808, inset 0 1px 0 rgba(255,255,255,0.34);
+  }
+  button.tactile.amiga:hover {
+    background: linear-gradient(180deg, #eb423f 0%, #b51f1f 100%);
+  }
+  button.tactile.amiga:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
   .mode-btns button.tactile.selected {
     outline: 2px solid #16191f;
     outline-offset: 1px;
@@ -336,6 +349,57 @@
     color: var(--muted);
     margin-right: 4px;
     text-transform: uppercase;
+  }
+  .amiga-guide {
+    margin-top: 10px;
+    background: #f0eee6;
+    border: 1px solid #c6c1b5;
+    border-left: 3px solid #c62828;
+    border-radius: 6px;
+    padding: 10px 13px;
+    font-size: 11.5px;
+    line-height: 1.5;
+    color: #262930;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+  }
+  .amiga-guide-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #8f1a1a;
+  }
+  .amiga-guide ol {
+    margin: 4px 0 6px 18px;
+    padding: 0;
+  }
+  .amiga-guide li {
+    margin-bottom: 4px;
+  }
+  .amiga-guide code {
+    background: #e2dfd5;
+    border: 1px solid #ccc7b9;
+    border-radius: 3px;
+    padding: 0 4px;
+    font-size: 10.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #16191f;
+  }
+  .amiga-guide a {
+    color: #0b57d0;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .amiga-guide a:hover { text-decoration: underline; }
+  .amiga-guide-note {
+    font-size: 10.5px;
+    color: #5b584f;
+    margin-top: 4px;
   }
 
   /* Right Side: Live MC68030 & ECP5 Hardware Inspector */
@@ -531,12 +595,12 @@
         <div class="hw-buttons">
           <button class="tactile" id="btnReset" title="Reset to RP2350B MicroSD On-Screen Boot Menu (holds MC68030 /RESET)">SW_RST</button>
           <button class="tactile" id="btnLanMode" title="Switch Dual 100M Ethernet between Virtual Gateway/Internet Bridge and Direct Patch Cable (Port 0 <-> Port 1)">LAN: Gateway</button>
-          <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
+          <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (Paula 4-ch Stereo + SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
           <button class="tactile" id="btnTurbo" title="Toggle 25 MHz authentic clock vs Max-Speed WASM Turbo">Turbo</button>
           <button class="tactile active" id="btnScan" title="Toggle retro CRT scanlines">Scanlines</button>
         </div>
 
-        <label class="sd-slot" id="dropZone" title="Drop or click to load Genesis (.md/.gen/.smd), Mac IIci (.rom/.hda/.dsk), TI-89/92+ (.tib/.89u/.9xu/.v2u), ELF32 kernel, or microSD (.img/.img.gz)">
+        <label class="sd-slot" id="dropZone" title="Drop or click to load Amiga (.rom/.adf/.adf.gz), Genesis (.md/.gen/.smd), Mac IIci (.rom/.hda/.dsk), TI-89/92+ (.tib/.89u/.9xu/.v2u), ELF32 kernel, or microSD (.img/.img.gz)">
           <span>&#9635; Load Cart / ROM / Disk / ELF</span>
           <input type="file" id="fileInput" hidden />
         </label>
@@ -642,6 +706,39 @@
         <button class="tactile" id="btnSunLoadProm" title="Load a user-supplied 128 KB Sun-3/80 Boot PROM (.rom/.bin)">Load 3/80 PROM</button>
         <input type="file" id="sunPromInput" accept=".rom,.ROM,.bin,.303" hidden />
       </div>
+      <!-- Quick Commodore Amiga 3000 (ECS + AROS / Kickstart + DF0: .ADF) Bar -->
+      <div class="cmd-bar" id="cmdBarAmiga" style="display:none;">
+        <span class="lbl">Amiga 3000 ECS (2MB Chip + 16MB Fast):</span>
+        <button class="tactile" id="btnAmigaBootDisk" title="Boot open-source AROS m68k ROM + AROS AmigaDOS Boot Floppy (DF0:) straight to Workbench Shell">AROS + Boot Floppy</button>
+        <button class="tactile" id="btnAmigaAros" title="Boot open-source AROS m68k Kickstart ROM with empty DF0: (blinking cat-eyes Waiting for Media screen)">AROS ROM Only</button>
+        <button class="tactile" id="btnAmigaEarly" title="Boot holding both LMB+RMB to open the authentic Amiga 3000 Early Startup Control menu">Early Startup (LMB+RMB)</button>
+        <button class="tactile" id="btnAmigaLoadKey" title="Optional: load Cloanto Amiga Forever rom.key first to decrypt encrypted AMIROMTYPE1 Kickstart ROMs locally in-browser">Load rom.key</button>
+        <button class="tactile" id="btnAmigaLoadRom" title="Load a 256 KB or 512 KB Commodore Amiga Kickstart ROM (.rom)">Load Kickstart .rom</button>
+        <button class="tactile" id="btnAmigaLoadAdf" title="Insert an 880 KB AmigaDOS .adf or .adf.gz floppy disk into DF0:">Insert Floppy .adf</button>
+        <button class="tactile" id="btnAmigaEjectAdf" title="Eject floppy disk from DF0:">Eject DF0:</button>
+        <input type="file" id="amigaKeyInput" accept=".key,.KEY" hidden />
+        <input type="file" id="amigaRomInput" accept=".rom,.ROM,.bin" hidden />
+        <input type="file" id="amigaAdfInput" accept=".adf,.ADF,.gz" hidden />
+      </div>
+      <!-- How to Boot Original Commodore AmigaOS Instructions -->
+      <div class="amiga-guide" id="amigaGuide" style="display:none;">
+        <div class="amiga-guide-hdr">
+          <span>How to Boot Original Commodore AmigaOS (Workbench 1.3 / 2.1 / 3.1 / 3.2)</span>
+          <span class="pill">100% In-Browser · Never Uploaded</span>
+        </div>
+        <div>
+          Out of the box, JES-16 boots open-source <strong>AROS m68k</strong> (2 MB Chip + 16 MB 32-bit Fast RAM). To run authentic licensed Commodore Amiga Kickstart &amp; Workbench on the MC68030 + ECS chipset:
+        </div>
+        <ol>
+          <li><strong>Obtain legal ROMs &amp; ADFs:</strong> Purchase <a href="https://www.amigaforever.com/" target="_blank" rel="noopener">Cloanto Amiga Forever Plus Edition</a> (mount <code>amiga-forever-dvd.iso</code> — no Windows install or license key needed — and open <code>Amiga Files/Shared/</code> for <code>rom/rom.key</code>, <code>rom/amiga-os-310-a3000.rom</code>, and <code>adf/amiga-os-310-workbench.adf</code>) or <a href="https://www.hyperion-entertainment.com/" target="_blank" rel="noopener">Hyperion AmigaOS 3.2</a> (includes unencrypted 512 KB A3000 Kickstart 3.2 <code>.rom</code> + Workbench 3.2 <code>.adf</code> disks).</li>
+          <li><strong>Amiga Forever users only — load decryption key:</strong> Click <strong>Load rom.key</strong> (or drag-and-drop <code>rom.key</code> onto the slot above) first so encrypted <code>AMIROMTYPE1</code> ROMs decrypt locally in RAM. <em>(Skip this step for unencrypted Kickstart ROMs.)</em></li>
+          <li><strong>Boot Kickstart ROM:</strong> Click <strong>Load Kickstart .rom</strong> (or drop a 512 KB A3000 Kickstart 2.04/3.1/3.2 or 256 KB Kickstart 1.3 <code>.rom</code>).</li>
+          <li><strong>Insert Workbench / Game Floppy:</strong> Click <strong>Insert Floppy .adf</strong> (or drop any 880 KB <code>.adf</code> / <code>.adf.gz</code>, e.g. <code>amiga-os-310-workbench.adf</code>) into <code>DF0:</code> — Workbench boots automatically!</li>
+        </ol>
+        <div class="amiga-guide-note">
+          <strong>Tips:</strong> Right-click anywhere on screen for authentic Workbench top menus · Click <strong>Early Startup (LMB+RMB)</strong> for the A3000 boot &amp; PAL/NTSC menu · In AROS CLI, try <code>Dir C:</code>, <code>Avail</code>, <code>Version</code>, or <code>Date</code>.
+        </div>
+      </div>
     </div>
 
     <!-- Right Column: Live MC68030 & ECP5 SoC Inspector -->
@@ -661,6 +758,7 @@
           <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
           <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
           <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Boot real SunOS 4.1.1 (sun3x) on Sun-3/80 Hydra (MC68030 + MC68882 + ESP100 SCSI + LANCE le0)">&#9728; SunOS 4.1.1 (3/80)</button>
+          <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)">&#10003; Amiga 3000 (ECS)</button>
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
@@ -686,7 +784,7 @@
 <script src="jes16.js"></script>
 <script>
 (async function () {
-  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80"];
+  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80", "AMIGA 3000"];
   const canvas = document.getElementById("hdmi");
   const ctx = canvas.getContext("2d", { alpha: false });
   const imgData = ctx.createImageData(640, 480);
@@ -710,7 +808,7 @@
   const fbPtr = Mod._jes16_wasm_fb_ptr();
   const fbSize = Mod._jes16_wasm_fb_size();
   let turboMode = false;
-  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "genesis" | "mac" | "ti68k" */
+  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "amiga" | "genesis" | "mac" | "ti68k" */
   let statusOverride = "";
   let kbdPadMask = 0;
   let touchPadMask = 0;
@@ -725,6 +823,7 @@
   const btnGenesis = document.getElementById("btnGenesis");
   const btnMacII = document.getElementById("btnMacII");
   const btnSun3x = document.getElementById("btnSun3x");
+  const btnAmiga = document.getElementById("btnAmiga");
   const btnSunVideo = document.getElementById("btnSunVideo");
   const cpuTitle = document.getElementById("cpuTitle");
   const cmdBarMenu = document.getElementById("cmdBarMenu");
@@ -736,6 +835,8 @@
   const cmdBarMac = document.getElementById("cmdBarMac");
   const cmdBarTI = document.getElementById("cmdBarTI");
   const cmdBarSun3x = document.getElementById("cmdBarSun3x");
+  const cmdBarAmiga = document.getElementById("cmdBarAmiga");
+  const amigaGuide = document.getElementById("amigaGuide");
   let sunShowBwtwo = false;
 
   /* WebAudio 44.1 kHz Stereo Engine (Sega Genesis PSG+YM2612 & Classic Mac IIci ASC) */
@@ -815,6 +916,7 @@
       netbsd_inst: "VIRT68K · SYSINST",
       linux: "VIRT68K · LINUX",
       sun3x: "SUN-3/80 · SUNOS",
+      amiga: "AMIGA 3000 · ECS",
       genesis: "GENESIS · 68000",
       mac: "MAC II · 68030",
       ti68k: "TI-92+ · 68000",
@@ -833,14 +935,17 @@
     cmdBarMac.style.display     = (kind === "mac") ? "flex" : "none";
     cmdBarTI.style.display      = (kind === "ti68k") ? "flex" : "none";
     cmdBarSun3x.style.display   = (kind === "sun3x") ? "flex" : "none";
-    screenWrap.style.cursor     = (kind === "mac") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
+    cmdBarAmiga.style.display   = (kind === "amiga") ? "flex" : "none";
+    amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
+    screenWrap.style.cursor     = (kind === "mac" || kind === "amiga") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
     cpuTitle.textContent = (kind === "menu")
       ? "RP2350B SysCtrl (Boot Menu)"
       : (kind === "genesis") ? "Motorola MC68000 (7.67 MHz)"
       : (kind === "ti68k") ? "Motorola MC68000 (12 MHz)"
       : (kind === "sun3x") ? "MC68030RC + MC68882 (Sun-3/80)"
+      : (kind === "amiga") ? "MC68030RC + MC68882 (Amiga 3000)"
       : "Motorola MC68030RC (25 MHz)";
-    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : 0;
+    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : (kind === "amiga") ? 5 : 0;
     updateModePills(m, kind);
   }
 
@@ -859,7 +964,7 @@
     setTurbo(false);
     Mod._jes16_wasm_menu_enter(0);
     setBootKind("menu");
-    focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-7 / Click + Enter · M = Monitor";
+    focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-8 / Click + Enter · M = Monitor";
     screenWrap.focus();
   }
 
@@ -877,9 +982,10 @@
     if (idx === 0) startNetBSD();
     else if (idx === 1) startLinux();
     else if (idx === 2) startSunOS411();
-    else if (idx === 3) startMacSystem7();
-    else if (idx === 4) startGenesisDefault();
-    else if (idx === 5) startTIBuiltin();
+    else if (idx === 3) startAmiga3000(false, true);
+    else if (idx === 4) startMacSystem7();
+    else if (idx === 5) startGenesisDefault();
+    else if (idx === 6) startTIBuiltin();
     else startMonitor();
   }
 
@@ -968,11 +1074,29 @@
     return byKey[k] || null;
   }
 
-  // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / TI-92+ Matrix
+  /* Browser KeyboardEvent.code -> Authentic Commodore Amiga Rawkey Matrix (0x00..0x67) */
+  const AMIGA_KEY_MAP = {
+    Backquote:0x00, Digit1:0x01, Digit2:0x02, Digit3:0x03, Digit4:0x04, Digit5:0x05,
+    Digit6:0x06, Digit7:0x07, Digit8:0x08, Digit9:0x09, Digit0:0x0A, Minus:0x0B, Equal:0x0C, Backslash:0x0D,
+    KeyQ:0x10, KeyW:0x11, KeyE:0x12, KeyR:0x13, KeyT:0x14, KeyY:0x15, KeyU:0x16, KeyI:0x17, KeyO:0x18, KeyP:0x19,
+    BracketLeft:0x1A, BracketRight:0x1B,
+    KeyA:0x20, KeyS:0x21, KeyD:0x22, KeyF:0x23, KeyG:0x24, KeyH:0x25, KeyJ:0x26, KeyK:0x27, KeyL:0x28,
+    Semicolon:0x29, Quote:0x2A,
+    KeyZ:0x31, KeyX:0x32, KeyC:0x33, KeyV:0x34, KeyB:0x35, KeyN:0x36, KeyM:0x37,
+    Comma:0x38, Period:0x39, Slash:0x3A,
+    Space:0x40, Backspace:0x41, Tab:0x42, Enter:0x44, Escape:0x45, Delete:0x46,
+    ArrowUp:0x4C, ArrowDown:0x4D, ArrowRight:0x4E, ArrowLeft:0x4F,
+    F1:0x50, F2:0x51, F3:0x52, F4:0x53, F5:0x54, F6:0x55, F7:0x56, F8:0x57, F9:0x58, F10:0x59,
+    ShiftLeft:0x60, ShiftRight:0x61, CapsLock:0x62, ControlLeft:0x63, AltLeft:0x64, AltRight:0x65,
+    MetaLeft:0x66, MetaRight:0x67,
+  };
+
+  // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / Amiga Rawkey / TI-92+ Matrix
   screenWrap.addEventListener("focus", () => {
-    if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-7 / Click + Enter · M = Monitor";
+    if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-8 / Click + Enter · M = Monitor";
     else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
     else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
+    else if (bootKind === "amiga") focusHint.textContent = "Amiga 3000 ECS Active · LMB/RMB Mouse + Keyboard · Drop Kickstart .rom / Floppy .adf";
     else if (bootKind === "ti68k") focusHint.textContent = "TI-92+ Active · Type Math + Enter · F1-F5 Tabs";
     else focusHint.textContent = "Keyboard active (MC68030 TTY)";
   });
@@ -1003,6 +1127,11 @@
     if (bootKind === "mac") {
       const code = MAC_ADB_MAP[e.code];
       if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 1);
+      return;
+    }
+    if (bootKind === "amiga") {
+      const code = AMIGA_KEY_MAP[e.code];
+      if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 1);
       return;
     }
     if (bootKind === "ti68k") {
@@ -1037,19 +1166,31 @@
     } else if (bootKind === "mac") {
       const code = MAC_ADB_MAP[e.code];
       if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 0);
+    } else if (bootKind === "amiga") {
+      const code = AMIGA_KEY_MAP[e.code];
+      if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 0);
     } else if (bootKind === "ti68k") {
       const pair = mapTIKey(e);
       if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
     }
   });
 
-  // Classic Mac IIci 1:1 Absolute Pointer Sync over the 640x480 canvas (zero drift, edge-to-edge!)
+  // Classic Mac IIci & Amiga 3000 Pointer Sync over the 640x480 canvas
   let macMouseDown = false;
-  function sendMacMouseAbs(e, btn) {
+  let amigaLbtn = 0, amigaRbtn = 0;
+  function canvasCoords(e) {
     const rect = canvas.getBoundingClientRect();
     const x = Math.max(0, Math.min(639, Math.round((e.clientX - rect.left) * (640 / Math.max(1, rect.width)))));
     const y = Math.max(0, Math.min(479, Math.round((e.clientY - rect.top) * (480 / Math.max(1, rect.height)))));
+    return [x, y];
+  }
+  function sendMacMouseAbs(e, btn) {
+    const [x, y] = canvasCoords(e);
     Mod._jes16_wasm_mac_mouse_abs(x, y, btn);
+  }
+  function sendAmigaMouseAbs(e, lbtn, rbtn) {
+    const [x, y] = canvasCoords(e);
+    Mod._jes16_wasm_amiga_mouse_abs(x, y, lbtn, rbtn);
   }
   function menuRowFromEvent(e) {
     const rect = canvas.getBoundingClientRect();
@@ -1058,6 +1199,9 @@
     const cnt = Mod._jes16_wasm_menu_get_count();
     return (idx >= 0 && idx < cnt) ? idx : -1;
   }
+  screenWrap.addEventListener("contextmenu", (e) => {
+    if (bootKind === "amiga") e.preventDefault();
+  });
   screenWrap.addEventListener("mousemove", (e) => {
     if (bootKind === "menu") {
       const idx = menuRowFromEvent(e);
@@ -1065,12 +1209,13 @@
       if (idx >= 0) Mod._jes16_wasm_menu_select(idx);
       return;
     }
-    if (bootKind !== "mac") return;
-    sendMacMouseAbs(e, -1);
+    if (bootKind === "mac") { sendMacMouseAbs(e, -1); return; }
+    if (bootKind === "amiga") { sendAmigaMouseAbs(e, -1, -1); return; }
   });
   window.addEventListener("mousemove", (e) => {
     /* Keep tracking smoothly even if dragging a window/menu slightly past the canvas bezel */
     if (bootKind === "mac" && macMouseDown) sendMacMouseAbs(e, -1);
+    if (bootKind === "amiga" && (amigaLbtn || amigaRbtn)) sendAmigaMouseAbs(e, -1, -1);
   });
   screenWrap.addEventListener("mousedown", (e) => {
     screenWrap.focus();
@@ -1085,12 +1230,21 @@
     if (bootKind === "mac") {
       macMouseDown = true;
       sendMacMouseAbs(e, 1);
+    } else if (bootKind === "amiga") {
+      e.preventDefault();
+      if (e.button === 0) amigaLbtn = 1;
+      if (e.button === 2) amigaRbtn = 1;
+      sendAmigaMouseAbs(e, amigaLbtn, amigaRbtn);
     }
   });
   window.addEventListener("mouseup", (e) => {
     if (bootKind === "mac" && macMouseDown) {
       macMouseDown = false;
       sendMacMouseAbs(e, 0);
+    } else if (bootKind === "amiga" && (amigaLbtn || amigaRbtn)) {
+      if (e.button === 0) amigaLbtn = 0;
+      if (e.button === 2) amigaRbtn = 0;
+      sendAmigaMouseAbs(e, amigaLbtn, amigaRbtn);
     }
   });
 
@@ -1405,6 +1559,184 @@
     btn.addEventListener("mouseleave", rel);
   });
 
+  // 2d. One-click Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + SuperDMAC + Workbench 3.1 / AROS m68k!)
+  let amigaEarlyReleaseTimer = null;
+  let amigaRomKey = null; /* Optional Cloanto Amiga Forever rom.key for AMIROMTYPE1 XOR decryption */
+
+  function maybeDecryptCloantoRom(arr) {
+    /* Detect Cloanto Amiga Forever 11-byte "AMIROMTYPE1" encrypted ROM header */
+    if (arr.length > 11 && String.fromCharCode(...arr.subarray(0, 11)) === "AMIROMTYPE1") {
+      if (!amigaRomKey || amigaRomKey.length === 0) return null;
+      const enc = arr.subarray(11);
+      const out = new Uint8Array(enc.length);
+      for (let i = 0; i < enc.length; i++) out[i] = enc[i] ^ amigaRomKey[i % amigaRomKey.length];
+      return out;
+    }
+    return arr;
+  }
+
+  async function startAmiga3000(earlyStartup, withBootFloppy = true, forceAros = false) {
+    ensureAudio(true);
+    btnAmiga.disabled = true;
+    if (amigaEarlyReleaseTimer) { clearTimeout(amigaEarlyReleaseTimer); amigaEarlyReleaseTimer = null; }
+    statusOverride = "Checking Amiga 3000 Kickstart ROM & Workbench floppy...";
+    dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading Commodore Amiga 3000 (ECS)...");
+    focusHint.textContent = "Loading Amiga 3000 Kickstart ROM...";
+    try {
+      let rom = null, ext = null, bootAdf = null, isWb31 = false;
+      if (!forceAros) {
+        const kResp = await fetch("os/amiga-a3000-kick31.rom").catch(() => null);
+        if (kResp && kResp.ok) {
+          rom = new Uint8Array(await kResp.arrayBuffer());
+          isWb31 = true;
+          if (withBootFloppy && !earlyStartup) {
+            const wbResp = await fetch("os/amiga-wb31.adf").catch(() => null);
+            if (wbResp && wbResp.ok) bootAdf = new Uint8Array(await wbResp.arrayBuffer());
+          }
+        }
+      }
+      if (!rom) {
+        statusOverride = withBootFloppy
+          ? "Fetching AROS m68k Kickstart ROM + Boot Floppy (DF0: .adf)..."
+          : "Fetching open-source AROS m68k Kickstart ROM (512 KB + 512 KB Ext)...";
+        dasmBox.textContent = statusOverride;
+        const fetches = [
+          fetchGunzip("os/amiga_aros_rom.bin.gz"),
+          fetchGunzip("os/amiga_aros_ext.bin.gz"),
+        ];
+        if (withBootFloppy && !earlyStartup) {
+          fetches.push(fetchGunzip("os/amiga_aros_boot.adf.gz").catch(() => null));
+        }
+        [rom, ext, bootAdf] = await Promise.all(fetches);
+      }
+      const rPtr = Mod._malloc(rom.length);
+      Mod.HEAPU8.set(rom, rPtr);
+      let ePtr = 0, eLen = 0;
+      if (ext && ext.length > 0) {
+        ePtr = Mod._malloc(ext.length);
+        Mod.HEAPU8.set(ext, ePtr);
+        eLen = ext.length;
+      }
+      Mod._jes16_wasm_amiga_mouse_abs(320, 240, earlyStartup ? 1 : 0, earlyStartup ? 1 : 0);
+      const ok = Mod._jes16_wasm_boot_amiga_rom(rPtr, rom.length, ePtr, eLen);
+      if (ePtr) Mod._free(ePtr);
+      Mod._free(rPtr);
+      if (!ok) throw new Error("Amiga 3000 ROM loader rejected image");
+      if (bootAdf && bootAdf.length >= 1024) {
+        const aPtr = Mod._malloc(bootAdf.length);
+        Mod.HEAPU8.set(bootAdf, aPtr);
+        Mod._jes16_wasm_amiga_insert_adf(aPtr, bootAdf.length);
+        Mod._free(aPtr);
+      } else {
+        Mod._jes16_wasm_amiga_eject_adf();
+      }
+      setTurbo(false);
+      setBootKind("amiga");
+      statusOverride = "";
+      if (earlyStartup) {
+        focusHint.textContent = "Amiga 3000 Early Startup Control (holding LMB+RMB)...";
+        amigaEarlyReleaseTimer = setTimeout(() => {
+          Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+          amigaEarlyReleaseTimer = null;
+        }, 1150);
+      } else if (isWb31 && bootAdf) {
+        focusHint.textContent = "Booting Commodore Amiga 3000 Kickstart 3.1 + Workbench 3.1 (DF0:) · LMB/RMB Mouse + Keyboard!";
+      } else if (bootAdf) {
+        focusHint.textContent = "Booting AROS AmigaDOS Floppy (DF0:) · Type Dir C:, Avail, Version, Date · Drop Kickstart .rom / .adf";
+      } else {
+        focusHint.textContent = "Amiga 3000 ECS Ready · Drop Kickstart 2.04/3.1 .rom or Floppy .adf!";
+      }
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `Amiga 3000 boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+      setMenuStatus(statusOverride);
+    } finally {
+      btnAmiga.disabled = false;
+    }
+  }
+
+  async function loadAmigaRomFile(file) {
+    ensureAudio(true);
+    const raw = new Uint8Array(await file.arrayBuffer());
+    const arr = maybeDecryptCloantoRom(raw);
+    if (!arr) {
+      statusOverride = `Encrypted Cloanto ROM (${file.name}) — drop rom.key first, then drop the .rom again!`;
+      dasmBox.textContent = statusOverride;
+      return;
+    }
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+    const ok = Mod._jes16_wasm_boot_amiga_rom(ptr, arr.length, 0, 0);
+    Mod._free(ptr);
+    if (ok) {
+      setTurbo(false);
+      setBootKind("amiga");
+      statusOverride = "";
+      focusHint.textContent = `Booting Amiga 3000 Kickstart: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid Amiga Kickstart ROM (must be 256 KB or 512 KB): ${file.name}`;
+      dasmBox.textContent = statusOverride;
+    }
+  }
+
+  async function loadAmigaAdfFile(file) {
+    ensureAudio(true);
+    let arr;
+    if (file.name.toLowerCase().endsWith(".gz")) {
+      const ds = new DecompressionStream("gzip");
+      arr = new Uint8Array(await new Response(file.stream().pipeThrough(ds)).arrayBuffer());
+    } else {
+      arr = new Uint8Array(await file.arrayBuffer());
+    }
+    if (bootKind !== "amiga") {
+      await startAmiga3000(false, false);
+    }
+    const ptr = Mod._malloc(arr.length);
+    Mod.HEAPU8.set(arr, ptr);
+    const ok = Mod._jes16_wasm_amiga_insert_adf(ptr, arr.length);
+    Mod._free(ptr);
+    if (ok) {
+      statusOverride = "";
+      focusHint.textContent = `DF0: Inserted ${file.name} (${(arr.length / 1024).toFixed(0)} KB) — Booting via Paula MFM DMA!`;
+      screenWrap.focus();
+    } else {
+      statusOverride = `Invalid .ADF floppy image: ${file.name}`;
+      dasmBox.textContent = statusOverride;
+    }
+  }
+
+  btnAmiga.addEventListener("click", () => startAmiga3000(false, true, false));
+  document.getElementById("btnAmigaBootDisk").addEventListener("click", () => startAmiga3000(false, true, true));
+  document.getElementById("btnAmigaAros").addEventListener("click", () => startAmiga3000(false, false, true));
+  document.getElementById("btnAmigaEarly").addEventListener("click", () => startAmiga3000(true, false, false));
+  const btnAmigaLoadKey = document.getElementById("btnAmigaLoadKey");
+  const amigaKeyInput = document.getElementById("amigaKeyInput");
+  const amigaRomInput = document.getElementById("amigaRomInput");
+  const amigaAdfInput = document.getElementById("amigaAdfInput");
+  async function loadAmigaKeyFile(file) {
+    amigaRomKey = new Uint8Array(await file.arrayBuffer());
+    statusOverride = "";
+    btnAmigaLoadKey.classList.add("active");
+    btnAmigaLoadKey.textContent = "rom.key: Loaded";
+    dasmBox.textContent = `Loaded Cloanto ${file.name} (${amigaRomKey.length} B) — now click Load Kickstart .rom or drop a .rom!`;
+    focusHint.textContent = `Loaded ${file.name} — ready to decrypt Amiga Forever .rom files locally!`;
+  }
+  btnAmigaLoadKey.addEventListener("click", () => amigaKeyInput.click());
+  document.getElementById("btnAmigaLoadRom").addEventListener("click", () => amigaRomInput.click());
+  document.getElementById("btnAmigaLoadAdf").addEventListener("click", () => amigaAdfInput.click());
+  document.getElementById("btnAmigaEjectAdf").addEventListener("click", () => {
+    Mod._jes16_wasm_amiga_eject_adf();
+    focusHint.textContent = "DF0: Floppy ejected";
+    screenWrap.focus();
+  });
+  amigaKeyInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaKeyFile(e.target.files[0]); });
+  amigaRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaRomFile(e.target.files[0]); });
+  amigaAdfInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaAdfFile(e.target.files[0]); });
+
   // 4. One-click Boot Classic Macintosh IIci / System 7.5 (auto-loads staged os/mac-iici.rom + os/system7-world.dsk.gz, falls back to open-source Self-Test ROM)
   let macAutoBootTurbo = false;
   let macLastScsiRd = 0;
@@ -1679,9 +2011,17 @@
     return offset;
   }
 
-  // Universal Smart File Loader (Genesis carts, Mac IIci ROMs, Sys 7 .hda/.dsk, ELF32 kernels, microSD .img/.img.gz)
+  // Universal Smart File Loader (Amiga ROM/ADF/rom.key, Genesis carts, Mac IIci ROMs, Sys 7 .hda/.dsk, ELF32 kernels, microSD .img/.img.gz)
   async function handleFile(file) {
     const lower = file.name.toLowerCase();
+    if (lower === "rom.key" || lower.endsWith(".key")) {
+      await loadAmigaKeyFile(file);
+      return;
+    }
+    if (lower.endsWith(".adf") || lower.endsWith(".adf.gz")) {
+      await loadAmigaAdfFile(file);
+      return;
+    }
     if (lower.endsWith(".tib") || lower.endsWith(".89u") || lower.endsWith(".9xu") || lower.endsWith(".v2u")) {
       await loadTIRomFile(file);
       return;
@@ -1691,7 +2031,12 @@
       return;
     }
     if (lower.endsWith(".rom")) {
-      if (lower.includes("sun3") || lower.includes("3_80") || (bootKind === "sun3x" && file.size <= 131072)) {
+      const hdr = new Uint8Array(await file.slice(0, 11).arrayBuffer());
+      const isCloanto = hdr.length === 11 && String.fromCharCode(...hdr) === "AMIROMTYPE1";
+      const isKickMagic = (file.size === 262144 || file.size === 524288) && hdr.length >= 2 && hdr[0] === 0x11 && (hdr[1] === 0x11 || hdr[1] === 0x14 || hdr[1] === 0x16);
+      if (isCloanto || isKickMagic || lower.includes("kick") || lower.includes("amiga") || lower.includes("aros") || (bootKind === "amiga" && (file.size === 262144 || file.size === 524288))) {
+        await loadAmigaRomFile(file);
+      } else if (lower.includes("sun3") || lower.includes("3_80") || (bootKind === "sun3x" && file.size <= 131072)) {
         await loadSun3xPromFile(file);
       } else if (lower.includes("ti89") || lower.includes("ti92") || lower.includes("v200") || file.size > 1048576) {
         await loadTIRomFile(file);
@@ -1774,7 +2119,7 @@
 
     const isTurboStep =
       (bootKind === "mac" && !Mod._jes16_wasm_is_halted() && (!!Mod._jes16_wasm_mac_in_post() || turboMode)) ||
-      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && !Mod._jes16_wasm_is_halted());
+      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && !Mod._jes16_wasm_is_halted());
 
     let stepped = false;
     if (isTurboStep) {
@@ -1948,6 +2293,15 @@
           <div class="stat-card"><div class="k">Z8530 / bwtwo0</div><div class="v">${t.sun3x_bwtwo ? "1152×900 Mono" : "ttya 9600 VT100"}</div></div>
           <div class="stat-card"><div class="k">68030 + 68882</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M cyc</div></div>
           <div class="stat-card"><div class="k">IOMMU / IRQs</div><div class="v">${t.sun3x_prom ? "User PROM" : "OpenMON 3.0.3"} · ${t.irqs}</div></div>
+        `;
+      } else if (t.mode === 5 && t.amiga_loaded) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">Amiga 3000 ROM</div><div class="v">${(t.amiga_label || "Amiga 3000").slice(0, 20)}</div></div>
+          <div class="stat-card"><div class="k">ECS Agnus / Denise</div><div class="v">${t.amiga_pal ? "PAL 50Hz" : "NTSC 60Hz"} · F${t.amiga_frames}</div></div>
+          <div class="stat-card"><div class="k">Copper / Blitter</div><div class="v">Cop ${(t.amiga_cop/1e3).toFixed(1)}K · Blt ${t.amiga_blits}</div></div>
+          <div class="stat-card"><div class="k">DF0: Trackdisk</div><div class="v">${t.amiga_adf ? `ADF · Trk ${t.amiga_cyl}` : "Empty (Drop .adf)"}</div></div>
+          <div class="stat-card"><div class="k">68030 + 68882</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M · 18MB RAM</div></div>
+          <div class="stat-card"><div class="k">Paula / Dual 8520</div><div class="v">4-ch Stereo · IRQ ${t.irqs}</div></div>
         `;
       } else {
         statGrid.innerHTML = `

@@ -2796,9 +2796,9 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 152.5,
-      "y": 59.8,
-      "rot": 0.0
+      "x": 148.9,
+      "y": 56.5,
+      "rot": 90.0
     },
     {
       "ref": "D_ESD_H1",
@@ -2820,9 +2820,9 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 160.5,
-      "y": 59.8,
-      "rot": 0.0
+      "x": 164.3,
+      "y": 58.6,
+      "rot": 90.0
     },
     {
       "ref": "J_AUDIO",
@@ -3185,7 +3185,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH_TXP",
+      "ref": "R_ETH_RXN",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3197,7 +3197,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH_TXN",
+      "ref": "R_ETH_RXP",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3209,7 +3209,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH_RXP",
+      "ref": "R_ETH_TXN",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3221,7 +3221,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH_RXN",
+      "ref": "R_ETH_TXP",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3425,7 +3425,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH1_TXP",
+      "ref": "R_ETH1_RXN",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3437,7 +3437,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH1_TXN",
+      "ref": "R_ETH1_RXP",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3449,7 +3449,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH1_RXP",
+      "ref": "R_ETH1_TXN",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -3461,7 +3461,7 @@
       "rot": 0.0
     },
     {
-      "ref": "R_ETH1_RXN",
+      "ref": "R_ETH1_TXP",
       "value": "49.9R",
       "footprint": "R_0603_1608Metric",
       "mpn": "RC0603FR-0749R9L",
@@ -4296,7 +4296,7 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 116.0,
+      "x": 116.6,
       "y": 124.5,
       "rot": 0.0
     },
@@ -4308,9 +4308,9 @@
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 108.5,
+      "x": 111.5,
       "y": 124.0,
-      "rot": 0.0
+      "rot": 90.0
     },
     {
       "ref": "R_RP_U2",
@@ -4320,9 +4320,9 @@
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 112.0,
+      "x": 113.3,
       "y": 124.0,
-      "rot": 0.0
+      "rot": 90.0
     },
     {
       "ref": "R_RP_H1",

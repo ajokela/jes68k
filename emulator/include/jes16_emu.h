@@ -9,6 +9,7 @@
 #include "jes16_mac.h"
 #include "jes16_ti68k.h"
 #include "jes16_sun3x.h"
+#include "jes16_amiga.h"
 #include "jes16_net.h"
 
 #ifdef __cplusplus
@@ -70,6 +71,7 @@ typedef enum {
     JES16_EMU_MODE_GENESIS = 2,
     JES16_EMU_MODE_TI68K   = 3,
     JES16_EMU_MODE_SUN3X   = 4,
+    JES16_EMU_MODE_AMIGA   = 5,
 } jes16_emu_mode_t;
 
 /* ----------------------------------------------------------------------------
@@ -232,6 +234,7 @@ typedef struct jes16_emu {
     jes16_mac_t        mac;    /* Full Classic Macintosh IIci MC68030 + VIA1/ADB + RBV + NCR5380 */
     jes16_ti68k_t      ti;     /* Full TI-89 / TI-92 Plus / V200 MC68000 + 4-shade LCD + Keypad */
     jes16_sun3x_t      sun3x;  /* Full Sun-3/80 (sun3x) MC68030 + MC68882 + IOMMU + ESP100 + LANCE */
+    jes16_amiga_t      amiga;  /* Full Amiga 3000 MC68030 + ECS Agnus/Denise/Paula + Dual CIA + Ramsey */
 
     /* Front-panel LEDs & Telemetry */
     uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN */
@@ -273,6 +276,8 @@ bool     jes16_emu_boot_mac_selftest(jes16_emu_t *emu);
 bool     jes16_emu_boot_mac_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *label);
 bool     jes16_emu_boot_ti68k_builtin(jes16_emu_t *emu);
 bool     jes16_emu_boot_ti68k_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *filename);
+bool     jes16_emu_boot_amiga_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len,
+                                  const uint8_t *ext_rom, size_t ext_len, const char *label);
 uint32_t jes16_emu_drain_audio_f32(jes16_emu_t *emu, float *out_l, float *out_r, uint32_t max_frames);
 
 /* VirtIO-blk sparse storage helpers */

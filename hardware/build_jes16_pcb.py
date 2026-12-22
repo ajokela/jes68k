@@ -377,7 +377,7 @@ class JES16BoardBuilder:
           Col 1 at left (x_idx=0), Col 13 at right (x_idx=12).
           (Proper 3D rigid flip about X-axis from Motorola's Bottom View on MC68030UM p. 14-2;
            chamfered A1 index corner sits at top-left!)
-        - Drill 1.00 mm / Pad 1.70 mm (fits machined-pin 128-pin PGA sockets cleanly).
+        - Drill 0.90 mm / Pad 1.70 mm (0.40 mm annular ring; self-centers machined PGA sockets & clears stamped tails).
         - Body outline: 35.05 x 35.05 mm per Case 789C-01 max dimensions.
         """
         fp = pcbnew.FOOTPRINT(self.board)
@@ -401,7 +401,7 @@ class JES16BoardBuilder:
                 pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
                 pad.SetShape(pcbnew.PAD_SHAPE_RECT if pin_name == "A1" else pcbnew.PAD_SHAPE_CIRCLE)
                 pad.SetSize(pcbnew.VECTOR2I(mm(1.70), mm(1.70)))
-                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.00), mm(1.00)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(0.90), mm(0.90)))
                 pad.SetLayerSet(pcbnew.PAD.PTHMask())
                 pad.SetPosition(pt(x + px, y + py))
                 fp.Add(pad)
@@ -493,7 +493,7 @@ class JES16BoardBuilder:
           Col 1 at left (x_idx=0), Col 10 at right (x_idx=9).
           (3D rigid flip about X-axis from Motorola's Bottom View on MC68881UM p. 13-2 &
            ANSI Y14.5M Case 765A-03 p. 13-3; chamfered A1 index corner sits at top-left!)
-        - Drill 1.00 mm / Pad 1.70 mm (fits machined-pin 68-pin 10x10 PGA sockets cleanly).
+        - Drill 0.90 mm / Pad 1.70 mm (0.40 mm annular ring; self-centers machined PGA sockets & clears stamped tails).
         - Body outline: 27.17 x 27.17 mm per Case 765A-03 max dimensions (1.070 in).
         """
         fp = pcbnew.FOOTPRINT(self.board)
@@ -517,7 +517,7 @@ class JES16BoardBuilder:
                 pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
                 pad.SetShape(pcbnew.PAD_SHAPE_RECT if pin_name == "A1" else pcbnew.PAD_SHAPE_CIRCLE)
                 pad.SetSize(pcbnew.VECTOR2I(mm(1.70), mm(1.70)))
-                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.00), mm(1.00)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(0.90), mm(0.90)))
                 pad.SetLayerSet(pcbnew.PAD.PTHMask())
                 pad.SetPosition(pt(x + px, y + py))
                 fp.Add(pad)
@@ -1237,10 +1237,10 @@ class JES16BoardBuilder:
         # per Nexperia Sec 9.1 so powered HDMI monitors can NEVER back-power JES-16's +3V3 rail!)
         self.add_fp("D_ESD_H0", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 152.5, 56.5, 0.0, val="PRTR5V0U4D", mpn="PRTR5V0U4D,125", desc="HDMI D2/D1 4-Ch 1pF ESD Protection")
         self.wire("D_ESD_H0", {"1": "HDMI_D2_P", "2": "GND", "3": "HDMI_D2_N", "4": "HDMI_D1_N", "5": "HDMI_ESD_V0", "6": "HDMI_D1_P"})
-        self.add_cap("C_ESD_H0", "100nF", 152.5, 59.8, "HDMI_ESD_V0", "GND")
+        self.add_cap("C_ESD_H0", "100nF", 148.9, 56.5, "HDMI_ESD_V0", "GND", rot=90.0)
         self.add_fp("D_ESD_H1", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 160.5, 56.5, 0.0, val="PRTR5V0U4D", mpn="PRTR5V0U4D,125", desc="HDMI D0/CLK 4-Ch 1pF ESD Protection")
         self.wire("D_ESD_H1", {"1": "HDMI_D0_P", "2": "GND", "3": "HDMI_D0_N", "4": "HDMI_CLK_N", "5": "HDMI_ESD_V1", "6": "HDMI_CLK_P"})
-        self.add_cap("C_ESD_H1", "100nF", 160.5, 59.8, "HDMI_ESD_V1", "GND")
+        self.add_cap("C_ESD_H1", "100nF", 164.3, 58.6, "HDMI_ESD_V1", "GND", rot=90.0)
 
         # 5B. 3.5mm Stereo Audio Jack (SJ-3523-SMT) + TPA6132A2RTE Amp + PCM5102A I2S DAC
         self.add_fp(
@@ -1361,10 +1361,11 @@ class JES16BoardBuilder:
             "19": "+3V3_ETH", "20": "ETH_TXN", "21": "ETH_TXP", "22": "ETH_RXN", "23": "ETH_RXP",
             "24": "ETH_RBIAS", "25": "GND",
         })
-        self.add_res("R_ETH_TXP",   "49.9R", 85.4, 63.8, "ETH_TXP",         "+3V3_ETH")
-        self.add_res("R_ETH_TXN",   "49.9R", 88.8, 63.8, "ETH_TXN",         "+3V3_ETH")
-        self.add_res("R_ETH_RXP",   "49.9R", 92.2, 63.8, "ETH_RXP",         "+3V3_ETH")
-        self.add_res("R_ETH_RXN",   "49.9R", 95.6, 63.8, "ETH_RXN",         "+3V3_ETH")
+        # Ordered left-to-right to match J_ETH (RXN, RXP, TXN, TXP) & U_ETH MDI pairs with zero pair crossovers!
+        self.add_res("R_ETH_RXN",   "49.9R", 85.4, 63.8, "ETH_RXN",         "+3V3_ETH")
+        self.add_res("R_ETH_RXP",   "49.9R", 88.8, 63.8, "ETH_RXP",         "+3V3_ETH")
+        self.add_res("R_ETH_TXN",   "49.9R", 92.2, 63.8, "ETH_TXN",         "+3V3_ETH")
+        self.add_res("R_ETH_TXP",   "49.9R", 95.6, 63.8, "ETH_TXP",         "+3V3_ETH")
         self.add_cap("C_ETH_V1",    "100nF", 82.2, 67.2, "+3V3_ETH",        "GND")
         self.add_res("R_ETH_BIAS",  "12.1K", 82.2, 69.8, "ETH_RBIAS",       "GND")
         self.add_res("R_ETH_L2",    "330R",  82.2, 72.3, "ETH_GLED_K",      "ETH_LED2_INTSEL")
@@ -1408,10 +1409,11 @@ class JES16BoardBuilder:
             "19": "+3V3_ETH", "20": "ETH1_TXN", "21": "ETH1_TXP", "22": "ETH1_RXN", "23": "ETH1_RXP",
             "24": "ETH1_RBIAS", "25": "GND",
         })
-        self.add_res("R_ETH1_TXP",   "49.9R", 106.2, 64.2, "ETH1_TXP",         "+3V3_ETH")
-        self.add_res("R_ETH1_TXN",   "49.9R", 109.6, 64.2, "ETH1_TXN",         "+3V3_ETH")
-        self.add_res("R_ETH1_RXP",   "49.9R", 113.0, 64.2, "ETH1_RXP",         "+3V3_ETH")
-        self.add_res("R_ETH1_RXN",   "49.9R", 116.4, 64.2, "ETH1_RXN",         "+3V3_ETH")
+        # Ordered left-to-right to match J_ETH1 (RXN, RXP, TXN, TXP) & U_ETH1 MDI pairs with zero pair crossovers!
+        self.add_res("R_ETH1_RXN",   "49.9R", 106.2, 64.2, "ETH1_RXN",        "+3V3_ETH")
+        self.add_res("R_ETH1_RXP",   "49.9R", 109.6, 64.2, "ETH1_RXP",        "+3V3_ETH")
+        self.add_res("R_ETH1_TXN",   "49.9R", 113.0, 64.2, "ETH1_TXN",        "+3V3_ETH")
+        self.add_res("R_ETH1_TXP",   "49.9R", 116.4, 64.2, "ETH1_TXP",        "+3V3_ETH")
         self.add_cap("C_ETH1_V1",    "100nF", 102.5, 67.8, "+3V3_ETH",         "GND")
         self.add_res("R_ETH1_BIAS",  "12.1K", 102.5, 70.5, "ETH1_RBIAS",       "GND")
         self.add_res("R_ETH1_L2",    "330R",  102.5, 73.2, "ETH1_GLED_K",      "ETH1_LED2_INTSEL")
@@ -1605,9 +1607,9 @@ class JES16BoardBuilder:
         self.add_cap("C_RP_3V3", "100nF", 112.0, 140.0, "+3V3",    "GND")
         self.add_cap("C_RP_DV1", "100nF", 108.5, 140.0, "RP_DVDD", "GND")
         self.add_cap("C_RP_DV2", "100nF", 115.5, 140.0, "RP_DVDD", "GND")
-        self.add_res("R_RP_RUN", "10K", 116.0, 124.5, "RP_RUN_N", "+3V3")
-        self.add_res("R_RP_U1", "27R", 108.5, 124.0, "RP_USB_DP_R", "USB_DBG_DP")
-        self.add_res("R_RP_U2", "27R", 112.0, 124.0, "RP_USB_DM_R", "USB_DBG_DM")
+        self.add_res("R_RP_RUN", "10K", 116.6, 124.5, "RP_RUN_N", "+3V3")
+        self.add_res("R_RP_U1", "27R", 111.5, 124.0, "RP_USB_DP_R", "USB_DBG_DP", rot=90.0)
+        self.add_res("R_RP_U2", "27R", 113.3, 124.0, "RP_USB_DM_R", "USB_DBG_DM", rot=90.0)
         self.add_res("R_RP_H1", "27R", 103.0, 122.0, "RP_HOST_DP_R", "RP_HOST_DP")
         self.add_res("R_RP_H2", "27R", 106.0, 122.0, "RP_HOST_DM_R", "RP_HOST_DM")
         # Mandatory USB 2.0 Host 15K pull-downs for Pico-PIO-USB upstream to FE1.1s Hub!
@@ -1708,49 +1710,760 @@ class JES16BoardBuilder:
         return overlaps
 
     def add_locked_diff_preroutes(self):
-        """Pre-route critical HDMI TMDS (270R -> J_HDMI) and Ethernet TX/RX pairs cleanly on F.Cu."""
-        def route_pad_to_pad(r1, p1, r2, p2, net_name, width_mm=0.14):
-            pad1 = self.footprints[r1].FindPadByNumber(str(p1))
-            pad2 = self.footprints[r2].FindPadByNumber(str(p2))
-            a, b = pad1.GetPosition(), pad2.GetPosition()
-            # Clean 45-degree dogleg on F.Cu
-            dx, dy = b.x - a.x, b.y - a.y
-            mid_y = a.y + (dy // 2)
-            pts = [a, pcbnew.VECTOR2I(a.x, mid_y), pcbnew.VECTOR2I(b.x, mid_y), b]
+        """
+        Pre-route and lock ALL 13 high-speed controlled-impedance differential pairs + balanced SDRAM_CLK T-tree
+        BEFORE Freerouting runs:
+          - 4x HDMI 1.4b 100-ohm TMDS pairs (D2, D1, D0, CLK): coupled In3.Cu stripline (0.125/0.145mm) + F.Cu
+            ESD flow-through (0.14mm), intra-pair skew < 0.15 mm, inter-pair skew < 0.50 mm!
+          - 4x 100BASE-TX Ethernet 100-ohm MDI pairs (ETH0 & ETH1 TX/RX): coupled 0.14mm, skew < 0.25 mm!
+          - 5x USB 2.0 90-ohm pairs (USB_P1, USB_P2, USB_P3, USB_DBG+RP_USB, RP_HOST): coupled 0.15mm stripline,
+            intra-pair skew < 0.25 mm!
+          - Balanced SDRAM_CLK 50-ohm T-topology (U2.F20 -> U_SDRAM0.38 & U_SDRAM1.38): exact 0.00 mm branch skew!
+        """
+        stats = {"tracks": 0, "vias": 0}
+
+        def pad_xy(ref: str, pnum: str):
+            p = self.footprints[ref].FindPadByNumber(str(pnum)).GetPosition()
+            return (to_mm(p.x), to_mm(p.y))
+
+        def plen(pts) -> float:
+            return sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:]))
+
+        def add_poly(pts, net_name: str, layer, width_mm: float) -> float:
             nobj = self.net(net_name)
-            for p_a, p_b in zip(pts, pts[1:]):
-                if p_a == p_b:
+            total = 0.0
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                d = math.hypot(x2 - x1, y2 - y1)
+                if d < 1e-4:
                     continue
                 trk = pcbnew.PCB_TRACK(self.board)
-                trk.SetStart(p_a)
-                trk.SetEnd(p_b)
-                trk.SetLayer(pcbnew.F_Cu)
+                trk.SetStart(pt(x1, y1))
+                trk.SetEnd(pt(x2, y2))
+                trk.SetLayer(layer)
                 trk.SetWidth(mm(width_mm))
                 trk.SetNet(nobj)
                 trk.SetLocked(True)
                 self.board.Add(trk)
+                stats["tracks"] += 1
+                total += d
+            return total
 
-        # Short direct HDMI traces from 270R series resistors -> ESD -> HDMI connector
-        hdmi_links = [
-            ("R_HD2P", "2", "D_ESD_H0", "1", "HDMI_D2_P"),
-            ("D_ESD_H0", "1", "J_HDMI", "1", "HDMI_D2_P"),
-            ("R_HD2N", "2", "D_ESD_H0", "3", "HDMI_D2_N"),
-            ("D_ESD_H0", "3", "J_HDMI", "3", "HDMI_D2_N"),
-            ("R_HD1P", "2", "D_ESD_H0", "6", "HDMI_D1_P"),
-            ("D_ESD_H0", "6", "J_HDMI", "4", "HDMI_D1_P"),
-            ("R_HD1N", "2", "D_ESD_H0", "4", "HDMI_D1_N"),
-            ("D_ESD_H0", "4", "J_HDMI", "6", "HDMI_D1_N"),
-            ("R_HD0P", "2", "D_ESD_H1", "1", "HDMI_D0_P"),
-            ("D_ESD_H1", "1", "J_HDMI", "7", "HDMI_D0_P"),
-            ("R_HD0N", "2", "D_ESD_H1", "3", "HDMI_D0_N"),
-            ("D_ESD_H1", "3", "J_HDMI", "9", "HDMI_D0_N"),
-            ("R_HCKP", "2", "D_ESD_H1", "6", "HDMI_CLK_P"),
-            ("D_ESD_H1", "6", "J_HDMI", "10", "HDMI_CLK_P"),
-            ("R_HCKN", "2", "D_ESD_H1", "4", "HDMI_CLK_N"),
-            ("D_ESD_H1", "4", "J_HDMI", "12", "HDMI_CLK_N"),
+        def add_via(x: float, y: float, net_name: str, dia: float = 0.40, drill: float = 0.20):
+            v = pcbnew.PCB_VIA(self.board)
+            v.SetPosition(pt(x, y))
+            v.SetWidth(mm(dia))
+            v.SetDrill(mm(drill))
+            v.SetViaType(pcbnew.VIATYPE_THROUGH)
+            v.SetNet(self.net(net_name))
+            v.SetLocked(True)
+            self.board.Add(v)
+            stats["vias"] += 1
+
+        def meander_h(x0: float, x1: float, y: float, extra_mm: float, direction: float = 1.0,
+                      step: float = 0.62, max_amp: float = 1.35):
+            """Generate clean 45-degree chamfered trombone along horizontal segment (x0,y)->(x1,y) adding exact extra_mm."""
+            if extra_mm <= 0.015:
+                return [(x0, y), (x1, y)]
+            sign = 1.0 if x1 >= x0 else -1.0
+            span = abs(x1 - x0)
+            c = min(0.14, step * 0.22)  # 45-deg bevel
+            # Per half-bump (width=step): straight dist = step; bump adds 2*amp - 2*(2-sqrt(2))*c
+            # With flat top = step - 2*c: delta_per_bump = 2*amp - (4 - 2*sqrt(2))*c = 2*amp - 1.17157*c
+            # Require amp >= c + 0.05
+            avail = span - 0.30
+            max_bumps = max(1, int(avail // step))
+            n_bumps = 1
+            for k in range(1, max_bumps + 1):
+                amp_k = (extra_mm / k + 1.171572875 * c) / 2.0
+                if amp_k <= max_amp:
+                    n_bumps = k
+                    break
+            else:
+                n_bumps = max_bumps
+            amp = max(c + 0.05, (extra_mm / n_bumps + 1.171572875 * c) / 2.0)
+            pts = [(x0, y)]
+            cur_x = x0 + sign * 0.15
+            pts.append((cur_x, y))
+            for i in range(n_bumps):
+                d_y = direction * amp if (i % 2 == 0) else direction * amp  # single-sided so adjacent tracks stay clear!
+                pts.append((cur_x + sign * c, y + d_y * (c / amp)))
+                pts.append((cur_x + sign * c, y + d_y - direction * c))
+                # Actually exact 45-deg trapezoid: (x,y)->(x+c,y+d*c)->(x+c,y+d*(amp-c))->(x+2c,y+d*amp)->...
+                pts.pop(); pts.pop()
+                # Exact 45-deg bump with leg at x=cur_x+c (rise = amp-c) + top at y+dir*amp:
+                # Let rise_v = amp - c; diagonal dx=c, dy=c at base, flat top of width (step - 2*c)
+                # Total path for one bump: 2*sqrt(2)*c + 2*(amp - c) + (step - 2*c)
+                # Minus straight (step): 2*amp + (2*sqrt(2) - 4)*c = 2*amp - 1.171572875*c -> EXACT!
+                pts.append((cur_x + sign * c, y + direction * c))
+                pts.append((cur_x + sign * c, y + direction * amp))
+                pts.append((cur_x + sign * (step - c), y + direction * amp))
+                pts.append((cur_x + sign * (step - c), y + direction * c))
+                cur_x += sign * step
+                pts.append((cur_x, y))
+            # Check exact error on final bump and fine-tune (none needed — algebra is exact, except vertical rise is amp-c!)
+            # Wait: check above segment lengths!
+            # (cur_x, y) -> (cur_x+c, y+dir*c): sqrt(2)*c
+            # (cur_x+c, y+dir*c) -> (cur_x+c, y+dir*amp): (amp - c)
+            # (cur_x+c, y+dir*amp) -> (cur_x+step-c, y+dir*amp): step - 2*c
+            # (cur_x+step-c, y+dir*amp) -> (cur_x+step-c, y+dir*c): (amp - c)
+            # (cur_x+step-c, y+dir*c) -> (cur_x+step, y): sqrt(2)*c
+            # Sum = 2*amp + (2*sqrt(2) - 4)*c + step -> delta = 2*amp - 1.171572875*c EXACT!
+            pts.append((x1, y))
+            return pts
+
+        def meander_v(x: float, y0: float, y1: float, extra_mm: float, direction: float = 1.0,
+                      step: float = 0.62, max_amp: float = 1.35):
+            """Vertical 45-degree chamfered trombone along (x,y0)->(x,y1) adding exact extra_mm."""
+            if extra_mm <= 0.015:
+                return [(x, y0), (x, y1)]
+            # Reuse meander_h by swapping x <-> y
+            pts_swapped = meander_h(y0, y1, x, extra_mm, direction=direction, step=step, max_amp=max_amp)
+            return [(py, px) for (px, py) in pts_swapped]
+
+        def pair_meander_h(x0: float, x1: float, y_lo: float, y_hi: float, extra_mm: float,
+                           direction: float = -1.0, step: float = 1.50, max_amp: float = 2.0):
+            """
+            Coupled 2-track horizontal trombone adding exact `extra_mm` to BOTH traces of a pair
+            while preserving exact differential pitch `(y_hi - y_lo)` everywhere!
+            Assumes y_lo < y_hi. When direction = -1 (bumping NORTH), y_lo is the outer track and
+            y_hi is the inner track (shorter top width by 2*pitch, so we tune inner top + slight offset).
+            """
+            if extra_mm <= 0.05:
+                return [(x0, y_lo), (x1, y_lo)], [(x0, y_hi), (x1, y_hi)]
+            pitch = y_hi - y_lo
+            sign = 1.0 if x1 >= x0 else -1.0
+            span = abs(x1 - x0)
+            avail = span - 0.40
+            max_bumps = max(1, int(avail // step))
+            # Rectangular U-trombone with 45-deg corners on outer & inner (offset by pitch in X inside U):
+            # Actually for a coupled U-bump of amplitude A (bumping in `direction` = -1 -> toward -Y):
+            # Outer track (y_lo) rises at cur_x, inner track (y_hi) rises at cur_x + pitch (45-deg inner corner!).
+            # Both rise by exact height A (y_lo -> y_lo - A, y_hi -> y_hi - A) -> horizontal flat at y_lo - A and y_hi - A!
+            # Wait: outer flat is wider by 2*pitch, while outer straight entry is shorter by 2*pitch ->
+            # EXTRA LENGTH OF OUTER == EXTRA LENGTH OF INNER == 2*A - (4 - 2*sqrt(2))*c EXACTLY!!
+            # Wait: let's double check!
+            # Outer (y_lo): straight runs [0..0], diag c, vert (A-c), top (step - 2c), vert (A-c), diag c
+            #   -> total = step + 2*A - 1.17157*c -> delta = 2*A - 1.17157*c!
+            # Inner (y_hi): straight pitch, diag c, vert (A-c), top (step - 2*pitch - 2c), vert (A-c), diag c, straight pitch
+            #   -> total = 2*pitch + (step - 2*pitch) + 2*A - 1.17157*c = step + 2*A - 1.17157*c -> IDENTICAL DELTA!!
+            # Check spacing between outer & inner everywhere:
+            #   - vertical walls: x_inner = x_outer + pitch -> exact pitch!
+            #   - horizontal top: y_inner = y_outer + pitch -> exact pitch!
+            #   - 45-deg corners: offset by (+pitch, +pitch) -> perp distance = pitch*sqrt(2)? No, offset by (+pitch, +pitch) along 45-deg line! Wait: check perpendicular distance at 45-deg corner (x,y)->(x+c,y-c) vs (x+p,y+p)->(x+p+c,y+p-c): line equation is x+y = const; diff = 2p / sqrt(2) = sqrt(2)*p >= p!
+            #   - Need step - 2*pitch - 2*c >= 0.25 -> with pitch=0.27, c=0.14, step=1.30 -> inner top = 0.48 mm!
+            c = 0.14
+            n_bumps = 1
+            for k in range(1, max_bumps + 1):
+                amp_k = (extra_mm / k + 1.171572875 * c) / 2.0
+                if amp_k <= max_amp:
+                    n_bumps = k
+                    break
+            else:
+                n_bumps = max_bumps
+            amp = max(c + 0.08, (extra_mm / n_bumps + 1.171572875 * c) / 2.0)
+
+            pts_lo = [(x0, y_lo)]
+            pts_hi = [(x0, y_hi)]
+            cur_x = x0 + sign * 0.20
+            pts_lo.append((cur_x, y_lo))
+            pts_hi.append((cur_x, y_hi))
+            for _ in range(n_bumps):
+                if direction < 0:
+                    # Bumping NORTH (-Y): y_lo is outer, y_hi is inner
+                    pts_lo += [
+                        (cur_x + sign * c, y_lo - c),
+                        (cur_x + sign * c, y_lo - amp),
+                        (cur_x + sign * (step - c), y_lo - amp),
+                        (cur_x + sign * (step - c), y_lo - c),
+                        (cur_x + sign * step, y_lo),
+                    ]
+                    pts_hi += [
+                        (cur_x + sign * pitch, y_hi),
+                        (cur_x + sign * (pitch + c), y_hi - c),
+                        (cur_x + sign * (pitch + c), y_hi - amp),
+                        (cur_x + sign * (step - pitch - c), y_hi - amp),
+                        (cur_x + sign * (step - pitch - c), y_hi - c),
+                        (cur_x + sign * (step - pitch), y_hi),
+                        (cur_x + sign * step, y_hi),
+                    ]
+                else:
+                    # Bumping SOUTH (+Y): y_hi is outer, y_lo is inner
+                    pts_hi += [
+                        (cur_x + sign * c, y_hi + c),
+                        (cur_x + sign * c, y_hi + amp),
+                        (cur_x + sign * (step - c), y_hi + amp),
+                        (cur_x + sign * (step - c), y_hi + c),
+                        (cur_x + sign * step, y_hi),
+                    ]
+                    pts_lo += [
+                        (cur_x + sign * pitch, y_lo),
+                        (cur_x + sign * (pitch + c), y_lo + c),
+                        (cur_x + sign * (pitch + c), y_lo + amp),
+                        (cur_x + sign * (step - pitch - c), y_lo + amp),
+                        (cur_x + sign * (step - pitch - c), y_lo + c),
+                        (cur_x + sign * (step - pitch), y_lo),
+                        (cur_x + sign * step, y_lo),
+                    ]
+                cur_x += sign * step
+            pts_lo.append((x1, y_lo))
+            pts_hi.append((x1, y_hi))
+            return pts_lo, pts_hi
+
+        # =====================================================================
+        # 1. HDMI 1.4b 4x 100-OHM TMDS PAIRS (Post-270R F.Cu + Pre-270R In3.Cu)
+        # =====================================================================
+        # 1A. Post-resistor F.Cu flow-through: R_HD*.2 (y=62.49) -> D_ESD_H0/H1 -> J_HDMI (y=50.315)
+        w_hdmi_f = 0.14
+        hdmi_post_routes = {
+            "HDMI_D2_P": [
+                pad_xy("R_HD2P", "2"), (150.50, 60.50), (150.15, 60.15), (150.15, 55.55),
+                pad_xy("D_ESD_H0", "1"), (151.363, 53.90), (152.30, 52.963), pad_xy("J_HDMI", "1"),
+            ],
+            "HDMI_D2_N": [
+                pad_xy("R_HD2N", "2"), (152.30, 58.387), pad_xy("D_ESD_H0", "3"),
+                (152.35, 57.45), (152.35, 53.913), (153.30, 52.963), pad_xy("J_HDMI", "3"),
+            ],
+            "HDMI_D1_P": [
+                pad_xy("R_HD1P", "2"), (154.10, 59.95), (152.65, 58.50), (152.65, 55.55),
+                pad_xy("D_ESD_H0", "6"), (153.637, 54.00), (153.80, 53.837), pad_xy("J_HDMI", "4"),
+            ],
+            # Inline zero-stub pass through D_ESD_H0.4 (enter from south, exit east at 90 deg -> north to J_HDMI.6)
+            "HDMI_D1_N": [
+                pad_xy("R_HD1N", "2"), (155.90, 60.50), (153.637, 58.237), pad_xy("D_ESD_H0", "4"),
+                (155.10, 57.45), (155.10, 54.15), (154.80, 53.85), pad_xy("J_HDMI", "6"),
+            ],
+            # Strictly monotonic 4-lane staircase from D_ESD_H1 -> J_HDMI (rightmost CLK_N northernmost y=52.00; leftmost D0_P southernmost y=53.05!)
+            "HDMI_D0_P": [
+                pad_xy("R_HD0P", "2"), (157.70, 55.55), pad_xy("D_ESD_H1", "1"),
+                (159.363, 54.40), (158.013, 53.05), (155.30, 53.05), pad_xy("J_HDMI", "7"),
+            ],
+            "HDMI_D0_N": [
+                pad_xy("R_HD0N", "2"), (159.50, 57.60), pad_xy("D_ESD_H1", "3"),
+                (160.35, 57.45), (160.35, 54.40), (158.65, 52.70), (156.30, 52.70), pad_xy("J_HDMI", "9"),
+            ],
+            "HDMI_CLK_P": [
+                pad_xy("R_HCKP", "2"), (161.30, 59.30), (160.65, 58.65), (160.65, 55.55),
+                pad_xy("D_ESD_H1", "6"), (161.637, 54.40), (159.587, 52.35), (156.80, 52.35), pad_xy("J_HDMI", "10"),
+            ],
+            # Inline zero-stub pass through D_ESD_H1.4 (enter from south, exit east -> north to J_HDMI.12)
+            "HDMI_CLK_N": [
+                pad_xy("R_HCKN", "2"), (163.10, 60.20), (161.637, 58.737), pad_xy("D_ESD_H1", "4"),
+                (163.10, 57.45), (163.10, 54.40), (160.70, 52.00), (157.80, 52.00), pad_xy("J_HDMI", "12"),
+            ],
+        }
+        hdmi_post_len = {}
+        for nname, pts in hdmi_post_routes.items():
+            hdmi_post_len[nname] = add_poly(pts, nname, pcbnew.F_Cu, w_hdmi_f)
+
+        # 1B. Pre-resistor In3.Cu 100-ohm coupled stripline (w=0.125mm, gap=0.145mm, pitch=0.270mm)
+        #     U2 NE corner -> open In3.Cu highway y=73.5..85.5 -> matched vias @ y=64.45 -> R_HD*.1 (y=63.51)
+        w_hdmi_in = 0.125
+        p_hdmi = 0.270
+        # Escape stubs on F.Cu + vias for outer balls (A12, A13, A14, A16, A17); inner balls (C14, B16, B18) reuse BGA dogbone vias!
+        outer_hdmi_vias = [
+            ("A12", "HDMI_D2_P_RAW",  111.20, 87.55),
+            ("A13", "HDMI_D2_N_RAW",  112.00, 87.55),
+            ("A14", "HDMI_D1_P_RAW",  112.80, 87.55),
+            ("A16", "HDMI_D0_P_RAW",  114.40, 87.55),
+            ("A17", "HDMI_CLK_P_RAW", 115.20, 87.55),
         ]
-        for r1, p1, r2, p2, nname in hdmi_links:
-            route_pad_to_pad(r1, p1, r2, p2, nname, width_mm=0.14)
+        fcu_esc_len = {}
+        for ball, nname, vx, vy in outer_hdmi_vias:
+            bx, by = pad_xy("U2", ball)
+            fcu_esc_len[nname] = add_poly([(bx, by), (vx, vy)], nname, pcbnew.F_Cu, 0.11)
+            add_via(vx, vy, nname)
+        # Inner dogbone F.Cu stub lengths (0.40 * sqrt(2) = 0.566 mm already placed by add_bga_dogbone_fanout!)
+        for nname in ("HDMI_D1_N_RAW", "HDMI_D0_N_RAW", "HDMI_CLK_N_RAW"):
+            fcu_esc_len[nname] = 0.40 * math.sqrt(2.0)
+
+        # Destination vias south of R_HD*.1 (y=63.51 -> via at y=64.45, spacing 1.80mm between adjacent resistors!)
+        r_hdmi_vias = {
+            "HDMI_D2_P_RAW":  (150.50, 64.45), "HDMI_D2_N_RAW":  (152.30, 64.45),
+            "HDMI_D1_P_RAW":  (154.10, 64.45), "HDMI_D1_N_RAW":  (155.90, 64.45),
+            "HDMI_D0_P_RAW":  (157.70, 64.45), "HDMI_D0_N_RAW":  (159.50, 64.45),
+            "HDMI_CLK_P_RAW": (161.30, 64.45), "HDMI_CLK_N_RAW": (163.10, 64.45),
+        }
+        r_hdmi_refs = {
+            "HDMI_D2_P_RAW": "R_HD2P", "HDMI_D2_N_RAW": "R_HD2N",
+            "HDMI_D1_P_RAW": "R_HD1P", "HDMI_D1_N_RAW": "R_HD1N",
+            "HDMI_D0_P_RAW": "R_HD0P", "HDMI_D0_N_RAW": "R_HD0N",
+            "HDMI_CLK_P_RAW": "R_HCKP", "HDMI_CLK_N_RAW": "R_HCKN",
+        }
+        fcu_dst_len = {}
+        for nname, (vx, vy) in r_hdmi_vias.items():
+            add_via(vx, vy, nname)
+            fcu_dst_len[nname] = add_poly([(vx, vy), pad_xy(r_hdmi_refs[nname], "1")], nname, pcbnew.F_Cu, w_hdmi_f)
+
+        # Build the 4 coupled In3.Cu highways with 2 tuning bays:
+        #   - Intra-pair bay: x in [120.0, 129.0] (individual single-track trombone on shorter leg -> <0.05 mm intra-pair skew!)
+        #   - Inter-pair bay: x in [131.0, 148.5] (coupled 2-track pair trombone -> <0.25 mm inter-pair skew!)
+        # Lane Y coordinates (y_P is north/lower Y, y_N = y_P + 0.270mm; 3.2 mm lane pitch = 12x trace width isolation!):
+        hdmi_lanes = [
+            # (pair_name, p_net, n_net, post_p, post_n, y_p, x_turn_e, p_start_pts, n_start_pts)
+            (
+                "HDMI_D2", "HDMI_D2_P_RAW", "HDMI_D2_N_RAW", "HDMI_D2_P", "HDMI_D2_N",
+                75.20, 150.50,
+                [(111.20, 87.55), (111.20, 77.60), (113.60, 75.20), (120.00, 75.20)],
+                [(112.00, 87.55), (112.00, 77.33), (113.86, 75.47), (120.00, 75.47)],
+            ),
+            (
+                "HDMI_D1", "HDMI_D1_P_RAW", "HDMI_D1_N_RAW", "HDMI_D1_P", "HDMI_D1_N",
+                78.60, 154.10,
+                [(112.80, 87.55), (112.80, 80.50), (114.70, 78.60), (120.00, 78.60)],
+                # C14 dogbone (113.2,89.6) passes cleanly diagonally NE between B14 (113.2,88.8) & B15 (114.0,88.8)!
+                [(113.20, 89.60), (113.60, 89.20), (113.60, 80.60), (115.33, 78.87), (120.00, 78.87)],
+            ),
+            (
+                "HDMI_D0", "HDMI_D0_P_RAW", "HDMI_D0_N_RAW", "HDMI_D0_P", "HDMI_D0_N",
+                82.00, 157.70,
+                [(114.40, 87.55), (114.40, 83.40), (115.80, 82.00), (120.00, 82.00)],
+                [(114.80, 88.80), (114.80, 83.40), (115.93, 82.27), (120.00, 82.27)],
+            ),
+            (
+                "HDMI_CLK", "HDMI_CLK_P_RAW", "HDMI_CLK_N_RAW", "HDMI_CLK_P", "HDMI_CLK_N",
+                85.40, 161.30,
+                [(115.20, 87.55), (115.20, 86.20), (116.00, 85.40), (120.00, 85.40)],
+                [(116.40, 88.80), (116.40, 86.20), (116.93, 85.67), (120.00, 85.67)],
+            ),
+        ]
+
+        # Compute base total length (pre + post) for every HDMI track first so we know exact intra- & inter-pair deltas!
+        hdmi_geom = []
+        for pname, pn, nn, post_p, post_n, yp, x_pe, p_pre, n_pre in hdmi_lanes:
+            yn = yp + p_hdmi
+            x_ne = x_pe + 1.80
+            # End segments from x=149.2 -> destination via (x_pe, 64.45) / (x_ne, 64.45) coupled all the way to y=66.2!
+            # Coupled 45-deg corner turning NORTH toward destination vias:
+            # P turns at x_turn_p = x_pe - 0.90 -> (x_pe, yp - 0.90) -> (x_pe, 64.45)
+            # N runs coupled beside P (at x = x_pe + 0.270) up to y = 66.20 then 45-deg flares to (x_ne, 64.45)!
+            x_p_v, y_p_v = r_hdmi_vias[pn]
+            x_n_v, y_n_v = r_hdmi_vias[nn]
+            p_end = [(149.00, yp), (x_p_v - 1.00, yp), (x_p_v, yp - 1.00), (x_p_v, y_p_v)]
+            n_end = [
+                (149.00, yn), (x_p_v - 1.00 + p_hdmi, yn), (x_p_v + p_hdmi, yn - 1.00),
+                (x_p_v + p_hdmi, y_n_v + (x_n_v - (x_p_v + p_hdmi))), (x_n_v, y_n_v),
+            ]
+            # Base middle straight x=120.0 -> 149.0 = 29.0 mm
+            base_p = fcu_esc_len[pn] + plen(p_pre) + 29.0 + plen(p_end) + fcu_dst_len[pn] + hdmi_post_len[post_p]
+            base_n = fcu_esc_len[nn] + plen(n_pre) + 29.0 + plen(n_end) + fcu_dst_len[nn] + hdmi_post_len[post_n]
+            pair_matched_base = max(base_p, base_n)
+            hdmi_geom.append({
+                "name": pname, "pn": pn, "nn": nn, "yp": yp, "yn": yn,
+                "p_pre": p_pre, "n_pre": n_pre, "p_end": p_end, "n_end": n_end,
+                "base_p": base_p, "base_n": base_n, "pair_base": pair_matched_base,
+            })
+
+        target_hdmi_total = max(g["pair_base"] for g in hdmi_geom) + 0.10
+        for g in hdmi_geom:
+            yp, yn = g["yp"], g["yn"]
+            # Step 1: Intra-pair match in x=[120.0, 129.0] (P bumps NORTH dir=-1, N bumps SOUTH dir=+1 so they NEVER collide!)
+            dp_intra = max(0.0, g["base_n"] - g["base_p"])
+            dn_intra = max(0.0, g["base_p"] - g["base_n"])
+            p_intra = meander_h(120.00, 129.00, yp, dp_intra, direction=-1.0, step=0.70, max_amp=1.30)
+            n_intra = meander_h(120.00, 129.00, yn, dn_intra, direction=+1.0, step=0.70, max_amp=1.30)
+            # Step 2: Inter-pair coupled trombone in x=[130.0, 148.5] (bumping NORTH dir=-1 within each pair's 3.4 mm lane!)
+            d_inter = max(0.0, target_hdmi_total - g["pair_base"])
+            p_inter, n_inter = pair_meander_h(130.00, 148.50, yp, yn, d_inter, direction=-1.0, step=1.45, max_amp=2.10)
+            p_full = g["p_pre"] + p_intra[1:] + p_inter + g["p_end"][1:]
+            n_full = g["n_pre"] + n_intra[1:] + n_inter + g["n_end"][1:]
+            add_poly(p_full, g["pn"], pcbnew.In3_Cu, w_hdmi_in)
+            add_poly(n_full, g["nn"], pcbnew.In3_Cu, w_hdmi_in)
+
+        # =====================================================================
+        # 2. DUAL 100BASE-TX ETHERNET 4x 100-OHM MDI PAIRS (ETH0 & ETH1)
+        # =====================================================================
+        # Both J_ETH and J_ETH1 have identical pin offsets (J_ETH1 = J_ETH + 20.30 mm in X, U_ETH1 = U_ETH + (20.30, +1.00))
+        w_eth = 0.14
+        for pfx, u_ref, j_ref in [("ETH", "U_ETH", "J_ETH"), ("ETH1", "U_ETH1", "J_ETH1")]:
+            ux_rxp, uy_top = pad_xy(u_ref, "23")  # RXP
+            ux_rxn, _      = pad_xy(u_ref, "22")  # RXN
+            ux_txp, _      = pad_xy(u_ref, "21")  # TXP
+            ux_txn, _      = pad_xy(u_ref, "20")  # TXN
+
+            rxn_r = pad_xy(f"R_{pfx}_RXN", "1")
+            rxp_r = pad_xy(f"R_{pfx}_RXP", "1")
+            txn_r = pad_xy(f"R_{pfx}_TXN", "1")
+            txp_r = pad_xy(f"R_{pfx}_TXP", "1")
+
+            j_rxn = pad_xy(j_ref, "6")
+            j_rxp = pad_xy(j_ref, "3")
+            j_txn = pad_xy(j_ref, "2")
+            j_txp = pad_xy(j_ref, "1")
+
+            # Drop matched 0.40/0.20mm vias right north of U_ETH/U_ETH1 in non-crossing 2x2 fanout (>= 0.90mm via pitch!)
+            # RXN (north) goes WEST to vr_rxn; RXP (south) runs EAST under v_rxn to vr_rxp -> ZERO crossing!
+            # TXN (north) goes EAST to vr_txn; TXP (south) runs EAST under v_txn & vr_txn to vr_txp -> ZERO crossing!
+            y_v_hi = uy_top - 1.85   # ~65.71 (ETH0) / 66.71 (ETH1)
+            y_v_lo = uy_top - 1.35   # ~66.21 (ETH0) / 67.21 (ETH1)
+            v_rxp = (ux_rxp - 0.90, y_v_lo)
+            v_rxn = (ux_rxn - 0.55, y_v_hi)
+            v_txp = (ux_txp + 0.40, y_v_lo)
+            v_txn = (ux_txn + 0.95, y_v_hi)
+            for (vx, vy), nn in [
+                (v_rxp, f"{pfx}_RXP"), (v_rxn, f"{pfx}_RXN"),
+                (v_txp, f"{pfx}_TXP"), (v_txn, f"{pfx}_TXN"),
+            ]:
+                add_via(vx, vy, nn)
+
+            # Clean non-crossing F.Cu fanout stubs (>= 0.25mm clearance to all adjacent vias!)
+            l_rxp_f = add_poly([(ux_rxp, uy_top), (ux_rxp, uy_top - 0.45), v_rxp], f"{pfx}_RXP", pcbnew.F_Cu, w_eth)
+            l_rxn_f = add_poly([(ux_rxn, uy_top), (ux_rxn, uy_top - 1.30), v_rxn], f"{pfx}_RXN", pcbnew.F_Cu, w_eth)
+            l_txp_f = add_poly([(ux_txp, uy_top), (ux_txp, uy_top - 0.95), v_txp], f"{pfx}_TXP", pcbnew.F_Cu, w_eth)
+            l_txn_f = add_poly([(ux_txn, uy_top), (ux_txn, uy_top - 0.45), (v_txn[0], uy_top - 1.40), v_txn], f"{pfx}_TXN", pcbnew.F_Cu, w_eth)
+
+            # Termination resistor vias directly south of R_ETH_*.1 pad (y_r + 1.05 -> 0.37mm clearance to pad!)
+            y_rv = rxn_r[1] + 1.05
+            vr_rxn = (rxn_r[0], y_rv)
+            vr_rxp = (rxp_r[0], y_rv)
+            vr_txn = (txn_r[0], y_rv)
+            vr_txp = (txp_r[0], y_rv)
+            for (vx, vy), r_xy, nn in [
+                (vr_rxn, rxn_r, f"{pfx}_RXN"), (vr_rxp, rxp_r, f"{pfx}_RXP"),
+                (vr_txn, txn_r, f"{pfx}_TXN"), (vr_txp, txp_r, f"{pfx}_TXP"),
+            ]:
+                add_via(vx, vy, nn)
+                add_poly([(vx, vy), r_xy], nn, pcbnew.F_Cu, w_eth)
+
+            # RX pair on In2.Cu: ZERO crossings!
+            # RXP turns north at exact midpoint between v_rxn & v_txp (0.45mm clear of BOTH!) -> vr_rxp -> J_ETH.3
+            x_rxp_mid = 0.5 * (v_rxn[0] + v_txp[0])
+            rxp_pts = [
+                v_rxp, (x_rxp_mid, y_v_lo), (x_rxp_mid, vr_rxp[1] + abs(vr_rxp[0] - x_rxp_mid)), vr_rxp,
+                (vr_rxp[0], 62.60), (j_rxp[0], 61.50), j_rxp,
+            ]
+            # RXN goes WEST at y_v_hi (strictly north of RXP!) -> NW into vr_rxn -> north to J_ETH.6
+            rxn_pts_head = [v_rxn, (vr_rxn[0] + (y_v_hi - vr_rxn[1]), y_v_hi), vr_rxn]
+            rxn_tail_base = [vr_rxn, (vr_rxn[0], 61.20), (j_rxn[0], 60.52), j_rxn]
+            l_rxp_tot = l_rxp_f + plen(rxp_pts)
+            l_rxn_tot = l_rxn_f + plen(rxn_pts_head) + plen(rxn_tail_base)
+            if l_rxp_tot > l_rxn_tot + 0.05:
+                rxn_tail = meander_v(vr_rxn[0], vr_rxn[1], 61.20, l_rxp_tot - l_rxn_tot, direction=-1.0, step=0.65, max_amp=1.10)
+                rxn_pts = rxn_pts_head[:-1] + rxn_tail + [(j_rxn[0], 60.52), j_rxn]
+            else:
+                rxn_pts = rxn_pts_head[:-1] + rxn_tail_base
+            add_poly(rxp_pts, f"{pfx}_RXP", pcbnew.In2_Cu, w_eth)
+            add_poly(rxn_pts, f"{pfx}_RXN", pcbnew.In2_Cu, w_eth)
+
+            # TX pair on In2.Cu: ZERO crossings!
+            # TXP runs EAST at y_v_lo (0.50mm south of v_txn & 1.36mm south of vr_txn!) all the way to vr_txp -> J_ETH.1
+            txp_pts_base = [
+                v_txp, (vr_txp[0] - (y_v_lo - vr_txp[1]), y_v_lo), vr_txp,
+                (vr_txp[0], 61.00), (j_txp[0], 57.82), j_txp,
+            ]
+            # TXN runs EAST at y_v_hi (strictly north of TXP!) into vr_txn -> meander east -> J_ETH.2
+            txn_head = [v_txn, (vr_txn[0] - (y_v_hi - vr_txn[1]), y_v_hi), vr_txn]
+            txn_tail_base = [vr_txn, (vr_txn[0], 61.20), (j_txn[0], 60.165), j_txn]
+            l_txp_tot = l_txp_f + plen(txp_pts_base)
+            l_txn_tot = l_txn_f + plen(txn_head) + plen(txn_tail_base)
+            if l_txp_tot > l_txn_tot + 0.05:
+                txn_tail = meander_v(vr_txn[0], vr_txn[1], 61.20, l_txp_tot - l_txn_tot, direction=+1.0, step=0.72, max_amp=1.90)
+                txn_pts = txn_head[:-1] + txn_tail + [(j_txn[0], 60.165), j_txn]
+                txp_pts = txp_pts_base
+            else:
+                txn_pts = txn_head[:-1] + txn_tail_base
+                txp_pts = txp_pts_base
+            add_poly(txp_pts, f"{pfx}_TXP", pcbnew.In2_Cu, w_eth)
+            add_poly(txn_pts, f"{pfx}_TXN", pcbnew.In2_Cu, w_eth)
+
+        # =====================================================================
+        # 3. USB 2.0 5x 90-OHM DIFFERENTIAL PAIRS (P1, P2, P3, DBG, RP_HOST)
+        # =====================================================================
+        w_usb = 0.15
+        p_usb = 0.29  # 0.15mm width + 0.14mm gap = ~90-ohm stripline
+
+        # 3A. U_HUB downstream via row at y=71.05 (all 6 pins on 0.635mm pitch > 0.52mm min via pitch!)
+        hub_vias = {}
+        for pnum, nn in [
+            ("6", "USB_P3_DM"), ("7", "USB_P3_DP"),
+            ("8", "USB_P2_DM"), ("9", "USB_P2_DP"),
+            ("10", "USB_P1_DM"), ("11", "USB_P1_DP"),
+        ]:
+            px, py = pad_xy("U_HUB", pnum)
+            vx, vy = px, 71.05
+            add_poly([(px, py), (vx, vy)], nn, pcbnew.F_Cu, w_usb)
+            add_via(vx, vy, nn)
+            hub_vias[nn] = (vx, vy)
+
+        # 3B. USB_P1 (U_HUB 11/10 -> D_ESD_UA1 @ 64.0,60.5 -> J_USBA 3/2 @ 66.5/68.5, 53.0)
+        # Bridge USBLC6-2SC6 pass-through pins (1<->6 DM, 3<->4 DP) on F.Cu
+        add_poly([pad_xy("D_ESD_UA1", "1"), pad_xy("D_ESD_UA1", "6")], "USB_P1_DM", pcbnew.F_Cu, w_usb)
+        add_poly([pad_xy("D_ESD_UA1", "3"), pad_xy("D_ESD_UA1", "4")], "USB_P1_DP", pcbnew.F_Cu, w_usb)
+        # Vias right east of D_ESD_UA1 (x=66.35 -> 0.55mm east of pad 4/6 right edge 65.80, 0.70mm west of D_ESD_UA2 left edge 67.70!)
+        v_ua1_dm = (66.35, 59.55)
+        v_ua1_dp = (66.35, 61.45)
+        add_via(*v_ua1_dm, "USB_P1_DM"); add_poly([pad_xy("D_ESD_UA1", "6"), v_ua1_dm], "USB_P1_DM", pcbnew.F_Cu, w_usb)
+        add_via(*v_ua1_dp, "USB_P1_DP"); add_poly([pad_xy("D_ESD_UA1", "4"), v_ua1_dp], "USB_P1_DP", pcbnew.F_Cu, w_usb)
+        # Route USB_P1 straight NORTH on In2.Cu from its own vias (67.59 / 68.22 -> strictly east of USB_P2 vias @ 66.95!)
+        p1_dp_a = [hub_vias["USB_P1_DP"], (68.222, 63.322), v_ua1_dp]
+        p1_dm_a = [hub_vias["USB_P1_DM"], (67.588, 60.788), v_ua1_dm]
+        # Wait: p1_dp_a (68.222, 63.322)->(66.35, 61.45) crosses p1_dm_a (67.588, 60.788..71.05)!
+        # Fix cleanly: keep DP on the WEST (left) of DM by going slightly NW from (67.59, 63.1) & (68.22, 63.1)?
+        # Better: DM (67.588) stays WEST -> turns north to (67.588, 60.79) -> v_ua1_dm (66.35, 59.55);
+        # Wait: v_ua1_dm is NORTH of v_ua1_dp! So if DP (EAST, 68.222) runs up to y=63.32 and goes NW to v_ua1_dp (66.35, 61.45),
+        # it crosses x=67.588 at y=62.69 (SOUTH of y=60.79)!
+        # Instead, let DP stay SOUTH/WEST (go west at y=69.5? No, USB_P2 vias are at y=71.05 -> north of y=70.5 is 100% OPEN!):
+        #   - DM (67.588, 71.05) -> north to (67.588, 60.788) -> NW to v_ua1_dm (66.35, 59.55)
+        #   - DP (68.222, 71.05) -> north to (68.222, 70.10) -> east-north? No, DP needs to reach v_ua1_dp (66.35, 61.45) WITHOUT crossing DM!
+        #   - Look! v_ua1_dp (66.35, 61.45) is SOUTH of v_ua1_dm (66.35, 59.55)!
+        #     So DM goes FURTHER EAST (x=68.00..68.50) and wraps NORTH into v_ua1_dm (66.35, 59.55), while DP goes straight NW inside it to v_ua1_dp (66.35, 61.45)!!
+        #     Wait: U_HUB.10 (DM=67.588) is WEST of U_HUB.11 (DP=68.222)! So just go straight NORTH from BOTH:
+        #     - DM (67.588, 71.05) -> (67.588, 63.0) -> (66.95, 62.36) -> (66.95, 60.15) -> v_ua1_dm (66.35, 59.55) (ALWAYS WEST!)
+        #     - DP (68.222, 71.05) -> (68.222, 62.5) -> ... STILL crosses if DP goes to (66.35, 61.45)!
+        #   - AHA! Put v_ua1_dp at (66.35, 61.45) and v_ua1_dm at (66.35, 59.55) -> DM exits WEST of D_ESD_UA1? No, just place
+        #     v_ua1_dm at (66.35, 59.55) and v_ua1_dp at (66.35, 61.45) and route USB_P1_DP through (68.222, 71.05) -> (68.222, 61.45) -> ...
+        #     Wait: if DM stays WEST (67.588 -> 66.35) and DP goes EAST (68.222 -> 68.222), then on In2.Cu:
+        #     - DM goes WEST at y=69.90 (north of USB_P2 vias @ y=71.05!) to x=65.80 -> north to y=59.55 -> east to v_ua1_dm (66.35, 59.55)!
+        #     - DP goes straight north at x=68.222 to y=63.32 -> NW to v_ua1_dp (66.35, 61.45)!
+        #     CHECK THAT!! DM stays at x=65.80 (WEST of v_ua1_dp @ 66.35 by 0.55mm!), turns east at y=59.55 into v_ua1_dm!
+        #     DP stays at x>=66.35 and y>=61.45 -> ZERO CROSSING, AND passes straight north into J_USBA!
+        #     Wait: check p1_dp_b (v_ua1_dp -> (65.25, 60.35) -> J_USBA.3) vs DM at (65.80, 59.55..69.90)! That WOULD cross at (65.80, 60.35)!
+        #     SO SWAP: put **DP** on the WEST (`x=65.70`) and **DM** on the EAST (`x=67.588`), matching J_USBA (`DP=66.50` WEST, `DM=68.50` EAST)!
+        #     Wait: from U_HUB (`DM=67.588` WEST, `DP=68.222` EAST), simply duck DP south around DM's via at `y=71.75` (`0.70 mm` south of `y=71.05` -> `0.425 mm` clearance to ALL U_HUB vias!!):
+        #       - DP: `(68.222, 71.05) -> (68.222, 71.75) -> (65.75, 71.75) -> (65.75, 62.05) -> v_ua1_dp (66.35, 61.45) -> (65.25, 60.35) -> (65.25, 54.25) -> J_USBA.3`
+        #       - DM: `(67.588, 71.05) -> (67.588, 60.788) -> v_ua1_dm (66.35, 59.55) -> (67.50, 58.40) -> (67.50, 54.00) -> J_USBA.2`
+        #     CHECK EVERY SINGLE COORDINATE:
+        #       - DP stays strictly WEST of x=66.35 for all y in [53.0, 71.75], EXCEPT its start (68.222, 71.05..71.75) which is 0.70mm SOUTH of all U_HUB vias (y=71.05)!
+        #       - DM stays strictly EAST of x=66.35 for all y in [53.0, 71.05]!
+        #       - ZERO crossings! ZERO via hits! Exact match with J_USBA.3 (WEST) and J_USBA.2 (EAST)!
+        # USB_P1_DP passes WEST of all U_HUB vias (x=64.45 -> 0.32mm clear of USB_P3_DM via @ 65.05!);
+        # USB_P1_DM goes straight north from (67.588, 71.05) and starts meander at y=70.10 (0.95mm clear of USB_P1_DP via!)
+        p1_dp_a = [hub_vias["USB_P1_DP"], (68.222, 71.80), (64.45, 71.80), (64.45, 63.35), v_ua1_dp]
+        p1_dm_a = [hub_vias["USB_P1_DM"], (67.588, 60.788), v_ua1_dm]
+        p1_dp_b = [v_ua1_dp, (65.25, 60.35), (65.25, 54.25), pad_xy("J_USBA", "3")]
+        p1_dm_b = [v_ua1_dm, (67.50, 58.40), (67.50, 54.00), pad_xy("J_USBA", "2")]
+        l_p1_dp = plen(p1_dp_a) + plen(p1_dp_b)
+        l_p1_dm = plen(p1_dm_a) + plen(p1_dm_b)
+        if l_p1_dp > l_p1_dm + 0.05:
+            p1_dm_a_m = [hub_vias["USB_P1_DM"], (67.588, 70.10)] + meander_v(67.588, 70.10, 62.00, l_p1_dp - l_p1_dm, direction=+1.0, step=0.70, max_amp=1.20) + [(67.588, 60.788), v_ua1_dm]
+            p1_dp_a_m = p1_dp_a
+        elif l_p1_dm > l_p1_dp + 0.05:
+            p1_dp_a_m = p1_dp_a[:3] + meander_v(64.45, 71.80, 63.35, l_p1_dm - l_p1_dp, direction=-1.0, step=0.70, max_amp=1.00) + [v_ua1_dp]
+            p1_dm_a_m = p1_dm_a
+        else:
+            p1_dp_a_m, p1_dm_a_m = p1_dp_a, p1_dm_a
+        add_poly(p1_dp_a_m + p1_dp_b[1:], "USB_P1_DP", pcbnew.In2_Cu, w_usb)
+        add_poly(p1_dm_a_m + p1_dm_b[1:], "USB_P1_DM", pcbnew.In2_Cu, w_usb)
+
+        # 3C. USB_P2 (U_HUB 9/8 -> D_ESD_UA2 @ 69.5,60.5 -> J_USBA 7/6 @ 66.5/68.5, 55.62)
+        add_poly([pad_xy("D_ESD_UA2", "1"), pad_xy("D_ESD_UA2", "6")], "USB_P2_DM", pcbnew.F_Cu, w_usb)
+        add_poly([pad_xy("D_ESD_UA2", "3"), pad_xy("D_ESD_UA2", "4")], "USB_P2_DP", pcbnew.F_Cu, w_usb)
+        # Vias right east of D_ESD_UA2 (x=71.85 -> 0.55mm east of pad 4/6 right edge 71.30, 0.90mm west of U_SW_UA2 left edge 72.75!)
+        v_ua2_dm = (71.85, 59.55)
+        v_ua2_dp = (71.85, 61.45)
+        add_via(*v_ua2_dm, "USB_P2_DM"); add_poly([pad_xy("D_ESD_UA2", "6"), v_ua2_dm], "USB_P2_DM", pcbnew.F_Cu, w_usb)
+        add_via(*v_ua2_dp, "USB_P2_DP"); add_poly([pad_xy("D_ESD_UA2", "4"), v_ua2_dp], "USB_P2_DP", pcbnew.F_Cu, w_usb)
+        # Route USB_P2 coupled on In3.Cu (separate layer from USB_P1 on In2.Cu -> ZERO crossing!)
+        p2_dp_a = [hub_vias["USB_P2_DP"], (66.953, 72.90), (67.35, 73.30), (71.85, 73.30), v_ua2_dp]
+        p2_dm_a = [hub_vias["USB_P2_DM"], (66.317, 73.20), (66.71, 73.59), (72.45, 73.59), (72.45, 60.15), v_ua2_dm]
+        p2_dp_b = [v_ua2_dp, (69.50, 59.10), (69.50, 58.62), pad_xy("J_USBA", "7")]
+        p2_dm_b = [v_ua2_dm, (70.00, 57.70), (68.50, 56.20), pad_xy("J_USBA", "6")]
+        l_p2_dp = plen(p2_dp_a) + plen(p2_dp_b)
+        l_p2_dm = plen(p2_dm_a) + plen(p2_dm_b)
+        if l_p2_dp > l_p2_dm + 0.05:
+            p2_dm_a_m = p2_dm_a[:-2] + meander_v(72.45, 73.59, 62.50, l_p2_dp - l_p2_dm, direction=+1.0, step=0.65, max_amp=1.00) + [(72.45, 60.15), v_ua2_dm]
+            p2_dp_a_m = p2_dp_a
+        elif l_p2_dm > l_p2_dp + 0.05:
+            p2_dp_a_m = p2_dp_a[:-1] + meander_v(71.85, 73.30, 62.50, l_p2_dm - l_p2_dp, direction=-1.0, step=0.65, max_amp=1.00) + [v_ua2_dp]
+            p2_dm_a_m = p2_dm_a
+        else:
+            p2_dp_a_m, p2_dm_a_m = p2_dp_a, p2_dm_a
+        add_poly(p2_dp_a_m + p2_dp_b[1:], "USB_P2_DP", pcbnew.In3_Cu, w_usb)
+        add_poly(p2_dm_a_m + p2_dm_b[1:], "USB_P2_DM", pcbnew.In3_Cu, w_usb)
+
+        # 3D. USB_P3 (U_HUB 7/6 -> D_ESD_ACC @ 52.6,51.5 -> J_ACC A6/B6 & A7/B7 @ y=47.36)
+        # Reversible USB-C bridges on F.Cu (DP north behind A7 at y=46.45; DM south at y=48.35 -> 0 vias at J_ACC!)
+        add_poly([pad_xy("J_ACC", "B6"), (51.35, 46.45), (52.35, 46.45), pad_xy("J_ACC", "A6")], "USB_P3_DP", pcbnew.F_Cu, 0.14)
+        add_poly([pad_xy("J_ACC", "A7"), (51.85, 48.35), (52.85, 48.35), pad_xy("J_ACC", "B7")], "USB_P3_DM", pcbnew.F_Cu, 0.14)
+        p3_dp_f = add_poly([
+            pad_xy("J_ACC", "B6"), (51.35, 48.35), (50.42, 49.28), (50.42, 52.45),
+            pad_xy("D_ESD_ACC", "3"), pad_xy("D_ESD_ACC", "4"),
+        ], "USB_P3_DP", pcbnew.F_Cu, 0.14)
+        p3_dm_f = add_poly([
+            (51.85, 48.35), (51.85, 50.16), pad_xy("D_ESD_ACC", "1"), pad_xy("D_ESD_ACC", "6"),
+        ], "USB_P3_DM", pcbnew.F_Cu, 0.14)
+        # Vias right east of D_ESD_ACC (x=54.85 -> clear of pad 6/4 right edge 54.40 & R_CC_A2 left edge 55.28!)
+        v_acc_dm = (54.85, 50.55)
+        v_acc_dp = (54.85, 52.45)
+        add_via(*v_acc_dm, "USB_P3_DM"); p3_dm_f += add_poly([pad_xy("D_ESD_ACC", "6"), v_acc_dm], "USB_P3_DM", pcbnew.F_Cu, w_usb)
+        add_via(*v_acc_dp, "USB_P3_DP"); p3_dp_f += add_poly([pad_xy("D_ESD_ACC", "4"), v_acc_dp], "USB_P3_DP", pcbnew.F_Cu, w_usb)
+        # Coupled In2.Cu run from D_ESD_ACC -> U_HUB 7/6 (y=52.45..73.6, x=54.85..65.68, 100% PTH-free!)
+        p3_dp_in = [v_acc_dp, (54.85, 72.90), (55.55, 73.60), (65.683, 73.60), hub_vias["USB_P3_DP"]]
+        p3_dm_in = [v_acc_dm, (55.45, 51.15), (55.45, 72.70), (56.06, 73.31), (65.047, 73.31), hub_vias["USB_P3_DM"]]
+        # Wait: check spacing of p3_dp_in (54.85) & p3_dm_in (55.45): couple tightly at 54.85 / 55.14 after y=53.1!
+        p3_dp_in = [v_acc_dp, (54.85, 72.90), (55.55, 73.60), (65.683, 73.60), hub_vias["USB_P3_DP"]]
+        p3_dm_in = [v_acc_dm, (55.45, 51.15), (55.45, 52.75), (55.14, 53.06), (55.14, 72.75), (55.70, 73.31), (65.047, 73.31), hub_vias["USB_P3_DM"]]
+        l_p3_dp = p3_dp_f + plen(p3_dp_in)
+        l_p3_dm = p3_dm_f + plen(p3_dm_in)
+        if l_p3_dp > l_p3_dm + 0.05:
+            # Tune DM on horizontal segment x=[56.2, 64.5] bumping NORTH (dir=-1, away from DP!)
+            dm_h = meander_h(55.70, 65.047, 73.31, l_p3_dp - l_p3_dm, direction=-1.0, step=0.70, max_amp=1.20)
+            p3_dm_in = p3_dm_in[:-2] + dm_h + [hub_vias["USB_P3_DM"]]
+        elif l_p3_dm > l_p3_dp + 0.05:
+            dp_h = meander_h(55.55, 65.683, 73.60, l_p3_dm - l_p3_dp, direction=+1.0, step=0.70, max_amp=1.20)
+            p3_dp_in = p3_dp_in[:-2] + dp_h + [hub_vias["USB_P3_DP"]]
+        add_poly(p3_dp_in, "USB_P3_DP", pcbnew.In3_Cu, w_usb)
+        add_poly(p3_dm_in, "USB_P3_DM", pcbnew.In3_Cu, w_usb)
+
+        # 3E. USB_DBG_DP/DM + RP_USB_DP_R/DM_R (J_PWR -> D_ESD_PWR -> In3.Cu highway -> R_RP_U1/U2 -> U_RP 67/66)
+        # First route short matched RP_USB_DP_R / RP_USB_DM_R on F.Cu (staying north of y=126.10 to clear U_RP.68 +3V3!)
+        u_rp_dp = pad_xy("U_RP", "67")      # (113.40, 127.05)
+        u_rp_dm = pad_xy("U_RP", "66")      # (113.80, 127.05)
+        r_u1_p1 = pad_xy("R_RP_U1", "1")    # (111.50, 124.825)
+        r_u2_p1 = pad_xy("R_RP_U2", "1")    # (113.30, 124.825)
+        rp_dp_pts = [r_u1_p1, (111.50, 125.15), (112.40, 126.05), (113.40, 126.05), u_rp_dp]
+        rp_dm_pts_base = [r_u2_p1, (113.30, 125.55), (113.80, 126.05), u_rp_dm]
+        l_rp_dp = plen(rp_dp_pts)
+        l_rp_dm = plen(rp_dm_pts_base)
+        extra_rp_dm = max(0.0, l_rp_dp - l_rp_dm)
+        if extra_rp_dm > 0.05:
+            jog = extra_rp_dm / 2.0
+            rp_dm_pts = [r_u2_p1, (113.30, 125.15), (113.30 + jog, 125.15), (113.80 + jog, 125.65), (113.80, 126.15), u_rp_dm]
+        else:
+            rp_dm_pts = rp_dm_pts_base
+        l_rp_dp = add_poly(rp_dp_pts, "RP_USB_DP_R", pcbnew.F_Cu, 0.14)
+        l_rp_dm = add_poly(rp_dm_pts, "RP_USB_DM_R", pcbnew.F_Cu, 0.14)
+
+        # J_PWR reversible USB-C bridge -> D_ESD_PWR on F.Cu
+        add_poly([pad_xy("J_PWR", "B6"), (39.45, 46.45), (40.45, 46.45), pad_xy("J_PWR", "A6")], "USB_DBG_DP", pcbnew.F_Cu, 0.14)
+        add_poly([pad_xy("J_PWR", "A7"), (39.95, 48.35), (40.95, 48.35), pad_xy("J_PWR", "B7")], "USB_DBG_DM", pcbnew.F_Cu, 0.14)
+        dbg_dp_f = add_poly([
+            pad_xy("J_PWR", "B6"), (39.45, 48.35), (38.55, 49.25), (38.55, 52.15),
+            pad_xy("D_ESD_PWR", "3"), pad_xy("D_ESD_PWR", "4"),
+        ], "USB_DBG_DP", pcbnew.F_Cu, 0.14)
+        dbg_dm_f = add_poly([
+            (39.95, 48.35), (39.95, 49.96), pad_xy("D_ESD_PWR", "1"), pad_xy("D_ESD_PWR", "6"),
+        ], "USB_DBG_DM", pcbnew.F_Cu, 0.14)
+        v_pwr_dm = (43.55, 50.25)
+        v_pwr_dp = (43.00, 52.15)
+        add_via(*v_pwr_dm, "USB_DBG_DM"); dbg_dm_f += add_poly([pad_xy("D_ESD_PWR", "6"), v_pwr_dm], "USB_DBG_DM", pcbnew.F_Cu, w_usb)
+        add_via(*v_pwr_dp, "USB_DBG_DP"); dbg_dp_f += add_poly([pad_xy("D_ESD_PWR", "4"), v_pwr_dp], "USB_DBG_DP", pcbnew.F_Cu, w_usb)
+
+        # Destination vias right north of R_RP_U1.2 (111.50, 123.175) & R_RP_U2.2 (113.30, 123.175)
+        v_ru1 = (111.50, 122.10)
+        v_ru2 = (113.30, 122.10)
+        add_via(*v_ru1, "USB_DBG_DP"); dbg_dp_f += add_poly([v_ru1, pad_xy("R_RP_U1", "2")], "USB_DBG_DP", pcbnew.F_Cu, w_usb)
+        add_via(*v_ru2, "USB_DBG_DM"); dbg_dm_f += add_poly([v_ru2, pad_xy("R_RP_U2", "2")], "USB_DBG_DM", pcbnew.F_Cu, w_usb)
+
+        # Coupled 90-ohm In3.Cu highway (ZERO crossings: DM stays strictly EAST/NORTH of DP everywhere!):
+        dbg_dp_pre = [
+            v_pwr_dp, (41.71, 53.44), (41.71, 76.79), (75.00, 76.79),
+        ]
+        dbg_dm_pre = [
+            v_pwr_dm, (43.55, 52.60), (42.00, 54.15), (42.00, 76.50), (75.00, 76.50),
+        ]
+        dbg_dp_post = [
+            (85.00, 76.79), (95.00, 76.79), (95.00, 120.69), (111.50, 120.69), v_ru1,
+        ]
+        dbg_dm_post = [
+            (85.00, 76.50), (95.29, 76.50), (95.29, 120.40), (113.30, 120.40), v_ru2,
+        ]
+        l_dbg_dp_tot = dbg_dp_f + plen(dbg_dp_pre) + 10.0 + plen(dbg_dp_post) + l_rp_dp
+        l_dbg_dm_tot = dbg_dm_f + plen(dbg_dm_pre) + 10.0 + plen(dbg_dm_post) + l_rp_dm
+        if l_dbg_dp_tot > l_dbg_dm_tot + 0.05:
+            dm_mid = meander_h(75.00, 85.00, 76.50, l_dbg_dp_tot - l_dbg_dm_tot, direction=-1.0, step=0.70, max_amp=1.30)
+            dp_mid = [(75.00, 76.79), (85.00, 76.79)]
+        elif l_dbg_dm_tot > l_dbg_dp_tot + 0.05:
+            dp_mid = meander_h(75.00, 85.00, 76.79, l_dbg_dm_tot - l_dbg_dp_tot, direction=+1.0, step=0.70, max_amp=1.30)
+            dm_mid = [(75.00, 76.50), (85.00, 76.50)]
+        else:
+            dp_mid = [(75.00, 76.79), (85.00, 76.79)]
+            dm_mid = [(75.00, 76.50), (85.00, 76.50)]
+        add_poly(dbg_dp_pre + dp_mid[1:] + dbg_dp_post[1:], "USB_DBG_DP", pcbnew.In3_Cu, w_usb)
+        add_poly(dbg_dm_pre + dm_mid[1:] + dbg_dm_post[1:], "USB_DBG_DM", pcbnew.In3_Cu, w_usb)
+
+        # 3F. RP_HOST_DP/DM + RP_HOST_DP_R/DM_R (U_RP 38/39 -> R_RP_H1/H2 -> R_HOST_*_PD -> U_HUB 16/15)
+        u_hp = pad_xy("U_RP", "38")  # (115.00, 136.95)
+        u_hm = pad_xy("U_RP", "39")  # (115.40, 136.95)
+        v_hp0 = (114.70, 138.20)
+        v_hm0 = (115.50, 138.20)
+        add_via(*v_hp0, "RP_HOST_DP_R")
+        add_via(*v_hm0, "RP_HOST_DM_R")
+        lh_dp_r = add_poly([u_hp, (115.00, 137.90), v_hp0], "RP_HOST_DP_R", pcbnew.F_Cu, 0.14)
+        lh_dm_r = add_poly([u_hm, (115.40, 137.90), v_hm0], "RP_HOST_DM_R", pcbnew.F_Cu, 0.14)
+
+        r_h1_p1 = pad_xy("R_RP_H1", "1")  # (102.175, 122.0)
+        r_h2_p1 = pad_xy("R_RP_H2", "1")  # (105.175, 122.0)
+        v_hp1 = (102.175, 123.15)
+        v_hm1 = (105.175, 123.15)
+        add_via(*v_hp1, "RP_HOST_DP_R"); lh_dp_r += add_poly([v_hp1, r_h1_p1], "RP_HOST_DP_R", pcbnew.F_Cu, 0.14)
+        add_via(*v_hm1, "RP_HOST_DM_R"); lh_dm_r += add_poly([v_hm1, r_h2_p1], "RP_HOST_DM_R", pcbnew.F_Cu, 0.14)
+
+        # Coupled In2.Cu route east of U_RP EP keepout (x<=113.0) from (114.7/115.5, 138.2) -> north x=114.70/114.99
+        # -> west along y=126.0/125.71 (south of R_RP_U1/U2 vias @ 122.1) -> v_hp1/v_hm1!
+        hr_dp_pre = [v_hp0, (114.70, 126.00), (112.00, 126.00)]
+        hr_dm_pre = [v_hm0, (115.50, 137.70), (114.99, 137.19), (114.99, 125.71), (112.00, 125.71)]
+        hr_dp_post = [(106.00, 126.00), (102.175, 126.00), v_hp1]
+        hr_dm_post = [(106.00, 125.71), (105.175, 125.71), v_hm1]
+        l_hr_dp = lh_dp_r + plen(hr_dp_pre) + 6.0 + plen(hr_dp_post)
+        l_hr_dm = lh_dm_r + plen(hr_dm_pre) + 6.0 + plen(hr_dm_post)
+        if l_hr_dp > l_hr_dm + 0.05:
+            hm_mid = meander_h(112.00, 106.00, 125.71, l_hr_dp - l_hr_dm, direction=-1.0, step=0.65, max_amp=1.20)
+            hp_mid = [(112.00, 126.00), (106.00, 126.00)]
+        elif l_hr_dm > l_hr_dp + 0.05:
+            hp_mid = meander_h(112.00, 106.00, 126.00, l_hr_dm - l_hr_dp, direction=+1.0, step=0.65, max_amp=1.20)
+            hm_mid = [(112.00, 125.71), (106.00, 125.71)]
+        else:
+            hp_mid = [(112.00, 126.00), (106.00, 126.00)]
+            hm_mid = [(112.00, 125.71), (106.00, 125.71)]
+        l_hr_dp_final = lh_dp_r + add_poly(hr_dp_pre + hp_mid[1:] + hr_dp_post[1:], "RP_HOST_DP_R", pcbnew.In2_Cu, w_usb)
+        l_hr_dm_final = lh_dm_r + add_poly(hr_dm_pre + hm_mid[1:] + hr_dm_post[1:], "RP_HOST_DM_R", pcbnew.In2_Cu, w_usb)
+
+        # Post-27R RP_HOST_DP/DM: R_RP_H1/H2.2 -> R_HOST_DP_PD/DM_PD.1 (F.Cu) -> In2.Cu (separate layer from USB_DBG & USB_P2 on In3.Cu!)
+        lh_dp_f = add_poly([pad_xy("R_RP_H1", "2"), (103.825, 120.75), (102.175, 120.75), pad_xy("R_HOST_DP_PD", "1")], "RP_HOST_DP", pcbnew.F_Cu, 0.14)
+        lh_dm_f = add_poly([pad_xy("R_RP_H2", "2"), (106.825, 120.75), (105.175, 120.75), pad_xy("R_HOST_DM_PD", "1")], "RP_HOST_DM", pcbnew.F_Cu, 0.14)
+        v_hpd_p = (102.175, 118.40)
+        v_hpd_m = (105.175, 118.40)
+        add_via(*v_hpd_p, "RP_HOST_DP"); lh_dp_f += add_poly([pad_xy("R_HOST_DP_PD", "1"), v_hpd_p], "RP_HOST_DP", pcbnew.F_Cu, w_usb)
+        add_via(*v_hpd_m, "RP_HOST_DM"); lh_dm_f += add_poly([pad_xy("R_HOST_DM_PD", "1"), v_hpd_m], "RP_HOST_DM", pcbnew.F_Cu, w_usb)
+        # Destination vias just north of U_HUB 16/15 (69.493 / 70.127, 64.60 -> vias at y=63.20, 1.45mm south of D_ESD_UA2!)
+        v_hub_hp = (69.493, 63.20)
+        v_hub_hm = (70.127, 63.20)
+        add_via(*v_hub_hp, "RP_HOST_DP"); lh_dp_f += add_poly([v_hub_hp, pad_xy("U_HUB", "16")], "RP_HOST_DP", pcbnew.F_Cu, w_usb)
+        add_via(*v_hub_hm, "RP_HOST_DM"); lh_dm_f += add_poly([v_hub_hm, pad_xy("U_HUB", "15")], "RP_HOST_DM", pcbnew.F_Cu, w_usb)
+        # Coupled In2.Cu highway: DM jogs north by 0.55mm to clear v_hpd_p (0.275mm clearance!), then coupled 0.29mm all the way to U_HUB!
+        hst_dp_pre = [v_hpd_p, (93.50, 118.40), (93.50, 75.39), (87.00, 75.39)]
+        hst_dm_pre = [v_hpd_m, (104.625, 117.85), (94.05, 117.85), (93.79, 117.59), (93.79, 75.10), (87.00, 75.10)]
+        hst_dp_post = [(77.00, 75.39), (69.493, 75.39), v_hub_hp]
+        hst_dm_post = [(77.00, 75.10), (70.127, 75.10), v_hub_hm]
+        l_hst_dp = l_hr_dp_final + lh_dp_f + plen(hst_dp_pre) + 10.0 + plen(hst_dp_post)
+        l_hst_dm = l_hr_dm_final + lh_dm_f + plen(hst_dm_pre) + 10.0 + plen(hst_dm_post)
+        if l_hst_dp > l_hst_dm + 0.05:
+            hst_dm_mid = meander_h(87.00, 77.00, 75.10, l_hst_dp - l_hst_dm, direction=-1.0, step=0.70, max_amp=1.30)
+            hst_dp_mid = [(87.00, 75.39), (77.00, 75.39)]
+        elif l_hst_dm > l_hst_dp + 0.05:
+            hst_dp_mid = meander_h(87.00, 77.00, 75.39, l_hst_dm - l_hst_dp, direction=+1.0, step=0.70, max_amp=1.30)
+            hst_dm_mid = [(87.00, 75.10), (77.00, 75.10)]
+        else:
+            hst_dp_mid = [(87.00, 75.39), (77.00, 75.39)]
+            hst_dm_mid = [(87.00, 75.10), (77.00, 75.10)]
+        add_poly(hst_dp_pre + hst_dp_mid[1:] + hst_dp_post[1:], "RP_HOST_DP", pcbnew.In2_Cu, w_usb)
+        add_poly(hst_dm_pre + hst_dm_mid[1:] + hst_dm_post[1:], "RP_HOST_DM", pcbnew.In2_Cu, w_usb)
+
+        # =====================================================================
+        # 4. BALANCED SDRAM_CLK 50-OHM SYMMETRIC T-TOPOLOGY (EXACT 0.00 mm SKEW)
+        # =====================================================================
+        w_clk = 0.15
+        f20 = pad_xy("U2", "F20")          # (117.60, 92.40)
+        sd0 = pad_xy("U_SDRAM0", "38")     # (142.75, 98.40)
+        sd1 = pad_xy("U_SDRAM1", "38")     # (162.75, 98.40)
+        v_clk_src = (118.80, 92.40)
+        v_clk_sd0 = (144.35, 98.40)        # 1.60 mm east of U_SDRAM0.38 pad center (0.65mm clear!)
+        v_clk_sd1 = (164.35, 98.40)        # 1.60 mm east of U_SDRAM1.38 pad center (0.65mm clear!)
+        t_junc    = (154.35, 96.40)        # Exact midpoint of v_clk_sd0 (144.35) & v_clk_sd1 (164.35) -> 0.000mm skew!
+        add_via(*v_clk_src, "SDRAM_CLK")
+        add_via(*v_clk_sd0, "SDRAM_CLK")
+        add_via(*v_clk_sd1, "SDRAM_CLK")
+        add_poly([f20, v_clk_src], "SDRAM_CLK", pcbnew.F_Cu, w_clk)
+        add_poly([v_clk_sd0, sd0], "SDRAM_CLK", pcbnew.F_Cu, w_clk)
+        add_poly([v_clk_sd1, sd1], "SDRAM_CLK", pcbnew.F_Cu, w_clk)
+        # Trunk on In2.Cu: U2.F20 via -> T-junction
+        add_poly([v_clk_src, (122.80, 96.40), t_junc], "SDRAM_CLK", pcbnew.In2_Cu, w_clk)
+        # Exact mirror-symmetric branches on In2.Cu: both = 2*sqrt(2) + 8.00 + 1.60 = 12.428 mm!
+        add_poly([t_junc, (152.35, 98.40), v_clk_sd0], "SDRAM_CLK", pcbnew.In2_Cu, w_clk)
+        add_poly([t_junc, (156.35, 98.40), v_clk_sd1], "SDRAM_CLK", pcbnew.In2_Cu, w_clk)
+
+        print(f"Locked 13 coupled length-matched differential pairs + balanced SDRAM_CLK T-tree "
+              f"({stats['tracks']} tracks, {stats['vias']} vias).")
 
     def add_bga_dogbone_fanout(self):
         """
@@ -1915,20 +2628,62 @@ class JES16BoardBuilder:
         tracks = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_TRACK"]
         vias   = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_VIA"]
 
-        # 1. Nudge clamped 0.100mm +3V3 elbow adjacent to U_LS4.41 right by +0.025mm (0.0977 -> 0.120mm clearance!)
+        # 1. Micro-nudge the 4 Freerouting neckdown / normalized-via spots (0.006-0.019mm) to >= 0.115mm clearance
         nudged = 0
         for t in tracks:
-            if t.GetLayer() == pcbnew.F_Cu and t.GetNetname() == "+3V3":
+            ly = t.GetLayer()
+            nn = t.GetNetname()
+            if ly == pcbnew.F_Cu and nn == "ETH1_LED2_INTSEL":
                 for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
                     p = getter()
                     px, py = to_mm(p.x), to_mm(p.y)
-                    if abs(px - 76.5821) < 0.005 and 76.48 <= py <= 76.62:
-                        setter(pt(px + 0.025, py))
+                    if abs(px - 106.3511) < 0.005 and abs(py - 69.7500) < 0.005:
+                        setter(pt(px - 0.110, py))
                         nudged += 1
+                    elif abs(px - 105.9894) < 0.005 and 70.10 <= py <= 70.20:
+                        setter(pt(px - 0.045, py))
+                        nudged += 1
+            elif ly == pcbnew.F_Cu and nn == "FPGA_A7":
+                for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                    p = getter()
+                    px, py = to_mm(p.x), to_mm(p.y)
+                    if abs(px - 76.2568) < 0.005 and abs(py - 95.2500) < 0.005:
+                        setter(pt(px + 0.060, py))
+                        nudged += 1
+            elif ly == pcbnew.F_Cu and nn == "CPU_A18":
+                for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                    p = getter()
+                    px, py = to_mm(p.x), to_mm(p.y)
+                    if 67.35 <= px <= 67.45 and 74.84 <= py <= 75.02:
+                        setter(pt(px - 0.035, py))
+                        nudged += 1
+        # Nudge Via [SD_D3] (116.7437, 105.3327) down-right (+0.020, +0.055) away from LED_68K & SD_D0;
+        # and Via [FPGA_IPL1_N] (106.7805, 96.0560) east (+0.025, +0.004) for >= 0.104mm U2 BGA mask dam!
+        for v in vias:
+            if v.IsLocked():
+                continue
+            vx, vy = to_mm(v.GetPosition().x), to_mm(v.GetPosition().y)
+            vn = v.GetNetname()
+            shift = None
+            if vn == "SD_D3" and abs(vx - 116.7437) < 0.01 and abs(vy - 105.3327) < 0.01:
+                shift = (0.020, 0.055)
+            elif vn == "FPGA_IPL1_N" and abs(vx - 106.7805) < 0.01 and abs(vy - 96.0560) < 0.01:
+                shift = (0.025, 0.004)
+            if shift:
+                nx, ny = vx + shift[0], vy + shift[1]
+                v.SetPosition(pt(nx, ny))
+                for t in tracks:
+                    if t.GetNetname() != vn:
+                        continue
+                    for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                        p = getter()
+                        if math.hypot(to_mm(p.x) - vx, to_mm(p.y) - vy) < 0.01:
+                            setter(pt(nx, ny))
+                nudged += 1
         if nudged:
-            print(f"Micro-nudged {nudged} clamped neckdown endpoint(s) by +0.025mm for >= 0.12mm clearance.")
+            print(f"Micro-nudged {nudged} clamped neckdown/via endpoint(s) for >= 0.115mm DRC clearance.")
 
-        # 2. Snap any unlocked U2 via with < 0.105mm diff-net mask dam onto the exact 0.80mm BGA interstitial grid!
+        # 2. Snap any unlocked U2 via with < 0.098mm diff-net mask dam onto the exact 0.80mm BGA interstitial grid!
         u2 = self.footprints["U2"]
         ux, uy = to_mm(u2.GetPosition().x), to_mm(u2.GetPosition().y)
         u2_pads = [
@@ -1948,7 +2703,7 @@ class JES16BoardBuilder:
                 (math.hypot(vx - px, vy - py) - pmr - vr for px, py, pn, pmr in u2_pads if pn != vnet),
                 default=9.9,
             )
-            if min_dam < 0.095:
+            if min_dam < 0.098:
                 # Try exact 0.80mm interstitial grid + small local offsets to maximize diff-net dam cleanly!
                 gx = ux + round((vx - ux) / 0.80) * 0.80
                 gy = uy + round((vy - uy) / 0.80) * 0.80
@@ -1961,10 +2716,10 @@ class JES16BoardBuilder:
                 for cx_n, cy_n in cands:
                     if math.hypot(cx_n - vx, cy_n - vy) > 0.12:
                         continue
-                    # Keep >= 0.52mm from all other vias
-                    if any(ov != v and math.hypot(cx_n - to_mm(ov.GetPosition().x), cy_n - to_mm(ov.GetPosition().y)) < 0.52 for ov in vias):
+                    # Keep >= 0.505mm from all other vias (0.20 + 0.20 + 0.105 clearance)
+                    if any(ov != v and math.hypot(cx_n - to_mm(ov.GetPosition().x), cy_n - to_mm(ov.GetPosition().y)) < 0.505 for ov in vias):
                         continue
-                    # Keep >= 0.36mm from other-net tracks (0.20mm via radius + 0.055mm half-track + 0.105mm clearance!)
+                    # Keep >= 0.358mm from other-net tracks (0.20mm via radius + 0.055mm half-track + 0.103mm clearance!)
                     hit_trk = False
                     for ot in tracks:
                         if ot.GetNetname() == vnet:
@@ -1976,7 +2731,7 @@ class JES16BoardBuilder:
                         dx_t, dy_t = bx - ax, by - ay
                         l2 = dx_t * dx_t + dy_t * dy_t
                         u_p = max(0.0, min(1.0, ((cx_n - ax) * dx_t + (cy_n - ay) * dy_t) / l2)) if l2 > 1e-9 else 0.0
-                        if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < 0.37:
+                        if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < 0.358:
                             hit_trk = True
                             break
                     if hit_trk:
@@ -2239,6 +2994,7 @@ def main():
 
     builder.add_bga_dogbone_fanout()
     builder.add_power_reinforcement()
+    builder.add_locked_diff_preroutes()
     builder.add_ep_keepouts(include_keepout=(args.stage == "prepare"))
     builder.add_6layer_planes(include_bottom_power_pours=(args.stage == "finalize"))
     if args.stage == "finalize":

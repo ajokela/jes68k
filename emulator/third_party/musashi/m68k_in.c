@@ -6857,7 +6857,8 @@ M68KMAKE_OP(movec, 32, rc, .)
 					}
 					else if (CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 					{
-						REG_CACR = REG_DA[(word2 >> 12) & 15] & 0xff1f;
+						/* Real MC68030UM Fig 6-15: bits 31..14 RAZ; readable bits are WA(13),DBE(12),FD(9),ED(8),IBE(4),FI(1),EI(0) */
+						REG_CACR = REG_DA[(word2 >> 12) & 15] & 0x3313;
 					}
 					else
 					{

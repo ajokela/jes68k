@@ -422,6 +422,13 @@ def main():
     check(abs(span_x - 30.48) < 0.02 and abs(span_y - 30.48) < 0.02 and pa1.x < pa13.x and pa1.y < pn1.y,
           f"U1 PGA-128 exact Case 789C-01 30.48x30.48mm top-view orientation (A1 top-left, span={span_x:.2f}x{span_y:.2f}mm)")
 
+    u1_drill = pcbnew.ToMM(u1_fp.FindPadByNumber("A1").GetDrillSize().x)
+    u1_pad_sz = pcbnew.ToMM(u1_fp.FindPadByNumber("A1").GetSize().x)
+    check(
+        abs(u1_drill - 0.90) < 0.01 and abs(u1_pad_sz - 1.70) < 0.01 and (u1_pad_sz - u1_drill) >= 0.79,
+        f"U1 PGA-128 precision drill=0.90mm / pad=1.70mm (0.40mm annular ring; actual={u1_drill:.2f}/{u1_pad_sz:.2f}mm)",
+    )
+
     expected_vcc = {"C6", "D10", "L6", "K10", "K4", "D4", "H3", "F2", "F11", "H11"}
     expected_gnd = {"C5", "C7", "C9", "E11", "J11", "L9", "L7", "L5", "J3", "E3", "L8", "G3", "F3", "G11"}
     expected_nc = {"K5", "F4", "F10", "E12", "D5"}
@@ -468,6 +475,13 @@ def main():
     fspan_y = abs(pcbnew.ToMM(fk1.y - fa1.y))
     check(abs(fspan_x - 22.86) < 0.02 and abs(fspan_y - 22.86) < 0.02 and fa1.x < fa10.x and fa1.y < fk1.y,
           f"U_FPU PGA-68 exact Case 765A-03 22.86x22.86mm top-view orientation (A1 top-left, span={fspan_x:.2f}x{fspan_y:.2f}mm)")
+
+    ufpu_drill = pcbnew.ToMM(ufpu_fp.FindPadByNumber("A1").GetDrillSize().x)
+    ufpu_pad_sz = pcbnew.ToMM(ufpu_fp.FindPadByNumber("A1").GetSize().x)
+    check(
+        abs(ufpu_drill - 0.90) < 0.01 and abs(ufpu_pad_sz - 1.70) < 0.01 and (ufpu_pad_sz - ufpu_drill) >= 0.79,
+        f"U_FPU PGA-68 precision drill=0.90mm / pad=1.70mm (0.40mm annular ring; actual={ufpu_drill:.2f}/{ufpu_pad_sz:.2f}mm)",
+    )
 
     fpu_vcc = {"A1", "B1", "B8", "E2", "E9", "H8", "J2"}
     fpu_gnd = {"A2", "A10", "B2", "B3", "B7", "C1", "C3", "D2", "E10", "F2", "H9", "J8", "K3"}
@@ -710,6 +724,124 @@ def main():
         jh["JES16_PIN_SD_MOSI"]:       "SD_CMD",
         jh["JES16_PIN_SD_CD_N"]:       "SD_CD_N",
     }, "JES-16 U_RP <-> jes16_hw.h GPIO parity")
+
+    # 1E. High-Speed Differential Pair Skew, Controlled-Impedance Width & Balanced Clock Audits
+    def net_copper_len_and_min_w(net_name: str):
+        total_len = 0.0
+        min_w = 99.0
+        for t in board.GetTracks():
+            if type(t).__name__ == "PCB_TRACK" and t.GetNetname() == net_name:
+                total_len += math.hypot(
+                    pcbnew.ToMM(t.GetEnd().x - t.GetStart().x),
+                    pcbnew.ToMM(t.GetEnd().y - t.GetStart().y),
+                )
+                w_mm = pcbnew.ToMM(t.GetWidth())
+                if w_mm < min_w:
+                    min_w = w_mm
+        return total_len, min_w
+
+    # 4x HDMI 1.4b 100-ohm TMDS pairs (intra-pair skew < 0.50 mm, inter-pair spread < 2.0 mm)
+    hdmi_intra_skews = {}
+    hdmi_avgs = {}
+    hdmi_min_w = 99.0
+    for lane in ("D2", "D1", "D0", "CLK"):
+        lp_r, wp_r = net_copper_len_and_min_w(f"HDMI_{lane}_P_RAW")
+        ln_r, wn_r = net_copper_len_and_min_w(f"HDMI_{lane}_N_RAW")
+        lp_o, wp_o = net_copper_len_and_min_w(f"HDMI_{lane}_P")
+        ln_o, wn_o = net_copper_len_and_min_w(f"HDMI_{lane}_N")
+        lp, ln = lp_r + lp_o, ln_r + ln_o
+        hdmi_intra_skews[lane] = abs(lp - ln)
+        hdmi_avgs[lane] = 0.5 * (lp + ln)
+        hdmi_min_w = min(hdmi_min_w, wp_r, wn_r, wp_o, wn_o)
+    hdmi_max_intra = max(hdmi_intra_skews.values())
+    hdmi_inter = max(hdmi_avgs.values()) - min(hdmi_avgs.values())
+    check(
+        hdmi_max_intra < 0.50 and hdmi_inter < 2.00 and hdmi_min_w >= 0.11,
+        f"HDMI 4x 100-ohm TMDS length matching: max intra-pair skew={hdmi_max_intra:.3f}mm (<0.50mm), "
+        f"inter-pair spread={hdmi_inter:.3f}mm (<2.00mm), min_w={hdmi_min_w:.3f}mm",
+    )
+
+    # 4x 100BASE-TX Ethernet 100-ohm MDI pairs (intra-pair skew < 0.50 mm)
+    eth_skews = {}
+    for p_net, n_net, lbl in [
+        ("ETH_TXP", "ETH_TXN", "ETH0_TX"), ("ETH_RXP", "ETH_RXN", "ETH0_RX"),
+        ("ETH1_TXP", "ETH1_TXN", "ETH1_TX"), ("ETH1_RXP", "ETH1_RXN", "ETH1_RX"),
+    ]:
+        lp, _ = net_copper_len_and_min_w(p_net)
+        ln, _ = net_copper_len_and_min_w(n_net)
+        eth_skews[lbl] = abs(lp - ln)
+    check(
+        max(eth_skews.values()) < 0.50,
+        f"Dual 100BASE-TX Ethernet 4x 100-ohm MDI pair skews < 0.50mm "
+        f"(max={max(eth_skews.values()):.3f}mm: {', '.join(f'{k}={v:.2f}' for k, v in eth_skews.items())})",
+    )
+
+    # 5x USB 2.0 90-ohm differential pairs (USB_P1, USB_P2, USB_P3, USB_DBG+RP_USB, RP_HOST)
+    usb_skews = {}
+    for p_nets, n_nets, lbl in [
+        (["USB_P1_DP"], ["USB_P1_DM"], "USB_P1"),
+        (["USB_P2_DP"], ["USB_P2_DM"], "USB_P2"),
+        (["USB_P3_DP"], ["USB_P3_DM"], "USB_P3"),
+        (["USB_DBG_DP", "RP_USB_DP_R"], ["USB_DBG_DM", "RP_USB_DM_R"], "USB_DBG"),
+        (["RP_HOST_DP", "RP_HOST_DP_R"], ["RP_HOST_DM", "RP_HOST_DM_R"], "RP_HOST"),
+    ]:
+        lp = sum(net_copper_len_and_min_w(x)[0] for x in p_nets)
+        ln = sum(net_copper_len_and_min_w(x)[0] for x in n_nets)
+        usb_skews[lbl] = abs(lp - ln)
+    check(
+        max(usb_skews.values()) < 0.50,
+        f"USB 2.0 5x 90-ohm differential pair skews < 0.50mm "
+        f"(max={max(usb_skews.values()):.3f}mm: {', '.join(f'{k}={v:.2f}' for k, v in usb_skews.items())})",
+    )
+
+    # Balanced SDRAM_CLK T-topology (verify U2.F20 -> U_SDRAM0.38 vs U_SDRAM1.38 shortest graph paths < 1.0mm skew!)
+    # Plus CPU_CLK_5V vs FPU_CLK_5V skew (< 1.5 mm -> < 10 ps!)
+    def shortest_copper_dist(net_name: str, p_start: tuple, p_end: tuple) -> float:
+        import heapq
+        adj = defaultdict(list)
+        nodes = set()
+        def key(x, y):
+            return (round(x, 2), round(y, 2))
+        for t in board.GetTracks():
+            if type(t).__name__ == "PCB_TRACK" and t.GetNetname() == net_name:
+                a = key(pcbnew.ToMM(t.GetStart().x), pcbnew.ToMM(t.GetStart().y))
+                b = key(pcbnew.ToMM(t.GetEnd().x), pcbnew.ToMM(t.GetEnd().y))
+                d = math.hypot(b[0] - a[0], b[1] - a[1])
+                adj[a].append((b, d)); adj[b].append((a, d))
+                nodes.add(a); nodes.add(b)
+        def nearest(pt_xy):
+            return min(nodes, key=lambda n: math.hypot(n[0] - pt_xy[0], n[1] - pt_xy[1]))
+        src, dst = nearest(p_start), nearest(p_end)
+        pq = [(0.0, src)]
+        dist = {src: 0.0}
+        while pq:
+            cd, u = heapq.heappop(pq)
+            if u == dst:
+                return cd
+            if cd > dist.get(u, 1e9):
+                continue
+            for v, w in adj[u]:
+                nd = cd + w
+                if nd < dist.get(v, 1e9):
+                    dist[v] = nd
+                    heapq.heappush(pq, (nd, v))
+        return 999.0
+
+    def pad_pos_mm(ref: str, pnum: str):
+        p = board.FindFootprintByReference(ref).FindPadByNumber(str(pnum)).GetPosition()
+        return (pcbnew.ToMM(p.x), pcbnew.ToMM(p.y))
+
+    sdclk_0 = shortest_copper_dist("SDRAM_CLK", pad_pos_mm("U2", "F20"), pad_pos_mm("U_SDRAM0", "38"))
+    sdclk_1 = shortest_copper_dist("SDRAM_CLK", pad_pos_mm("U2", "F20"), pad_pos_mm("U_SDRAM1", "38"))
+    sdclk_skew = abs(sdclk_0 - sdclk_1)
+    cpu_clk_l, _ = net_copper_len_and_min_w("CPU_CLK_5V")
+    fpu_clk_l, _ = net_copper_len_and_min_w("FPU_CLK_5V")
+    cf_skew = abs(cpu_clk_l - fpu_clk_l)
+    check(
+        sdclk_skew < 1.00 and cf_skew < 1.50,
+        f"Balanced clocks: SDRAM_CLK T-tree skew={sdclk_skew:.3f}mm (SD0={sdclk_0:.2f}mm, SD1={sdclk_1:.2f}mm, <1.0mm); "
+        f"CPU/FPU_CLK_5V skew={cf_skew:.3f}mm (<1.5mm)",
+    )
 
     # Dangling net & BOM/CPL parity on JES-16
     net_pads = defaultdict(list)
