@@ -58,6 +58,13 @@
 #define JES16_PIN_SD_MOSI       35u
 #define JES16_PIN_SD_CD_N       36u
 
+/* Built-In Bluetooth 5.2 (Classic BR/EDR + BLE) + Wi-Fi 4: Raspberry Pi RM2 (CYW43439) */
+#define JES16_PIN_BT_WL_ON      37u  /* RM2 Pins 12+13 (WL_ON + BT_ON, 10K PD) */
+#define JES16_PIN_BT_WL_DIO     38u  /* RM2 Pin 5 DI direct, Pin 6 DO via 470R, Pin 10 nIRQ via 10K */
+#define JES16_PIN_BT_WL_CLK     39u  /* RM2 Pin 3 gSPI SCLK (PIO GPIOBASE=16) */
+#define JES16_PIN_BT_WL_CS_N    40u  /* RM2 Pin 9 gSPI CS */
+#define JES16_PIN_LED_BT        41u  /* Front-Panel Blue Bluetooth 5.2 Activity LED (D_BT via 330R) */
+
 typedef enum {
     JES16_MODE_NETBSD_VIRT68K = 0,
     JES16_MODE_MAC_SYSTEM7    = 1,

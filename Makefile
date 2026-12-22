@@ -89,6 +89,7 @@ wasm:
 	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
 	  $(EMU_SRCS) emulator/src/jes16_wasm.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_boot.c \
 	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
@@ -138,7 +139,10 @@ test-emu:
 	done
 	$(CC) $(CFLAGS) -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include \
 	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
-	  $(EMU_SRCS) emulator/tests/test_jes16_emu.c \
+	  $(EMU_SRCS) \
+	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_bt.c \
+	  emulator/tests/test_jes16_emu.c \
 	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_emu && /tmp/jes16_test_emu && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu
 	node emulator/tests/test_wasm.mjs
 	python3 tools/jes16_dev_server.py --selftest
@@ -151,6 +155,7 @@ test-fw:
 	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	  firmware/rp2350_sysctrl/src/jes16_cli.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
 	  firmware/rp2350_sysctrl/tests/test_sysctrl.c \
 	  -o /tmp/jes16_test_sysctrl && /tmp/jes16_test_sysctrl && rm -f /tmp/jes16_test_sysctrl
@@ -217,6 +222,7 @@ COSIM_C_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_fat32.c \
 	firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	firmware/rp2350_sysctrl/src/jes16_bt.c \
 	firmware/rp2350_sysctrl/src/jes16_menu.c \
 	boot/m68k_bootrom/jes16_bootinfo.c \
 	emulator/src/jes16_stage2_rom.c
@@ -264,6 +270,7 @@ test-cosim:
 	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	  firmware/rp2350_sysctrl/src/jes16_cli.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
 	  firmware/cart_dock_genesis/src/genesis_reader.c \
 	  firmware/cart_dock_genesis/src/jecd_protocol.c \

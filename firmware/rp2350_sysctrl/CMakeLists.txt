@@ -40,6 +40,8 @@ set(JES16_SYSCTRL_SRCS
     src/jes16_w25q.c
     src/jes16_cli.c
     src/jes16_hid_kbd.c
+    src/jes16_bt.c
+    src/jes16_bt_cyw43.c
     src/jes16_menu.c
     src/usb_descriptors.c
     src/main_pico.c
@@ -57,6 +59,8 @@ set_source_files_properties(${JES16_SYSCTRL_SRCS} PROPERTIES
 
 target_compile_definitions(jes16_sysctrl PRIVATE
     PIO_USB_USE_TINYUSB
+    CYW43_ENABLE_BLUETOOTH=1
+    CYW43_LWIP=0
 )
 
 target_include_directories(jes16_sysctrl PRIVATE
@@ -69,6 +73,10 @@ target_link_libraries(jes16_sysctrl
     pico_multicore
     pico_unique_id
     pico_pio_usb
+    pico_cyw43_arch_none
+    pico_btstack_classic
+    pico_btstack_ble
+    pico_btstack_cyw43
     hardware_clocks
     hardware_gpio
     hardware_spi

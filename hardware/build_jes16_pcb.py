@@ -585,6 +585,106 @@ class JES16BoardBuilder:
         }
         return fp
 
+    def add_rm2_module(self, ref: str, x: float, y: float, rot: float = 180.0):
+        """
+        Build exact Raspberry Pi Radio Module 2 (RM2 / RMC20452T, Infineon CYW43439)
+        21-pad castellated SMD footprint verbatim from official RM2 Datasheet Rev 7 Fig. 6:
+          - Body: 14.50 x 16.50 mm (local -y = 2.4 GHz inverted-F PCB antenna end)
+          - 21 ENIG castellated pads (1.50 mm pitch, 2.00 x 1.00 mm land extending 0.50 mm outside edge)
+          - Left edge Pins 1..7, Bottom edge Pins 8..14, Right edge Pins 15..21 (counter-clockwise)
+        """
+        fp = pcbnew.FOOTPRINT(self.board)
+        fp.SetReference(ref)
+        fp.SetValue("RMC20452T")
+        fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "RaspberryPi_RM2_RMC20452T"))
+        fp.SetAttributes(pcbnew.FP_SMD)
+
+        # Build all geometry centered at local (0, 0), then translate to (x, y) & rotate cleanly
+        pad_defs = []
+        for i in range(7):
+            pad_defs.append((str(1 + i),  -6.75, -2.55 + i * 1.50, 2.00, 1.00))
+        for i in range(7):
+            pad_defs.append((str(8 + i),  -4.50 + i * 1.50,  7.75, 1.00, 2.00))
+        for i in range(7):
+            pad_defs.append((str(15 + i),  6.75,  6.45 - i * 1.50, 2.00, 1.00))
+
+        for pnum, lx, ly, pw, ph in pad_defs:
+            pad = pcbnew.PAD(fp)
+            pad.SetNumber(pnum)
+            pad.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+            pad.SetShape(pcbnew.PAD_SHAPE_RECT)
+            pad.SetSize(pcbnew.VECTOR2I(mm(pw), mm(ph)))
+            pad.SetLayerSet(pad.SMDMask())
+            pad.SetPosition(pt(lx, ly))
+            fp.Add(pad)
+
+        # Body outline on F.Fab (14.5 x 16.5 mm) + RF antenna boundary line
+        hw, hh = 7.25, 8.25
+        for (x1, y1), (x2, y2) in [
+            ((-hw, -hh), (hw, -hh)), ((hw, -hh), (hw, hh)),
+            ((hw, hh), (-hw, hh)),   ((-hw, hh), (-hw, -hh)),
+            ((-hw, -3.25), (hw, -3.25)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_Fab)
+            seg.SetStart(pt(x1, y1))
+            seg.SetEnd(pt(x2, y2))
+            seg.SetWidth(mm(0.12))
+            fp.Add(seg)
+
+        # Crisp F.SilkS corner ticks & antenna keepout line (strictly clear of pads!)
+        for (x1, y1), (x2, y2) in [
+            ((-hw, -hh), (hw, -hh)),
+            ((-hw, -hh), (-hw, -3.40)),
+            ((hw, -hh),  (hw, -3.40)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_SilkS)
+            seg.SetStart(pt(x1, y1))
+            seg.SetEnd(pt(x2, y2))
+            seg.SetWidth(mm(0.15))
+            fp.Add(seg)
+
+        # Courtyard box (clears outer 0.5mm pad fillets; keeps antenna flush at board edge)
+        for (x1, y1), (x2, y2) in [
+            ((-8.00, -8.25), (8.00, -8.25)), ((8.00, -8.25), (8.00, 9.00)),
+            ((8.00, 9.00), (-8.00, 9.00)),   ((-8.00, 9.00), (-8.00, -8.25)),
+        ]:
+            seg = pcbnew.PCB_SHAPE(fp)
+            seg.SetShape(pcbnew.SHAPE_T_SEGMENT)
+            seg.SetLayer(pcbnew.F_CrtYd)
+            seg.SetStart(pt(x1, y1))
+            seg.SetEnd(pt(x2, y2))
+            seg.SetWidth(mm(0.05))
+            fp.Add(seg)
+
+        ref_f = fp.Reference()
+        ref_f.SetLayer(pcbnew.F_Fab)
+        ref_f.SetPosition(pt(0.0, 2.0))
+        ref_f.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        ref_f.SetTextThickness(mm(0.16))
+        fp.Value().SetVisible(False)
+
+        fp.SetPosition(pt(x, y))
+        fp.SetOrientationDegrees(rot)
+        self.board.Add(fp)
+        self.footprints[ref] = fp
+        self.bom_meta[ref] = {
+            "ref": ref,
+            "value": "RMC20452T",
+            "footprint": "RaspberryPi_RM2_RMC20452T",
+            "mpn": "RMC20452T",
+            "description": "Raspberry Pi Radio Module 2 (Infineon CYW43439 Bluetooth 5.2 Classic/BLE + Wi-Fi 4)",
+            "dnp": "POP",
+            "mount": "SMT",
+            "x": round(x, 3),
+            "y": round(y, 3),
+            "rot": round(rot, 1),
+        }
+        return fp
+
     def add_mounting_hole(self, ref: str, x: float, y: float):
         fp = self.add_fp(
             ref,
@@ -1591,9 +1691,12 @@ class JES16BoardBuilder:
             # Unbrickable microSD Hardware SPI0 Fallback (GPIO32..36 -> pins 40,42,43,44,45)
             # ECP5 tri-states all I/Os while ~PROGRAM is low, letting RP2350B read .bit files straight from SD!
             "40": "SD_D0", "42": "SD_D3", "43": "SD_CLK", "44": "SD_CMD", "45": "SD_CD_N",
+            # Built-In Bluetooth 5.2 (Classic BR/EDR + BLE) + Wi-Fi 4: Raspberry Pi RM2 (CYW43439) on PIO GPIOBASE=16
+            # GPIO37=WL_ON/BT_ON (p46), GPIO38=gSPI DIO+IRQ (p47), GPIO39=gSPI SCLK (p48), GPIO40=gSPI CS (p49), GPIO41=LED_BT (p52)
+            "46": "BT_WL_ON", "47": "BT_WL_DIO", "48": "BT_WL_CLK", "49": "BT_WL_CS_N", "52": "LED_BT",
         }
         # Remaining unused RP2350B GPIOs explicitly NC
-        for p in ["46", "47", "48", "49", "52", "53", "54", "55", "56", "57", "58"]:
+        for p in ["53", "54", "55", "56", "57", "58"]:
             rp_map[p] = "NC"
         self.wire("U_RP", rp_map)
 
@@ -1671,12 +1774,40 @@ class JES16BoardBuilder:
             ("D_68K", 60.0, "LED_68K", "LED_68K_A", "LTST-C191KFKT", "Amber 68030 Activity LED"),
             ("D_Z80", 67.0, "LED_Z80", "LED_Z80_A", "LTST-C191TBKT", "Blue Genesis/TI Mode LED"),
             ("D_ETH", 74.0, "LED_ETH", "LED_ETH_A", "LTST-C191KGKT", "Green LAN/SD Activity LED"),
+            ("D_BT",  95.0, "LED_BT",  "LED_BT_A",  "LTST-C191TBKT", "Blue Bluetooth 5.2 Classic/BLE Activity LED"),
         ]
         for lref, lx, drv_net, anode_net, lmpn, ldesc in leds:
             # Lite-On LTST-C191 0603 LED: Pin 1 = Cathode, Pin 2 = Anode
             self.add_fp(lref, "LED_SMD.pretty", "LED_0603_1608Metric", lx, BY1 - 3.5, 0.0, val=lref, mpn=lmpn, desc=ldesc)
             self.wire(lref, {"1": "GND", "2": anode_net})
-            self.add_res(f"R_{lref}", "470R", lx, BY1 - 6.0, drv_net, anode_net)
+            self.add_res(f"R_{lref}", "330R" if lref == "D_BT" else "470R", lx, BY1 - 6.0, drv_net, anode_net)
+
+        # ---------------------------------------------------------------------
+        # 8. BUILT-IN BLUETOOTH 5.2 (CLASSIC + BLE) + WI-FI 4: RASPBERRY PI RM2
+        #    Placed flush on the front PCB edge (x=121.0, y=159.75, rot=180 deg)
+        #    so the integrated 2.4 GHz inverted-F PCB antenna radiates forward
+        #    through a strict 6-layer copper-free RF keepout (y=163.0..168.0).
+        #    Official RM2 Datasheet Rev 7 Table 1/2 gSPI wiring:
+        #      - Pin 12 (WL_ON) + Pin 13 (BT_ON) -> BT_WL_ON (GPIO37) + 10K PD
+        #      - Pin 5 (DI) direct, Pin 6 (DO) via 470R, Pin 10 (nIRQ) via 10K -> BT_WL_DIO (GPIO38)
+        #      - Pin 3 (SCLK) -> BT_WL_CLK (GPIO39); Pin 9 (CS) -> BT_WL_CS_N (GPIO40)
+        #      - Pin 14 (VDDIO) + Pin 16 (VIN) -> +3V3 w/ 10uF + 2x 100nF local decoupling
+        # ---------------------------------------------------------------------
+        self.add_rm2_module("U_BT", 121.0, BY1 - 8.25, rot=180.0)
+        self.wire("U_BT", {
+            "1": "GND",       "2": "NC",         "3": "BT_WL_CLK",  "4": "GND",
+            "5": "BT_WL_DIO", "6": "BT_WL_DO",   "7": "GND",        "8": "NC",
+            "9": "BT_WL_CS_N","10": "BT_WL_IRQ", "11": "GND",       "12": "BT_WL_ON",
+            "13": "BT_WL_ON", "14": "+3V3",      "15": "GND",       "16": "+3V3",
+            "17": "NC",       "18": "NC",        "19": "NC",        "20": "NC",
+            "21": "GND",
+        })
+        self.add_cap("C_BT_VIN1",  "10uF",  109.5, 154.8, "+3V3",      "GND", pkg="0805")
+        self.add_cap("C_BT_VIN2",  "100nF", 109.5, 151.6, "+3V3",      "GND")
+        self.add_cap("C_BT_IO",    "100nF", 114.6, 148.4, "+3V3",      "GND")
+        self.add_res("R_BT_ON_PD", "10K",   119.5, 148.4, "BT_WL_ON",  "GND")
+        self.add_res("R_BT_IRQ",   "10K",   123.5, 148.4, "BT_WL_IRQ", "BT_WL_DIO")
+        self.add_res("R_BT_DO",    "470R",  131.5, 155.5, "BT_WL_DO",  "BT_WL_DIO", rot=270.0)
 
     def check_courtyard_overlaps(self):
         """Automated physical geometry collision audit across all footprints."""
@@ -2838,6 +2969,25 @@ class JES16BoardBuilder:
         add_zone("GND", pcbnew.In1_Cu, BX0 + ins, BY0 + ins, BX1 - ins, BY1 - ins, prio=0)
         # Solid unbroken +3V3 plane on In4.Cu (LT_POWER)
         add_zone("+3V3", pcbnew.In4_Cu, BX0 + ins, BY0 + ins, BX1 - ins, BY1 - ins, prio=0)
+
+        # Official RM2 Datasheet Section 2.4: Strict 6-layer copper-free RF Keepout under 2.4 GHz inverted-F antenna!
+        # Carves F.Cu, In1.Cu (GND), In2.Cu, In3.Cu, In4.Cu (+3V3), and B.Cu across x=[110.5..135.5], y=[163.0..168.0]
+        # while keeping solid GND directly underneath the shielded CYW43439 module body (y <= 162.8).
+        kz = pcbnew.ZONE(self.board)
+        kz.SetIsRuleArea(True)
+        kz.SetDoNotAllowZoneFills(True)
+        kz.SetDoNotAllowTracks(True)
+        kz.SetDoNotAllowVias(True)
+        kz.SetDoNotAllowPads(False)
+        lset = pcbnew.LSET()
+        for lyr in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu, pcbnew.B_Cu):
+            lset.AddLayer(lyr)
+        kz.SetLayerSet(lset)
+        kol = kz.Outline()
+        kol.NewOutline()
+        for vx, vy in [(110.5, 163.0), (135.5, 163.0), (135.5, BY1), (110.5, BY1)]:
+            kol.Append(mm(vx), mm(vy))
+        self.board.Add(kz)
         if include_bottom_power_pours:
             # Post-route 1 oz B.Cu low-impedance power floods:
             # 1) Continuous L-shaped +1V1 flood from L2 stitching vias (48,66.5) straight under U2 ECP5 core (<5 mOhm!)
@@ -2939,6 +3089,139 @@ class JES16BoardBuilder:
 
         return bom_path, cpl_path, manifest_path
 
+    def add_bt_rm2_routes(self):
+        """
+        Deterministically route all Raspberry Pi RM2 (U_BT) gSPI, power, ground, and
+        front-panel Blue Bluetooth LED (D_BT) nets using the completely open B.Cu
+        corridor between U_RP (pins 46..52) and U_BT / D_BT (0 DRC collisions!).
+        """
+        def pad_xy(ref: str, pnum: str):
+            p = self.footprints[ref].FindPadByNumber(str(pnum)).GetPosition()
+            return (to_mm(p.x), to_mm(p.y))
+
+        def trk(net_name: str, layer, pts: list, width: float = 0.16):
+            nobj = self.net(net_name)
+            for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+                if abs(x1 - x2) < 1e-4 and abs(y1 - y2) < 1e-4:
+                    continue
+                t = pcbnew.PCB_TRACK(self.board)
+                t.SetNet(nobj)
+                t.SetLayer(layer)
+                t.SetWidth(mm(width))
+                t.SetStart(pt(x1, y1))
+                t.SetEnd(pt(x2, y2))
+                self.board.Add(t)
+
+        def via(net_name: str, x: float, y: float, size: float = 0.40, drill: float = 0.20):
+            v = pcbnew.PCB_VIA(self.board)
+            v.SetNet(self.net(net_name))
+            v.SetPosition(pt(x, y))
+            v.SetWidth(mm(size))
+            v.SetDrill(mm(drill))
+            v.SetViaType(pcbnew.VIATYPE_THROUGH)
+            self.board.Add(v)
+
+        # 1. Power (+3V3 -> In4.Cu) & GND (-> In1.Cu) vias for U_BT & local decoupling caps
+        for ref, pnum, net_name, dx, dy in [
+            ("U_BT",      "1",  "GND",  1.30,  0.00),
+            ("U_BT",      "4",  "GND",  1.30,  0.00),
+            ("U_BT",      "7",  "GND",  1.30,  0.00),
+            ("U_BT",      "11", "GND",  0.00, -1.35),
+            ("U_BT",      "15", "GND", -1.30,  0.00),
+            ("U_BT",      "21", "GND", -1.30,  0.00),
+            ("U_BT",      "14", "+3V3",-0.90, -1.35),
+            ("U_BT",      "16", "+3V3",-1.30,  0.00),
+            ("C_BT_VIN1", "1",  "+3V3", 0.00,  0.90),
+            ("C_BT_VIN1", "2",  "GND",  0.00,  0.90),
+            ("C_BT_VIN2", "1",  "+3V3", 0.00, -0.90),
+            ("C_BT_VIN2", "2",  "GND",  0.00, -0.90),
+            ("C_BT_IO",   "1",  "+3V3", 0.00, -0.90),
+            ("C_BT_IO",   "2",  "GND",  0.00, -0.90),
+            ("R_BT_ON_PD","2",  "GND",  0.00, -0.90),
+            ("D_BT",      "1",  "GND", -0.85,  0.00),
+        ]:
+            px, py = pad_xy(ref, pnum)
+            vx, vy = px + dx, py + dy
+            trk(net_name, pcbnew.F_Cu, [(px, py), (vx, vy)], width=0.25)
+            via(net_name, vx, vy)
+
+        # 2. Local F.Cu short links on RM2 pads & passives
+        # BT_WL_ON: U_BT.12 <-> U_BT.13 <-> R_BT_ON_PD.1 -> via @ x=117.85 (clears LED_Z80 @ 118.75!)
+        p12, p13 = pad_xy("U_BT", "12"), pad_xy("U_BT", "13")
+        ron1 = pad_xy("R_BT_ON_PD", "1")
+        trk("BT_WL_ON", pcbnew.F_Cu, [p13, (p13[0], 150.3), (p12[0], 150.3), p12], width=0.20)
+        trk("BT_WL_ON", pcbnew.F_Cu, [(p13[0], 150.3), (ron1[0], 150.3), ron1], width=0.20)
+        trk("BT_WL_ON", pcbnew.F_Cu, [ron1, (117.85, ron1[1]), (117.85, 149.7)], width=0.18)
+        via("BT_WL_ON", 117.85, 149.7)
+
+        # BT_WL_IRQ: U_BT.10 <-> R_BT_IRQ.1
+        p10 = pad_xy("U_BT", "10")
+        rirq1, rirq2 = pad_xy("R_BT_IRQ", "1"), pad_xy("R_BT_IRQ", "2")
+        trk("BT_WL_IRQ", pcbnew.F_Cu, [p10, (p10[0], 149.8), (rirq1[0], 149.8), rirq1], width=0.16)
+
+        # BT_WL_DO: U_BT.6 (127.75, 154.80) <-> R_BT_DO.1 (131.50, 154.68) on F.Cu
+        p6 = pad_xy("U_BT", "6")
+        rdo1, rdo2 = pad_xy("R_BT_DO", "1"), pad_xy("R_BT_DO", "2")
+        trk("BT_WL_DO", pcbnew.F_Cu, [p6, (129.8, p6[1]), (129.8, rdo1[1]), rdo1], width=0.16)
+
+        # BT_WL_DIO: U_BT.5 (127.75, 156.30) <-> R_BT_DO.2 <-> F.Cu around east of R_BT_DO -> R_BT_IRQ.2 -> via
+        p5 = pad_xy("U_BT", "5")
+        trk("BT_WL_DIO", pcbnew.F_Cu, [p5, rdo2], width=0.16)
+        trk("BT_WL_DIO", pcbnew.F_Cu, [rdo2, (133.4, rdo2[1]), (133.4, rirq2[1]), rirq2], width=0.16)
+        via("BT_WL_DIO", 125.6, rirq2[1])
+
+        # BT_WL_CS_N: U_BT.9 -> via
+        p9 = pad_xy("U_BT", "9")
+        trk("BT_WL_CS_N", pcbnew.F_Cu, [p9, (p9[0], 150.3)], width=0.16)
+        via("BT_WL_CS_N", p9[0], 150.3)
+
+        # BT_WL_CLK: U_BT.3 -> via
+        p3 = pad_xy("U_BT", "3")
+        trk("BT_WL_CLK", pcbnew.F_Cu, [p3, (p3[0] + 2.2, p3[1])], width=0.16)
+        via("BT_WL_CLK", p3[0] + 2.2, p3[1])
+
+        # D_BT: R_D_BT.2 <-> D_BT.2 on F.Cu, R_D_BT.1 -> via
+        dbt2 = pad_xy("D_BT", "2")
+        rbt1, rbt2 = pad_xy("R_D_BT", "1"), pad_xy("R_D_BT", "2")
+        trk("LED_BT_A", pcbnew.F_Cu, [rbt2, (dbt2[0], rbt2[1]), dbt2], width=0.20)
+        trk("LED_BT", pcbnew.F_Cu, [rbt1, (rbt1[0] - 0.9, rbt1[1])], width=0.18)
+        via("LED_BT", rbt1[0] - 0.9, rbt1[1])
+
+        # 3. Escape U_RP pins 46, 47, 48, 49, 52 east -> 100% obstacle-free 6-layer via sites -> clean B.Cu highway!
+        u46 = pad_xy("U_RP", "46")  # BT_WL_ON   (116.95, 133.80)
+        u47 = pad_xy("U_RP", "47")  # BT_WL_DIO  (116.95, 133.40)
+        u48 = pad_xy("U_RP", "48")  # BT_WL_CLK  (116.95, 133.00)
+        u49 = pad_xy("U_RP", "49")  # BT_WL_CS_N (116.95, 132.60)
+        u52 = pad_xy("U_RP", "52")  # LED_BT     (116.95, 131.40)
+
+        v47 = (119.65, 133.34)
+        v46 = (120.65, 133.80)
+        v49 = (120.55, 132.50)
+        v48 = (122.40, 132.98)
+        v52 = (120.20, 130.40)
+
+        trk("BT_WL_ON",   pcbnew.F_Cu, [u46, (117.30, 133.70), (118.90, 133.70), (119.15, 133.80), v46], width=0.11)
+        trk("BT_WL_DIO",  pcbnew.F_Cu, [u47, (117.40, 133.34), v47], width=0.11)
+        trk("BT_WL_CLK",  pcbnew.F_Cu, [u48, (118.00, 132.98), v48], width=0.11)
+        trk("BT_WL_CS_N", pcbnew.F_Cu, [u49, (117.60, 132.66), (119.20, 132.66), (119.45, 132.50), v49], width=0.11)
+        trk("LED_BT",     pcbnew.F_Cu, [u52, (118.20, u52[1]), (118.20, 130.40), v52], width=0.14)
+
+        for n, vp in [("BT_WL_ON", v46), ("BT_WL_DIO", v47), ("BT_WL_CLK", v48), ("BT_WL_CS_N", v49), ("LED_BT", v52)]:
+            via(n, vp[0], vp[1])
+
+        # Clean non-crossing B.Cu trunks (every lane avoids all existing vias & stays north of y=162.5 RF keepout!)
+        # Lane 1 (LED_BT): (120.20, 130.40) -> west to x=112.0 -> 45-deg clear of HUB_RST_N & +3V3 vias -> x=109.50 -> D_BT
+        trk("LED_BT", pcbnew.B_Cu, [v52, (112.0, 130.40), (112.0, 135.65), (109.85, 137.80), (109.50, 138.60), (109.50, 145.5), (101.0, 145.5), (101.0, 162.0), (rbt1[0] - 0.9, rbt1[1])], width=0.16)
+        # Lane 2 (BT_WL_ON): (120.65, 133.80) -> south-west at x=118.7 -> R_BT_ON_PD.1 via
+        trk("BT_WL_ON", pcbnew.B_Cu, [v46, (118.7, 135.5), (118.7, 147.8), (117.85, 148.8), (117.85, 149.7)], width=0.16)
+        # Lane 3 (BT_WL_CS_N): (120.55, 132.50) -> south at x=121.20 -> U_BT.9 via
+        trk("BT_WL_CS_N", pcbnew.B_Cu, [v49, (121.20, 133.25), (121.20, 146.6), (124.0, 146.6), (p9[0], 150.3)], width=0.16)
+        # Lane 4 (BT_WL_DIO): (119.65, 133.34) -> north around v49 -> south at x=121.75 (0.65mm west of v48!) -> R_BT_IRQ.2 via
+        trk("BT_WL_DIO", pcbnew.B_Cu, [v47, (119.65, 131.55), (121.75, 131.55), (121.75, 145.6), (126.6, 145.6), (126.6, rirq2[1]), (125.6, rirq2[1])], width=0.16)
+        # Lane 5 (BT_WL_CLK): (122.40, 132.98) -> east at y=132.98 -> south at x=127.8 -> U_BT.3 via
+        trk("BT_WL_CLK", pcbnew.B_Cu, [v48, (127.8, 132.98), (127.8, 159.3), (p3[0] + 2.2, p3[1])], width=0.16)
+        print("Routed Raspberry Pi RM2 (U_BT) gSPI, power/GND vias & Blue BT LED (D_BT) cleanly on F.Cu/B.Cu.")
+
     def attach_3d_models(self):
         """Attach custom VRML 2.0 3D models for every custom/unmodeled IC & rear connector."""
         model_map = {
@@ -2946,6 +3229,7 @@ class JES16BoardBuilder:
             "U_FPU":   "MC68882RC_PGA68.wrl",
             "U2":      "LFE5U_85F_caBGA381.wrl",
             "U_RP":    "RP2350B_QFN80.wrl",
+            "U_BT":    "RaspberryPi_RM2_RMC20452T.wrl",
             "J_ETH":   "RJ45_HR911105A.wrl",
             "J_ETH1":  "RJ45_HR911105A.wrl",
             "J_CON":   "RJ45_Amphenol_54602.wrl",
@@ -3023,6 +3307,7 @@ def main():
                 print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
             builder.prune_unused_bga_stub_vias()
             builder.polish_post_route_drc()
+            builder.add_bt_rm2_routes()
             print(f"Imported Freerouting SES: {args.ses}")
         builder.add_ep_ground_vias()
         pcbnew.ZONE_FILLER(builder.board).Fill(builder.board.Zones())

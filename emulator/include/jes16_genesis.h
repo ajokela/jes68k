@@ -28,7 +28,8 @@ extern "C" {
 #define JES16_AUDIO_RATE         44100u
 #define JES16_AUDIO_RING_FRAMES  4096u
 
-/* Genesis 6-button joypad bitmask (active-high in host API) */
+/* Genesis 6-button joypad bitmask (active-high in host API — matches jes16_bt.h 1:1!) */
+#ifndef JES16_PAD_UP
 #define JES16_PAD_UP     (1u << 0)
 #define JES16_PAD_DOWN   (1u << 1)
 #define JES16_PAD_LEFT   (1u << 2)
@@ -41,6 +42,7 @@ extern "C" {
 #define JES16_PAD_Y      (1u << 9)
 #define JES16_PAD_X      (1u << 10)
 #define JES16_PAD_MODE   (1u << 11)
+#endif
 
 /* SN76489 Programmable Sound Generator */
 typedef struct {

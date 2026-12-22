@@ -23,6 +23,133 @@
 /* Active singleton bound to Musashi callbacks */
 static jes16_emu_t *g_emu = NULL;
 
+/* ============================================================================
+ * Seamless First-Class Bluetooth 5.2 (RM2 CYW43439) -> Vintage Hardware Bridge
+ * Translates BT Classic + BLE + USB HID keyboards, mice, game controllers,
+ * and SPP/NUS consoles directly into native 68k hardware (0 OS drivers!).
+ * ============================================================================ */
+static int bt_hid_to_adb(uint8_t u) {
+    /* Letters A(0x04)..Z(0x1D) -> Apple ADB keycodes */
+    static const uint8_t k_adb_az[26] = {
+        0x00, 0x0B, 0x08, 0x02, 0x0E, 0x03, 0x05, 0x04, 0x22, 0x26,
+        0x28, 0x25, 0x2E, 0x2D, 0x1F, 0x23, 0x0C, 0x0F, 0x01, 0x11,
+        0x20, 0x09, 0x0D, 0x07, 0x10, 0x06
+    };
+    static const uint8_t k_adb_num[10] = { 0x12, 0x13, 0x14, 0x15, 0x17, 0x16, 0x1A, 0x1C, 0x19, 0x1D };
+    if (u >= 0x04u && u <= 0x1Du) return (int)k_adb_az[u - 0x04u];
+    if (u >= 0x1Eu && u <= 0x27u) return (int)k_adb_num[u - 0x1Eu];
+    switch (u) {
+        case 0x28u: return 0x24; /* Return */
+        case 0x29u: return 0x35; /* Escape */
+        case 0x2Au: return 0x33; /* Delete/Backspace */
+        case 0x2Bu: return 0x30; /* Tab */
+        case 0x2Cu: return 0x31; /* Space */
+        case 0x2Du: return 0x1B; /* - */
+        case 0x2Eu: return 0x18; /* = */
+        case 0x2Fu: return 0x21; /* [ */
+        case 0x30u: return 0x1E; /* ] */
+        case 0x31u: return 0x2A; /* \ */
+        case 0x33u: return 0x29; /* ; */
+        case 0x34u: return 0x27; /* ' */
+        case 0x35u: return 0x32; /* ` */
+        case 0x36u: return 0x2B; /* , */
+        case 0x37u: return 0x2F; /* . */
+        case 0x38u: return 0x2C; /* / */
+        case 0x4Fu: return 0x3C; /* Right */
+        case 0x50u: return 0x3B; /* Left */
+        case 0x51u: return 0x3D; /* Down */
+        case 0x52u: return 0x3E; /* Up */
+        default:    return -1;
+    }
+}
+
+static int bt_hid_to_amiga(uint8_t u) {
+    static const uint8_t k_amg_az[26] = {
+        0x20, 0x35, 0x33, 0x22, 0x12, 0x23, 0x24, 0x25, 0x17, 0x26,
+        0x27, 0x28, 0x37, 0x36, 0x18, 0x19, 0x10, 0x13, 0x21, 0x14,
+        0x16, 0x34, 0x11, 0x32, 0x15, 0x31
+    };
+    if (u >= 0x04u && u <= 0x1Du) return (int)k_amg_az[u - 0x04u];
+    if (u >= 0x1Eu && u <= 0x27u) return (int)(0x01u + (u - 0x1Eu)); /* 1..9 -> 0x01..0x09, 0 -> 0x0A */
+    switch (u) {
+        case 0x28u: return 0x44; /* Enter */
+        case 0x29u: return 0x45; /* Esc */
+        case 0x2Au: return 0x41; /* Backspace */
+        case 0x2Bu: return 0x42; /* Tab */
+        case 0x2Cu: return 0x40; /* Space */
+        case 0x2Du: return 0x0B; /* - */
+        case 0x2Eu: return 0x0C; /* = */
+        case 0x2Fu: return 0x1A; /* [ */
+        case 0x30u: return 0x1B; /* ] */
+        case 0x31u: return 0x0D; /* \ */
+        case 0x33u: return 0x29; /* ; */
+        case 0x34u: return 0x2A; /* ' */
+        case 0x35u: return 0x00; /* ` */
+        case 0x36u: return 0x38; /* , */
+        case 0x37u: return 0x39; /* . */
+        case 0x38u: return 0x3A; /* / */
+        case 0x4Fu: return 0x4E; /* Right */
+        case 0x50u: return 0x4F; /* Left */
+        case 0x51u: return 0x4D; /* Down */
+        case 0x52u: return 0x4C; /* Up */
+        default:    return -1;
+    }
+}
+
+static void emu_bt_on_tty(void *ctx, const uint8_t *data, size_t len) {
+    jes16_emu_t *emu = (jes16_emu_t *)ctx;
+    if (!emu || !data) return;
+    /* Route BT Keyboard VT100 + BLE NUS / Classic SPP straight into active OS console! */
+    if (emu->mode == JES16_EMU_MODE_VIRT68K ||
+        (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) ||
+        (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active)) {
+        for (size_t i = 0u; i < len; i++) {
+            jes16_emu_tty_push_rx(emu, data[i]);
+        }
+    }
+}
+
+static void emu_bt_on_hid_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed) {
+    jes16_emu_t *emu = (jes16_emu_t *)ctx;
+    if (!emu) return;
+    (void)modifiers;
+    if (emu->mode == JES16_EMU_MODE_MAC_II && emu->mac.rom_loaded) {
+        int adb = bt_hid_to_adb(hid_code);
+        if (adb >= 0) jes16_mac_adb_key(&emu->mac, (uint8_t)adb, pressed);
+    } else if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
+        int amg = bt_hid_to_amiga(hid_code);
+        if (amg >= 0) jes16_amiga_key(&emu->amiga, (uint8_t)amg, pressed);
+    }
+}
+
+static void emu_bt_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons) {
+    jes16_emu_t *emu = (jes16_emu_t *)ctx;
+    if (!emu) return;
+    (void)wheel;
+    int lbtn = (buttons & JES16_MOUSE_BTN_LEFT) ? 1 : 0;
+    int rbtn = (buttons & JES16_MOUSE_BTN_RIGHT) ? 1 : 0;
+    if (emu->mode == JES16_EMU_MODE_MAC_II && emu->mac.rom_loaded) {
+        jes16_mac_adb_mouse(&emu->mac, dx, dy, lbtn);
+    } else if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
+        jes16_amiga_mouse_delta(&emu->amiga, dx, dy, lbtn, rbtn);
+    }
+}
+
+static void emu_bt_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
+    jes16_emu_t *emu = (jes16_emu_t *)ctx;
+    if (!emu || player >= 2u) return;
+    /* Transparently present BT/USB game controllers as native Genesis 6-button & Amiga Port 1 joystick! */
+    jes16_genesis_set_pad(&emu->gen, (int)player, pad_mask);
+    if (player == 0u) {
+        jes16_amiga_set_joystick(&emu->amiga, pad_mask);
+    }
+}
+
+static inline uint32_t emu_bt_led_bit(jes16_emu_t *emu) {
+    emu->bt_tick_ms += 17u;
+    return jes16_bt_led_state(&emu->bt, emu->bt_tick_ms) ? 0x10u : 0x00u;
+}
+
 /* Exact Stage-1 Boot ROM words from rtl/jes16_bootrom.v */
 static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
     for (uint32_t i = 0u; i < 1024u; i++) rom[i] = 0x4E714E71u; /* NOP fill */
@@ -711,6 +838,15 @@ bool jes16_emu_init(jes16_emu_t *emu) {
     jes16_sun3x_init(&emu->sun3x);
     jes16_amiga_init(&emu->amiga);
     jes16_mvme147_init(&emu->mvme);
+    const jes16_bt_sink_t bt_sink = {
+        .on_tty_bytes     = emu_bt_on_tty,
+        .on_hid_key       = emu_bt_on_hid_key,
+        .on_mouse_event   = emu_bt_on_mouse,
+        .on_gamepad_state = emu_bt_on_gamepad,
+        .on_led_update    = NULL,
+        .ctx              = emu,
+    };
+    jes16_bt_init(&emu->bt, &bt_sink);
     jes16_emu_attach_default_demo_disk(emu);
 
     g_emu = emu;
@@ -1225,7 +1361,7 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         jes16_genesis_fill_overscan(g, emu->vt.fb_rgba);
         g->vdp.frame_cnt++;
         emu->cpu_idle = false;
-        emu->led_mask = 0x03u | ((g->z80_reset_n && !g->z80_busreq) ? 0x04u : 0x00u); /* PWR + 68K + live Z80 */
+        emu->led_mask = 0x03u | ((g->z80_reset_n && !g->z80_busreq) ? 0x04u : 0x00u) | emu_bt_led_bit(emu);
         return;
     }
 
@@ -1256,7 +1392,7 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         jes16_mac_render_fb(emu, emu->vt.fb_rgba);
         jes16_mac_tick_audio(&emu->mac, JES16_AUDIO_RATE / JES16_EMU_FPS);
         emu->cpu_idle = false;
-        emu->led_mask = 0x03u; /* PWR + 68K */
+        emu->led_mask = 0x03u | emu_bt_led_bit(emu); /* PWR + 68K + BT */
         return;
     }
 
@@ -1284,7 +1420,7 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         jes16_ti68k_render_fb(ti, emu->vt.fb_rgba);
         jes16_ti68k_tick_audio(ti, JES16_AUDIO_RATE / JES16_EMU_FPS);
         emu->cpu_idle = false;
-        emu->led_mask = 0x03u; /* PWR + 68K */
+        emu->led_mask = 0x03u | emu_bt_led_bit(emu); /* PWR + 68K + BT */
         return;
     }
 
@@ -1317,13 +1453,14 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
             bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u;
             jes16_vt100_render_rgba(&emu->vt, cursor_on);
         }
-        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u; /* PWR + 68K + LAN */
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u | emu_bt_led_bit(emu); /* PWR + 68K + LAN + BT */
         return;
     }
 
     /* Mode 5: Commodore Amiga 3000 (MC68030 + ECS Agnus/Denise/Paula + Dual CIA + Ramsey) */
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         jes16_amiga_step_frame(emu);
+        emu->led_mask = (emu->led_mask & ~0x10u) | emu_bt_led_bit(emu);
         return;
     }
 
@@ -1335,7 +1472,7 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         emu->vt.frame_cnt++;
         bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u;
         jes16_vt100_render_rgba(&emu->vt, cursor_on);
-        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u; /* PWR + 68K + LAN */
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u | emu_bt_led_bit(emu); /* PWR + 68K + LAN + BT */
         return;
     }
 
@@ -1349,8 +1486,8 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
     bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u; /* ~1.4 Hz blink matching RTL */
     jes16_vt100_render_rgba(&emu->vt, cursor_on);
 
-    /* Update live front-panel LEDs (bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN) */
-    uint32_t leds = 0x01u;
+    /* Update live front-panel LEDs (bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN, bit4=BT) */
+    uint32_t leds = 0x01u | emu_bt_led_bit(emu);
     if (!emu->sys_halted) leds |= 0x02u;
     if (emu->mode == JES16_EMU_MODE_GENESIS) leds |= 0x04u;
     if (emu->net[0].link_up || emu->net[1].link_up) leds |= 0x08u;

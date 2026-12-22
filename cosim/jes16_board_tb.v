@@ -110,7 +110,12 @@ module jes16_board_tb (
     output wire [9:0]  mon_hdmi_y,
     output wire [7:0]  mon_vt_r,
     output wire [7:0]  mon_vt_g,
-    output wire [7:0]  mon_vt_b
+    output wire [7:0]  mon_vt_b,
+    output wire [11:0] mon_ipc_pad1,
+    output wire [11:0] mon_ipc_pad2,
+    output wire [2:0]  mon_ipc_mouse_btn,
+    output wire [7:0]  mon_ipc_mouse_dx,
+    output wire [7:0]  mon_ipc_mouse_dy
 );
 
     // Tri-state wires matching physical motherboard copper nets
@@ -250,5 +255,10 @@ module jes16_board_tb (
     assign mon_vt_r            = u_dut.vt_r;
     assign mon_vt_g            = u_dut.vt_g;
     assign mon_vt_b            = u_dut.vt_b;
+    assign mon_ipc_pad1        = u_dut.ipc_pad1_state;
+    assign mon_ipc_pad2        = u_dut.ipc_pad2_state;
+    assign mon_ipc_mouse_btn   = u_dut.ipc_mouse_btn;
+    assign mon_ipc_mouse_dx    = u_dut.ipc_mouse_dx;
+    assign mon_ipc_mouse_dy    = u_dut.ipc_mouse_dy;
 
 endmodule

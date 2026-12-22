@@ -12,6 +12,7 @@
 #include "jes16_amiga.h"
 #include "jes16_mvme147.h"
 #include "jes16_net.h"
+#include "jes16_bt.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -238,9 +239,11 @@ typedef struct jes16_emu {
     jes16_sun3x_t      sun3x;  /* Full Sun-3/80 (sun3x) MC68030 + MC68882 + IOMMU + ESP100 + LANCE */
     jes16_amiga_t      amiga;  /* Full Amiga 3000 MC68030 + ECS Agnus/Denise/Paula + Dual CIA + Ramsey */
     jes16_mvme147_t    mvme;   /* Full Motorola MVME147 MC68030 + MC68882 + PCC + WD33C93B + LANCE */
+    jes16_bt_t         bt;     /* First-Class Built-In Bluetooth 5.2 (RM2 CYW43439 Classic+BLE) Bridge */
+    uint32_t           bt_tick_ms;
 
     /* Front-panel LEDs & Telemetry */
-    uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN */
+    uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN, bit4=BT */
     uint64_t           total_cycles;
     uint64_t           bus_reads;
     uint64_t           bus_writes;

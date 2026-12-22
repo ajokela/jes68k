@@ -25,6 +25,10 @@ module tb_jes16_ipc_loader;
     wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
     wire       ipc_tty_valid;
     wire [7:0] ipc_tty_data;
+    wire [11:0] ipc_pad1_state, ipc_pad2_state;
+    wire [2:0]  ipc_mouse_btn;
+    wire [7:0]  ipc_mouse_dx, ipc_mouse_dy;
+    wire        ipc_mouse_valid;
 
     wire        dma_req, dma_we;
     wire [23:0] dma_word_addr;
@@ -42,6 +46,9 @@ module tb_jes16_ipc_loader;
         .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
         .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
+        .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
+        .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
+        .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid),
         .dma_req(dma_req), .dma_we(dma_we), .dma_word_addr(dma_word_addr),
         .dma_be(dma_be), .dma_wdata(dma_wdata), .dma_rdata(dma_rdata), .dma_ack(dma_ack)
     );
@@ -165,6 +172,24 @@ module tb_jes16_ipc_loader;
             errors = errors + 1;
         end else
             $display("  [PASS] IPC CMD_SET_OVERLAY + CMD_TTY_WRITE ('JES16' HDMI Boot Menu) verified");
+
+        // 5. CMD_HID_INPUT (0x08): BT 5.2 + USB Gamepad P1/P2 + Mouse Hardware Bridge!
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h08, r0);
+        spi_xfer(8'h0A, r0); spi_xfer(8'h55, r0); // pad1 = 0xA55
+        spi_xfer(8'h03, r0); spi_xfer(8'hC9, r0); // pad2 = 0x3C9
+        spi_xfer(8'h05, r0);                     // mouse_btn = L+M (5)
+        spi_xfer(8'hF2, r0);                     // mouse_dx = -14
+        spi_xfer(8'h16, r0);                     // mouse_dy = +22
+        #100; ipc_cs_n = 1'b1; #200;
+
+        if (ipc_pad1_state !== 12'hA55 || ipc_pad2_state !== 12'h3C9 ||
+            ipc_mouse_btn !== 3'd5 || ipc_mouse_dx !== 8'hF2 || ipc_mouse_dy !== 8'h16) begin
+            $display("  [FAIL] CMD_HID_INPUT mismatch: p1=%h p2=%h btn=%d dx=%h dy=%h",
+                     ipc_pad1_state, ipc_pad2_state, ipc_mouse_btn, ipc_mouse_dx, ipc_mouse_dy);
+            errors = errors + 1;
+        end else
+            $display("  [PASS] IPC CMD_HID_INPUT (BT 5.2 Gamepad P1/P2 + Mouse Bridge) verified");
 
         if (errors == 0) begin
             $display("ALL JES-16 RP2350B <-> ECP5 IPC SDRAM LOADER TESTS PASSED!");

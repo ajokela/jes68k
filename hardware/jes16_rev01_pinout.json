@@ -5,8 +5,8 @@
     128.0
   ],
   "layers": 6,
-  "component_count": 307,
-  "net_count": 465,
+  "component_count": 316,
+  "net_count": 473,
   "fpga_io_used": 205,
   "fpga_lpf": [
     {
@@ -4719,6 +4719,114 @@
       "x": 74.0,
       "y": 162.0,
       "rot": 0.0
+    },
+    {
+      "ref": "D_BT",
+      "value": "D_BT",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191TBKT",
+      "description": "Blue Bluetooth 5.2 Classic/BLE Activity LED",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 95.0,
+      "y": 164.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_BT",
+      "value": "330R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07330RL",
+      "description": "Resistor 330R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 95.0,
+      "y": 162.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_BT",
+      "value": "RMC20452T",
+      "footprint": "RaspberryPi_RM2_RMC20452T",
+      "mpn": "RMC20452T",
+      "description": "Raspberry Pi Radio Module 2 (Infineon CYW43439 Bluetooth 5.2 Classic/BLE + Wi-Fi 4)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 121.0,
+      "y": 159.75,
+      "rot": 180.0
+    },
+    {
+      "ref": "C_BT_VIN1",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 109.5,
+      "y": 154.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_BT_VIN2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 109.5,
+      "y": 151.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_BT_IO",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 114.6,
+      "y": 148.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_BT_ON_PD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 119.5,
+      "y": 148.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_BT_IRQ",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 123.5,
+      "y": 148.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_BT_DO",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 131.5,
+      "y": 155.5,
+      "rot": 270.0
     }
   ]
 }

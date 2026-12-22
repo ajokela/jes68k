@@ -7,6 +7,7 @@
  */
 
 #include "jes16_hw.h"
+#include "jes16_bt.h"
 #include "jes16_cli.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
@@ -247,6 +248,12 @@ typedef struct {
     bool     overlay_en;
     bool     bootrom_unmap;
     bool     cs;
+    uint16_t hid_pad1;
+    uint16_t hid_pad2;
+    uint8_t  hid_mouse_btn;
+    int8_t   hid_mouse_dx;
+    int8_t   hid_mouse_dy;
+    uint32_t hid_packets;
 } vipc_t;
 
 static void vipc_cs(void *ctx, bool act) {
@@ -294,10 +301,54 @@ static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
                 s->tty_out[s->tty_len++] = (char)b;
                 s->tty_out[s->tty_len]   = '\0';
             }
+        } else if (s->cmd == JES16_IPC_CMD_HID_INPUT) {
+            if (s->phase == 1u) s->hid_pad1 = (uint16_t)((b & 0x0Fu) << 8);
+            else if (s->phase == 2u) s->hid_pad1 |= b;
+            else if (s->phase == 3u) s->hid_pad2 = (uint16_t)((b & 0x0Fu) << 8);
+            else if (s->phase == 4u) s->hid_pad2 |= b;
+            else if (s->phase == 5u) s->hid_mouse_btn = b & 0x07u;
+            else if (s->phase == 6u) s->hid_mouse_dx = (int8_t)b;
+            else if (s->phase == 7u) { s->hid_mouse_dy = (int8_t)b; s->hid_packets++; }
         }
         if (rx) rx[i] = r;
         s->phase++;
     }
+}
+
+typedef struct {
+    char     tty[128];
+    uint32_t tty_len;
+    uint8_t  last_hid_code;
+    bool     last_hid_pressed;
+    uint32_t hid_events;
+    int8_t   mouse_dx, mouse_dy, mouse_wheel;
+    uint8_t  mouse_btn;
+    uint32_t mouse_events;
+    uint16_t pads[2];
+} test_bt_cap_t;
+
+static void test_bt_on_tty(void *ctx, const uint8_t *data, size_t len) {
+    test_bt_cap_t *c = (test_bt_cap_t *)ctx;
+    for (size_t i = 0u; i < len && c->tty_len + 1u < sizeof(c->tty); i++) {
+        c->tty[c->tty_len++] = (char)data[i];
+    }
+    c->tty[c->tty_len] = '\0';
+}
+static void test_bt_on_hid_key(void *ctx, uint8_t code, uint8_t mods, bool pressed) {
+    (void)mods;
+    test_bt_cap_t *c = (test_bt_cap_t *)ctx;
+    c->last_hid_code = code;
+    c->last_hid_pressed = pressed;
+    c->hid_events++;
+}
+static void test_bt_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons) {
+    test_bt_cap_t *c = (test_bt_cap_t *)ctx;
+    c->mouse_dx = dx; c->mouse_dy = dy; c->mouse_wheel = wheel; c->mouse_btn = buttons;
+    c->mouse_events++;
+}
+static void test_bt_on_pad(void *ctx, uint8_t player, uint16_t mask) {
+    test_bt_cap_t *c = (test_bt_cap_t *)ctx;
+    if (player < 2u) c->pads[player] = mask;
 }
 
 int main(void) {
@@ -489,6 +540,109 @@ int main(void) {
         assert(!vipc.cpu_hold && !g_m.sd_claimed && !g_m.contention_detected);
         free(sd2);
         printf("  [PASS] MicroSD Boot Menu (MENU.CFG, FAT32 listdir, ANSI VT100, SPI IPC SDRAM load & verify) verified\n");
+    }
+
+    /* Test 10: First-Class Built-In Bluetooth 5.2 (Classic BR/EDR + BLE) + Unified HID/Gamepad/Mouse/SPP */
+    {
+        test_bt_cap_t cap;
+        memset(&cap, 0, sizeof(cap));
+        const jes16_bt_sink_t bt_sink = {
+            .on_tty_bytes     = test_bt_on_tty,
+            .on_hid_key       = test_bt_on_hid_key,
+            .on_mouse_event   = test_bt_on_mouse,
+            .on_gamepad_state = test_bt_on_pad,
+            .on_led_update    = NULL,
+            .ctx              = &cap,
+        };
+
+        jes16_bt_t bt;
+        jes16_bt_init(&bt, &bt_sink);
+        assert(bt.radio_enabled && bt.classic_enabled && bt.ble_enabled);
+        assert(jes16_bt_connected_count(&bt) == 0u);
+
+        const uint8_t mac_kbd[6] = { 0xD4, 0x11, 0x22, 0x33, 0x44, 0x01 };
+        const uint8_t mac_mse[6] = { 0xE5, 0x11, 0x22, 0x33, 0x44, 0x02 };
+        const uint8_t mac_ds4[6] = { 0xA0, 0x5A, 0x5A, 0x16, 0x00, 0x01 };
+        const uint8_t mac_xbx[6] = { 0xB8, 0x27, 0xEB, 0x16, 0x00, 0x02 };
+        const uint8_t mac_nus[6] = { 0xC0, 0xDE, 0x4A, 0x16, 0x00, 0x05 };
+
+        assert(jes16_bt_pair_device(&bt, mac_kbd, JES16_BT_TRANS_CLASSIC, JES16_BT_DEV_KEYBOARD, JES16_PAD_PROFILE_GENERIC, "Apple Wireless Keyboard", -44) == 0);
+        assert(jes16_bt_pair_device(&bt, mac_mse, JES16_BT_TRANS_BLE, JES16_BT_DEV_MOUSE, JES16_PAD_PROFILE_GENERIC, "Logitech MX BLE Mouse", -48) == 1);
+        assert(jes16_bt_pair_device(&bt, mac_ds4, JES16_BT_TRANS_CLASSIC, JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_DS4, "DualShock 4 Wireless", -42) == 2);
+        assert(jes16_bt_pair_device(&bt, mac_xbx, JES16_BT_TRANS_BLE, JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_XBOX, "Xbox Wireless BLE", -46) == 3);
+        assert(jes16_bt_pair_device(&bt, mac_nus, JES16_BT_TRANS_BLE, JES16_BT_DEV_CONSOLE, JES16_PAD_PROFILE_GENERIC, "BLE NUS Console", -50) == 4);
+        assert(jes16_bt_connected_count(&bt) == 5u);
+        assert(jes16_bt_connected_gamepads(&bt) == 2u);
+        assert(bt.devices[2].player_slot == 0u && bt.devices[3].player_slot == 1u);
+
+        /* Verify all 3 Game Controller Decoders (Generic/8BitDo, Xbox BLE, DualShock 4) -> Canonical 12-bit Mask */
+        const uint8_t gen_rep[5] = { 0xFF, 0x00, 0x0F, 0x07, 0x02 }; /* Right+Up + A|B|C + Start */
+        uint16_t gm = jes16_bt_decode_gamepad_report(JES16_PAD_PROFILE_GENERIC, gen_rep, sizeof(gen_rep));
+        assert((gm & (JES16_PAD_RIGHT | JES16_PAD_UP | JES16_PAD_A | JES16_PAD_B | JES16_PAD_C | JES16_PAD_START)) ==
+                     (JES16_PAD_RIGHT | JES16_PAD_UP | JES16_PAD_A | JES16_PAD_B | JES16_PAD_C | JES16_PAD_START));
+
+        const uint8_t ds4_rep[8] = { 0x80, 0x80, 0x80, 0x80, 0x82, 0x20, 0x00, 0x00 }; /* Hat=2(Right), Triangle(0x80=X), Options(0x20=Start) */
+        uint16_t dm = jes16_bt_ingest_gamepad_report(&bt, 0u, JES16_PAD_PROFILE_DS4, ds4_rep, sizeof(ds4_rep));
+        assert((dm & (JES16_PAD_RIGHT | JES16_PAD_X | JES16_PAD_START)) == (JES16_PAD_RIGHT | JES16_PAD_X | JES16_PAD_START));
+        assert(bt.pad_state[0] == dm);
+
+        uint8_t xbx_rep[16];
+        memset(xbx_rep, 0, sizeof(xbx_rep));
+        xbx_rep[1] = 0x80; xbx_rep[3] = 0x80; /* Centered stick */
+        xbx_rep[12] = 5u;    /* Hat=5 (Down) */
+        xbx_rep[13] = 0x01u; /* A -> JES16_PAD_B */
+        xbx_rep[14] = 0x08u; /* Menu -> JES16_PAD_START */
+        uint16_t xm = jes16_bt_ingest_gamepad_report(&bt, 1u, JES16_PAD_PROFILE_XBOX, xbx_rep, sizeof(xbx_rep));
+        assert((xm & (JES16_PAD_DOWN | JES16_PAD_B | JES16_PAD_START)) == (JES16_PAD_DOWN | JES16_PAD_B | JES16_PAD_START));
+        assert(bt.pad_state[1] == xm);
+
+        /* Verify BT Keyboard, Mouse & Console RX ingestion + LED patterns */
+        const uint8_t bt_kbd_a[8] = { 0x02, 0x00, 0x04, 0, 0, 0, 0, 0 }; /* Shift+A -> 'A' */
+        assert(jes16_bt_ingest_kbd_report(&bt, bt_kbd_a) == 1u && bt.rx_kbd_reports == 1u);
+        assert(cap.hid_events == 1u && cap.last_hid_code == 0x04u && cap.last_hid_pressed);
+        const uint8_t bt_mse[4] = { JES16_MOUSE_BTN_LEFT, (uint8_t)(int8_t)-14, (uint8_t)(int8_t)22, 0 };
+        jes16_bt_ingest_mouse_report(&bt, bt_mse, sizeof(bt_mse));
+        assert(bt.rx_mouse_reports == 1u && cap.mouse_events == 1u && cap.mouse_btn == JES16_MOUSE_BTN_LEFT && cap.mouse_dx == -14 && cap.mouse_dy == 22);
+        jes16_bt_ingest_console_rx(&bt, (const uint8_t *)"ls\r", 3u);
+        assert(bt.rx_console_bytes == 3u && strcmp(cap.tty, "Als\r") == 0);
+        assert(cap.pads[0] == dm && cap.pads[1] == xm);
+
+        assert(jes16_bt_led_state(&bt, 100u) == true);  /* Connected -> solid ON */
+        jes16_bt_unpair_all(&bt);
+        assert(jes16_bt_connected_count(&bt) == 0u);
+        jes16_bt_set_scanning(&bt, true);
+        assert(jes16_bt_led_state(&bt, 0u) == true && jes16_bt_led_state(&bt, 250u) == false); /* 2 Hz scan blink */
+        jes16_bt_set_radio(&bt, false, false);
+        assert(jes16_bt_led_state(&bt, 0u) == false);
+
+        /* Verify Boot Menu BT Gamepad navigation + [B] BT Pairing + IPC 0x08 CMD_HID_INPUT! */
+        jes16_menu_t bmenu;
+        const char *mcfg = "default=0\ntimeout=0\n[NetBSD 11]\nmode=virt68k\n[Genesis]\nmode=genesis\n";
+        assert(jes16_menu_parse_cfg(&bmenu, mcfg, strlen(mcfg)) == 0);
+        assert(jes16_menu_handle_gamepad(&bmenu, JES16_PAD_DOWN, 0u) == JES16_MENU_ACT_REDRAW && bmenu.selected == 1u);
+        assert(jes16_menu_handle_gamepad(&bmenu, JES16_PAD_DOWN, JES16_PAD_DOWN) == JES16_MENU_ACT_NONE); /* Edge-triggered! */
+        assert(jes16_menu_handle_gamepad(&bmenu, 0u, JES16_PAD_DOWN) == JES16_MENU_ACT_NONE);
+        assert(jes16_menu_handle_gamepad(&bmenu, JES16_PAD_START, 0u) == JES16_MENU_ACT_BOOT);
+        assert(jes16_menu_handle_byte(&bmenu, 'b') == JES16_MENU_ACT_BT_PAIR);
+
+        static vipc_t vipc_bt;
+        memset(&vipc_bt, 0, sizeof(vipc_bt));
+        const jes16_ipc_hal_t ipc_bt = { .cs_set = vipc_cs, .spi_txrx = vipc_txrx, .ctx = &vipc_bt };
+        jes16_ipc_send_hid_input(&ipc_bt, dm, xm, JES16_MOUSE_BTN_LEFT, -14, 22);
+        assert(vipc_bt.hid_packets == 1u && vipc_bt.hid_pad1 == dm && vipc_bt.hid_pad2 == xm);
+        assert(vipc_bt.hid_mouse_btn == JES16_MOUSE_BTN_LEFT && vipc_bt.hid_mouse_dx == -14 && vipc_bt.hid_mouse_dy == 22);
+
+        /* Verify CLI Bluetooth commands (jes16_cli_exec_ext) */
+        reset_mock();
+        jes16_sys_init(&st, &MOCK_HAL);
+        char bt_resp[384];
+        jes16_bt_set_radio(&bt, true, true);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt status", bt_resp, sizeof(bt_resp)) == 0 && strstr(bt_resp, "bt_radio=ON") != NULL);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt pair", bt_resp, sizeof(bt_resp)) == 0 && bt.scanning && bt.discoverable);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt list", bt_resp, sizeof(bt_resp)) == 0 && strstr(bt_resp, "no paired") != NULL);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt off", bt_resp, sizeof(bt_resp)) == 0 && !bt.radio_enabled);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt on", bt_resp, sizeof(bt_resp)) == 0 && bt.radio_enabled);
+        printf("  [PASS] Built-in Bluetooth 5.2 (Classic+BLE HID/Gamepad/Mouse/NUS, IPC 0x08, Menu & CLI) verified\n");
     }
 
     printf("ALL JES-16 RP2350B SYSTEM CONTROLLER UNIT TESTS PASSED!\n");

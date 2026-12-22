@@ -13,6 +13,7 @@
  *   - Real-time AP2171 USB overcurrent fault latch & FE1.1s hub supervision
  */
 #include "jes16_hw.h"
+#include "jes16_bt.h"
 #include "jes16_cli.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
@@ -28,6 +29,12 @@
 #include "hardware/uart.h"
 #include "pio_usb.h"
 #include "tusb.h"
+
+/* Built-In RM2 (CYW43439) BTstack Hardware Bridge (isolated in jes16_bt_cyw43.c) */
+extern bool jes16_bt_cyw43_init(jes16_bt_t *bt);
+extern void jes16_bt_cyw43_poll(void);
+extern void jes16_bt_cyw43_start_pairing(void);
+extern void jes16_bt_cyw43_spp_putc(uint8_t ch);
 
 #include <stdio.h>
 #include <string.h>
@@ -280,13 +287,32 @@ static const jes16_ipc_hal_t g_ipc_hal = {
     .ctx      = NULL,
 };
 
-static jes16_menu_t g_menu;
-static bool         g_in_boot_menu = false;
-static queue_t      g_kbd_queue;
+static jes16_menu_t      g_menu;
+static jes16_bt_t        g_bt;
+static jes16_sys_state_t *g_state_ptr = NULL;
+static bool              g_in_boot_menu = false;
+static bool              g_cyw43_ok = false;
+static uint16_t          g_prev_menu_pad = 0u;
+static queue_t           g_hid_queue;
+
+typedef enum {
+    HID_MSG_KBD     = 0,
+    HID_MSG_MOUSE   = 1,
+    HID_MSG_GAMEPAD = 2
+} hid_msg_kind_t;
 
 typedef struct {
-    uint8_t report[8];
-} kbd_report_msg_t;
+    uint8_t kind;
+    uint8_t player_slot;
+    uint8_t len;
+    uint8_t data[16];
+} hid_report_msg_t;
+
+/* Forward declarations for unified seamless HID sink */
+static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t act);
+static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len);
+static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons);
+static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask);
 
 static void dbg_uart_puts(const char *s) {
     if (!s) return;
@@ -324,7 +350,8 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
             (void)tuh_hid_set_protocol(dev_addr, instance, HID_PROTOCOL_BOOT);
         }
         (void)tuh_hid_receive_report(dev_addr, instance);
-    } else if (itf_protocol == HID_ITF_PROTOCOL_MOUSE) {
+    } else {
+        /* Receive reports for USB Mice AND USB Game Controllers (protocol == NONE) too! */
         (void)tuh_hid_receive_report(dev_addr, instance);
     }
 }
@@ -337,10 +364,22 @@ void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
 void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
                                 uint8_t const *report, uint16_t len) {
     uint8_t const itf_protocol = tuh_hid_interface_protocol(dev_addr, instance);
-    if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD && report && len >= 8u) {
-        kbd_report_msg_t msg;
-        memcpy(msg.report, report, 8u);
-        (void)queue_try_add(&g_kbd_queue, &msg);
+    if (report && len > 0u) {
+        hid_report_msg_t msg;
+        memset(&msg, 0, sizeof(msg));
+        msg.len = (len > sizeof(msg.data)) ? (uint8_t)sizeof(msg.data) : (uint8_t)len;
+        memcpy(msg.data, report, msg.len);
+        if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD && len >= 8u) {
+            msg.kind = HID_MSG_KBD;
+            (void)queue_try_add(&g_hid_queue, &msg);
+        } else if (itf_protocol == HID_ITF_PROTOCOL_MOUSE && len >= 3u) {
+            msg.kind = HID_MSG_MOUSE;
+            (void)queue_try_add(&g_hid_queue, &msg);
+        } else if (len >= 4u) {
+            msg.kind = HID_MSG_GAMEPAD;
+            msg.player_slot = (dev_addr > 1u) ? 1u : 0u;
+            (void)queue_try_add(&g_hid_queue, &msg);
+        }
     }
     (void)tuh_hid_receive_report(dev_addr, instance);
 }
@@ -371,6 +410,14 @@ static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t a
         jes16_ipc_set_overlay(&g_ipc_hal, true, false);
         jes16_ipc_set_cpu_hold(&g_ipc_hal, false);
         g_in_boot_menu = false;
+    } else if (act == JES16_MENU_ACT_BT_PAIR) {
+        jes16_bt_set_radio(&g_bt, true, true);
+        jes16_bt_set_scanning(&g_bt, true);
+        jes16_bt_set_discoverable(&g_bt, true);
+        jes16_bt_cyw43_start_pairing();
+        snprintf(g_menu.status_msg, sizeof(g_menu.status_msg),
+                 "BT 5.2 Pairing Active (Classic+BLE: '%s')", g_bt.local_name);
+        jes16_menu_render(&g_menu, &g_ipc_hal);
     } else if (act == JES16_MENU_ACT_BOOT && g_menu.selected < g_menu.count) {
         hw_sd_spi_claim(true);
         rp_sd_ctx_t sd;
@@ -392,23 +439,39 @@ static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t a
 }
 
 /*
- * Forward decoded USB HID Keyboard bytes (from J_USBA via PIO-USB Host)
- * either to the On-Screen Boot Menu (while active) or directly into ECP5
- * Goldfish TTY RX (uart1 -> IPC_UART_RX -> gftty RX FIFO)!
+ * Unified Seamless Bluetooth 5.2 (Classic+BLE) & USB HID Output Callbacks
+ * Every OS & ROM receives native hardware events transparently via UART1 + Bank 8 IPC!
  */
-static void jes16_usb_kbd_on_report(jes16_sys_state_t *st, const uint8_t report[8]) {
-    uint8_t seq[16];
-    size_t n = jes16_hid_kbd_process_report(&g_hid_kbd, report, seq, sizeof(seq));
-    for (size_t i = 0u; i < n; i++) {
-        if (g_in_boot_menu) {
-            jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, seq[i]);
+static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len) {
+    (void)ctx;
+    for (size_t i = 0u; i < len; i++) {
+        if (g_in_boot_menu && g_state_ptr) {
+            jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, data[i]);
             if (act != JES16_MENU_ACT_NONE) {
-                handle_boot_menu_action(st, act);
+                handle_boot_menu_action(g_state_ptr, act);
             }
         } else if (uart_is_writable(uart1)) {
-            uart_putc_raw(uart1, (char)seq[i]);
+            uart_putc_raw(uart1, (char)data[i]);
         }
     }
+}
+
+static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons) {
+    (void)ctx;
+    (void)wheel;
+    jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], buttons, dx, dy);
+}
+
+static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
+    (void)ctx;
+    if (g_in_boot_menu && player == 0u && g_state_ptr) {
+        jes16_menu_action_t act = jes16_menu_handle_gamepad(&g_menu, pad_mask, g_prev_menu_pad);
+        g_prev_menu_pad = pad_mask;
+        if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(g_state_ptr, act);
+        return;
+    }
+    g_prev_menu_pad = pad_mask;
+    jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], g_bt.mouse_buttons, 0, 0);
 }
 
 int main(void) {
@@ -419,10 +482,19 @@ int main(void) {
     uart_init(uart0, 115200);
     gpio_set_function(JES16_PIN_DBG_UART_TX, GPIO_FUNC_UART);
     gpio_set_function(JES16_PIN_DBG_UART_RX, GPIO_FUNC_UART);
-    dbg_uart_puts("\r\n[JES-16] RP2350B SysCtrl Rev 0.1 (120 MHz, Dual-CDC + PIO-USB Host)\r\n");
+    dbg_uart_puts("\r\n[JES-16] RP2350B SysCtrl Rev 0.1 (120 MHz, Dual-CDC + PIO-USB + RM2 BT 5.2)\r\n");
 
     jes16_hid_kbd_init(&g_hid_kbd);
-    queue_init(&g_kbd_queue, sizeof(kbd_report_msg_t), 16u);
+    const jes16_bt_sink_t bt_sink = {
+        .on_tty_bytes     = bt_sink_on_tty,
+        .on_hid_key       = NULL,
+        .on_mouse_event   = bt_sink_on_mouse,
+        .on_gamepad_state = bt_sink_on_gamepad,
+        .on_led_update    = NULL,
+        .ctx              = NULL,
+    };
+    jes16_bt_init(&g_bt, &bt_sink);
+    queue_init(&g_hid_queue, sizeof(hid_report_msg_t), 24u);
 
     /* Native USB-C J_PWR Device stack (RhPort 0: Dual CDC) */
     tud_init(0);
@@ -436,6 +508,7 @@ int main(void) {
     gpio_init(JES16_PIN_BTN_RST_N);   gpio_set_dir(JES16_PIN_BTN_RST_N,   GPIO_IN);  gpio_pull_up(JES16_PIN_BTN_RST_N);
     gpio_init(JES16_PIN_BTN_MODE_N);  gpio_set_dir(JES16_PIN_BTN_MODE_N,  GPIO_IN);  gpio_pull_up(JES16_PIN_BTN_MODE_N);
     gpio_init(JES16_PIN_SD_CD_N);     gpio_set_dir(JES16_PIN_SD_CD_N,     GPIO_IN);
+    gpio_init(JES16_PIN_LED_BT);      gpio_set_dir(JES16_PIN_LED_BT,      GPIO_OUT); gpio_put(JES16_PIN_LED_BT, 0);
 
     /* Bank 8 IPC SPI Master pins to ECP5 jes16_ipc_sdram_loader */
     gpio_init(JES16_PIN_IPC_CLK);     gpio_set_dir(JES16_PIN_IPC_CLK,     GPIO_OUT); gpio_put(JES16_PIN_IPC_CLK, 0);
@@ -449,7 +522,11 @@ int main(void) {
     gpio_set_function(JES16_PIN_IPC_UART_RX, GPIO_FUNC_UART);
 
     jes16_sys_state_t state;
+    g_state_ptr = &state;
     jes16_sys_init(&state, &g_hal);
+
+    /* Bring up Built-In Raspberry Pi RM2 (CYW43439 BT 5.2 Classic + BLE) via BTstack on GPIO37..40 */
+    g_cyw43_ok = jes16_bt_cyw43_init(&g_bt);
 
     /* Start Core 1 PIO-USB Host after USB host power & FE1.1s hub reset are enabled */
     multicore_reset_core1();
@@ -469,16 +546,27 @@ int main(void) {
 
     while (true) {
         tud_task();
+        if (g_cyw43_ok) jes16_bt_cyw43_poll();
         jes16_sys_poll_usb_safety(&state, &g_hal);
 
-        /* Drain USB HID Boot Keyboard reports posted by Core 1 PIO-USB Host */
-        kbd_report_msg_t kmsg;
-        while (queue_try_remove(&g_kbd_queue, &kmsg)) {
-            jes16_usb_kbd_on_report(&state, kmsg.report);
+        /* Drain unified USB HID Keyboard, Mouse & Game Controller reports posted by Core 1 PIO-USB Host */
+        hid_report_msg_t hmsg;
+        while (queue_try_remove(&g_hid_queue, &hmsg)) {
+            if (hmsg.kind == HID_MSG_KBD) {
+                (void)jes16_bt_ingest_kbd_report(&g_bt, hmsg.data);
+            } else if (hmsg.kind == HID_MSG_MOUSE) {
+                jes16_bt_ingest_mouse_report(&g_bt, hmsg.data, hmsg.len);
+            } else if (hmsg.kind == HID_MSG_GAMEPAD) {
+                (void)jes16_bt_ingest_gamepad_report(&g_bt, hmsg.player_slot,
+                                                     JES16_PAD_PROFILE_GENERIC, hmsg.data, hmsg.len);
+            }
         }
 
-        /* 1-second auto-boot countdown tick while Boot Menu is displayed */
+        /* Drive front-panel Blue Bluetooth 5.2 LED (D_BT on GPIO41) */
         uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+        gpio_put(JES16_PIN_LED_BT, jes16_bt_led_state(&g_bt, now_ms) ? 1 : 0);
+
+        /* 1-second auto-boot countdown tick while Boot Menu is displayed */
         if (g_in_boot_menu && (now_ms - last_tick_ms) >= 1000u) {
             last_tick_ms = now_ms;
             jes16_menu_action_t act = jes16_menu_tick_1s(&g_menu);
@@ -496,11 +584,14 @@ int main(void) {
         }
         prev_rst_btn = cur_rst_btn;
 
-        /* CDC Port 0: Boot Menu key input (when active) OR NetBSD/virt68k Goldfish TTY Console bridge */
-        while (uart_is_readable(uart1) && tud_cdc_n_connected(0)) {
+        /* CDC Port 0 & Bluetooth SPP Wireless Console <-> ECP5 Goldfish TTY Console bridge */
+        while (uart_is_readable(uart1)) {
             uint8_t ch = (uint8_t)uart_getc(uart1);
-            tud_cdc_n_write_char(0, (char)ch);
-            tud_cdc_n_write_flush(0);
+            if (tud_cdc_n_connected(0)) {
+                tud_cdc_n_write_char(0, (char)ch);
+                tud_cdc_n_write_flush(0);
+            }
+            jes16_bt_cyw43_spp_putc(ch);
         }
         while (tud_cdc_n_available(0)) {
             uint8_t ch = (uint8_t)tud_cdc_n_read_char(0);
@@ -512,14 +603,14 @@ int main(void) {
             }
         }
 
-        /* CDC Port 1: JES-16 System Controller CLI */
+        /* CDC Port 1: JES-16 System Controller CLI (mode, usb, bt status/list/scan/pair/unpair) */
         while (tud_cdc_n_available(1)) {
             char c = (char)tud_cdc_n_read_char(1);
             if (c == '\r' || c == '\n') {
                 if (cli_len > 0u) {
                     cli_line[cli_len] = '\0';
-                    char resp[256];
-                    jes16_cli_exec(&state, &g_hal, cli_line, resp, sizeof(resp));
+                    char resp[384];
+                    jes16_cli_exec_ext(&state, &g_hal, &g_bt, cli_line, resp, sizeof(resp));
                     tud_cdc_n_write_str(1, resp);
                     tud_cdc_n_write_flush(1);
                     cli_len = 0u;

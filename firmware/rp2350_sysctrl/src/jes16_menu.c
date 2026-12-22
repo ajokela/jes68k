@@ -92,6 +92,30 @@ void jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str) {
     jes16_ipc_tty_write(ipc, str, (uint32_t)strlen(str));
 }
 
+void jes16_ipc_send_hid_input(
+    const jes16_ipc_hal_t *ipc,
+    uint16_t               pad1_mask,
+    uint16_t               pad2_mask,
+    uint8_t                mouse_btn,
+    int8_t                 mouse_dx,
+    int8_t                 mouse_dy
+) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint8_t pkt[8] = {
+        JES16_IPC_CMD_HID_INPUT,
+        (uint8_t)((pad1_mask >> 8) & 0x0Fu),
+        (uint8_t)(pad1_mask & 0xFFu),
+        (uint8_t)((pad2_mask >> 8) & 0x0Fu),
+        (uint8_t)(pad2_mask & 0xFFu),
+        (uint8_t)(mouse_btn & 0x07u),
+        (uint8_t)mouse_dx,
+        (uint8_t)mouse_dy
+    };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, pkt, NULL, (uint32_t)sizeof(pkt));
+    ipc->cs_set(ipc->ctx, false);
+}
+
 /* =========================================================================
  * 2. MENU.CFG Parser & FAT32 Directory Auto-Discovery
  * ========================================================================= */
@@ -354,9 +378,9 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
         snprintf(line, sizeof(line), "  \x1B[1;32m%s\x1B[0m\r\n", menu->status_msg);
     }
     jes16_ipc_tty_puts(ipc, line);
-    jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down or j/k = Select  |  Enter or 1-9 = Boot  |  M = Monitor\r\n");
-    jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 64MB SDRAM | Dual 100M LAN | SD\r\n");
-    jes16_ipc_tty_puts(ipc, "  Media    : /JES16/MENU.CFG (RP2350B SysCtrl holding MC68030 /RESET)\x1B[0m\r\n");
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down or BT D-Pad = Select | Enter/A = Boot | B = BT Pair\r\n");
+    jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 64MB SDRAM | Dual 100M | BT 5.2\r\n");
+    jes16_ipc_tty_puts(ipc, "  Wireless : Built-In RM2 BT Classic+BLE (Keyboards, Mice & Game Controllers)\x1B[0m\r\n");
 }
 
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
@@ -405,6 +429,29 @@ jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
     }
     if (ch == 'r' || ch == 'R') return JES16_MENU_ACT_RESCAN;
     if (ch == 'm' || ch == 'M') return JES16_MENU_ACT_MONITOR;
+    if (ch == 'b' || ch == 'B') return JES16_MENU_ACT_BT_PAIR;
+    return JES16_MENU_ACT_NONE;
+}
+
+jes16_menu_action_t jes16_menu_handle_gamepad(jes16_menu_t *menu, uint16_t pad_mask, uint16_t prev_mask) {
+    if (!menu || menu->count == 0u) return JES16_MENU_ACT_NONE;
+    uint16_t newly = (uint16_t)(pad_mask & (uint16_t)~prev_mask);
+    if (newly == 0u) return JES16_MENU_ACT_NONE;
+    menu->countdown_active = false;
+    if (newly & (1u << 0)) { /* Up */
+        menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
+        return JES16_MENU_ACT_REDRAW;
+    }
+    if (newly & (1u << 1)) { /* Down */
+        menu->selected = (menu->selected + 1u) % menu->count;
+        return JES16_MENU_ACT_REDRAW;
+    }
+    if (newly & ((1u << 4) | (1u << 5) | (1u << 7))) { /* A, B, or Start */
+        return JES16_MENU_ACT_BOOT;
+    }
+    if (newly & (1u << 11)) { /* Mode / Select */
+        return JES16_MENU_ACT_BT_PAIR;
+    }
     return JES16_MENU_ACT_NONE;
 }
 

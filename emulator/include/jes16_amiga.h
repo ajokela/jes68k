@@ -189,6 +189,7 @@ typedef struct {
     bool      mouse_lbtn;
     bool      mouse_rbtn;
     bool      mouse_mbtn;
+    uint16_t  joy1_mask;     /* Port 1 Digital Joystick (canonical JES16_PAD_* bits from BT/USB gamepad) */
     uint16_t  potgo;
     uint8_t   kbd_q[JES16_AMIGA_KBD_Q_SIZE];
     uint8_t   kbd_head;
@@ -236,10 +237,11 @@ int      jes16_amiga_active_ipl(const jes16_amiga_t *a);
 void     jes16_amiga_step_frame(struct jes16_emu *emu);
 uint32_t jes16_amiga_drain_audio_f32(jes16_amiga_t *a, float *out_l, float *out_r, uint32_t max_frames);
 
-/* Input Injection (Amiga rawkey 0x00..0x67, Mouse relative/buttons) */
+/* Input Injection (Amiga rawkey 0x00..0x67, Mouse relative/buttons, Port 1 Joystick) */
 void     jes16_amiga_key(jes16_amiga_t *a, uint8_t rawkey, bool down);
 void     jes16_amiga_mouse_delta(jes16_amiga_t *a, int dx, int dy, int lbtn, int rbtn);
 void     jes16_amiga_mouse_abs(jes16_amiga_t *a, int x, int y, int lbtn, int rbtn);
+void     jes16_amiga_set_joystick(jes16_amiga_t *a, uint16_t pad_mask);
 
 #ifdef __cplusplus
 }

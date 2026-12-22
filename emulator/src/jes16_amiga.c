@@ -648,17 +648,28 @@ static uint16_t amiga_custom_read16(jes16_emu_t *emu, uint32_t reg) {
         }
         case 0x00Au: /* JOY0DAT (Mouse Y/X quadrature) */
             return (uint16_t)(((uint16_t)a->mouse_y << 8) | a->mouse_x);
-        case 0x00Cu: /* JOY1DAT */
-            return 0u;
+        case 0x00Cu: { /* JOY1DAT (Amiga HRM Port 1 Digital Joystick from BT/USB Gamepad!) */
+            bool up    = (a->joy1_mask & (1u << 0)) != 0u;
+            bool down  = (a->joy1_mask & (1u << 1)) != 0u;
+            bool left  = (a->joy1_mask & (1u << 2)) != 0u;
+            bool right = (a->joy1_mask & (1u << 3)) != 0u;
+            uint16_t j = 0u;
+            if (right)        j |= 0x0002u; /* bit 1 = Right */
+            if (down ^ right) j |= 0x0001u; /* bit 1 ^ bit 0 = Down */
+            if (left)         j |= 0x0200u; /* bit 9 = Left */
+            if (up ^ left)    j |= 0x0100u; /* bit 9 ^ bit 8 = Up */
+            return j;
+        }
         case 0x010u: /* ADKCONR */
             return a->adkcon;
         case 0x012u: /* POT0DAT */
         case 0x014u: /* POT1DAT */
             return 0u;
-        case 0x016u: { /* POTGOR (bit 10 = RMB active low, bit 8 = MMB active low) */
+        case 0x016u: { /* POTGOR (bit 14=Joy1 Fire2, bit 10=RMB, bit 8=MMB — all active low) */
             uint16_t r = (uint16_t)((a->potgo & 0x5500u) | 0x5500u);
             if (a->mouse_rbtn) r &= (uint16_t)~0x0400u;
             if (a->mouse_mbtn) r &= (uint16_t)~0x0100u;
+            if ((a->joy1_mask & ((1u << 5) | (1u << 10))) != 0u) r &= (uint16_t)~0x4000u; /* C/X -> Fire 2 */
             return r;
         }
         case 0x018u: /* SERDATR: TBE(13) + TSRE(12) always ready */
@@ -1175,8 +1186,11 @@ static uint8_t amiga_cia_read(jes16_amiga_t *a, bool is_ciab, uint32_t reg) {
     switch (reg) {
         case 0x0u: { /* PRA */
             if (!is_ciab) {
-                /* CIA-A PRA: bit7=/FIR1, bit6=/FIR0(LMB), bit5=/RDY, bit4=/TK0, bit3=/WPRO, bit2=/CHNG, bit1=LED, bit0=OVL */
+                /* CIA-A PRA: bit7=/FIR1(Joy1 Fire), bit6=/FIR0(LMB), bit5=/RDY, bit4=/TK0, bit3=/WPRO, bit2=/CHNG, bit1=LED, bit0=OVL */
                 uint8_t in_bits = 0xBCu; /* All active-low inputs HIGH (inactive) by default */
+                if ((a->joy1_mask & ((1u << 4) | (1u << 6) | (1u << 7))) != 0u) {
+                    in_bits &= (uint8_t)~0x80u; /* /FIR1 = 0 when BT/USB Gamepad B/A/Start pressed */
+                }
                 if (!a->mouse_lbtn) in_bits |= 0x40u; else in_bits &= (uint8_t)~0x40u;
                 if (a->df0.selected) {
                     if (a->df0.motor) {
@@ -1888,4 +1902,9 @@ void jes16_amiga_mouse_abs(jes16_amiga_t *a, int x, int y, int lbtn, int rbtn) {
     a->mouse_abs_valid = true;
     if (lbtn >= 0) a->mouse_lbtn = (lbtn != 0);
     if (rbtn >= 0) a->mouse_rbtn = (rbtn != 0);
+}
+
+void jes16_amiga_set_joystick(jes16_amiga_t *a, uint16_t pad_mask) {
+    if (!a) return;
+    a->joy1_mask = pad_mask & 0x0FFFu;
 }

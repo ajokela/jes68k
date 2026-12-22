@@ -391,6 +391,10 @@ module jes16_ecp5_top (
     wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
     wire       ipc_tty_valid;
     wire [7:0] ipc_tty_data;
+    wire [11:0] ipc_pad1_state, ipc_pad2_state;
+    wire [2:0]  ipc_mouse_btn;
+    wire [7:0]  ipc_mouse_dx, ipc_mouse_dy;
+    wire        ipc_mouse_valid;
     wire       sd_ready;
 
     assign ipc_d1 = ipc_miso_oe ? ipc_miso_o : 1'bZ;
@@ -404,6 +408,9 @@ module jes16_ecp5_top (
         .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
         .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
+        .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
+        .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
+        .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid),
         .dma_req(ipc_req), .dma_we(ipc_we), .dma_word_addr(ipc_addr),
         .dma_be(ipc_be), .dma_wdata(ipc_wdata), .dma_rdata(sdram_rdata), .dma_ack(ipc_ack)
     );

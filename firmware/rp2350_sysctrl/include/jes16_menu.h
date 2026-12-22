@@ -28,6 +28,7 @@
 #define JES16_IPC_CMD_READ_WORD     0x05u
 #define JES16_IPC_CMD_SET_OVERLAY   0x06u
 #define JES16_IPC_CMD_TTY_WRITE     0x07u
+#define JES16_IPC_CMD_HID_INPUT     0x08u
 
 #define JES16_MENU_MAX_ITEMS        16u
 #define JES16_MENU_TITLE_MAX        40u
@@ -55,11 +56,12 @@ typedef struct {
 } jes16_menu_item_t;
 
 typedef enum {
-    JES16_MENU_ACT_NONE   = 0,
-    JES16_MENU_ACT_REDRAW = 1,
-    JES16_MENU_ACT_BOOT   = 2,
-    JES16_MENU_ACT_RESCAN = 3,
-    JES16_MENU_ACT_MONITOR = 4
+    JES16_MENU_ACT_NONE    = 0,
+    JES16_MENU_ACT_REDRAW  = 1,
+    JES16_MENU_ACT_BOOT    = 2,
+    JES16_MENU_ACT_RESCAN  = 3,
+    JES16_MENU_ACT_MONITOR = 4,
+    JES16_MENU_ACT_BT_PAIR = 5
 } jes16_menu_action_t;
 
 typedef struct {
@@ -82,15 +84,24 @@ int     jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uin
 void    jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap);
 void    jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len);
 void    jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str);
+void    jes16_ipc_send_hid_input(
+    const jes16_ipc_hal_t *ipc,
+    uint16_t               pad1_mask,
+    uint16_t               pad2_mask,
+    uint8_t                mouse_btn,
+    int8_t                 mouse_dx,
+    int8_t                 mouse_dy
+);
 
 /* Menu configuration parsing & microSD auto-discovery */
 void jes16_menu_init(jes16_menu_t *menu);
 int  jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len);
 int  jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs);
 
-/* On-screen ANSI/VT100 rendering & interactive key handling */
+/* On-screen ANSI/VT100 rendering & interactive key / Bluetooth gamepad handling */
 void                jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc);
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch);
+jes16_menu_action_t jes16_menu_handle_gamepad(jes16_menu_t *menu, uint16_t pad_mask, uint16_t prev_mask);
 jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu);
 
 /* Full hardware boot sequence: hold CPU -> stream bitstream/payload/bootinfo -> verify -> release! */

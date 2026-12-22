@@ -410,6 +410,34 @@ def build_oscillator_3225():
     return v.save("Oscillator_ASE_3225.wrl")
 
 
+def build_rm2_module():
+    """
+    Raspberry Pi Radio Module 2 (RM2 / RMC20452T, Infineon CYW43439 Wi-Fi + BT 5.2 Classic/BLE).
+    Exact official RM2 Datasheet Rev 7 dimensions: 14.5 x 16.5 x 2.55 mm.
+    Local -y = antenna end (top), +y = pins 8..14 edge (bottom).
+    """
+    v = VRMLBuilder()
+    # 0.8 mm matte dark green FR4 module substrate
+    v.box_pcb(-7.25, -8.25, 0.0, 7.25, 8.25, 0.80, "bga_sub")
+    # Stamped brushed nickel RF EMI shield can over CYW43439 core (leaves top 5.0 mm clear for antenna)
+    v.box_pcb(-6.10, -2.80, 0.80, 6.10, 6.80, 2.55, "nickel_shield")
+    # Subtle laser-etched dark marking band on shield top
+    v.box_pcb(-4.60, 0.40, 2.54, 4.60, 4.20, 2.57, "epoxy_dark")
+    # Gold inverted-F PCB 2.4 GHz antenna trace on top 5.0 mm substrate (-y = -8.25..-3.25)
+    v.box_pcb(-5.50, -7.60, 0.80, 5.50, -6.70, 0.86, "gold_pin")
+    v.box_pcb(-5.50, -7.60, 0.80, -4.60, -3.50, 0.86, "gold_pin")
+    v.box_pcb(-2.20, -7.60, 0.80, -1.40, -3.50, 0.86, "gold_pin")
+    v.box_pcb( 4.60, -7.60, 0.80,  5.50, -5.10, 0.86, "gold_pin")
+    # 21 ENIG gold castellated half-hole pads (1.5 mm pitch)
+    for i in range(7):
+        y_l = -2.55 + i * 1.50
+        v.box_pcb(-7.45, y_l - 0.45, 0.0, -6.35, y_l + 0.45, 0.84, "gold_pin")
+        v.box_pcb( 6.35, y_l - 0.45, 0.0,  7.45, y_l + 0.45, 0.84, "gold_pin")
+        x_b = -4.50 + i * 1.50
+        v.box_pcb(x_b - 0.45, 7.35, 0.0, x_b + 0.45, 8.45, 0.84, "gold_pin")
+    return v.save("RaspberryPi_RM2_RMC20452T.wrl")
+
+
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
     # U1: Motorola MC68030RC (13x13 PGA-128, hollow 3..9 except inner corner pins (3,3),(3,9),(9,3),(9,9) + 2 bonus?
@@ -434,6 +462,7 @@ def main():
         build_usba_stacked(),
         build_audio_jack(),
         build_oscillator_3225(),
+        build_rm2_module(),
     ]
     print(f"Generated {len(paths)} VRML 2.0 3D models in {OUT_DIR}:")
     for p in paths:

@@ -24,6 +24,7 @@ extern "C" {
 #include "jes16_emu.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
+#include "jes16_bt.h"
 #include "jes16_hw.h"
 #include "jes16_menu.h"
 #include "jes16_w25q.h"
@@ -1282,7 +1283,25 @@ int main(int argc, char **argv) {
     assert(board.uart.rx_log.find("Stage-2 Hardware Monitor") != std::string::npos);
     assert(board.hdmi_lit_px > 100u && "HDMI VT100 rendered zero lit pixels for RP2350B Boot Menu!");
 
-    // Exercise real USB HID Boot Keyboard report -> menu Enter -> jes16_menu_boot_item()
+    // Exercise real Bluetooth 5.2 (RM2 Classic DualShock 4 + BLE Xbox + BLE Mouse) & USB HID Boot Keyboard
+    // -> Bank 8 IPC CMD_HID_INPUT (0x08) into unmodified jes16_ecp5_top.v + Menu Gamepad Navigation!
+    jes16_bt_t bt;
+    jes16_bt_init(&bt, NULL);
+    const uint8_t mac_ds4[6] = { 0xA0, 0x5A, 0x5A, 0x16, 0x00, 0x01 };
+    const uint8_t mac_xbx[6] = { 0xB8, 0x27, 0xEB, 0x16, 0x00, 0x02 };
+    assert(jes16_bt_pair_device(&bt, mac_ds4, JES16_BT_TRANS_CLASSIC, JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_DS4, "DualShock 4", -42) == 0);
+    assert(jes16_bt_pair_device(&bt, mac_xbx, JES16_BT_TRANS_BLE, JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_XBOX, "Xbox Wireless BLE", -46) == 1);
+    const uint8_t ds4_rep[8] = { 0x80, 0x80, 0x80, 0x80, 0x82, 0x20, 0x00, 0x00 }; /* Right + Y + Start */
+    uint16_t pad1_bt = jes16_bt_ingest_gamepad_report(&bt, 0u, JES16_PAD_PROFILE_DS4, ds4_rep, sizeof(ds4_rep));
+    uint8_t xbx_rep[16] = { 0 };
+    xbx_rep[1] = 0x80; xbx_rep[3] = 0x80; xbx_rep[12] = 5u; xbx_rep[13] = 0x01u; /* Down + B */
+    uint16_t pad2_bt = jes16_bt_ingest_gamepad_report(&bt, 1u, JES16_PAD_PROFILE_XBOX, xbx_rep, sizeof(xbx_rep));
+    jes16_ipc_send_hid_input(&ipc_hal, pad1_bt, pad2_bt, JES16_MOUSE_BTN_LEFT, -12, 18);
+    assert(board.dut.mon_ipc_pad1 == pad1_bt && board.dut.mon_ipc_pad2 == pad2_bt);
+    assert(board.dut.mon_ipc_mouse_btn == JES16_MOUSE_BTN_LEFT);
+    assert((int8_t)board.dut.mon_ipc_mouse_dx == -12 && (int8_t)board.dut.mon_ipc_mouse_dy == 18);
+    assert(jes16_menu_handle_gamepad(&menu, JES16_PAD_START, 0u) == JES16_MENU_ACT_BOOT);
+
     jes16_hid_kbd_t kbd;
     jes16_hid_kbd_init(&kbd);
     const uint8_t enter_rep[8] = { 0, 0, 0x28u, 0, 0, 0, 0, 0 }; // HID Enter
@@ -1290,9 +1309,10 @@ int main(int argc, char **argv) {
     size_t kn = jes16_hid_kbd_process_report(&kbd, enter_rep, kseq, sizeof(kseq));
     assert(kn == 1u && kseq[0] == '\r');
     assert(jes16_menu_handle_byte(&menu, kseq[0]) == JES16_MENU_ACT_BOOT);
-    std::printf("  [PASS 2/7] RP2350B FAT32 (%s %.1f KB -> W25Q128 %u erases, CRC=0x%08X) + Bank 8 IPC Boot Menu (UART+HDMI=%llu px, 0 SD conflicts)\n",
+    std::printf("  [PASS 2/7] RP2350B FAT32 (%s %.1f KB -> W25Q128 %u erases, CRC=0x%08X) + BT 5.2 IPC HID (0x%03X/0x%03X) + Menu (HDMI=%llu px, 0 SD conflicts)\n",
                 using_real_bitstream ? "REAL jes16_virt68k.bit" : "valid test .bit",
                 bit_bytes.size() / 1024.0, board.flash.erases, expected_bit_crc,
+                (unsigned)pad1_bt, (unsigned)pad2_bt,
                 (unsigned long long)board.hdmi_lit_px);
 
     // ========================================================================

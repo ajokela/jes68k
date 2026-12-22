@@ -20,6 +20,17 @@ int jes16_cli_exec(
     char                   *resp,
     size_t                  resp_cap
 ) {
+    return jes16_cli_exec_ext(st, hal, NULL, line, resp, resp_cap);
+}
+
+int jes16_cli_exec_ext(
+    jes16_sys_state_t      *st,
+    const jes16_sys_hal_t  *hal,
+    jes16_bt_t             *bt,
+    const char             *line,
+    char                   *resp,
+    size_t                  resp_cap
+) {
     if (!st || !hal || !line || !resp || resp_cap == 0u) return -1;
 
     /* Trim leading whitespace */
@@ -28,21 +39,65 @@ int jes16_cli_exec(
     if (strncmp(line, "help", 4u) == 0) {
         snprintf(resp, resp_cap,
             "JES-16 System Controller CLI:\r\n"
-            "  status                     - Board & FPGA status\r\n"
-            "  mode netbsd|mac|genesis|ti - Load ECP5 bitstream from microSD\r\n"
-            "  usb on|off                 - Toggle J_USBA/J_ACC 5V host power\r\n");
+            "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
+            "  mode netbsd|mac|genesis|ti   - Load ECP5 bitstream from microSD\r\n"
+            "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"
+            "  bt status|list|scan|pair|on|off|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
         return 0;
     }
 
     if (strncmp(line, "status", 6u) == 0) {
         snprintf(resp, resp_cap,
-            "mode=%s fpga_done=%u usb_pwr=%u usb_flt=%u crc32=0x%08X\r\n",
+            "mode=%s fpga_done=%u usb_pwr=%u usb_flt=%u bt=%s bt_conn=%u crc32=0x%08X\r\n",
             jes16_mode_name(st->active_mode),
             st->fpga_configured ? 1u : 0u,
             st->usb_power_enabled ? 1u : 0u,
             st->usb_fault_latched ? 1u : 0u,
+            (bt && bt->radio_enabled) ? "ON" : "OFF",
+            bt ? (unsigned)jes16_bt_connected_count(bt) : 0u,
             (unsigned)st->last_bitstream_crc32);
         return 0;
+    }
+
+    if (strncmp(line, "bt", 2u) == 0 && (line[2] == '\0' || line[2] == ' ' || line[2] == '\t')) {
+        if (!bt) {
+            snprintf(resp, resp_cap, "ERR Bluetooth RM2 controller not initialized\r\n");
+            return -4;
+        }
+        const char *arg = line + 2u;
+        while (*arg == ' ' || *arg == '\t') arg++;
+        if (*arg == '\0' || strncmp(arg, "status", 6u) == 0) {
+            jes16_bt_format_status(bt, resp, resp_cap);
+            return 0;
+        }
+        if (strncmp(arg, "list", 4u) == 0) {
+            jes16_bt_format_devices(bt, resp, resp_cap);
+            return 0;
+        }
+        if (strncmp(arg, "scan", 4u) == 0 || strncmp(arg, "pair", 4u) == 0) {
+            jes16_bt_set_radio(bt, true, true);
+            jes16_bt_set_scanning(bt, true);
+            jes16_bt_set_discoverable(bt, true);
+            snprintf(resp, resp_cap, "OK BT 5.2 Classic+BLE scanning & pairable as '%s'\r\n", bt->local_name);
+            return 0;
+        }
+        if (strncmp(arg, "on", 2u) == 0) {
+            jes16_bt_set_radio(bt, true, true);
+            snprintf(resp, resp_cap, "OK BT 5.2 Classic+BLE radio ON\r\n");
+            return 0;
+        }
+        if (strncmp(arg, "off", 3u) == 0) {
+            jes16_bt_set_radio(bt, false, false);
+            snprintf(resp, resp_cap, "OK BT 5.2 radio OFF\r\n");
+            return 0;
+        }
+        if (strncmp(arg, "unpair", 6u) == 0) {
+            jes16_bt_unpair_all(bt);
+            snprintf(resp, resp_cap, "OK cleared all bonded Bluetooth devices\r\n");
+            return 0;
+        }
+        snprintf(resp, resp_cap, "ERR unknown bt subcommand (status|list|scan|pair|on|off|unpair)\r\n");
+        return -5;
     }
 
     if (strncmp(line, "mode ", 5u) == 0) {

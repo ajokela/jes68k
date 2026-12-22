@@ -108,8 +108,8 @@ module front_panel_cutouts() {
     translate([OX + 124.0 - 14.0, -0.5, PCB_TOP - 0.6]) cube([28.0, 2.1, 6.4]);
     translate([OX + 124.0 - 8.5, -0.5, PCB_TOP + 0.3])  cube([17.0, WALL + 2.5, 4.0]);
 
-    // 4x 3.2mm Light-Pipe holes (D_PWR=28, D_68K=35, D_Z80=42, D_ETH=49)
-    for (lx = [28.0, 35.0, 42.0, 49.0]) {
+    // 5x 3.2mm Light-Pipe holes (D_PWR=28, D_68K=35, D_Z80=42, D_ETH=49, D_BT=70)
+    for (lx = [28.0, 35.0, 42.0, 49.0, 70.0]) {
         translate([OX + lx, WALL + 1.5, PCB_TOP + 1.8])
             rotate([90, 0, 0]) cylinder(d = 3.2, h = WALL + 3.0);
     }
@@ -210,7 +210,7 @@ module waist_trim() {
 }
 
 module lightpipes() {
-    for (lx = [28.0, 35.0, 42.0, 49.0]) {
+    for (lx = [28.0, 35.0, 42.0, 49.0, 70.0]) {
         translate([OX + lx, OY + 2.4, PCB_TOP + 1.8])
             rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 2.5);
     }

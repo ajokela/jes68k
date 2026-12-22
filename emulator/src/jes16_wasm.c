@@ -27,6 +27,7 @@ static jes16_menu_t    g_wasm_menu;
 static bool            g_wasm_menu_active = false;
 static bool            g_wasm_ready = false;
 static char            g_telem_buf[2048];
+static char            g_bt_json_buf[2048];
 
 /* Emulated RP2350B <-> ECP5 SPI IPC TTY sink: routes real jes16_menu_render() ANSI stream straight to HDMI VT100! */
 typedef struct {
@@ -194,7 +195,9 @@ WASM_EXPORT void jes16_wasm_reset(void) {
 WASM_EXPORT void jes16_wasm_step_frame(void) {
     if (!g_wasm_ready) return;
     if (g_wasm_menu_active) {
-        g_wasm_emu.led_mask = 0x01u | (g_wasm_emu.net_gw.host_bridge_connected ? 0x08u : 0x00u);
+        g_wasm_emu.bt_tick_ms += 17u;
+        uint32_t bt_led = jes16_bt_led_state(&g_wasm_emu.bt, g_wasm_emu.bt_tick_ms) ? 0x10u : 0x00u;
+        g_wasm_emu.led_mask = 0x01u | (g_wasm_emu.net_gw.host_bridge_connected ? 0x08u : 0x00u) | bt_led;
         return;
     }
     jes16_emu_step_frame(&g_wasm_emu);
@@ -473,6 +476,135 @@ WASM_EXPORT uint32_t jes16_wasm_audio_drain(float *out_l, float *out_r, uint32_t
 WASM_EXPORT uint32_t jes16_wasm_drain_tty(uint8_t *out, uint32_t max_len) {
     if (!g_wasm_ready || !out || max_len == 0u) return 0u;
     return (uint32_t)jes16_emu_tty_drain_tx(&g_wasm_emu, out, max_len);
+}
+
+/* First-Class Built-In Bluetooth 5.2 (Raspberry Pi RM2 CYW43439 Classic BR/EDR + BLE) WASM Hooks */
+WASM_EXPORT void jes16_wasm_bt_set_radio(int enable_classic, int enable_ble) {
+    if (!g_wasm_ready) return;
+    jes16_bt_set_radio(&g_wasm_emu.bt, enable_classic != 0, enable_ble != 0);
+}
+
+WASM_EXPORT void jes16_wasm_bt_set_scan(int enable) {
+    if (!g_wasm_ready) return;
+    jes16_bt_set_scanning(&g_wasm_emu.bt, enable != 0);
+    jes16_bt_set_discoverable(&g_wasm_emu.bt, enable != 0);
+}
+
+WASM_EXPORT int jes16_wasm_bt_pair_device(int transport, int dev_class, int pad_profile,
+                                          const char *name, uint32_t addr_hi, uint32_t addr_lo) {
+    if (!g_wasm_ready) return -1;
+    uint8_t addr[6] = {
+        (uint8_t)((addr_hi >> 8) & 0xFFu), (uint8_t)(addr_hi & 0xFFu),
+        (uint8_t)((addr_lo >> 24) & 0xFFu), (uint8_t)((addr_lo >> 16) & 0xFFu),
+        (uint8_t)((addr_lo >> 8) & 0xFFu), (uint8_t)(addr_lo & 0xFFu)
+    };
+    return jes16_bt_pair_device(
+        &g_wasm_emu.bt, addr,
+        (jes16_bt_transport_t)transport,
+        (jes16_bt_dev_class_t)dev_class,
+        (jes16_pad_profile_t)pad_profile,
+        name ? name : "BT Device",
+        -45
+    );
+}
+
+WASM_EXPORT void jes16_wasm_bt_unpair_all(void) {
+    if (!g_wasm_ready) return;
+    jes16_bt_unpair_all(&g_wasm_emu.bt);
+}
+
+WASM_EXPORT int jes16_wasm_bt_gamepad_mask(int player, uint32_t mask) {
+    if (!g_wasm_ready || player < 0 || player > 1) return 0;
+    uint16_t m = (uint16_t)(mask & 0x0FFFu);
+    uint16_t prev = g_wasm_emu.bt.pad_state[player];
+    jes16_bt_set_gamepad_mask(&g_wasm_emu.bt, (uint8_t)player, m);
+    if (g_wasm_menu_active && player == 0) {
+        jes16_menu_action_t act = jes16_menu_handle_gamepad(&g_wasm_menu, m, prev);
+        if (act == JES16_MENU_ACT_REDRAW) wasm_menu_redraw();
+        return (int)act;
+    }
+    return 0;
+}
+
+WASM_EXPORT void jes16_wasm_bt_mouse_event(int dx, int dy, int wheel, int buttons) {
+    if (!g_wasm_ready) return;
+    if (dx < -127) dx = -127; else if (dx > 127) dx = 127;
+    if (dy < -127) dy = -127; else if (dy > 127) dy = 127;
+    if (wheel < -127) wheel = -127; else if (wheel > 127) wheel = 127;
+    uint8_t rep[4] = {
+        (uint8_t)(buttons & 0x07), (uint8_t)(int8_t)dx,
+        (uint8_t)(int8_t)dy, (uint8_t)(int8_t)wheel
+    };
+    jes16_bt_ingest_mouse_report(&g_wasm_emu.bt, rep, sizeof(rep));
+}
+
+WASM_EXPORT void jes16_wasm_bt_kbd_tap(uint8_t mod, uint8_t usage) {
+    if (!g_wasm_ready) return;
+    uint8_t rep[8] = { mod, 0u, usage, 0u, 0u, 0u, 0u, 0u };
+    uint8_t rel[8] = { 0u };
+    if (g_wasm_menu_active) {
+        uint8_t seq[16];
+        size_t n = jes16_hid_kbd_process_report(&g_wasm_kbd, rep, seq, sizeof(seq));
+        (void)jes16_hid_kbd_process_report(&g_wasm_kbd, rel, seq, sizeof(seq));
+        for (size_t i = 0u; i < n; i++) (void)jes16_wasm_menu_key(seq[i]);
+        g_wasm_emu.bt.rx_kbd_reports++;
+        return;
+    }
+    (void)jes16_bt_ingest_kbd_report(&g_wasm_emu.bt, rep);
+    (void)jes16_bt_ingest_kbd_report(&g_wasm_emu.bt, rel);
+}
+
+WASM_EXPORT void jes16_wasm_bt_console_rx(const uint8_t *buf, uint32_t len) {
+    if (!g_wasm_ready || !buf || len == 0u) return;
+    if (g_wasm_menu_active) {
+        for (uint32_t i = 0u; i < len; i++) (void)jes16_wasm_menu_key(buf[i]);
+        g_wasm_emu.bt.rx_console_bytes += len;
+        return;
+    }
+    jes16_bt_ingest_console_rx(&g_wasm_emu.bt, buf, (size_t)len);
+}
+
+WASM_EXPORT const char *jes16_wasm_bt_get_status_json(void) {
+    if (!g_wasm_ready) return "{}";
+    const jes16_bt_t *bt = &g_wasm_emu.bt;
+    size_t pos = 0u;
+    int n = snprintf(g_bt_json_buf + pos, sizeof(g_bt_json_buf) - pos,
+        "{\"radio\":%d,\"classic\":%d,\"ble\":%d,\"scan\":%d,\"connected\":%u,\"gamepads\":%u,"
+        "\"pad0\":%u,\"pad1\":%u,\"rx_kbd\":%u,\"rx_mouse\":%u,\"rx_pad\":%u,\"rx_con\":%u,\"devices\":[",
+        bt->radio_enabled ? 1 : 0, bt->classic_enabled ? 1 : 0, bt->ble_enabled ? 1 : 0,
+        bt->scanning ? 1 : 0, (unsigned)jes16_bt_connected_count(bt),
+        (unsigned)jes16_bt_connected_gamepads(bt),
+        (unsigned)bt->pad_state[0], (unsigned)bt->pad_state[1],
+        (unsigned)bt->rx_kbd_reports, (unsigned)bt->rx_mouse_reports,
+        (unsigned)bt->rx_gamepad_reports, (unsigned)bt->rx_console_bytes);
+    if (n > 0) pos += (size_t)n;
+    bool first = true;
+    static const char *const k_tr[3]  = { "Classic", "BLE", "USB" };
+    static const char *const k_cls[5] = { "Keyboard", "Mouse", "Gamepad", "Combo", "Console" };
+    for (uint32_t i = 0u; i < JES16_BT_MAX_DEVICES && pos + 160u < sizeof(g_bt_json_buf); i++) {
+        const jes16_bt_device_t *d = &bt->devices[i];
+        if (!d->in_use) continue;
+        char safe_name[JES16_BT_NAME_MAX];
+        strncpy(safe_name, d->name, sizeof(safe_name) - 1u);
+        safe_name[sizeof(safe_name) - 1u] = '\0';
+        for (size_t j = 0u; safe_name[j]; j++) if (safe_name[j] == '"' || safe_name[j] == '\\') safe_name[j] = ' ';
+        n = snprintf(g_bt_json_buf + pos, sizeof(g_bt_json_buf) - pos,
+            "%s{\"name\":\"%s\",\"transport\":\"%s\",\"cls\":\"%s\",\"slot\":%u,\"conn\":%d,"
+            "\"mac\":\"%02X:%02X:%02X:%02X:%02X:%02X\"}",
+            first ? "" : ",", safe_name,
+            k_tr[d->transport <= JES16_BT_TRANS_USB ? d->transport : 0],
+            k_cls[d->dev_class <= JES16_BT_DEV_CONSOLE ? d->dev_class : 0],
+            (unsigned)d->player_slot, d->connected ? 1 : 0,
+            d->addr[0], d->addr[1], d->addr[2], d->addr[3], d->addr[4], d->addr[5]);
+        if (n > 0) pos += (size_t)n;
+        first = false;
+    }
+    if (pos + 4u < sizeof(g_bt_json_buf)) {
+        g_bt_json_buf[pos++] = ']';
+        g_bt_json_buf[pos++] = '}';
+        g_bt_json_buf[pos] = '\0';
+    }
+    return g_bt_json_buf;
 }
 
 /* Dual-100M Ethernet Virtual Gateway & Host WebSocket Bridge Hooks */

@@ -145,9 +145,33 @@ assert.equal(tiTelem.ti_loaded, 1);
 assert.ok(tiTelem.ti_ai1 >= 40, "TI-68k Auto-Int 1 ticks missing");
 assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps missing");
 
-// Verify RP2350B MicroSD On-Screen Boot Menu compiled directly into jes16.wasm!
+// Verify RP2350B MicroSD On-Screen Boot Menu + Built-In Bluetooth 5.2 (RM2 Classic+BLE) Bridge in jes16.wasm!
 const menuCnt = Mod._jes16_wasm_menu_enter(0);
 assert.equal(menuCnt, 9, "Expected 9 default MicroSD boot menu entries");
+const btNamePtr = Mod._malloc(32);
+Mod.stringToUTF8("DualShock 4 BT", btNamePtr, 32);
+assert.equal(Mod._jes16_wasm_bt_pair_device(0, 2, 2, btNamePtr, 0xA05A, 0x5A160001), 0, "BT Gamepad pair failed");
+Mod.stringToUTF8("Logitech BLE Mouse", btNamePtr, 32);
+assert.equal(Mod._jes16_wasm_bt_pair_device(1, 1, 0, btNamePtr, 0xE511, 0x22334402), 1, "BT Mouse pair failed");
+Mod._free(btNamePtr);
+// BT Gamepad D-Pad Down -> Up navigates Boot Menu seamlessly (0 -> 1 -> 0)!
+assert.equal(Mod._jes16_wasm_bt_gamepad_mask(0, 0x002), 1, "BT Gamepad Down did not redraw Boot Menu");
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 1, "BT Gamepad Down did not move Boot Menu selection");
+Mod._jes16_wasm_bt_gamepad_mask(0, 0);
+assert.equal(Mod._jes16_wasm_bt_gamepad_mask(0, 0x001), 1, "BT Gamepad Up did not redraw Boot Menu");
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 0, "BT Gamepad Up did not return Boot Menu selection to 0");
+Mod._jes16_wasm_bt_gamepad_mask(0, 0);
+Mod._jes16_wasm_bt_mouse_event(10, -6, 0, 1);
+const btStat = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+assert.equal(btStat.radio, 1);
+assert.equal(btStat.classic, 1);
+assert.equal(btStat.ble, 1);
+assert.equal(btStat.connected, 2);
+assert.equal(btStat.gamepads, 1);
+assert.equal(btStat.rx_mouse, 1);
+Mod._jes16_wasm_step_frame();
+assert.ok((Mod._jes16_wasm_get_leds() & 0x10) !== 0, "5th Front-Panel Blue D_BT LED should be ON when BT connected");
+Mod._jes16_wasm_bt_unpair_all();
 assert.equal(Mod._jes16_wasm_menu_is_active(), 1, "Menu should be active");
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 0, "Default menu item should be 0 (NetBSD)");
 assert.equal(Mod._jes16_wasm_menu_key(0x1B), 0);

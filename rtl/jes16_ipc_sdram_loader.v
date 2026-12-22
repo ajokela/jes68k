@@ -19,6 +19,8 @@
 //   0x05 READ_WORD    : Rx 1B dummy + Tx 4B big-endian 32-bit SDRAM word (auto-inc +4)
 //   0x06 SET_OVERLAY  : Rx 1B {bit0=overlay_en, bit1=bootrom_unmap, bit7=apply_now}
 //   0x07 TTY_WRITE    : Rx N bytes -> pushed directly into HDMI VT100 + UART TX!
+//   0x08 HID_INPUT    : Rx 7B {pad1_hi, pad1_lo, pad2_hi, pad2_lo, mouse_btn, mouse_dx, mouse_dy}
+//                       Seamless BT 5.2 (Classic+BLE) + USB Gamepad/Mouse hardware bridge!
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -48,6 +50,14 @@ module jes16_ipc_sdram_loader (
     output reg         ipc_tty_valid,
     output reg  [7:0]  ipc_tty_data,
 
+    // Unified Bluetooth 5.2 (Classic+BLE) + USB HID Gamepad & Mouse Hardware State
+    output reg  [11:0] ipc_pad1_state,     // 12-bit Genesis 6-btn / Amiga Joystick P1
+    output reg  [11:0] ipc_pad2_state,     // 12-bit Genesis 6-btn / Amiga Joystick P2
+    output reg  [2:0]  ipc_mouse_btn,      // Left / Right / Middle buttons
+    output reg  [7:0]  ipc_mouse_dx,       // Signed relative X delta
+    output reg  [7:0]  ipc_mouse_dy,       // Signed relative Y delta
+    output reg         ipc_mouse_valid,    // 1-cycle strobe on new mouse packet
+
     // Dedicated 5th SDRAM Arbiter Port (32-bit Big-Endian)
     output reg         dma_req,
     output reg         dma_we,
@@ -65,7 +75,8 @@ module jes16_ipc_sdram_loader (
         CMD_WRITE_STREAM = 8'h04,
         CMD_READ_WORD    = 8'h05,
         CMD_SET_OVERLAY  = 8'h06,
-        CMD_TTY_WRITE    = 8'h07;
+        CMD_TTY_WRITE    = 8'h07,
+        CMD_HID_INPUT    = 8'h08;
 
     // 2-FF synchronizers + edge detectors for async RP2350B SPI pins
     reg [2:0] sck_s;
@@ -123,6 +134,12 @@ module jes16_ipc_sdram_loader (
             ipc_bootrom_unmap <= 1'b0;
             ipc_tty_valid     <= 1'b0;
             ipc_tty_data      <= 8'h00;
+            ipc_pad1_state    <= 12'h000;
+            ipc_pad2_state    <= 12'h000;
+            ipc_mouse_btn     <= 3'b000;
+            ipc_mouse_dx      <= 8'h00;
+            ipc_mouse_dy      <= 8'h00;
+            ipc_mouse_valid   <= 1'b0;
             dma_req           <= 1'b0;
             dma_we            <= 1'b0;
             dma_word_addr     <= 24'h0;
@@ -131,6 +148,7 @@ module jes16_ipc_sdram_loader (
         end else begin
             ipc_overlay_set <= 1'b0;
             ipc_tty_valid   <= 1'b0;
+            ipc_mouse_valid <= 1'b0;
 
             // Complete any in-flight SDRAM DMA transaction
             if (dma_req && dma_ack) begin
@@ -238,6 +256,23 @@ module jes16_ipc_sdram_loader (
                                 CMD_TTY_WRITE: begin
                                     ipc_tty_data  <= rx_byte_now;
                                     ipc_tty_valid <= 1'b1;
+                                end
+
+                                CMD_HID_INPUT: begin
+                                    case (arg_idx)
+                                        3'd0: begin word_acc[31:24] <= rx_byte_now; arg_idx <= 3'd1; end
+                                        3'd1: begin ipc_pad1_state  <= {word_acc[27:24], rx_byte_now}; arg_idx <= 3'd2; end
+                                        3'd2: begin word_acc[23:16] <= rx_byte_now; arg_idx <= 3'd3; end
+                                        3'd3: begin ipc_pad2_state  <= {word_acc[19:16], rx_byte_now}; arg_idx <= 3'd4; end
+                                        3'd4: begin ipc_mouse_btn   <= rx_byte_now[2:0]; arg_idx <= 3'd5; end
+                                        3'd5: begin ipc_mouse_dx    <= rx_byte_now; arg_idx <= 3'd6; end
+                                        3'd6: begin
+                                            ipc_mouse_dy    <= rx_byte_now;
+                                            ipc_mouse_valid <= 1'b1;
+                                            arg_idx         <= 3'd0;
+                                        end
+                                        default: arg_idx <= 3'd0;
+                                    endcase
                                 end
 
                                 default: ;

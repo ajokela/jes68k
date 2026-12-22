@@ -9,6 +9,7 @@
 // -----------------------------------------------------
 
 // pico_cmake_set PICO_PLATFORM=rp2350
+// pico_cmake_set PICO_CYW43_SUPPORTED = 1
 
 #ifndef _BOARDS_JES16_RP2350B_H
 #define _BOARDS_JES16_RP2350B_H
@@ -17,6 +18,27 @@
 
 // RP2350B QFN-80 (48 GPIOs: GPIO0..GPIO47)
 #define PICO_RP2350A 0
+
+// Built-In Raspberry Pi Radio Module 2 (U_BT / RMC20452T / CYW43439 BT 5.2 Classic+BLE + Wi-Fi 4)
+// Matches hardware/jes16_rev01.kicad_pcb 1:1 on PIO GPIOBASE=16 (GPIO37..40)
+#ifndef CYW43_DEFAULT_PIN_WL_REG_ON
+#define CYW43_DEFAULT_PIN_WL_REG_ON 37u
+#endif
+#ifndef CYW43_DEFAULT_PIN_WL_DATA_OUT
+#define CYW43_DEFAULT_PIN_WL_DATA_OUT 38u
+#endif
+#ifndef CYW43_DEFAULT_PIN_WL_DATA_IN
+#define CYW43_DEFAULT_PIN_WL_DATA_IN 38u
+#endif
+#ifndef CYW43_DEFAULT_PIN_WL_HOST_WAKE
+#define CYW43_DEFAULT_PIN_WL_HOST_WAKE 38u
+#endif
+#ifndef CYW43_DEFAULT_PIN_WL_CLOCK
+#define CYW43_DEFAULT_PIN_WL_CLOCK 39u
+#endif
+#ifndef CYW43_DEFAULT_PIN_WL_CS
+#define CYW43_DEFAULT_PIN_WL_CS 40u
+#endif
 
 // Debug UART0 header (J_UART: GPIO28=TX, GPIO29=RX)
 #ifndef PICO_DEFAULT_UART

@@ -204,6 +204,84 @@
   .led-dot.m68k.on { background: #ffae2b; box-shadow: 0 0 8px #ffae2b, inset 0 1px 1px #ffe7b8; }
   .led-dot.z80.on { background: #4696ff; box-shadow: 0 0 8px #4696ff, inset 0 1px 1px #c2ddff; }
   .led-dot.lan.on { background: #36e068; box-shadow: 0 0 8px #36e068, inset 0 1px 1px #b8ffd0; }
+  .led-dot.bt.on  { background: #2684ff; box-shadow: 0 0 9px #2684ff, inset 0 1px 1px #cde2ff; }
+  .bt-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .bt-controls button.tactile {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+  .bt-dev-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+  }
+  .bt-dev-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #141922;
+    color: #d7e2f1;
+    border: 1px solid #2b3545;
+    border-radius: 5px;
+    padding: 4px 7px;
+  }
+  .bt-dev-row .bt-tag {
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #1c3d72;
+    color: #9ecbff;
+  }
+  .bt-dev-row .bt-tag.ble { background: #144d46; color: #7ff0dd; }
+  .bt-empty {
+    font-size: 10px;
+    color: var(--muted);
+    background: rgba(0,0,0,0.04);
+    border: 1px dashed #b4afa2;
+    border-radius: 5px;
+    padding: 6px 8px;
+    line-height: 1.4;
+  }
+  .bt-pad-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+    padding-top: 6px;
+    border-top: 1px solid #d0cbc0;
+  }
+  .bt-pad-bar .bt-pad-lbl {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .bt-pad-btn {
+    background: linear-gradient(180deg, #2a3140 0%, #191e28 100%);
+    color: #e6edf7;
+    border: 1px solid #0e1118;
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    touch-action: none;
+  }
+  .bt-pad-btn:active, .bt-pad-btn.held {
+    background: #2684ff;
+    color: #ffffff;
+    border-color: #1353ab;
+  }
   .led-lbl {
     font-size: 9px;
     font-weight: 700;
@@ -759,6 +837,7 @@
           <div class="led-item"><div class="led-dot m68k on" id="led68k"></div><div class="led-lbl">68K</div></div>
           <div class="led-item"><div class="led-dot z80" id="ledZ80"></div><div class="led-lbl">Z80</div></div>
           <div class="led-item"><div class="led-dot lan on" id="ledLan"></div><div class="led-lbl">LAN</div></div>
+          <div class="led-item"><div class="led-dot bt on" id="ledBt" title="D_BT (RP2350B GPIO41) — Built-in Raspberry Pi RM2 Bluetooth 5.2 Classic + BLE"></div><div class="led-lbl">BT</div></div>
         </div>
 
         <div class="hw-buttons">
@@ -1019,6 +1098,36 @@
       </div>
 
       <div class="panel">
+        <h3><span>Bluetooth 5.2 (RM2 · Classic + BLE)</span><span class="pill" id="btStatusPill">CLASSIC+BLE · READY</span></h3>
+        <div class="bt-controls">
+          <button class="tactile active" id="btnBtRadio" title="Enable/Disable Built-In Raspberry Pi RM2 (CYW43439) Dual-Mode BT 5.2 Radio">BT 5.2: ON</button>
+          <button class="tactile" id="btnBtScan" title="Put RM2 into Dual-Mode Classic Inquiry + BLE Scan / Pairing Mode">Pair / Scan</button>
+          <button class="tactile" id="btnWebBt" title="Pair a real nearby BLE HID/NUS peripheral via Web Bluetooth API">Web BLE...</button>
+          <button class="tactile" id="btnBtClear" title="Unpair all bonded Bluetooth devices">Unpair All</button>
+        </div>
+        <div class="bt-controls">
+          <button class="tactile" id="btnBtPairPad" title="Pair Bluetooth Classic/BLE Game Controller (auto-routes to Genesis 6-Btn, Amiga Joy1 &amp; Boot Menu)">+ BT Gamepad</button>
+          <button class="tactile" id="btnBtPairMouse" title="Pair BLE HOGP Wireless Mouse (auto-routes to Mac ADB &amp; Amiga JOY0DAT)">+ BT Mouse</button>
+          <button class="tactile" id="btnBtPairKbd" title="Pair Bluetooth Classic Keyboard (auto-routes to Mac ADB, Amiga CIA &amp; UNIX TTY)">+ BT Keyboard</button>
+          <button class="tactile" id="btnBtPairCon" title="Pair BLE Nordic UART / Classic SPP Wireless Console">+ BLE Console</button>
+        </div>
+        <div class="bt-dev-list" id="btDevList">
+          <div class="bt-empty">Seamless RP2350B + RM2 hardware bridge (0 OS drivers needed). Connect any Bluetooth/USB controller to your Mac/PC and press a button, or pair above.</div>
+        </div>
+        <div class="bt-pad-bar" id="btPadBar">
+          <span class="bt-pad-lbl">BT Pad P1:</span>
+          <button type="button" class="bt-pad-btn" data-padbit="1">&#9650;</button>
+          <button type="button" class="bt-pad-btn" data-padbit="2">&#9660;</button>
+          <button type="button" class="bt-pad-btn" data-padbit="4">&#9664;</button>
+          <button type="button" class="bt-pad-btn" data-padbit="8">&#9654;</button>
+          <button type="button" class="bt-pad-btn" data-padbit="64">A</button>
+          <button type="button" class="bt-pad-btn" data-padbit="16">B</button>
+          <button type="button" class="bt-pad-btn" data-padbit="32">C</button>
+          <button type="button" class="bt-pad-btn" data-padbit="128">START</button>
+        </div>
+      </div>
+
+      <div class="panel">
         <h3><span>SoC Bus, VirtIO-blk &amp; Dual LAN</span><span class="pill" id="lanBridgePill">LAN: LOCAL GW</span></h3>
         <div class="stat-grid" id="statGrid"></div>
       </div>
@@ -1253,6 +1362,7 @@
     for (const b of bytes) act = Mod._jes16_wasm_menu_key(b);
     if (act === 2) bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
     else if (act === 4) startMonitor();
+    else if (act === 5) toggleBtScan(true);
   }
   function setTurbo(on) {
     turboMode = on;
@@ -1295,20 +1405,212 @@
     ArrowLeft:0x3B, ArrowRight:0x3C, ArrowDown:0x3D, ArrowUp:0x3E,
   };
 
-  function pollGamepadMask() {
-    let mask = 0;
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    const gp = pads && pads[0];
+  /* First-Class Built-In Bluetooth 5.2 (RM2 Classic + BLE) + Live HTML5 Gamepad API Auto-Bridge */
+  const btStatusPill = document.getElementById("btStatusPill");
+  const btDevList = document.getElementById("btDevList");
+  const btnBtRadio = document.getElementById("btnBtRadio");
+  const btnBtScan = document.getElementById("btnBtScan");
+  let btRadioOn = true;
+  let btScanOn = false;
+  let btVirtualPadMask = 0;
+  let btKnownGamepads = new Set();
+  let btLastPadMasks = [0, 0];
+
+  function pairBtDeviceInWasm(transport, devClass, padProfile, name, hi, lo) {
+    const ptr = Mod._malloc(64);
+    Mod.stringToUTF8(name.slice(0, 27), ptr, 64);
+    const slot = Mod._jes16_wasm_bt_pair_device(transport, devClass, padProfile, ptr, hi >>> 0, lo >>> 0);
+    Mod._free(ptr);
+    refreshBtUi();
+    return slot;
+  }
+
+  function toggleBtScan(forceOn) {
+    if (!btRadioOn) {
+      btRadioOn = true;
+      Mod._jes16_wasm_bt_set_radio(1, 1);
+      btnBtRadio.classList.add("active");
+      btnBtRadio.textContent = "BT 5.2: ON";
+    }
+    btScanOn = (typeof forceOn === "boolean") ? forceOn : !btScanOn;
+    Mod._jes16_wasm_bt_set_scan(btScanOn ? 1 : 0);
+    btnBtScan.classList.toggle("active", btScanOn);
+    btnBtScan.textContent = btScanOn ? "Scanning..." : "Pair / Scan";
+    if (bootKind === "menu" && btScanOn) {
+      setMenuStatus("RM2 BT 5.2 Pairing Active (Classic+BLE HID/Gamepad/Mouse)");
+    }
+    refreshBtUi();
+  }
+
+  function refreshBtUi() {
+    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+    if (!bt.radio) {
+      btStatusPill.textContent = "RADIO OFF";
+    } else if (bt.scan) {
+      btStatusPill.textContent = "PAIRING · SCAN";
+    } else if (bt.connected > 0) {
+      btStatusPill.textContent = `${bt.connected} LINKED${bt.gamepads ? ` · ${bt.gamepads} PAD` : ""}`;
+    } else {
+      btStatusPill.textContent = "CLASSIC+BLE · READY";
+    }
+    if (!bt.devices || bt.devices.length === 0) {
+      btDevList.innerHTML = `<div class="bt-empty">Seamless RP2350B + RM2 hardware bridge (0 OS drivers needed). Pair a Bluetooth/USB controller to your Mac/PC and press any button, or click a button above.</div>`;
+    } else {
+      btDevList.innerHTML = bt.devices.map((d) => {
+        const clsTag = d.cls === "Gamepad" ? `Gamepad P${d.slot + 1}` : d.cls;
+        const routeHint = d.cls === "Gamepad" ? "Genesis 6-Btn / Amiga Joy1 / Menu"
+          : d.cls === "Mouse" ? "Mac ADB / Amiga JOY0"
+          : d.cls === "Keyboard" ? "Mac ADB / Amiga CIA / TTY"
+          : "Wireless TTY Console";
+        return `<div class="bt-dev-row"><span><strong>${d.name}</strong> <span style="color:#8da0bc;">(${clsTag} · ${routeHint})</span></span><span class="bt-tag ${d.transport === "BLE" ? "ble" : ""}">${d.transport}</span></div>`;
+      }).join("");
+    }
+  }
+
+  btnBtRadio.addEventListener("click", () => {
+    btRadioOn = !btRadioOn;
+    if (!btRadioOn) btScanOn = false;
+    Mod._jes16_wasm_bt_set_radio(btRadioOn ? 1 : 0, btRadioOn ? 1 : 0);
+    btnBtRadio.classList.toggle("active", btRadioOn);
+    btnBtRadio.textContent = btRadioOn ? "BT 5.2: ON" : "BT 5.2: OFF";
+    btnBtScan.classList.toggle("active", btScanOn);
+    btnBtScan.textContent = btScanOn ? "Scanning..." : "Pair / Scan";
+    refreshBtUi();
+  });
+  btnBtScan.addEventListener("click", () => toggleBtScan());
+  document.getElementById("btnBtClear").addEventListener("click", () => {
+    Mod._jes16_wasm_bt_unpair_all();
+    btKnownGamepads.clear();
+    refreshBtUi();
+  });
+  document.getElementById("btnBtPairPad").addEventListener("click", () => {
+    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+    if (bt.gamepads === 0) {
+      pairBtDeviceInWasm(0, 2, 2, "DualShock 4 Wireless", 0xA05A, 0x5A160001);
+    } else {
+      pairBtDeviceInWasm(1, 2, 1, "Xbox Wireless BLE", 0xB827, 0xEB160002);
+    }
+    focusHint.textContent = "BT Game Controller linked -> Seamless Genesis 6-Btn / Amiga Joy1 / Boot Menu!";
+  });
+  document.getElementById("btnBtPairMouse").addEventListener("click", () => {
+    pairBtDeviceInWasm(1, 1, 0, "Logitech MX BLE Mouse", 0xE511, 0x22334402);
+    Mod._jes16_wasm_bt_mouse_event(16, -8, 0, 0);
+    focusHint.textContent = "BLE HOGP Mouse linked -> Seamless Mac IIci ADB & Amiga JOY0DAT!";
+  });
+  document.getElementById("btnBtPairKbd").addEventListener("click", () => {
+    pairBtDeviceInWasm(0, 0, 0, "Apple Wireless Kbd", 0xD411, 0x22334401);
+    focusHint.textContent = "BT Classic Keyboard linked -> Seamless Mac ADB / Amiga CIA / UNIX TTY!";
+  });
+  document.getElementById("btnBtPairCon").addEventListener("click", () => {
+    pairBtDeviceInWasm(1, 4, 0, "BLE NUS Console", 0xC0DE, 0x4A160005);
+    if (bootKind === "mon") {
+      const msg = new TextEncoder().encode("i");
+      const p = Mod._malloc(msg.length);
+      Mod.HEAPU8.set(msg, p);
+      Mod._jes16_wasm_bt_console_rx(p, msg.length);
+      Mod._free(p);
+    }
+    focusHint.textContent = "BLE Nordic UART / Classic SPP Wireless Console linked -> Active 68030 TTY!";
+  });
+  document.getElementById("btnWebBt").addEventListener("click", async () => {
+    if (!navigator.bluetooth) {
+      focusHint.textContent = "Web Bluetooth requires Chrome/Edge over HTTPS/localhost (paired OS BT controllers already auto-connect via Gamepad API!)";
+      return;
+    }
+    try {
+      toggleBtScan(true);
+      const dev = await navigator.bluetooth.requestDevice({
+        acceptAllDevices: true,
+        optionalServices: [0x1812, "6e400001-b5a3-f393-e0a9-e50e24dcca9e", 0x180F],
+      });
+      const name = dev.name || "BLE Peripheral";
+      const cls = /mouse/i.test(name) ? 1 : /key|kbd/i.test(name) ? 0 : /pad|xbox|8bit|joy|dual|pro/i.test(name) ? 2 : 4;
+      pairBtDeviceInWasm(1, cls, 1, name, 0xBE1E, (Date.now() & 0xFFFFFFFF) >>> 0);
+      toggleBtScan(false);
+      focusHint.textContent = `Paired real BLE device: ${name} -> RP2350B RM2 Hardware Bridge!`;
+    } catch (err) {
+      toggleBtScan(false);
+      focusHint.textContent = `Web BLE: ${err.message || "cancelled"}`;
+    }
+  });
+
+  // On-screen interactive BT Gamepad P1 test buttons (press & hold -> seamless Genesis/Amiga/Boot Menu!)
+  document.querySelectorAll("#btPadBar .bt-pad-btn").forEach((btn) => {
+    const bit = parseInt(btn.getAttribute("data-padbit"), 10) || 0;
+    const setHeld = (down) => {
+      if (down) {
+        btVirtualPadMask |= bit;
+        btn.classList.add("held");
+        const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+        if (bt.gamepads === 0) pairBtDeviceInWasm(0, 2, 2, "JES-16 BT Pad P1", 0xA05A, 0x5A160001);
+      } else {
+        btVirtualPadMask &= ~bit;
+        btn.classList.remove("held");
+      }
+      const act = Mod._jes16_wasm_bt_gamepad_mask(0, kbdPadMask | touchPadMask | btVirtualPadMask);
+      if (bootKind === "menu" && act === 2) bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+    };
+    btn.addEventListener("pointerdown", (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); setHeld(true); });
+    btn.addEventListener("pointerup", () => setHeld(false));
+    btn.addEventListener("pointercancel", () => setHeld(false));
+  });
+
+  function readPhysicalGamepadMask(gp) {
     if (!gp) return 0;
-    if (gp.axes[1] < -0.4 || (gp.buttons[12] && gp.buttons[12].pressed)) mask |= 1;
-    if (gp.axes[1] >  0.4 || (gp.buttons[13] && gp.buttons[13].pressed)) mask |= 2;
-    if (gp.axes[0] < -0.4 || (gp.buttons[14] && gp.buttons[14].pressed)) mask |= 4;
-    if (gp.axes[0] >  0.4 || (gp.buttons[15] && gp.buttons[15].pressed)) mask |= 8;
-    if (gp.buttons[0] && gp.buttons[0].pressed) mask |= 64;  /* A */
-    if (gp.buttons[1] && gp.buttons[1].pressed) mask |= 16;  /* B */
-    if (gp.buttons[2] && gp.buttons[2].pressed) mask |= 32;  /* C */
-    if (gp.buttons[9] && gp.buttons[9].pressed) mask |= 128; /* Start */
+    let mask = 0;
+    if (gp.axes[1] < -0.4 || (gp.buttons[12] && gp.buttons[12].pressed)) mask |= 1;    /* Up */
+    if (gp.axes[1] >  0.4 || (gp.buttons[13] && gp.buttons[13].pressed)) mask |= 2;    /* Down */
+    if (gp.axes[0] < -0.4 || (gp.buttons[14] && gp.buttons[14].pressed)) mask |= 4;    /* Left */
+    if (gp.axes[0] >  0.4 || (gp.buttons[15] && gp.buttons[15].pressed)) mask |= 8;    /* Right */
+    if (gp.buttons[0] && gp.buttons[0].pressed) mask |= 16;   /* South (Cross/A) -> Genesis B / Amiga Fire1 */
+    if (gp.buttons[1] && gp.buttons[1].pressed) mask |= 32;   /* East  (Circle/B)-> Genesis C / Amiga Fire2 */
+    if (gp.buttons[2] && gp.buttons[2].pressed) mask |= 64;   /* West  (Square/X)-> Genesis A */
+    if (gp.buttons[3] && gp.buttons[3].pressed) mask |= 512;  /* North (Tri/Y)   -> Genesis Y */
+    if (gp.buttons[4] && gp.buttons[4].pressed) mask |= 1024; /* L1/LB           -> Genesis X */
+    if (gp.buttons[5] && gp.buttons[5].pressed) mask |= 256;  /* R1/RB           -> Genesis Z */
+    if (gp.buttons[8] && gp.buttons[8].pressed) mask |= 2048; /* Select/Back     -> Genesis Mode */
+    if (gp.buttons[9] && gp.buttons[9].pressed) mask |= 128;  /* Start/Options   -> Genesis Start / Menu Boot */
     return mask;
+  }
+
+  function pollAllGamepadsAndBridge() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const active = [];
+    for (let i = 0; i < pads.length && active.length < 2; i++) {
+      if (pads[i] && pads[i].connected) active.push(pads[i]);
+    }
+    for (let slot = 0; slot < active.length; slot++) {
+      const gp = active[slot];
+      const key = `${slot}:${gp.id}`;
+      if (!btKnownGamepads.has(key)) {
+        btKnownGamepads.add(key);
+        const cleanName = (gp.id || `BT Controller ${slot + 1}`).replace(/\s*\(.*?\)\s*/g, " ").trim().slice(0, 25);
+        const isBle = /xbox|ble|8bitdo|switch/i.test(gp.id || "");
+        const prof = /dual|sony|054c/i.test(gp.id || "") ? 2 : /xbox|045e/i.test(gp.id || "") ? 1 : 0;
+        pairBtDeviceInWasm(isBle ? 1 : 0, 2, prof, cleanName || `BT Pad P${slot + 1}`, 0xB700 + slot, 0x4A160001 + slot);
+      }
+      const m = readPhysicalGamepadMask(gp) | (slot === 0 ? (kbdPadMask | touchPadMask | btVirtualPadMask) : 0);
+      if (m !== btLastPadMasks[slot] || bootKind === "genesis" || bootKind === "amiga") {
+        btLastPadMasks[slot] = m;
+        const act = Mod._jes16_wasm_bt_gamepad_mask(slot, m);
+        if (bootKind === "menu" && slot === 0 && act === 2) {
+          bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+        }
+      }
+    }
+    if (active.length === 0) {
+      const m0 = kbdPadMask | touchPadMask | btVirtualPadMask;
+      if (m0 !== btLastPadMasks[0] || bootKind === "genesis" || bootKind === "amiga") {
+        btLastPadMasks[0] = m0;
+        Mod._jes16_wasm_bt_gamepad_mask(0, m0);
+      }
+    }
+  }
+  window.addEventListener("gamepadconnected", () => pollAllGamepadsAndBridge());
+
+  function pollGamepadMask() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    return readPhysicalGamepadMask(pads && pads[0]) | btVirtualPadMask;
   }
 
   /* Browser key -> Authentic TI-92 Plus 10x8 Hardware Key Matrix (col, row) */
@@ -2604,9 +2906,8 @@
       if (frameAccumMs > STEP_MS * 2.5) frameAccumMs = STEP_MS * 2.5;
       let steps = 0;
       while (frameAccumMs + 0.5 >= STEP_MS && steps < 2) {
-        if (bootKind === "genesis") {
-          Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask | pollGamepadMask());
-        } else if (bootKind === "ti68k") {
+        pollAllGamepadsAndBridge();
+        if (bootKind === "ti68k") {
           stepTIKeypadQueue();
         }
         Mod._jes16_wasm_step_frame();
@@ -2705,6 +3006,8 @@
       document.getElementById("led68k").classList.toggle("on", (t.leds & 2) !== 0);
       document.getElementById("ledZ80").classList.toggle("on", (t.leds & 4) !== 0);
       document.getElementById("ledLan").classList.toggle("on", (t.leds & 8) !== 0);
+      document.getElementById("ledBt").classList.toggle("on", (t.leds & 16) !== 0);
+      refreshBtUi();
 
       let rh = "";
       rh += `<div class="reg-row"><span class="reg-k">PC</span><span class="reg-v">${hex32(t.pc)}</span></div>`;

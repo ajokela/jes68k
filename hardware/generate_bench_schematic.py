@@ -86,7 +86,8 @@ RP2350_MUX_NOTES = {
     26: "GPIO HUB_RST_N", 28: "UART0_TX (J_UART)", 29: "UART0_RX (J_UART)",
     30: "PIO-USB HOST DP", 31: "PIO-USB HOST DM",
     32: "SPI0_RX (SD_D0)", 33: "SPI0_CSn (SD_D3)", 34: "SPI0_SCK (SD_CLK)", 35: "SPI0_TX (SD_CMD)",
-    36: "GPIO SD_CD_N",
+    36: "GPIO SD_CD_N", 37: "RM2 WL_ON/BT_ON", 38: "RM2 gSPI DIO/IRQ",
+    39: "RM2 gSPI SCLK", 40: "RM2 gSPI CS_N", 41: "GPIO LED_BT (Blue)",
 }
 
 
@@ -335,9 +336,9 @@ def build_page_1(data) -> str:
         "Dual Cortex-M33 @ 150MHz",
         "16MB QSPI Flash (U_FL_RP)",
         "QSPI IPC <-> ECP5 Bank 8",
-        "SPI1 -> W25Q128 Bitstream",
-        "SPI0 -> microSD Recovery",
-        "I2C0 -> HDMI EDID/DDC",
+        "U_BT: RPi RM2 CYW43439",
+        "  BT 5.2 Classic + BLE HID",
+        "SPI1/0 -> W25Q128 / microSD",
         "PIO-USB -> FE1.1s Hub",
         "Native USB -> J_PWR CDC",
         "J_BOOT UF2 / J_SWD Debug",
@@ -899,15 +900,15 @@ def build_page_5(data) -> str:
     s = svg_header(5, 5, "RP2350B SYSTEM CONTROLLER GPIO MAP, DEBUG HEADERS & BENCH PROBE LOCATOR",
                    "100% Firmware jes16_hw.h <-> Copper Parity • JTAG/SWD/UART/BOOTSEL/SD Pinouts • Scaled 150x128mm Board Locator")
 
-    # 1. Left: RP2350B GPIO0..GPIO36 active table
-    s += card(26, 64, 488, 560, "1. U_RP: RP2350B (SC1510-A4, QFN-80) LIVE GPIO & PERIPHERAL MUX MAP", C_PURPLE)
+    # 1. Left: RP2350B GPIO0..GPIO41 active table
+    s += card(26, 64, 488, 560, "1. U_RP: RP2350B (SC1510-A4, QFN-80) LIVE GPIO & RM2 BT 5.2 MUX MAP", C_PURPLE)
     urp_pads = data["pads"]["U_RP"]
     pin_by_gpio = {g: p for p, g in RP2350B_PIN_TO_GPIO.items()}
     rp_rows = []
-    for g in range(37):
+    for g in range(42):
         pnum = pin_by_gpio[g]
         net = urp_pads.get(pnum, "NC")
-        if net == "NC" and g not in (24, 25, 27):
+        if net == "NC":
             continue
         mux = RP2350_MUX_NOTES.get(g, "Spare GPIO (NC)")
         # Find main destination (first non-U_RP connection)
@@ -916,8 +917,8 @@ def build_page_5(data) -> str:
         rp_rows.append([f"GPIO{g:02d}", f"p{pnum}", net, mux, dest_str])
     s += table(34, 88, [46, 30, 108, 134, 154],
                ["GPIO", "Pin", "PCB Net Name", "RP2350 Hardware Mux", "Destination(s)"],
-               rp_rows, row_h=12.8, font_sz=6.9, mono_cols={0, 1, 2, 4})
-    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC GPIOs: GPIO24, 25, 27, 37..47 | Dedicated: p30/31=XIN/XOUT_R(1K), p33/34=SWD, p35=RUN_N(10K PU)</text>')
+               rp_rows, row_h=12.4, font_sz=6.7, mono_cols={0, 1, 2, 4})
+    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC GPIOs: GPIO24, 25, 27, 42..47 | RM2 BT5.2: G37..40 (gSPI+470R/10K), G41=D_BT (Blue LED)</text>')
     s.append('<text x="34" y="616" font-size="6.8" class="mono" fill="#4B5563">Native USB: p66/67 (27R R_RP_U1/U2 -&gt; J_PWR) | QSPI Flash: p70..75 (U_FL_RP + J_BOOT 1K) | EP p81: 4x GND vias</text>')
 
     # 2. Bottom Left: Debug, Recovery & Front-Panel Headers
@@ -977,6 +978,7 @@ def build_page_5(data) -> str:
     major_colors = {
         "U1": ("#7C2D12", "#F59E0B"), "U_FPU": ("#7C2D12", "#F59E0B"),
         "U2": ("#1E3A8A", "#93C5FD"), "U_RP": ("#4C1D95", "#C4B5FD"),
+        "U_BT": ("#1D4ED8", "#93C5FD"),
         "U_SDRAM0": ("#14532D", "#86EFAC"), "U_SDRAM1": ("#14532D", "#86EFAC"),
         "U_LS1": ("#78350F", "#FCD34D"), "U_LS2": ("#78350F", "#FCD34D"),
         "U_LS3": ("#78350F", "#FCD34D"), "U_LS4": ("#78350F", "#FCD34D"),
@@ -1014,6 +1016,7 @@ def build_page_5(data) -> str:
     label_specs = [
         ("U1", "U1: MC68030RC\n(A1=TL)", 8.5), ("U_FPU", "U_FPU: 68882\n(A1=TL)", 7.8),
         ("U2", "U2: ECP5-85F\nBGA-381", 8.0), ("U_RP", "U_RP\nRP2350B", 7.2),
+        ("U_BT", "U_BT: RM2\nBT 5.2", 6.5),
         ("U_SDRAM0", "SDRAM0", 6.8), ("U_SDRAM1", "SDRAM1", 6.8),
         ("U_LS4", "LS4", 6.2), ("U_LS3", "LS3", 6.2), ("U_LS2", "LS2", 6.2), ("U_LS1", "LS1", 6.2),
         ("U_LS5", "LS5", 6.2), ("U_LS6", "LS6", 6.2),
@@ -1073,18 +1076,19 @@ def build_page_5(data) -> str:
                p_rows, row_h=17.5, font_sz=7.0, mono_cols={0, 1, 2, 4, 5, 6})
 
     # Front-panel LEDs summary strip
-    s.append('<text x="536" y="684" font-size="8.2" class="bold" fill="#111827">FRONT PANEL STATUS LEDs (Y = 124.5 mm from rear edge, 470R series, Lite-On LTST-C191):</text>')
+    s.append('<text x="536" y="680" font-size="8.2" class="bold" fill="#111827">FRONT PANEL STATUS LEDs (Y = 124.5 mm from rear edge, Lite-On LTST-C191):</text>')
     led_rows = [
-        ["D_PWR (Green)",  "X=28.0 mm", "+3V3 Always-On",     "R_D_PWR (470R)", "3.3V Buck Power Good"],
-        ["D_68K (Amber)",  "X=35.0 mm", "ECP5 Bank 3 LED_68K","R_D_68K (470R)", "MC68030 Bus Activity"],
-        ["D_Z80 (Blue)",   "X=42.0 mm", "ECP5 Bank 3 LED_Z80","R_D_Z80 (470R)", "Genesis / TI / Alt Mode"],
-        ["D_ETH (Green)",  "X=49.0 mm", "ECP5 Bank 2 LED_ETH","R_D_ETH (470R)", "LAN / microSD Activity"],
+        ["D_PWR (Green)",  "X=28.0 mm", "+3V3 Always-On",      "R_D_PWR (470R)", "3.3V Buck Power Good"],
+        ["D_68K (Amber)",  "X=35.0 mm", "ECP5 Bank 3 LED_68K", "R_D_68K (470R)", "MC68030 Bus Activity"],
+        ["D_Z80 (Blue)",   "X=42.0 mm", "ECP5 Bank 3 LED_Z80", "R_D_Z80 (470R)", "Genesis / TI / Alt Mode"],
+        ["D_ETH (Green)",  "X=49.0 mm", "ECP5 Bank 2 LED_ETH", "R_D_ETH (470R)", "LAN / microSD Activity"],
+        ["D_BT  (Blue)",   "X=70.0 mm", "RP2350B GPIO41",      "R_D_BT  (330R)", "Bluetooth 5.2 Classic/BLE"],
     ]
-    s += table(536, 692, [84, 62, 114, 92, 176],
+    s += table(536, 686, [84, 62, 114, 92, 176],
                ["LED (Color)", "Front X", "Driver", "Series R", "Function"],
-               led_rows, row_h=16.5, font_sz=7.1, mono_cols={0, 1, 3})
+               led_rows, row_h=15.0, font_sz=7.0, mono_cols={0, 1, 3})
 
-    s.append('<text x="536" y="794" font-size="7.3" class="mono" fill="#4B5563">Front Edge: SW_RST (X=17mm) | LEDs (X=28..49mm) | SW_MODE (X=59mm) | J_SD microSD (X=124mm) | 4x M3 Mounting Holes H1-H4</text>')
+    s.append('<text x="536" y="794" font-size="7.1" class="mono" fill="#4B5563">Front Edge: SW_RST(X=17) | LEDs(28..49) | SW_MODE(59) | D_BT(70) | U_BT RM2 Ant(96) | J_SD(124)</text>')
     s.append("</svg>")
     return "\n".join(s)
 

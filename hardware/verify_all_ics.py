@@ -84,6 +84,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "BAT54A,215": "SOT-23",
     "MBR0520LT1G": "D_SOD-123",
     "SC1510-A4": "QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm",
+    "RMC20452T": "RaspberryPi_RM2_RMC20452T",
     "W25Q128JVSIQ": "SOIC-8_5.3x5.3mm_P1.27mm",
     "W25Q32JVSSIQ": "SOIC-8_5.3x5.3mm_P1.27mm",
     "LAN8720A-CP-TR": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm",
@@ -677,6 +678,30 @@ def main():
     v11 = 0.800 * (1.0 + 3.74 / 10.0)
     check(1.045 <= v11 <= 1.155, f"AP63200 +1V1 core buck voltage = {v11:.4f} V (ECP5 spec 1.045-1.155V)")
 
+    # Verify Raspberry Pi RM2 (RMC20452T / CYW43439) built-in Bluetooth 5.2 Classic/BLE + 6-layer RF keepout!
+    ubt = pad_net_map(board, "U_BT")
+    rf_keepouts = [
+        z for z in board.Zones()
+        if z.GetIsRuleArea() and z.GetDoNotAllowZoneFills() and z.GetDoNotAllowTracks()
+        and pcbnew.ToMM(z.GetBoundingBox().GetBottom()) >= 167.5
+        and pcbnew.ToMM(z.GetBoundingBox().GetLeft()) >= 108.0
+    ]
+    check(
+        len(ubt) == 21
+        and ubt["3"] == "BT_WL_CLK" and ubt["5"] == "BT_WL_DIO" and ubt["6"] == "BT_WL_DO"
+        and ubt["9"] == "BT_WL_CS_N" and ubt["10"] == "BT_WL_IRQ"
+        and ubt["12"] == "BT_WL_ON" and ubt["13"] == "BT_WL_ON"
+        and ubt["14"] == "+3V3" and ubt["16"] == "+3V3"
+        and all(ubt[g] == "GND" for g in ("1", "4", "7", "11", "15", "21"))
+        and set(pad_net_map(board, "R_BT_DO").values()) == {"BT_WL_DO", "BT_WL_DIO"}
+        and set(pad_net_map(board, "R_BT_IRQ").values()) == {"BT_WL_IRQ", "BT_WL_DIO"}
+        and set(pad_net_map(board, "R_BT_ON_PD").values()) == {"BT_WL_ON", "GND"}
+        and set(pad_net_map(board, "D_BT").values()) == {"GND", "LED_BT_A"}
+        and set(pad_net_map(board, "R_D_BT").values()) == {"LED_BT", "LED_BT_A"}
+        and len(rf_keepouts) >= 1,
+        "U_BT (Raspberry Pi RM2 RMC20452T CYW43439 BT 5.2 Classic+BLE) 21-pin gSPI, 470R/10K resistors, D_BT & 6-layer RF keepout verified",
+    )
+
     # Cross-audit firmware/rp2350_sysctrl/include/jes16_hw.h against actual U_RP pads + RP2350 hardware mux rules!
     jh = parse_c_defines(os.path.join(FW_DIR, "rp2350_sysctrl", "include", "jes16_hw.h"))
     check(
@@ -723,6 +748,11 @@ def main():
         jh["JES16_PIN_SD_CLK"]:        "SD_CLK",
         jh["JES16_PIN_SD_MOSI"]:       "SD_CMD",
         jh["JES16_PIN_SD_CD_N"]:       "SD_CD_N",
+        jh["JES16_PIN_BT_WL_ON"]:      "BT_WL_ON",
+        jh["JES16_PIN_BT_WL_DIO"]:     "BT_WL_DIO",
+        jh["JES16_PIN_BT_WL_CLK"]:     "BT_WL_CLK",
+        jh["JES16_PIN_BT_WL_CS_N"]:    "BT_WL_CS_N",
+        jh["JES16_PIN_LED_BT"]:        "LED_BT",
     }, "JES-16 U_RP <-> jes16_hw.h GPIO parity")
 
     # 1E. High-Speed Differential Pair Skew, Controlled-Impedance Width & Balanced Clock Audits

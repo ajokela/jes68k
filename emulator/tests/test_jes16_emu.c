@@ -1137,6 +1137,48 @@ static void test_mvme147_chipset(void) {
     printf("  [PASS] Motorola MVME147 (147Bug + MK48T02 + PCC Timers/IRQs/DMA + Z8530 + WD33C93B SCSI + LANCE le0) verified\n");
 }
 
+/* 13. Seamless First-Class Bluetooth 5.2 (RM2 Classic+BLE) Hardware Bridge across Genesis, Amiga, Mac & UNIX TTY! */
+static void test_bluetooth_seamless_bridge(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+
+    const uint8_t mac_ds4[6] = { 0xA0, 0x5A, 0x5A, 0x16, 0x00, 0x01 };
+    const uint8_t mac_mse[6] = { 0xE5, 0x11, 0x22, 0x33, 0x44, 0x02 };
+    const uint8_t mac_kbd[6] = { 0xD4, 0x11, 0x22, 0x33, 0x44, 0x01 };
+    assert(jes16_bt_pair_device(&emu.bt, mac_ds4, JES16_BT_TRANS_CLASSIC, JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_DS4, "DualShock 4", -42) == 0);
+    assert(jes16_bt_pair_device(&emu.bt, mac_mse, JES16_BT_TRANS_BLE, JES16_BT_DEV_MOUSE, JES16_PAD_PROFILE_GENERIC, "MX BLE Mouse", -48) == 1);
+    assert(jes16_bt_pair_device(&emu.bt, mac_kbd, JES16_BT_TRANS_CLASSIC, JES16_BT_DEV_KEYBOARD, JES16_PAD_PROFILE_GENERIC, "BT Keyboard", -45) == 2);
+
+    /* 1. BT Classic Gamepad -> Sega Genesis 6-button ($A10003) & Amiga 3000 JOY1DAT + CIA-A /FIR1 (0 OS drivers!) */
+    const uint8_t ds4_right_a[8] = { 0x80, 0x80, 0x80, 0x80, 0x22, 0x20, 0x00, 0x00 }; /* Hat=2(Right), Cross(0x20=B), Options(Start) */
+    uint16_t pad_m = jes16_bt_ingest_gamepad_report(&emu.bt, 0u, JES16_PAD_PROFILE_DS4, ds4_right_a, sizeof(ds4_right_a));
+    assert((pad_m & (JES16_PAD_RIGHT | JES16_PAD_B | JES16_PAD_START)) == (JES16_PAD_RIGHT | JES16_PAD_B | JES16_PAD_START));
+    assert(emu.gen.pad_state[0] == pad_m);
+    assert(emu.amiga.joy1_mask == pad_m);
+    /* Verify Amiga hardware JOY1DAT (0xDFF00C) sees Right (bit1=1, bit0=1) and CIA-A PRA (0xBFE001) bit7 (/FIR1) == 0! */
+    assert(jes16_amiga_read16(&emu, 0x00DFF00Cu) == 0x0003u);
+    assert((jes16_amiga_read8(&emu, 0x00BFE001u) & 0x80u) == 0u);
+
+    /* 2. BLE Mouse & BT Keyboard -> Classic Mac IIci ADB + Amiga JOY0DAT/CIA (zero OS drivers!) */
+    assert(jes16_emu_boot_mac_selftest(&emu));
+    const uint8_t mse_rep[4] = { JES16_MOUSE_BTN_LEFT, 12, (uint8_t)(int8_t)-8, 0 };
+    jes16_bt_ingest_mouse_report(&emu.bt, mse_rep, sizeof(mse_rep));
+    assert(emu.mac.adb.mouse_dx == 12 && emu.mac.adb.mouse_dy == -8 && emu.mac.adb.mouse_btn);
+    const uint8_t kbd_j[8] = { 0x00, 0x00, 0x0Du, 0, 0, 0, 0, 0 }; /* HID 'j' -> Apple ADB 0x26 */
+    assert(jes16_bt_ingest_kbd_report(&emu.bt, kbd_j) == 1u);
+    assert(emu.mac.adb.key_cnt >= 1u && emu.mac.adb.key_q[0] == 0x26u);
+
+    /* 3. BLE NUS Wireless Console -> Goldfish TTY + 5th Front-Panel Blue D_BT LED (bit 4) */
+    jes16_emu_reset(&emu);
+    jes16_bt_ingest_console_rx(&emu.bt, (const uint8_t *)"h", 1u);
+    assert(emu.tty_rx_cnt == 1u && emu.tty_rx_fifo[0] == 'h');
+    jes16_emu_step_frame(&emu);
+    assert((emu.led_mask & 0x10u) != 0u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Built-In Bluetooth 5.2 (RM2 Classic+BLE) Seamless Bridge (Genesis/Amiga/Mac/TTY + D_BT LED) verified\n");
+}
+
 int main(void) {
     test_stage1_and_stage2_monitor();
     test_day1_bringup_rom();
@@ -1150,6 +1192,7 @@ int main(void) {
     test_sun3x_chipset();
     test_amiga3000_chipset();
     test_mvme147_chipset();
-    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + AMIGA 3000 + MVME147 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
+    test_bluetooth_seamless_bridge();
+    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + AMIGA 3000 + MVME147 + BT5.2 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
     return 0;
 }

@@ -1,0 +1,182 @@
+/*
+ * JES-16 (jes68k) — Built-In Raspberry Pi RM2 (CYW43439) BTstack Hardware Driver
+ *
+ * Isolated in its own translation unit (no TinyUSB header overlap) to drive
+ * physical U_BT (RMC20452T on GPIO37..40 via PIO GPIOBASE=16) with simultaneous:
+ *   - Bluetooth Classic BR/EDR : HID Host (Keyboards, Mice, Game Controllers)
+ *                                + RFCOMM SPP Wireless Serial Console
+ *   - Bluetooth Low Energy 5.2 : GAP Advertising + LE Scan / HOGP pairing
+ *
+ * All decoded events feed directly into jes16_bt_t -> transparent to every 68030 OS/ROM!
+ */
+#include "jes16_bt.h"
+
+#include "pico/cyw43_arch.h"
+#include "btstack.h"
+#include <string.h>
+
+static jes16_bt_t *s_bt = NULL;
+static bool        s_ready = false;
+
+static btstack_packet_callback_registration_t s_hci_cb;
+static uint8_t  s_hid_desc_storage[256];
+static uint16_t s_hid_host_cid = 0u;
+static uint16_t s_rfcomm_cid   = 0u;
+static uint8_t  s_spp_sdp_buf[150];
+
+static void btstack_hid_host_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
+    (void)channel;
+    (void)size;
+    if (!s_bt || packet_type != HCI_EVENT_PACKET || hci_event_packet_get_type(packet) != HCI_EVENT_HID_META) return;
+
+    switch (hci_event_hid_meta_get_subevent_code(packet)) {
+    case HID_SUBEVENT_CONNECTION_OPENED: {
+        uint8_t status = hid_subevent_connection_opened_get_status(packet);
+        bd_addr_t addr;
+        hid_subevent_connection_opened_get_bd_addr(packet, addr);
+        if (status == ERROR_CODE_SUCCESS) {
+            s_hid_host_cid = hid_subevent_connection_opened_get_hid_cid(packet);
+            jes16_bt_pair_device(s_bt, addr, JES16_BT_TRANS_CLASSIC,
+                                 JES16_BT_DEV_GAMEPAD, JES16_PAD_PROFILE_GENERIC,
+                                 "BT Classic HID", -52);
+        }
+        break;
+    }
+    case HID_SUBEVENT_CONNECTION_CLOSED:
+        s_hid_host_cid = 0u;
+        jes16_bt_set_gamepad_mask(s_bt, 0u, 0u);
+        break;
+    case HID_SUBEVENT_REPORT: {
+        const uint8_t *rep = hid_subevent_report_get_report(packet);
+        uint16_t rlen = hid_subevent_report_get_report_len(packet);
+        if (!rep || rlen < 2u) break;
+        if (rep[0] == 0xA1u) { rep++; rlen--; }
+        if (rlen == 9u && rep[0] == 0x01u) {
+            (void)jes16_bt_ingest_kbd_report(s_bt, rep + 1);
+        } else if (rlen >= 4u && rlen <= 5u && rep[0] == 0x02u) {
+            jes16_bt_ingest_mouse_report(s_bt, rep + 1, (size_t)(rlen - 1u));
+        } else if (rlen >= 5u) {
+            jes16_pad_profile_t prof = (rlen >= 10u && rep[0] == 0x01u)
+                ? JES16_PAD_PROFILE_DS4 : JES16_PAD_PROFILE_GENERIC;
+            const uint8_t *payload = (rep[0] <= 0x11u) ? (rep + 1) : rep;
+            size_t plen = (rep[0] <= 0x11u) ? (size_t)(rlen - 1u) : (size_t)rlen;
+            (void)jes16_bt_ingest_gamepad_report(s_bt, 0u, prof, payload, plen);
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+static void btstack_rfcomm_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
+    (void)channel;
+    if (!s_bt) return;
+    if (packet_type == RFCOMM_DATA_PACKET) {
+        jes16_bt_ingest_console_rx(s_bt, packet, size);
+        return;
+    }
+    if (packet_type != HCI_EVENT_PACKET) return;
+    switch (hci_event_packet_get_type(packet)) {
+    case RFCOMM_EVENT_INCOMING_CONNECTION: {
+        bd_addr_t addr;
+        rfcomm_event_incoming_connection_get_bd_addr(packet, addr);
+        uint16_t cid = rfcomm_event_incoming_connection_get_rfcomm_cid(packet);
+        rfcomm_accept_connection(cid);
+        jes16_bt_pair_device(s_bt, addr, JES16_BT_TRANS_CLASSIC,
+                             JES16_BT_DEV_CONSOLE, JES16_PAD_PROFILE_GENERIC,
+                             "BT SPP Console", -50);
+        break;
+    }
+    case RFCOMM_EVENT_CHANNEL_OPENED:
+        if (rfcomm_event_channel_opened_get_status(packet) == 0u) {
+            s_rfcomm_cid = rfcomm_event_channel_opened_get_rfcomm_cid(packet);
+        }
+        break;
+    case RFCOMM_EVENT_CHANNEL_CLOSED:
+        s_rfcomm_cid = 0u;
+        break;
+    default:
+        break;
+    }
+}
+
+static void btstack_hci_event_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
+    (void)channel;
+    (void)size;
+    if (!s_bt || packet_type != HCI_EVENT_PACKET) return;
+    uint8_t ev = hci_event_packet_get_type(packet);
+    if (ev == BTSTACK_EVENT_STATE && btstack_event_state_get_state(packet) == HCI_STATE_WORKING) {
+        bd_addr_t local_bd;
+        gap_local_bd_addr(local_bd);
+        memcpy(s_bt->local_addr, local_bd, 6u);
+        gap_discoverable_control(1);
+        gap_connectable_control(1);
+        static const uint8_t adv_data[] = {
+            0x02, BLUETOOTH_DATA_TYPE_FLAGS, 0x06,
+            0x07, BLUETOOTH_DATA_TYPE_COMPLETE_LOCAL_NAME, 'J', 'E', 'S', '-', '1', '6'
+        };
+        gap_advertisements_set_data((uint8_t)sizeof(adv_data), (uint8_t *)adv_data);
+        gap_advertisements_enable(1);
+    } else if (ev == GAP_EVENT_INQUIRY_RESULT) {
+        bd_addr_t addr;
+        uint32_t cod = gap_event_inquiry_result_get_class_of_device(packet);
+        /* Major Device Class 0x05 = Peripheral (Keyboard / Mouse / Gamepad) -> auto-connect! */
+        if (((cod >> 8) & 0x1Fu) == 0x05u && s_hid_host_cid == 0u) {
+            gap_event_inquiry_result_get_bd_addr(packet, addr);
+            gap_inquiry_stop();
+            (void)hid_host_connect(addr, HID_PROTOCOL_MODE_REPORT, &s_hid_host_cid);
+        }
+    }
+}
+
+bool jes16_bt_cyw43_init(jes16_bt_t *bt) {
+    s_bt = bt;
+    if (cyw43_arch_init() != 0) {
+        s_ready = false;
+        return false;
+    }
+    s_ready = true;
+
+    l2cap_init();
+    sm_init();
+    sdp_init();
+    rfcomm_init();
+
+    /* Classic Bluetooth SPP Serial Console on RFCOMM Channel 1 */
+    rfcomm_register_service(btstack_rfcomm_handler, 1, 0xFFFF);
+    memset(s_spp_sdp_buf, 0, sizeof(s_spp_sdp_buf));
+    spp_create_sdp_record(s_spp_sdp_buf, 0x10001u, 1, "JES-16 Console");
+    sdp_register_service(s_spp_sdp_buf);
+
+    /* Classic Bluetooth HID Host (Keyboards, Mice, Game Controllers) */
+    hid_host_init(s_hid_desc_storage, sizeof(s_hid_desc_storage));
+    hid_host_register_packet_handler(btstack_hid_host_handler);
+
+    gap_set_local_name("JES-16 (68030)");
+    gap_ssp_set_io_capability(SSP_IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
+    gap_set_bondable_mode(1);
+
+    s_hci_cb.callback = &btstack_hci_event_handler;
+    hci_add_event_handler(&s_hci_cb);
+    hci_power_control(HCI_POWER_ON);
+    return true;
+}
+
+void jes16_bt_cyw43_poll(void) {
+    if (s_ready) cyw43_arch_poll();
+}
+
+void jes16_bt_cyw43_start_pairing(void) {
+    if (!s_ready) return;
+    gap_discoverable_control(1);
+    gap_inquiry_start(8);
+    gap_start_scan();
+}
+
+void jes16_bt_cyw43_spp_putc(uint8_t ch) {
+    if (s_ready && s_rfcomm_cid != 0u && rfcomm_can_send_packet_now(s_rfcomm_cid)) {
+        (void)rfcomm_send(s_rfcomm_cid, &ch, 1u);
+        if (s_bt) s_bt->tx_console_bytes++;
+    }
+}
