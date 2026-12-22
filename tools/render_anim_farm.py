@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
 """
-Multi-Node 6-GPU Blender 5.2 Distributed Animation Render Farm + FFmpeg MP4 Encoder
-===================================================================================
-Distributes Cycles animation frames across:
-  - Local macOS    : Apple M3 Max (40-core METAL GPU)
-  - user@build-host : AMD Ryzen AI Max+ 395 Strix Halo (HIP+RT, /usr/local/bin/blender)
-  - user@gpu-host : 4x NVIDIA Tesla P40 (CUDA, 4 parallel workers GPU 0..3, blender)
+Multi-Node GPU Blender 5.2 Distributed Animation Render Farm + FFmpeg MP4 Encoder
+=================================================================================
+Distributes Cycles animation frames across local Blender GPU (Apple Metal / CUDA / HIP)
+and optional SSH worker nodes configured via environment variables:
+  - JES16_HIP_HOST     (e.g. user@hip-node)    + JES16_HIP_BLENDER  (default: /usr/local/bin/blender)
+  - JES16_CUDA_HOST    (e.g. user@cuda-node)   + JES16_CUDA_BLENDER (default: blender)
+  - JES16_CUDA_GPUS    (default: 4)
 
 Each worker runs headless Blender 5.2 using tools/blender_gpu.py for exact GPU selection,
 skips any frame PNG already on disk (safe resume!), syncs finished frames back locally,
 verifies 100% frame completeness, and encodes a crisp H.264 High Profile yuv420p MP4.
 
 Usage:
-    python3 tools/render_anim_farm.py --bench       # 1-frame benchmark on all 3 nodes
+    python3 tools/render_anim_farm.py --bench       # 1-frame benchmark on configured nodes
     python3 tools/render_anim_farm.py               # render all 300 frames + encode MP4
 """
 from __future__ import annotations
@@ -31,11 +32,12 @@ GPU_SCRIPT = REPO_ROOT / "tools" / "blender_gpu.py"
 FRAMES_DIR = REPO_ROOT / "blender" / "anim_frames_720p"
 MP4_OUT = REPO_ROOT / "blender" / "renders" / "jes16_6layer_exploded_720p.mp4"
 
-LOCAL_BLENDER = "/Applications/Blender.app/Contents/MacOS/Blender"
-STRIX_HOST = "user@build-host"
-STRIX_BLENDER = "/usr/local/bin/blender"
-P40_HOST = "user@gpu-host"
-P40_BLENDER = "blender"
+LOCAL_BLENDER = os.environ.get("BLENDER_BIN", "/Applications/Blender.app/Contents/MacOS/Blender")
+HIP_HOST = os.environ.get("JES16_HIP_HOST", "").strip()
+HIP_BLENDER = os.environ.get("JES16_HIP_BLENDER", "/usr/local/bin/blender")
+CUDA_HOST = os.environ.get("JES16_CUDA_HOST", "").strip()
+CUDA_BLENDER = os.environ.get("JES16_CUDA_BLENDER", "blender")
+CUDA_GPUS = int(os.environ.get("JES16_CUDA_GPUS", "4"))
 REMOTE_DIR = "/tmp/jes16_anim_720p"
 
 # Small Python runner executed inside Blender on every worker to enable exact GPU & render [f_start..f_end]
@@ -150,18 +152,13 @@ def run_worker_remote(
     return (name, proc.returncode, dt)
 
 
-def bench_all() -> dict[str, float]:
-    """Benchmark 1 frame (Frame 105) in parallel on Local M3 Max, Strix Halo, and 1x P40."""
-    print("=== Staging & Benchmarking 1 frame (Frame 105) on all 3 nodes ===", flush=True)
+def bench_all(use_hip: bool = True, use_cuda: bool = True) -> dict[str, float]:
+    """Benchmark 1 frame (Frame 105) in parallel on local GPU and any configured remote nodes."""
+    print("=== Staging & Benchmarking 1 frame (Frame 105) on configured nodes ===", flush=True)
     bench_dir = FRAMES_DIR / "_bench"
     bench_dir.mkdir(parents=True, exist_ok=True)
     for f in bench_dir.glob("*.png"):
         f.unlink()
-
-    stage_remote(STRIX_HOST)
-    stage_remote(P40_HOST)
-    subprocess.run(["ssh", STRIX_HOST, f"rm -f {REMOTE_DIR}/frames/frame_0105.png"], check=False)
-    subprocess.run(["ssh", P40_HOST, f"rm -f {REMOTE_DIR}/frames/frame_0105.png"], check=False)
 
     results: dict[str, tuple[int, float]] = {}
 
@@ -170,10 +167,16 @@ def bench_all() -> dict[str, float]:
         results[key] = (rc, dt)
 
     threads = [
-        threading.Thread(target=_run, args=("m3max", lambda: run_worker_local("m3max-bench", 105, 105, bench_dir))),
-        threading.Thread(target=_run, args=("strix", lambda: run_worker_remote("strix-bench", STRIX_HOST, STRIX_BLENDER, 105, 105, backend="HIP"))),
-        threading.Thread(target=_run, args=("p40_0", lambda: run_worker_remote("p40_0-bench", P40_HOST, P40_BLENDER, 105, 105, backend="CUDA", gpu_index=0))),
+        threading.Thread(target=_run, args=("local", lambda: run_worker_local("local-bench", 105, 105, bench_dir))),
     ]
+    if use_hip and HIP_HOST:
+        stage_remote(HIP_HOST)
+        subprocess.run(["ssh", HIP_HOST, f"rm -f {REMOTE_DIR}/frames/frame_0105.png"], check=False)
+        threads.append(threading.Thread(target=_run, args=("hip", lambda: run_worker_remote("hip-bench", HIP_HOST, HIP_BLENDER, 105, 105, backend="HIP"))))
+    if use_cuda and CUDA_HOST:
+        stage_remote(CUDA_HOST)
+        subprocess.run(["ssh", CUDA_HOST, f"rm -f {REMOTE_DIR}/frames/frame_0105.png"], check=False)
+        threads.append(threading.Thread(target=_run, args=("cuda_0", lambda: run_worker_remote("cuda_0-bench", CUDA_HOST, CUDA_BLENDER, 105, 105, backend="CUDA", gpu_index=0))))
     for th in threads:
         th.start()
     for th in threads:
@@ -189,31 +192,27 @@ def bench_all() -> dict[str, float]:
     return speeds
 
 
-def render_farm(total_frames: int = 300, use_strix: bool = True, use_p40: bool = True):
+def render_farm(total_frames: int = 300, use_hip: bool = True, use_cuda: bool = True):
     FRAMES_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Probe & stage healthy remote nodes
-    active_workers: list[tuple[str, float, callable]] = []
-    # Weights (approximate relative throughput; refined via quick bench!)
-    speeds = bench_all()
+    speeds = bench_all(use_hip=use_hip, use_cuda=use_cuda)
 
     # Clear remote bench frame so fresh full render uses exact shard assignments
-    if "strix" in speeds and use_strix:
-        subprocess.run(["ssh", STRIX_HOST, f"rm -f {REMOTE_DIR}/frames/frame_*.png"], check=False)
-    if "p40_0" in speeds and use_p40:
-        subprocess.run(["ssh", P40_HOST, f"rm -f {REMOTE_DIR}/frames/frame_*.png"], check=False)
+    if "hip" in speeds and use_hip and HIP_HOST:
+        subprocess.run(["ssh", HIP_HOST, f"rm -f {REMOTE_DIR}/frames/frame_*.png"], check=False)
+    if "cuda_0" in speeds and use_cuda and CUDA_HOST:
+        subprocess.run(["ssh", CUDA_HOST, f"rm -f {REMOTE_DIR}/frames/frame_*.png"], check=False)
 
     # Build worker pool with throughput weight = 1 / sec_per_frame
     worker_specs = []
-    if "m3max" in speeds:
-        worker_specs.append(("m3max", 1.0 / max(1.0, speeds["m3max"]), "local", None, None, None))
-    if use_strix and "strix" in speeds:
-        worker_specs.append(("strix_hip", 1.0 / max(1.0, speeds["strix"]), "remote", STRIX_HOST, STRIX_BLENDER, ("HIP", None)))
-    if use_p40 and "p40_0" in speeds:
-        # 4 independent Tesla P40 GPUs!
-        w_p40 = 1.0 / max(1.0, speeds["p40_0"])
-        for g in range(4):
-            worker_specs.append((f"p40_gpu{g}", w_p40, "remote", P40_HOST, P40_BLENDER, ("CUDA", g)))
+    if "local" in speeds:
+        worker_specs.append(("local_gpu", 1.0 / max(1.0, speeds["local"]), "local", None, None, None))
+    if use_hip and "hip" in speeds and HIP_HOST:
+        worker_specs.append(("remote_hip", 1.0 / max(1.0, speeds["hip"]), "remote", HIP_HOST, HIP_BLENDER, ("HIP", None)))
+    if use_cuda and "cuda_0" in speeds and CUDA_HOST:
+        w_cuda = 1.0 / max(1.0, speeds["cuda_0"])
+        for g in range(CUDA_GPUS):
+            worker_specs.append((f"cuda_gpu{g}", w_cuda, "remote", CUDA_HOST, CUDA_BLENDER, ("CUDA", g)))
 
     if not worker_specs:
         raise RuntimeError("No GPU workers passed benchmark!")
@@ -297,17 +296,17 @@ def render_farm(total_frames: int = 300, use_strix: bool = True, use_p40: bool =
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="JES-16 6-GPU Multi-Node 720p Animation Render Farm")
-    p.add_argument("--bench", action="store_true", help="Only run 1-frame benchmark on all 3 nodes")
+    p = argparse.ArgumentParser(description="JES-16 Multi-Node GPU 720p Animation Render Farm")
+    p.add_argument("--bench", action="store_true", help="Only run 1-frame benchmark on configured nodes")
     p.add_argument("--frames", type=int, default=300)
-    p.add_argument("--no-strix", action="store_true")
-    p.add_argument("--no-p40", action="store_true")
+    p.add_argument("--no-hip", action="store_true", help="Disable remote HIP worker (JES16_HIP_HOST)")
+    p.add_argument("--no-cuda", action="store_true", help="Disable remote CUDA worker (JES16_CUDA_HOST)")
     args = p.parse_args()
 
     if args.bench:
-        bench_all()
+        bench_all(use_hip=not args.no_hip, use_cuda=not args.no_cuda)
         return 0
-    render_farm(total_frames=args.frames, use_strix=not args.no_strix, use_p40=not args.no_p40)
+    render_farm(total_frames=args.frames, use_hip=not args.no_hip, use_cuda=not args.no_cuda)
     return 0
 
 

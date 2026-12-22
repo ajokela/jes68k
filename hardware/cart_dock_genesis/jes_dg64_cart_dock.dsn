@@ -1,4 +1,4 @@
-(pcb ./hardware/cart_dock_genesis/jes_dg64_cart_dock.dsn
+(pcb jes_dg64_cart_dock.dsn
   (parser
     (string_quote ")
     (space_in_quoted_tokens on)

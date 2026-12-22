@@ -8,8 +8,8 @@ Builds:
                                             with Goldfish PIC/RTC/TTY & VirtIO-blk/net drivers
   - emulator/web/os/linux-initrd.cpio.gz  : Statically linked MC68030 BusyBox 1.36.1 rootfs
 
-Can run either locally with Docker (`--local`) or on a fast Linux build host over SSH
-(`--ssh user@build-host`, default).
+Can run either locally with Docker (default, `--local`) or on a remote Linux build host over SSH
+(`--ssh user@build-host`).
 """
 import argparse
 import os
@@ -186,12 +186,12 @@ ls -lh /work/linux-vmlinux.gz /work/linux-initrd.cpio.gz
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--ssh", default="user@build-host", help="Remote Docker host (empty for --local)")
-    ap.add_argument("--local", action="store_true", help="Run Docker locally instead of over SSH")
+    ap.add_argument("--ssh", default="", help="Optional remote Linux Docker host (e.g. user@build-host); omit for local Docker")
+    ap.add_argument("--local", action="store_true", help="Run Docker locally (default when --ssh is omitted)")
     args = ap.parse_args()
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    if args.local:
+    if args.local or not args.ssh:
         work = ROOT / "build" / "linux_m68k"
         work.mkdir(parents=True, exist_ok=True)
         (work / "Dockerfile").write_text(DOCKERFILE)

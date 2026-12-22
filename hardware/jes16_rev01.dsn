@@ -1,4 +1,4 @@
-(pcb ./hardware/jes16_rev01.dsn
+(pcb jes16_rev01.dsn
   (parser
     (string_quote ")
     (space_in_quoted_tokens on)

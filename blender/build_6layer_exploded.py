@@ -1,7 +1,7 @@
 """JES-16 (jes68k) Rev 0.1 -- exploded 6-layer PCB stackup showcase (Blender 5.2 LTS, Cycles / Metal GPU).
 
-Run inside live Blender:
-    exec(open('./blender/build_6layer_exploded.py').read(), {'__name__': '__main__'})
+Run inside live Blender (from the repository root):
+    exec(open('blender/build_6layer_exploded.py').read(), {'__name__': '__main__'})
 
 Optional globals (pass in the exec dict):
     JES_RENDER  = 'both' | 'hero' | 'closeup' | 'none'    (default 'both')
@@ -19,7 +19,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector, Matrix, geometry
 
 G = globals()
-ROOT = '.'
+ROOT = G.get('JES_ROOT') or (os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if '__file__' in G else os.getcwd())
 BL = ROOT + '/blender'
 LAYER_DIR = BL + '/assets/layers/'
 GLB = BL + '/assets/jes16_rev01.glb'

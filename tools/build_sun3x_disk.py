@@ -14,8 +14,11 @@ AMD LANCE `le0` Ethernet (10.16.0.10 -> gateway 10.16.0.254), `fsck -p` cleanly,
 and verify multi-user boot + `le0` ICMP ping!
 
 NOTE: Resulting SunOS binary images under emulator/web/os/*.gz are gitignored.
+Supply your own legally owned SunOS 4.1.1 sun3x installation archive via
+`--src /path/to/sunos411_sun3x.zip` (or env `SUNOS_411_ZIP`).
 """
 
+import argparse
 import gzip
 import io
 import os
@@ -24,14 +27,12 @@ import struct
 import subprocess
 import sys
 import tarfile
-import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "build" / "sun3x_cache"
 OUT_DIR = ROOT / "emulator" / "web" / "os"
-ZIP_URL = "USER_SUPPLIED_SUNOS_411_SUN3X_ZIP"
 
 # Sun-3/80 SCSI disk geometry: 16 heads x 32 sectors/track = 512 sectors/cyl = 256 KB/cyl
 HEADS = 16
@@ -99,23 +100,23 @@ def make_sun_disklabel(label_text: str, data_cyls: int, alt_cyls: int, parts: li
     return bytes(lbl)
 
 
-def find_or_fetch_zip() -> Path:
+def find_source_zip(src_arg: str = "") -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / "sunos411_sun3x.zip"
-    tmp_src = Path("/tmp/sun3x_src/sunos411_sun3x.zip")
-    if cached.exists() and cached.stat().st_size > 50_000_000:
-        print(f"  [cache] {cached} ({cached.stat().st_size // (1024*1024)} MB)")
-        return cached
-    if tmp_src.exists() and tmp_src.stat().st_size > 50_000_000:
-        print(f"  [cache] Reusing {tmp_src}")
-        shutil.copy2(tmp_src, cached)
-        return cached
-    print(f"  [fetch] Downloading SunOS 4.1.1 sun3x archive from {ZIP_URL} ...")
-    part = cached.with_suffix(".zip.part")
-    urllib.request.urlretrieve(ZIP_URL, part)
-    part.rename(cached)
-    print(f"  [saved] {cached} ({cached.stat().st_size // (1024*1024)} MB)")
-    return cached
+    candidates = [
+        Path(src_arg).expanduser() if src_arg else None,
+        Path(os.environ["SUNOS_411_ZIP"]).expanduser() if os.environ.get("SUNOS_411_ZIP") else None,
+        cached,
+    ]
+    for cand in candidates:
+        if cand and cand.is_file() and cand.stat().st_size > 10_000_000:
+            print(f"  [source] Using local SunOS 4.1.1 sun3x archive: {cand} ({cand.stat().st_size // (1024*1024)} MB)")
+            return cand
+    raise SystemExit(
+        "ERROR: User-supplied SunOS 4.1.1 sun3x installation archive not found.\n"
+        "Pass --src /path/to/your_sunos411_sun3x.zip, set SUNOS_411_ZIP, or stage it at:\n"
+        f"  {cached}"
+    )
 
 
 def uncompress_z(raw_z: bytes) -> bytes:
@@ -594,7 +595,10 @@ def verify_multiuser_boot(runner_bin: Path, vmunix_path: Path, final_img: Path) 
 
 
 def main() -> int:
-    zip_path = find_or_fetch_zip()
+    ap = argparse.ArgumentParser(description="Build SunOS 4.1.1 sun3x SCSI disk from user-supplied archive")
+    ap.add_argument("--src", default="", help="Path to local SunOS 4.1.1 sun3x .zip archive")
+    args = ap.parse_args()
+    zip_path = find_source_zip(args.src)
     runner_bin = compile_runner()
 
     stage_img = CACHE / "sunos411-staging.img"
