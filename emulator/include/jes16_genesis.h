@@ -58,15 +58,17 @@ typedef struct {
 
 /* YM2612 6-Channel 4-Operator FM Synthesizer + Ch6 PCM DAC */
 typedef struct {
-    uint8_t  dt_mul;           /* 0x30 */
-    uint8_t  tl;               /* 0x40 */
-    uint8_t  ks_ar;            /* 0x50 */
-    uint8_t  am_d1r;           /* 0x60 */
-    uint8_t  d2r;              /* 0x70 */
-    uint8_t  d1l_rr;           /* 0x80 */
-    double   phase;
-    double   env;              /* 0.0 .. 1.0 */
+    uint8_t  dt_mul;           /* 0x30: DT1 [6:4], MUL [3:0] */
+    uint8_t  tl;               /* 0x40: Total Level (0..127, 0.75 dB/step) */
+    uint8_t  ks_ar;            /* 0x50: KS [7:6], AR [4:0] */
+    uint8_t  am_d1r;           /* 0x60: AM [7], D1R [4:0] */
+    uint8_t  d2r;              /* 0x70: D2R [4:0] */
+    uint8_t  d1l_rr;           /* 0x80: D1L/SL [7:4], RR [3:0] */
+    uint8_t  ssg_eg;           /* 0x90: SSG-EG */
+    double   phase;            /* radians 0 .. 2*PI */
+    double   att;              /* 10-bit hardware attenuation 0.0 (max) .. 1023.0 (-96 dB) */
     uint8_t  env_state;        /* 0=OFF, 1=ATTACK, 2=DECAY, 3=SUSTAIN, 4=RELEASE */
+    bool     key_on;           /* Edge-triggered key-on state */
     double   last_out;
     double   prev_out;
 } jes16_ym_op_t;
@@ -75,8 +77,11 @@ typedef struct {
     jes16_ym_op_t op[4];
     uint16_t fnum;
     uint8_t  block;
+    uint16_t op_fnum[4];       /* Ch3 Special Mode per-op frequencies */
+    uint8_t  op_block[4];
+    uint8_t  op_fnum_hi[4];
     uint8_t  fb_alg;           /* 0xB0: feedback [5:3], algorithm [2:0] */
-    uint8_t  pan;              /* 0xB4: bit7=L, bit6=R */
+    uint8_t  pan;              /* 0xB4: bit7=L, bit6=R, AMS/FMS */
     uint8_t  fnum_hi_latch;
 } jes16_ym_ch_t;
 
@@ -92,6 +97,8 @@ typedef struct {
     uint8_t       status;          /* bit0=Timer A overflow, bit1=Timer B overflow */
     double        timer_a_cnt;     /* microseconds remaining */
     double        timer_b_cnt;     /* microseconds remaining */
+    float         lp_l;            /* Model 1 Genesis analog output low-pass state */
+    float         lp_r;
     uint32_t      writes;
 } jes16_ym2612_t;
 

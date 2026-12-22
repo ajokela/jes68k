@@ -92,15 +92,16 @@ static float psg_sample(jes16_psg_t *p) {
     }
 
     float mix = 0.0f;
+    /* Authentic Model 1 Genesis balance: PSG sits ~6-8 dB below YM2612 FM carriers */
     for (int c = 0; c < 3; c++) {
-        mix += (float)p->tone_out[c] * k_psg_vol[p->vol[c]] * 0.14f;
+        mix += (float)p->tone_out[c] * k_psg_vol[p->vol[c]] * 0.068f;
     }
-    mix += ((p->noise_lfsr & 1u) ? 1.0f : -1.0f) * k_psg_vol[p->vol[3]] * 0.14f;
+    mix += ((p->noise_lfsr & 1u) ? 1.0f : -1.0f) * k_psg_vol[p->vol[3]] * 0.068f;
     return mix;
 }
 
 /* ============================================================================
- * 2. YM2612 6-Channel 4-Operator FM Synthesizer + Ch6 PCM DAC
+ * 2. Yamaha YM2612 (OPN2) 6-Channel 4-Op Logarithmic FM Synth + Ch6 PCM DAC
  * ============================================================================ */
 static void ym_reset(jes16_ym2612_t *y) {
     memset(y, 0, sizeof(*y));
@@ -109,13 +110,48 @@ static void ym_reset(jes16_ym2612_t *y) {
         y->ch[c].pan = 0xC0u; /* Both L + R enabled by default */
         for (int o = 0; o < 4; o++) {
             y->ch[c].op[o].tl = 127u; /* Silent */
+            y->ch[c].op[o].att = 1023.0;
             y->ch[c].op[o].env_state = 0u;
+            y->ch[c].op[o].key_on = false;
         }
     }
 }
 
-/* Map YM2612 operator slot bits (0->op0, 1->op2, 2->op1, 3->op3) */
+/* Map YM2612 register slot offset (0->Op1/S1, 1->Op3/S3, 2->Op2/S2, 3->Op4/S4) */
 static const uint8_t k_ym_slot_map[4] = { 0, 2, 1, 3 };
+
+/* Yamaha OPN2 Detune (DT1) lookup table (phase-step offsets by keycode 0..31) */
+static const uint8_t k_ym_dt_tab[4][32] = {
+    { 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0 },
+    { 0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,3,3,3,4,4,4,5,5,6,6,7,8,8,8,8 },
+    { 1,1,1,1,2,2,2,2,2,3,3,3,4,4,4,5,5,6,6,7,8,8,9,10,11,12,13,14,16,16,16,16 },
+    { 2,2,2,2,2,3,3,3,4,4,4,5,5,6,6,7,8,8,9,10,11,12,13,14,16,17,19,20,22,22,22,22 },
+};
+
+/* Average hardware EG attenuation step per 44.1 kHz sample for effective rate 0..63 */
+static double ym_eg_inc_per_sample(int rate) {
+    if (rate <= 1) return 0.0;
+    if (rate >= 63) return 1023.0;
+    /* Hardware EG ticks at 53267.04 / 3 = 17755.68 Hz -> 0.402623 EG ticks per 44.1 kHz sample.
+     * At rate = 48 (4*12), shift = 0 and step = 1.0/tick -> 0.402623 att-units/sample.
+     * Each +4 rate doubles speed; sub-steps 0..3 interpolate 1.0, 1.125, 1.25, 1.5 */
+    static const double k_frac[4] = { 1.0, 1.125, 1.25, 1.5 };
+    int shift = 11 - (rate >> 2);
+    double step_per_eg;
+    if (shift >= 0) {
+        step_per_eg = k_frac[rate & 3] / (double)(1 << shift);
+    } else {
+        /* Rates 48..63 advance 2..8 units per EG tick */
+        static const double k_hi[16] = {
+            1.0, 1.25, 1.5, 1.75,
+            2.0, 2.5,  3.0, 3.5,
+            4.0, 5.0,  6.0, 7.0,
+            8.0, 8.0,  8.0, 8.0
+        };
+        step_per_eg = k_hi[rate - 48];
+    }
+    return step_per_eg * (53267.04 / (3.0 * (double)JES16_AUDIO_RATE));
+}
 
 void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
     port &= 3u;
@@ -146,19 +182,29 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
                 }
                 break;
             }
-            case 0x28u: { /* Key On / Off */
+            case 0x28u: { /* Key On / Off (strict edge-triggered per operator!) */
                 uint8_t ch_bits = val & 7u;
                 uint8_t ch_idx = (ch_bits >= 4u) ? (uint8_t)((ch_bits & 3u) + 3u) : ch_bits;
                 if (ch_idx < 6u) {
                     uint8_t mask = val >> 4;
                     for (int s = 0; s < 4; s++) {
                         jes16_ym_op_t *op = &y->ch[ch_idx].op[s];
-                        if (mask & (1u << s)) {
+                        bool want_on = (mask & (1u << s)) != 0u;
+                        if (want_on && !op->key_on) {
+                            op->key_on = true;
                             op->phase = 0.0;
-                            op->env_state = 1u; /* ATTACK */
-                            if (op->env < 0.01) op->env = 0.01;
-                        } else if (op->env_state != 0u) {
-                            op->env_state = 4u; /* RELEASE */
+                            op->last_out = 0.0;
+                            op->prev_out = 0.0;
+                            uint8_t ar = op->ks_ar & 0x1Fu;
+                            if (ar >= 31u) {
+                                op->att = 0.0;
+                                op->env_state = 2u; /* Instant attack -> DECAY */
+                            } else if (ar > 0u) {
+                                op->env_state = 1u; /* ATTACK */
+                            }
+                        } else if (!want_on && op->key_on) {
+                            op->key_on = false;
+                            if (op->env_state != 0u) op->env_state = 4u; /* RELEASE */
                         }
                     }
                 }
@@ -167,6 +213,24 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
             case 0x2Au: y->dac_sample = val; break;
             case 0x2Bu: y->dac_enable = (val & 0x80u) != 0u; break;
             default: break;
+        }
+        return;
+    }
+
+    /* Ch3 Special Mode per-operator frequency registers ($A8..$AE on bank 0) */
+    if (bank == 0u && reg >= 0xA8u && reg <= 0xAEu) {
+        /* Hardware slot mapping: A8/AC=Op3(2), A9/AD=Op1(0), AA/AE=Op2(1) */
+        static const int k_ch3_map[3] = { 2, 0, 1 };
+        uint8_t idx = reg & 3u;
+        if (idx < 3u) {
+            int oi = k_ch3_map[idx];
+            jes16_ym_ch_t *ch3 = &y->ch[2];
+            if (reg >= 0xACu) {
+                ch3->op_fnum_hi[oi] = val;
+            } else {
+                ch3->op_fnum[oi]  = (uint16_t)((((uint16_t)(ch3->op_fnum_hi[oi] & 7u)) << 8) | val);
+                ch3->op_block[oi] = (ch3->op_fnum_hi[oi] >> 3) & 7u;
+            }
         }
         return;
     }
@@ -186,6 +250,7 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
             case 0x60u: op->am_d1r = val; break;
             case 0x70u: op->d2r    = val; break;
             case 0x80u: op->d1l_rr = val; break;
+            case 0x90u: op->ssg_eg = val; break;
             default: break;
         }
     } else if (reg >= 0xA0u && reg <= 0xB6u) {
@@ -193,6 +258,8 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
             case 0xA0u:
                 ch->fnum  = (uint16_t)((((uint16_t)(ch->fnum_hi_latch & 7u)) << 8) | val);
                 ch->block = (ch->fnum_hi_latch >> 3) & 7u;
+                ch->op_fnum[3]  = ch->fnum;
+                ch->op_block[3] = ch->block;
                 break;
             case 0xA4u:
                 ch->fnum_hi_latch = val;
@@ -208,46 +275,88 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
     }
 }
 
-static double ym_op_step(jes16_ym_op_t *op, double base_hz, double mod) {
+static double ym_op_step(jes16_ym_op_t *op, uint16_t fnum, uint8_t block, double mod_rad) {
     if (op->env_state == 0u) return 0.0;
 
-    /* Simple musical ADSR scaled to 44.1 kHz sample rate */
-    double ar = (double)(op->ks_ar & 0x1Fu);
-    double d1r = (double)(op->am_d1r & 0x1Fu);
-    double rr = (double)(op->d1l_rr & 0x0Fu);
-    double sustain_lvl = pow(10.0, -0.15 * (double)((op->d1l_rr >> 4) & 0x0Fu));
-    if (((op->d1l_rr >> 4) & 0x0Fu) == 15u) sustain_lvl = 0.0;
+    /* Yamaha OPN2 Key Code (0..31) & Key Scale Rate */
+    uint8_t kc = (uint8_t)((block << 2) | ((fnum >> 9) & 3u));
+    uint8_t ksr = (uint8_t)(kc >> (3u - ((op->ks_ar >> 6) & 3u)));
+
+    uint8_t ar  = op->ks_ar & 0x1Fu;
+    uint8_t d1r = op->am_d1r & 0x1Fu;
+    uint8_t d2r = op->d2r & 0x1Fu;
+    uint8_t rr  = op->d1l_rr & 0x0Fu;
+    uint8_t sl  = (op->d1l_rr >> 4) & 0x0Fu;
+    double  sl_att = (sl == 15u) ? 1023.0 : (double)sl * 32.0;
 
     switch (op->env_state) {
-        case 1u: /* ATTACK */
-            op->env += (ar >= 30.0) ? 0.5 : (0.0002 * pow(1.32, ar));
-            if (op->env >= 1.0) { op->env = 1.0; op->env_state = 2u; }
-            break;
-        case 2u: /* DECAY */
-            if (d1r > 0.0) op->env -= 0.00003 * pow(1.26, d1r);
-            if (op->env <= sustain_lvl) { op->env = sustain_lvl; op->env_state = 3u; }
-            break;
-        case 3u: /* SUSTAIN */
-            if ((op->d2r & 0x1Fu) > 0u) {
-                op->env -= 0.000015 * pow(1.22, (double)(op->d2r & 0x1Fu));
-                if (op->env <= 0.0001) { op->env = 0.0; op->env_state = 0u; }
+        case 1u: { /* ATTACK: exponential decay of attenuation toward 0.0 dB */
+            if (ar == 0u) break;
+            int rate = (int)(ar * 2u + ksr);
+            if (rate >= 62) {
+                op->att = 0.0;
+                op->env_state = 2u;
+            } else {
+                double inc = ym_eg_inc_per_sample(rate);
+                op->att -= ((op->att + 16.0) * inc) / 16.0;
+                if (op->att <= 0.0) {
+                    op->att = 0.0;
+                    op->env_state = (sl == 0u) ? 3u : 2u;
+                }
             }
             break;
-        case 4u: /* RELEASE */
-            op->env -= 0.00008 * pow(1.45, rr);
-            if (op->env <= 0.0005) { op->env = 0.0; op->env_state = 0u; }
+        }
+        case 2u: { /* DECAY 1: linear attenuation rise in dB -> sustain level */
+            if (d1r > 0u) {
+                int rate = (int)(d1r * 2u + ksr);
+                if (rate > 63) rate = 63;
+                op->att += ym_eg_inc_per_sample(rate);
+            }
+            if (op->att >= sl_att) {
+                op->att = sl_att;
+                op->env_state = 3u;
+            }
+            if (op->att >= 1023.0) { op->att = 1023.0; op->env_state = 0u; }
             break;
+        }
+        case 3u: { /* SUSTAIN (DECAY 2) */
+            if (d2r > 0u) {
+                int rate = (int)(d2r * 2u + ksr);
+                if (rate > 63) rate = 63;
+                op->att += ym_eg_inc_per_sample(rate);
+                if (op->att >= 1023.0) { op->att = 1023.0; op->env_state = 0u; }
+            }
+            break;
+        }
+        case 4u: { /* RELEASE */
+            int rate = (int)(rr * 4u + 2u + ksr);
+            if (rate > 63) rate = 63;
+            op->att += ym_eg_inc_per_sample(rate);
+            if (op->att >= 1023.0) { op->att = 1023.0; op->env_state = 0u; }
+            break;
+        }
         default: break;
     }
 
+    /* Phase increment with exact OPN2 DT1 detune & MUL multiplier */
+    uint8_t dt_raw = (op->dt_mul >> 4) & 7u;
+    int32_t dt_delta = (int32_t)k_ym_dt_tab[dt_raw & 3u][kc];
+    if (dt_raw & 4u) dt_delta = -dt_delta;
+
+    /* 20-bit hardware phase increment per 53267.04 Hz YM sample -> scaled to 44100 Hz */
+    int32_t base_inc = ((int32_t)fnum << block) >> 1;
+    base_inc += dt_delta;
+    if (base_inc < 0) base_inc = 0;
     uint8_t mul_raw = op->dt_mul & 0x0Fu;
     double mul = (mul_raw == 0u) ? 0.5 : (double)mul_raw;
-    double freq = base_hz * mul;
-    op->phase += (2.0 * M_PI * freq) / (double)JES16_AUDIO_RATE;
-    if (op->phase > 2.0 * M_PI) op->phase -= 2.0 * M_PI;
+    double dphase = ((double)base_inc * mul) * (2.0 * M_PI * 53267.04 / (1048576.0 * (double)JES16_AUDIO_RATE));
+    op->phase += dphase;
+    if (op->phase >= 2.0 * M_PI) op->phase -= 2.0 * M_PI * floor(op->phase / (2.0 * M_PI));
 
-    double tl_gain = (op->tl >= 120u) ? 0.0 : pow(10.0, -(double)op->tl * 0.0375);
-    double out = sin(op->phase + mod) * op->env * tl_gain;
+    /* Total attenuation = EG (0..1023) + TL*8 (0..1016), 64 units = 6 dB (factor of 2) */
+    double total_att = op->att + (double)op->tl * 8.0;
+    double gain = (total_att >= 960.0) ? 0.0 : pow(2.0, -total_att / 64.0);
+    double out = sin(op->phase + mod_rad) * gain;
     op->prev_out = op->last_out;
     op->last_out = out;
     return out;
@@ -255,57 +364,68 @@ static double ym_op_step(jes16_ym_op_t *op, double base_hz, double mod) {
 
 static void ym_sample(jes16_ym2612_t *y, float *out_l, float *out_r) {
     float l = 0.0f, r = 0.0f;
-    /* Master FM clock = 7670454 / 144 = 53267.04 Hz; f_out = fnum * 53267.04 * 2^(block-1) / 2^20 */
+    bool ch3_special = (y->timer_ctrl & 0xC0u) != 0u;
+    /* Hardware YM2612 modulation index: full-scale modulator (1.0) shifts carrier by 4*PI radians! */
+    const double MOD = 4.0 * M_PI;
+
     for (int c = 0; c < 6; c++) {
         jes16_ym_ch_t *ch = &y->ch[c];
         float ch_out = 0.0f;
         if (c == 5 && y->dac_enable) {
-            ch_out = ((float)y->dac_sample - 128.0f) / 128.0f * 0.28f;
-        } else if (ch->fnum != 0u) {
+            ch_out = ((float)y->dac_sample - 128.0f) / 128.0f * 0.42f;
+        } else {
             bool any_active = (ch->op[0].env_state | ch->op[1].env_state |
                                ch->op[2].env_state | ch->op[3].env_state) != 0u;
             if (any_active) {
-                double base_hz = (double)ch->fnum * (53267.04 / 2097152.0) * (double)(1u << ch->block);
+                uint16_t fn0 = (c == 2 && ch3_special) ? ch->op_fnum[0]  : ch->fnum;
+                uint8_t  bl0 = (c == 2 && ch3_special) ? ch->op_block[0] : ch->block;
+                uint16_t fn1 = (c == 2 && ch3_special) ? ch->op_fnum[1]  : ch->fnum;
+                uint8_t  bl1 = (c == 2 && ch3_special) ? ch->op_block[1] : ch->block;
+                uint16_t fn2 = (c == 2 && ch3_special) ? ch->op_fnum[2]  : ch->fnum;
+                uint8_t  bl2 = (c == 2 && ch3_special) ? ch->op_block[2] : ch->block;
+                uint16_t fn3 = ch->fnum;
+                uint8_t  bl3 = ch->block;
+
                 uint8_t fb = (ch->fb_alg >> 3) & 7u;
                 double fb_mod = (fb == 0u) ? 0.0
-                    : (ch->op[0].last_out + ch->op[0].prev_out) * (double)(1u << fb) * 0.06;
-                double s1 = ym_op_step(&ch->op[0], base_hz, fb_mod);
+                    : (ch->op[0].last_out + ch->op[0].prev_out) * (M_PI / (double)(1u << (7u - fb)));
+                double s1 = ym_op_step(&ch->op[0], fn0, bl0, fb_mod);
                 double s2, s3, s4, mix = 0.0;
                 switch (ch->fb_alg & 7u) {
-                    case 0u: s2 = ym_op_step(&ch->op[1], base_hz, s1 * 3.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, s2 * 3.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, s3 * 3.0);
+                    case 0u: s2 = ym_op_step(&ch->op[1], fn1, bl1, s1 * MOD);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, s2 * MOD);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, s3 * MOD);
                              mix = s4; break;
-                    case 1u: s2 = ym_op_step(&ch->op[1], base_hz, 0.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, (s1 + s2) * 2.5);
-                             s4 = ym_op_step(&ch->op[3], base_hz, s3 * 3.0);
+                    case 1u: s2 = ym_op_step(&ch->op[1], fn1, bl1, 0.0);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, (s1 + s2) * MOD);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, s3 * MOD);
                              mix = s4; break;
-                    case 2u: s2 = ym_op_step(&ch->op[1], base_hz, 0.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, s2 * 3.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, (s1 + s3) * 2.5);
+                    case 2u: s2 = ym_op_step(&ch->op[1], fn1, bl1, 0.0);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, s2 * MOD);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, (s1 + s3) * MOD);
                              mix = s4; break;
-                    case 3u: s2 = ym_op_step(&ch->op[1], base_hz, s1 * 3.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, 0.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, (s2 + s3) * 2.5);
+                    case 3u: s2 = ym_op_step(&ch->op[1], fn1, bl1, s1 * MOD);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, 0.0);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, (s2 + s3) * MOD);
                              mix = s4; break;
-                    case 4u: s2 = ym_op_step(&ch->op[1], base_hz, s1 * 3.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, 0.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, s3 * 3.0);
-                             mix = (s2 + s4) * 0.6; break;
-                    case 5u: s2 = ym_op_step(&ch->op[1], base_hz, s1 * 3.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, s1 * 3.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, s1 * 3.0);
-                             mix = (s2 + s3 + s4) * 0.45; break;
-                    case 6u: s2 = ym_op_step(&ch->op[1], base_hz, s1 * 3.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, 0.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, 0.0);
-                             mix = (s2 + s3 + s4) * 0.45; break;
-                    default: s2 = ym_op_step(&ch->op[1], base_hz, 0.0);
-                             s3 = ym_op_step(&ch->op[2], base_hz, 0.0);
-                             s4 = ym_op_step(&ch->op[3], base_hz, 0.0);
-                             mix = (s1 + s2 + s3 + s4) * 0.35; break;
+                    case 4u: s2 = ym_op_step(&ch->op[1], fn1, bl1, s1 * MOD);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, 0.0);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, s3 * MOD);
+                             mix = (s2 + s4) * 0.72; break;
+                    case 5u: s2 = ym_op_step(&ch->op[1], fn1, bl1, s1 * MOD);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, s1 * MOD);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, s1 * MOD);
+                             mix = (s2 + s3 + s4) * 0.56; break;
+                    case 6u: s2 = ym_op_step(&ch->op[1], fn1, bl1, s1 * MOD);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, 0.0);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, 0.0);
+                             mix = (s2 + s3 + s4) * 0.56; break;
+                    default: s2 = ym_op_step(&ch->op[1], fn1, bl1, 0.0);
+                             s3 = ym_op_step(&ch->op[2], fn2, bl2, 0.0);
+                             s4 = ym_op_step(&ch->op[3], fn3, bl3, 0.0);
+                             mix = (s1 + s2 + s3 + s4) * 0.45; break;
                 }
-                ch_out = (float)(mix * 0.22);
+                ch_out = (float)(mix * 0.40);
             }
         }
         if (ch->pan & 0x80u) l += ch_out;
@@ -349,10 +469,13 @@ void jes16_genesis_tick_audio(jes16_genesis_t *gen, uint32_t samples) {
         float psg = psg_sample(&gen->psg);
         float yl = 0.0f, yr = 0.0f;
         ym_sample(&gen->ym, &yl, &yr);
-        float fl = psg + yl;
-        float fr = psg + yr;
-        if (fl > 0.98f) fl = 0.98f; else if (fl < -0.98f) fl = -0.98f;
-        if (fr > 0.98f) fr = 0.98f; else if (fr < -0.98f) fr = -0.98f;
+        /* Authentic Model 1 Genesis gentle analog output filter (~10 kHz) + warm soft clipping */
+        float raw_l = psg + yl;
+        float raw_r = psg + yr;
+        gen->ym.lp_l += 0.62f * (raw_l - gen->ym.lp_l);
+        gen->ym.lp_r += 0.62f * (raw_r - gen->ym.lp_r);
+        float fl = tanhf(gen->ym.lp_l);
+        float fr = tanhf(gen->ym.lp_r);
 
         if (gen->audio_count == JES16_AUDIO_RING_FRAMES) {
             gen->audio_head = (gen->audio_head + 1u) % JES16_AUDIO_RING_FRAMES;

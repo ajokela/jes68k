@@ -753,11 +753,13 @@
       audioLPtr = Mod._malloc(1024 * 4);
       audioRPtr = Mod._malloc(1024 * 4);
       audioNode = audioCtx.createScriptProcessor(1024, 0, 2);
+      let lastL = 0, lastR = 0;
       audioNode.onaudioprocess = (ev) => {
         const outL = ev.outputBuffer.getChannelData(0);
         const outR = ev.outputBuffer.getChannelData(1);
         if (!audioEnabled) {
           outL.fill(0); outR.fill(0);
+          lastL = 0; lastR = 0;
           return;
         }
         const n = Mod._jes16_wasm_audio_drain(audioLPtr, audioRPtr, outL.length);
@@ -768,9 +770,17 @@
             outL[i] = Mod.HEAPF32[baseL + i];
             outR[i] = Mod.HEAPF32[baseR + i];
           }
-          for (let i = n; i < outL.length; i++) { outL[i] = 0; outR[i] = 0; }
+          lastL = outL[n - 1];
+          lastR = outR[n - 1];
+          for (let i = n; i < outL.length; i++) {
+            lastL *= 0.96; lastR *= 0.96;
+            outL[i] = lastL; outR[i] = lastR;
+          }
         } else {
-          outL.fill(0); outR.fill(0);
+          for (let i = 0; i < outL.length; i++) {
+            lastL *= 0.96; lastR *= 0.96;
+            outL[i] = lastL; outR[i] = lastR;
+          }
         }
       };
       audioNode.connect(audioCtx.destination);
@@ -1748,20 +1758,29 @@
     if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
-  // 60 fps animation loop + 6 Hz telemetry update (smart Turbo: max speed when active, 1x when STOP-idle)
-  let frame = 0;
+  // Exact 60 Hz fixed-timestep animation loop (1.0x speed on 60/120 ProMotion/144/240 Hz displays!) + 6 Hz telemetry
+  const STEP_MS = 1000.0 / 60.0;
+  let lastRafMs = 0;
+  let frameAccumMs = STEP_MS;
+  let lastTelemMs = 0;
   let lastCycles = 0;
   let lastWallMs = performance.now();
   let effMhz = 25.0;
 
-  function tick() {
-    if (bootKind === "genesis") {
-      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask | pollGamepadMask());
-    }
-    if (bootKind === "mac" && !Mod._jes16_wasm_is_halted()) {
-      /* Auto fast-forward silent 64 MB Mac IIci POST RAM test (~3s instead of 34s!), or honor Turbo button */
-      const inPost = !!Mod._jes16_wasm_mac_in_post();
-      if (inPost || turboMode) {
+  function tick(now) {
+    if (!lastRafMs) lastRafMs = now;
+    const dtMs = Math.min(50.0, Math.max(0.0, now - lastRafMs));
+    lastRafMs = now;
+
+    const isTurboStep =
+      (bootKind === "mac" && !Mod._jes16_wasm_is_halted() && (!!Mod._jes16_wasm_mac_in_post() || turboMode)) ||
+      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && !Mod._jes16_wasm_is_halted());
+
+    let stepped = false;
+    if (isTurboStep) {
+      frameAccumMs = 0;
+      if (bootKind === "mac") {
+        const inPost = !!Mod._jes16_wasm_mac_in_post();
         const t0 = performance.now();
         let n = 0;
         do {
@@ -1770,33 +1789,47 @@
           if (inPost && !Mod._jes16_wasm_mac_in_post()) break;
         } while ((performance.now() - t0) < 12.5 && n < 24);
       } else {
-        Mod._jes16_wasm_step_frame();
+        const t0 = performance.now();
+        let budgetDone = 0;
+        do {
+          Mod._jes16_wasm_step_cycles(416667);
+          pumpNetTx();
+          budgetDone += 416667;
+          /* If NetBSD/Linux/SunOS is idle in STOP waiting for input, stay at authentic 1x real-time! */
+          if (Mod._jes16_wasm_is_idle()) break;
+        } while ((performance.now() - t0) < 12.5 && budgetDone < 12000000);
+        Mod._jes16_wasm_render_vt100();
       }
-    } else if (!turboMode || bootKind === "genesis" || bootKind === "ti68k" || Mod._jes16_wasm_is_halted()) {
-      Mod._jes16_wasm_step_frame();
-      pumpNetTx();
+      stepped = true;
     } else {
-      const t0 = performance.now();
-      let budgetDone = 0;
-      do {
-        Mod._jes16_wasm_step_cycles(416667);
+      frameAccumMs += dtMs;
+      if (frameAccumMs > STEP_MS * 2.5) frameAccumMs = STEP_MS * 2.5;
+      let steps = 0;
+      while (frameAccumMs + 0.5 >= STEP_MS && steps < 2) {
+        if (bootKind === "genesis") {
+          Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask | pollGamepadMask());
+        }
+        Mod._jes16_wasm_step_frame();
         pumpNetTx();
-        budgetDone += 416667;
-        /* If NetBSD is idle in STOP waiting for input, stay at authentic 1x real-time! */
-        if (Mod._jes16_wasm_is_idle()) break;
-      } while ((performance.now() - t0) < 12.5 && budgetDone < 12000000);
-      Mod._jes16_wasm_render_vt100();
+        frameAccumMs = Math.max(0.0, frameAccumMs - STEP_MS);
+        steps++;
+        stepped = true;
+      }
     }
-    imgData.data.set(Mod.HEAPU8.subarray(fbPtr, fbPtr + fbSize));
-    ctx.putImageData(imgData, 0, 0);
 
-    if ((frame++ % 10) === 0) {
+    if (stepped) {
+      imgData.data.set(Mod.HEAPU8.subarray(fbPtr, fbPtr + fbSize));
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    if ((now - lastTelemMs) >= 166.0) {
+      lastTelemMs = now;
       const rawJson = Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json());
       const t = JSON.parse(rawJson);
       const nowMs = performance.now();
-      const dtMs = Math.max(1, nowMs - lastWallMs);
+      const dtWall = Math.max(1, nowMs - lastWallMs);
       if (t.cycles >= lastCycles) {
-        effMhz = ((t.cycles - lastCycles) / (dtMs * 1000.0));
+        effMhz = ((t.cycles - lastCycles) / (dtWall * 1000.0));
       }
       lastCycles = t.cycles;
       lastWallMs = nowMs;
@@ -1807,7 +1840,7 @@
         cpuState.classList.remove("halt");
         dasmBox.textContent = statusOverride || "MC68030 /RESET held · RP2350B SPI IPC driving HDMI VT100 (/JES16/MENU.CFG)";
       } else {
-        cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(0)} MHz`);
+        cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(1)} MHz`);
         cpuState.classList.toggle("halt", !!t.halted);
         dasmBox.textContent = statusOverride || `${hex32(t.pc)}:  ${t.dasm}`;
       }
