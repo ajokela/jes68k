@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="robots" content="noindex, nofollow" />
-<title>JES-16 (jes68k) — MC68030 + Lattice ECP5 WebAssembly Console</title>
+<title>JES-68K — MC68030 + MC68882 + Lattice ECP5 WebAssembly Console</title>
 <style>
   :root {
     --fog: #e6e3da;
@@ -757,8 +757,8 @@
       <div class="rib"></div>
     </div>
     <div class="badge-block">
-      <!-- JES-16 Heritage Mark: Sun 1982 4-fold Diamond Ambigram + Apple 6-Stripe Rainbow + Sega Genesis Inline & Gold 16 -->
-      <svg class="jes-mark" viewBox="0 0 64 64" role="img" aria-label="JES-16 Heritage Emblem">
+      <!-- JES-68K Heritage Mark: Sun 1982 4-fold Diamond Ambigram + Apple 6-Stripe Rainbow + Sega Genesis Inline & Gold 68K -->
+      <svg class="jes-mark" viewBox="0 0 64 64" role="img" aria-label="JES-68K Heritage Emblem">
         <defs>
           <!-- Mask of the 4-fold rotated Sun-style U-ribbon ambigram with Sega hollow inline channels -->
           <mask id="jesSunSegaMask">
@@ -805,15 +805,15 @@
         <path d="M 41.5,10.5 C 44.5,6.2 49.5,5.2 51.8,5.8 C 51.2,9.2 48.0,12.2 42.8,12.2 Z"
               fill="#61bb46" stroke="#2b274d" stroke-width="0.9"/>
 
-        <!-- Sega Genesis Model-1 dark obsidian + metallic gold "16" core lozenge -->
-        <rect x="23.2" y="23.2" width="17.6" height="17.6" rx="2.8" transform="rotate(45 32 32)"
+        <!-- Sega Genesis Model-1 dark obsidian + metallic gold "68K" core lozenge -->
+        <rect x="22.4" y="22.4" width="19.2" height="19.2" rx="2.8" transform="rotate(45 32 32)"
               fill="#191c26" stroke="url(#jesGold)" stroke-width="1.35"/>
-        <text x="32" y="35.3" text-anchor="middle" fill="url(#jesGold)"
+        <text x="32" y="34.9" text-anchor="middle" fill="url(#jesGold)"
               font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif"
-              font-weight="900" font-size="10.2" letter-spacing="-0.4">16</text>
+              font-weight="900" font-size="8.0" letter-spacing="-0.4">68K</text>
       </svg>
       <div>
-        <div class="badge-title">MODEL JES-16</div>
+        <div class="badge-title">MODEL JES-68K</div>
         <div class="badge-sub">MC68030RC + MC68882 + ECP5-85F · WASM REV 0.1</div>
       </div>
     </div>
@@ -916,7 +916,7 @@
         <button class="tactile" data-genrom="os/genesis/cavestory.gen.gz" data-genname="Cave Story MD">Cave Story MD</button>
         <button class="tactile" data-genrom="os/genesis/oldtowers.gen.gz" data-genname="Old Towers">Old Towers</button>
         <button class="tactile" data-genrom="os/genesis/mega-cheril-perils.gen.gz" data-genname="Mega Cheril Perils">Cheril Perils</button>
-        <button class="tactile" id="btnGenDemo">JES-16 Demo</button>
+        <button class="tactile" id="btnGenDemo">JES-68K Demo</button>
         <button class="tactile" id="btnGenLoadCart">Load Local ROM...</button>
         <input type="file" id="genFileInput" accept=".md,.bin,.gen,.smd,.gz" hidden />
       </div>
@@ -1136,10 +1136,10 @@
 </div>
 
 <div class="footer-note">
-  Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-16 memory map
+  Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-68K memory map
   (<code>0x00000000</code> 64MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
   <code>0xFF010000</code> VirtIO-blk <code>ld0</code> · <code>0xFF010200/0400</code> Dual 100M <code>vioif0/1</code>) ·
-  <a href="https://jes.quest/jes16/" style="color:#9ecbff; text-decoration:none; font-weight:600;">&larr; JES-16 Hardware, 6-Layer PCB &amp; Schematics on jes.quest</a>
+  <a href="https://jes.quest/jes68k/" style="color:#9ecbff; text-decoration:none; font-weight:600;">&larr; JES-68K Hardware, 6-Layer PCB &amp; Schematics on jes.quest</a>
 </div>
 
 <script src="jes16.js"></script>

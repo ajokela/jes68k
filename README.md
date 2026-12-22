@@ -1,15 +1,16 @@
-# JES-16 (`jes68k`) — 16-Bit Macintosh + Sega Genesis Hybrid Concept
+# Model JES-68K (`jes68k`) — 32-Bit Motorola MC68030 Workstation & Classic 68K Console
 
-**Status:** Rev 0.1 6-Layer KiCad 10 PCB & Hardware Architecture Generated (December 2026)  
-**Sibling Project:** [Joki Entertainment System (Model JES-01)](../joki-entertainment-systems) (8-bit `W65C02S` + `Z84C00`)
+**Status:** Rev 0.1 6-Layer KiCad 10 PCB, ECP5-85F RTL, RP2350B + RM2 Bluetooth 5.2 Firmware & Live WebAssembly Console (December 2026)  
+**Showcase:** [jes.quest/jes68k](https://jes.quest/jes68k/) · **Live Emulator:** [jes68k.jes.quest](https://jes68k.jes.quest/)  
+**8-Bit Sibling:** [Joki Entertainment System (Model JES-01)](https://github.com/ajokela/joki-entertainment-systems) (`W65C02S` + `Z84C00`)
 
 ---
 
 ## Project Vision
 
-Just as **Model JES-01** united two rival 8-bit eras (`W65C02S` NES + `Z84C00` Sega Master System / CP/M 2.2) into one compact console with a native 9-bit flagship mode, **`jes68k` (Model JES-16)** explores the 1989 16-bit sequel: uniting **Classic Apple Macintosh** (`System 6` / `System 7.1–7.5.5` / `Mac OS 8.1`) and **Sega Genesis / Mega Drive** (`68000` + `Z80` + `YM2612` FM + 9-bit `RGB333` VDP) on **100% modern, PCBWay turnkey SMD silicon** inside a 3D-printed **Frog Design "Snow White"** retro enclosure.
+Just as **Model JES-01** united two rival 8-bit eras (`W65C02S` NES + `Z84C00` Sega Master System / CP/M 2.2) into one compact console with a native 9-bit flagship mode, **Model JES-68K (`jes68k`)** is its 32-bit Motorola 68K big sibling: pairing a physical socketed **`MC68030RC`** (32-bit CPU + hardware MMU) and optional **`MC68881RC`/`MC68882RC`** 32-bit FPU with a **Lattice ECP5 `LFE5U-85F`** FPGA, **64 MB 32-bit SDRAM**, **Dual 100 Mbit RMII Ethernet**, **Cisco RJ45 RS-232 console**, and seamless built-in **Bluetooth 5.2 (Raspberry Pi RM2)** inside a 3D-printed **Frog Design "Snow White"** Mini Macintosh IIci enclosure.
 
-Both machines share the **Motorola 68000** family—and remarkably, the Sega Genesis even shares the exact **9-bit `RGB333` (512-color)** palette depth popularized by JES-01.
+One chassis boots true 32-bit UNIX workstations (**NetBSD 11**, **Linux 6.12 LTS**, **OpenBSD 5.5**, **SunOS 4.1.1**), **Classic Macintosh IIci / System 7**, **Commodore Amiga 3000 (ECS)**, **Sega Genesis / Mega Drive** (sharing JES-01's 9-bit `RGB333` 512-color palette depth + the matching `JES-DG64` 64-pin cart dock), and **TI-89 / TI-92 Plus / Voyage 200**.
 
 | Target Mode | Core Architecture | Video | Audio | Media / I/O |
 |---|---|---|---|---|

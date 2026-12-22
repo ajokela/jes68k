@@ -714,12 +714,12 @@ def run_inside_blender():
             target_col.objects.link(sobj)
             sobj.parent = badge_root
 
-        # Crisp raised satin-silver "MODEL JES-16" typography right beside the 6-stripe emblem
+        # Crisp raised satin-silver "MODEL JES-68K" typography right beside the 6-stripe emblem
         tcurve = bpy.data.curves.new("JES16_Badge_Text", "FONT")
-        tcurve.body = "MODEL JES-16"
-        tcurve.size = 0.00225
+        tcurve.body = "MODEL JES-68K"
+        tcurve.size = 0.00205
         tcurve.extrude = 0.00014
-        tcurve.space_character = 1.04
+        tcurve.space_character = 1.02
         tcurve.align_x = "LEFT"
         tcurve.align_y = "CENTER"
         for fpath in (
