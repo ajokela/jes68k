@@ -2643,12 +2643,7 @@ M68KMAKE_OP(bfexts, 32, ., .)
 		}
 		width = ((width-1) & 31) + 1;
 
-		data = m68ki_read_32(ea);
-
-		data = MASK_OUT_ABOVE_32(data<<offset);
-
-		if((offset+width) > 32)
-			data |= (m68ki_read_8(ea+4) << offset) >> 8;
+		data = m68ki_load_bitfield(ea, (unsigned)offset, width).field;
 
 		FLAG_N = NFLAG_32(data);
 		data  = MAKE_INT_32(data) >> (32 - width);
@@ -2725,11 +2720,7 @@ M68KMAKE_OP(bfextu, 32, ., .)
 		}
 		width = ((width-1) & 31) + 1;
 
-		data = m68ki_read_32(ea);
-		data = MASK_OUT_ABOVE_32(data<<offset);
-
-		if((offset+width) > 32)
-			data |= (m68ki_read_8(ea+4) << offset) >> 8;
+		data = m68ki_load_bitfield(ea, (unsigned)offset, width).field;
 
 		FLAG_N = NFLAG_32(data);
 		data  >>= (32 - width);
@@ -2812,11 +2803,7 @@ M68KMAKE_OP(bfffo, 32, ., .)
 		}
 		width = ((width-1) & 31) + 1;
 
-		data = m68ki_read_32(ea);
-		data = MASK_OUT_ABOVE_32(data<<local_offset);
-
-		if((local_offset+width) > 32)
-			data |= (m68ki_read_8(ea+4) << local_offset) >> 8;
+		data = m68ki_load_bitfield(ea, (unsigned)local_offset, width).field;
 
 		FLAG_N = NFLAG_32(data);
 		data  >>= (32 - width);
@@ -3060,20 +3047,12 @@ M68KMAKE_OP(bftst, 32, ., .)
 
 
 		mask_base = MASK_OUT_ABOVE_32(0xffffffff << (32 - width));
-		mask_long = mask_base >> offset;
-
-		data_long = m68ki_read_32(ea);
-		FLAG_N = ((data_long & (0x80000000 >> offset))<<offset)>>24;
-		FLAG_Z = data_long & mask_long;
+		(void)mask_long; (void)data_byte; (void)mask_byte;
+		data_long = m68ki_load_bitfield(ea, (unsigned)offset, width).field;
+		FLAG_N = NFLAG_32(data_long & mask_base);
+		FLAG_Z = data_long & mask_base;
 		FLAG_V = VFLAG_CLEAR;
 		FLAG_C = CFLAG_CLEAR;
-
-		if((width + offset) > 32)
-		{
-			mask_byte = MASK_OUT_ABOVE_8(mask_base);
-			data_byte = m68ki_read_8(ea+4);
-			FLAG_Z |= (data_byte & mask_byte);
-		}
 		return;
 	}
 	m68ki_exception_illegal();

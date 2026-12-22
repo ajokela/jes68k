@@ -117,6 +117,8 @@ static void net_inject_padded(jes16_emu_t *emu, int nic_idx, uint8_t *frame, uin
     if (len <= JES16_NET_MAX_FRAME) {
         if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
             if (nic_idx == 0) jes16_sun3x_lance_rx(emu, frame, len);
+        } else if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+            if (nic_idx == 0) jes16_mvme147_lance_rx(emu, frame, len);
         } else {
             (void)jes16_virtio_net_inject_rx(emu, nic_idx, frame, len);
         }
@@ -256,6 +258,13 @@ bool jes16_net_host_inject_rx(jes16_emu_t *emu, int nic_idx, const uint8_t *fram
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
         if (nic_idx == 0) {
             jes16_sun3x_lance_rx(emu, frame, len);
+            return true;
+        }
+        return false;
+    }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        if (nic_idx == 0) {
+            jes16_mvme147_lance_rx(emu, frame, len);
             return true;
         }
         return false;

@@ -147,17 +147,17 @@ assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps m
 
 // Verify RP2350B MicroSD On-Screen Boot Menu compiled directly into jes16.wasm!
 const menuCnt = Mod._jes16_wasm_menu_enter(0);
-assert.equal(menuCnt, 8, "Expected 8 default MicroSD boot menu entries");
+assert.equal(menuCnt, 9, "Expected 9 default MicroSD boot menu entries");
 assert.equal(Mod._jes16_wasm_menu_is_active(), 1, "Menu should be active");
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 0, "Default menu item should be 0 (NetBSD)");
 assert.equal(Mod._jes16_wasm_menu_key(0x1B), 0);
 assert.equal(Mod._jes16_wasm_menu_key("[".charCodeAt(0)), 0);
 assert.equal(Mod._jes16_wasm_menu_key("B".charCodeAt(0)), 1); // Arrow Down -> REDRAW
 assert.equal(Mod._jes16_wasm_menu_get_selected(), 1, "Arrow Down should select item 1 (Linux)");
-assert.equal(Mod._jes16_wasm_menu_key("3".charCodeAt(0)), 2); // '3' -> BOOT SunOS
-assert.equal(Mod._jes16_wasm_menu_get_selected(), 2, "Key '3' should select item 2 (SunOS)");
-Mod._jes16_wasm_menu_select(3);
-assert.equal(Mod._jes16_wasm_menu_get_selected(), 3, "Direct select should highlight item 3 (Amiga 3000)");
+assert.equal(Mod._jes16_wasm_menu_key("4".charCodeAt(0)), 2); // '4' -> BOOT OpenBSD 5.5
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 3, "Key '4' should select item 3 (OpenBSD 5.5)");
+Mod._jes16_wasm_menu_select(4);
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 4, "Direct select should highlight item 4 (Amiga 3000)");
 assert.equal(Mod._jes16_wasm_menu_key("m".charCodeAt(0)), 4); // 'm' -> MONITOR
 
 // Verify Commodore Amiga 3000 Mode (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS m68k + Early Startup) in WASM!
@@ -427,7 +427,71 @@ if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
   sunMsg = ` + real SunOS 4.1.1 (Sun-3/80 -> sd0a + LANCE le0 ping in ${sDt}s @ ${sMhz} MHz)`;
 }
 
+// If OpenBSD 5.5 (mvme68k) GENERIC kernel + 256 MB root disk are staged, boot real OpenBSD 5.5 on MVME147 in WASM!
+const obKernPath = new URL("../web/os/openbsd55-bsd.gz", import.meta.url);
+const obDiskPath = new URL("../web/os/openbsd55-root.img.gz", import.meta.url);
+let obMsg = "";
+if (fs.existsSync(obKernPath) && fs.existsSync(obDiskPath)) {
+  assert.equal(Mod._jes16_wasm_disk_init_sparse(524288), 1);
+  const cBuf = Mod._malloc(65536);
+  let byteOff = 0n;
+  await new Promise((resolve, reject) => {
+    const rs = fs.createReadStream(obDiskPath).pipe(zlib.createGunzip());
+    rs.on("data", (chunk) => {
+      for (let pos = 0; pos < chunk.length; pos += 65536) {
+        const n = Math.min(65536, chunk.length - pos);
+        Mod.HEAPU8.set(chunk.subarray(pos, pos + n), cBuf);
+        Mod._jes16_wasm_disk_write_chunk(Number(byteOff & 0xFFFFFFFFn), Number(byteOff >> 32n), cBuf, n);
+        byteOff += BigInt(n);
+      }
+    });
+    rs.on("end", resolve);
+    rs.on("error", reject);
+  });
+  Mod._free(cBuf);
+
+  const ok = zlib.gunzipSync(fs.readFileSync(obKernPath));
+  const okp = Mod._malloc(ok.length);
+  Mod.HEAPU8.set(ok, okp);
+  assert.equal(Mod._jes16_wasm_load_mvme147_kernel(okp, ok.length, 0), 1, "load_mvme147_kernel failed");
+  Mod._free(okp);
+
+  const oT0 = performance.now();
+  let oOut = "";
+  let oStage = 0;
+  for (let f = 0; f < 10000; f++) {
+    Mod._jes16_wasm_step_cycles(600000);
+    const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
+    if (n > 0) oOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
+    if (oStage === 0 && oOut.includes("login:")) {
+      for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      oStage = 1;
+    } else if (oStage === 1 && oOut.includes("Password:")) {
+      Mod._jes16_wasm_key_byte("\r".charCodeAt(0));
+      oStage = 2;
+    } else if (oStage === 2 && oOut.includes("\r# ")) {
+      for (const ch of "uname -a && ifconfig le0 && ping -c 2 10.16.0.254 && ftp -o - http://10.16.0.254/ && echo OBSD_\"\"NET_OK\r") {
+        Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
+      }
+      oStage = 3;
+    } else if (oStage === 3 && oOut.includes("OBSD_NET_OK")) {
+      break;
+    }
+  }
+  const oDt = ((performance.now() - oT0) / 1000).toFixed(2);
+  const oTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.equal(oTelem.mode, 6, "Expected MVME147 mode 6");
+  assert.ok(oOut.includes("OpenBSD 5.5 (GENERIC)"), "Missing OpenBSD 5.5 GENERIC banner");
+  assert.ok(oOut.includes("Motorola MVME147: 25MHz MC68030 CPU+MMU, MC68882 FPU"), "Missing MVME147 25MHz MC68030+68882 probe");
+  assert.ok(oOut.includes("OpenBSD jes16.local 5.5") && oOut.includes("mvme68k"), "OpenBSD uname -a failed");
+  assert.ok(oOut.includes("2 packets transmitted, 2 packets received, 0.0% packet loss"), "OpenBSD le0 ping 10.16.0.254 failed");
+  assert.ok(oOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "OpenBSD ftp http://10.16.0.254/ failed");
+  assert.ok(oTelem.mvme_le_tx >= 2 && oTelem.mvme_le_rx >= 2, "OpenBSD LANCE le0 TX/RX counters missing");
+  const oMhz = (oTelem.cycles / (parseFloat(oDt) * 1e6)).toFixed(1);
+  obMsg = ` + real OpenBSD 5.5 (MVME147 -> sd0a + LANCE le0 ping+HTTP in ${oDt}s @ ${oMhz} MHz)`;
+}
+
 Mod._free(outPtr);
 const wasmKb = Math.round(fs.statSync(new URL("../web/jes16.wasm", import.meta.url)).size / 1024);
 const effMhz = ((2 * 25000000 / 60) / (dtMs * 1000)).toFixed(1);
-console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${amigaMsg}${lxMsg}${nbMsg}${sunMsg})`);
+console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${amigaMsg}${lxMsg}${nbMsg}${sunMsg}${obMsg})`);

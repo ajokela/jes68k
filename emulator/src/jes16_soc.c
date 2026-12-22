@@ -131,6 +131,10 @@ void jes16_emu_update_irqs(jes16_emu_t *emu) {
         if (g_emu == emu) m68k_set_irq(jes16_amiga_active_ipl(&emu->amiga));
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        if (g_emu == emu) m68k_set_irq(jes16_mvme147_active_ipl(emu));
+        return;
+    }
     /* Map exact NetBSD/virt68k & QEMU hw/m68k/virt.c IRQ lines onto PIC #1..#6 (IPL 1..6) */
     for (uint32_t i = 0u; i < JES16_NPICS; i++) emu->pic[i].raw_irq = 0u;
 
@@ -170,6 +174,8 @@ int jes16_cpu_int_ack(int int_level) {
         } else if (g_emu->mode == JES16_EMU_MODE_TI68K && g_emu->ti.rom_loaded) {
             jes16_ti68k_int_ack(&g_emu->ti, int_level);
             m68k_set_irq(jes16_ti68k_active_ipl(&g_emu->ti));
+        } else if (g_emu->mode == JES16_EMU_MODE_MVME147 && g_emu->mvme.active) {
+            return jes16_mvme147_int_ack(g_emu, int_level);
         }
     }
     return M68K_INT_ACK_AUTOVECTOR;
@@ -455,6 +461,9 @@ uint8_t jes16_bus_read8(jes16_emu_t *emu, uint32_t addr) {
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         return jes16_amiga_read8(emu, addr);
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        return jes16_mvme147_read8(emu, addr);
+    }
     if (emu->rom_overlay && addr < 8u) {
         uint32_t w = emu->bootrom[addr >> 2];
         return (uint8_t)(w >> ((3u - (addr & 3u)) * 8u));
@@ -482,6 +491,9 @@ uint16_t jes16_bus_read16(jes16_emu_t *emu, uint32_t addr) {
     }
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         return jes16_amiga_read16(emu, addr);
+    }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        return jes16_mvme147_read16(emu, addr);
     }
     if (emu->rom_overlay && addr < 8u) {
         uint32_t w = emu->bootrom[addr >> 2];
@@ -514,6 +526,9 @@ uint32_t jes16_bus_read32(jes16_emu_t *emu, uint32_t addr) {
     }
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         return jes16_amiga_read32(emu, addr);
+    }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        return jes16_mvme147_read32(emu, addr);
     }
     if (emu->rom_overlay && addr < 8u) {
         return emu->bootrom[addr >> 2];
@@ -552,6 +567,10 @@ void jes16_bus_write8(jes16_emu_t *emu, uint32_t addr, uint8_t val) {
         jes16_amiga_write8(emu, addr, val);
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        jes16_mvme147_write8(emu, addr, val);
+        return;
+    }
     if (addr < JES16_EMU_RAM_SIZE) {
         emu->ram[addr] = val;
         return;
@@ -582,6 +601,10 @@ void jes16_bus_write16(jes16_emu_t *emu, uint32_t addr, uint16_t val) {
         jes16_amiga_write16(emu, addr, val);
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        jes16_mvme147_write16(emu, addr, val);
+        return;
+    }
     if (addr + 1u < JES16_EMU_RAM_SIZE) {
         emu->ram[addr]      = (uint8_t)(val >> 8);
         emu->ram[addr + 1u] = (uint8_t)(val & 0xFFu);
@@ -610,6 +633,10 @@ void jes16_bus_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
     }
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         jes16_amiga_write32(emu, addr, val);
+        return;
+    }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        jes16_mvme147_write32(emu, addr, val);
         return;
     }
     if (addr + 3u < JES16_EMU_RAM_SIZE) {
@@ -648,6 +675,9 @@ static uint8_t disasm_peek8(const jes16_emu_t *emu, uint32_t addr) {
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         return jes16_amiga_peek8(emu, addr);
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        return jes16_mvme147_peek8(emu, addr);
+    }
     if (emu->bootrom_mapped && (addr & 0xFFFFF000u) == JES16_ADDR_BOOTROM_BASE) {
         uint32_t w = emu->bootrom[(addr >> 2) & 0x3FFu];
         return (uint8_t)(w >> ((3u - (addr & 3u)) * 8u));
@@ -680,6 +710,7 @@ bool jes16_emu_init(jes16_emu_t *emu) {
     jes16_ti68k_init(&emu->ti);
     jes16_sun3x_init(&emu->sun3x);
     jes16_amiga_init(&emu->amiga);
+    jes16_mvme147_init(&emu->mvme);
     jes16_emu_attach_default_demo_disk(emu);
 
     g_emu = emu;
@@ -698,6 +729,7 @@ void jes16_emu_destroy(jes16_emu_t *emu) {
     jes16_ti68k_destroy(&emu->ti);
     jes16_sun3x_destroy(&emu->sun3x);
     jes16_amiga_destroy(&emu->amiga);
+    jes16_mvme147_destroy(&emu->mvme);
     jes16_virtio_blk_free_disk(&emu->blk);
     if (emu->ram) {
         free(emu->ram);
@@ -753,6 +785,8 @@ void jes16_emu_reset(jes16_emu_t *emu) {
 
 void jes16_emu_set_mode(jes16_emu_t *emu, jes16_emu_mode_t mode) {
     emu->mode = mode;
+    if (mode != JES16_EMU_MODE_SUN3X)   emu->sun3x.active = false;
+    if (mode != JES16_EMU_MODE_MVME147) emu->mvme.active  = false;
     emu->led_mask = 0x01u; /* PWR always on */
     if (mode == JES16_EMU_MODE_VIRT68K) emu->led_mask |= 0x02u | 0x08u; /* 68K + LAN */
     if (mode == JES16_EMU_MODE_MAC_II)  emu->led_mask |= 0x02u;         /* 68K */
@@ -760,6 +794,7 @@ void jes16_emu_set_mode(jes16_emu_t *emu, jes16_emu_mode_t mode) {
     if (mode == JES16_EMU_MODE_TI68K)   emu->led_mask |= 0x02u;         /* 68K */
     if (mode == JES16_EMU_MODE_SUN3X)   emu->led_mask |= 0x02u | 0x08u; /* 68K + LAN */
     if (mode == JES16_EMU_MODE_AMIGA)   emu->led_mask |= 0x02u;         /* 68K */
+    if (mode == JES16_EMU_MODE_MVME147) emu->led_mask |= 0x02u | 0x08u; /* 68K + LAN */
 }
 
 void jes16_emu_stage_monitor(jes16_emu_t *emu) {
@@ -1032,6 +1067,10 @@ void jes16_emu_tty_push_rx(jes16_emu_t *emu, uint8_t byte) {
         jes16_sun3x_tty_push_rx(emu, byte);
         return;
     }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        jes16_mvme147_tty_push_rx(emu, byte);
+        return;
+    }
     if (emu->tty_rx_cnt >= JES16_TTY_FIFO_SIZE) return;
     emu->tty_rx_fifo[emu->tty_rx_tail] = byte;
     emu->tty_rx_tail = (emu->tty_rx_tail + 1u) % JES16_TTY_FIFO_SIZE;
@@ -1074,6 +1113,30 @@ uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles) {
             saw_active = true;
             emu->total_cycles += (uint64_t)ran;
             jes16_sun3x_tick_cycles(emu, (uint32_t)ran);
+            done += (uint32_t)ran;
+        }
+        emu->cpu_idle = !saw_active;
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u;
+        return done;
+    }
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        while (done < cycles && !emu->sys_halted) {
+            uint32_t chunk = cycles - done;
+            if (chunk > 8192u) chunk = 8192u;
+            jes16_mvme147_tick_cycles(emu, 0u);
+            jes16_emu_update_irqs(emu);
+            emu->mvme.chunk_budget = chunk;
+            int ran = m68k_execute((int)chunk);
+            emu->mvme.chunk_budget = 0u;
+            if (ran <= 0) {
+                emu->total_cycles += (uint64_t)chunk;
+                jes16_mvme147_tick_cycles(emu, chunk);
+                done += chunk;
+                continue;
+            }
+            saw_active = true;
+            emu->total_cycles += (uint64_t)ran;
+            jes16_mvme147_tick_cycles(emu, (uint32_t)ran);
             done += (uint32_t)ran;
         }
         emu->cpu_idle = !saw_active;
@@ -1261,6 +1324,18 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
     /* Mode 5: Commodore Amiga 3000 (MC68030 + ECS Agnus/Denise/Paula + Dual CIA + Ramsey) */
     if (emu->mode == JES16_EMU_MODE_AMIGA && emu->amiga.rom_loaded) {
         jes16_amiga_step_frame(emu);
+        return;
+    }
+
+    /* Mode 6: Motorola MVME147 (OpenBSD/mvme68k 5.5) */
+    if (emu->mode == JES16_EMU_MODE_MVME147 && emu->mvme.active) {
+        if (!emu->sys_halted) {
+            jes16_emu_step_cycles(emu, JES16_MVME147_CPU_HZ / JES16_EMU_FPS);
+        }
+        emu->vt.frame_cnt++;
+        bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u;
+        jes16_vt100_render_rgba(&emu->vt, cursor_on);
+        emu->led_mask = 0x01u | (emu->sys_halted ? 0u : 0x02u) | 0x08u; /* PWR + 68K + LAN */
         return;
     }
 

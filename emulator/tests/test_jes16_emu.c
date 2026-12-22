@@ -995,6 +995,148 @@ static void test_amiga3000_chipset(void) {
     printf("  [PASS] Amiga 3000 ECS (Agnus/Denise/Paula + Copper + Blitter + Dual 8520 + 16MB Ramsey + MFM DF0) verified\n");
 }
 
+static void test_mvme147_chipset(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_attach_sparse_disk(&emu, 4096u));
+    uint8_t sec0[512];
+    memset(sec0, 0, sizeof(sec0));
+    memcpy(sec0, "MVME147-OPENBSD55-SCSI-OK!", 26u);
+    assert(jes16_emu_disk_write_bytes(&emu, 0u, sec0, sizeof(sec0)));
+
+    /* Construct minimal ELF32 BE EM_68K kernel @ 0x00010000 exercising 147Bug TRAP #15 GETBRDID & OUTCHR! */
+    uint8_t elf[256];
+    memset(elf, 0, sizeof(elf));
+    elf[0] = 0x7Fu; elf[1] = 'E'; elf[2] = 'L'; elf[3] = 'F';
+    elf[4] = 1u; elf[5] = 2u; elf[6] = 1u;
+    elf[17] = 2u; elf[19] = 4u;
+    elf[24] = 0x00; elf[25] = 0x01; elf[26] = 0x00; elf[27] = 0x00;
+    elf[31] = 52u; elf[43] = 32u; elf[45] = 1u;
+    elf[55] = 1u; elf[59] = 128u;
+    elf[64] = 0x00; elf[65] = 0x01; elf[66] = 0x00; elf[67] = 0x00;
+    elf[71] = 64u; elf[75] = 64u;
+    /* Kernel code @ 0x00010000:
+     *   subq.l #4, sp                ; 598F (reserve return slot for &brdid)
+     *   trap #15; dc.w 0x0070        ; MVMEPROM_GETBRDID -> writes &brdid to (sp)
+     *   move.l (sp)+, a0             ; 205F
+     *   move.w 12(a0), 0x00002000.l  ; 33E8 000C 0000 2000 (copy board model 0x0147)
+     *   move.b #'M', -(sp)           ; 1F3C 00'M'
+     *   trap #15; dc.w 0x0020        ; MVMEPROM_OUTCHR
+     *   addq.l #2, sp                ; 548F
+     *   trap #15; dc.w 0x0063        ; MVMEPROM_EXIT -> halts CPU cleanly
+     */
+    const uint8_t code[] = {
+        0x59, 0x8F,
+        0x4E, 0x4F, 0x00, 0x70,
+        0x20, 0x5F,
+        0x33, 0xE8, 0x00, 0x0C, 0x00, 0x00, 0x20, 0x00,
+        0x1F, 0x3C, 0x00, 'M',
+        0x4E, 0x4F, 0x00, 0x20,
+        0x54, 0x8F,
+        0x4E, 0x4F, 0x00, 0x63,
+    };
+    memcpy(elf + 128u, code, sizeof(code));
+    assert(jes16_mvme147_boot_elf(&emu, elf, sizeof(elf), 0u));
+    assert(emu.mode == JES16_EMU_MODE_MVME147 && emu.mvme.active);
+
+    /* 1. Verify 147Bug TRAP #15 GETBRDID (0x0147) + OUTCHR ('M') + EXIT */
+    jes16_emu_step_cycles(&emu, 10000u);
+    assert(emu.sys_halted);
+    assert(jes16_mvme147_read16(&emu, 0x00002000u) == 0x0147u);
+    char tx[16];
+    size_t tn = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[tn] = '\0';
+    assert(strcmp(tx, "M") == 0);
+
+    /* 2. Verify MK48T02 NVRAM (32 MB emem @ 0x774, MAC 08:00:3e:4a:14:70 @ 0x778) & PCC Rev 1 */
+    assert(jes16_mvme147_read32(&emu, 0xFFFE0774u) == JES16_MVME147_RAM_SIZE);
+    assert(jes16_mvme147_read8(&emu, 0xFFFE0778u) == 0x4Au);
+    assert(jes16_mvme147_read8(&emu, 0xFFFE0779u) == 0x14u);
+    assert(jes16_mvme147_read8(&emu, 0xFFFE077Au) == 0x70u);
+    assert(jes16_mvme147_read8(&emu, 0xFFFE102Fu) == 0x01u);
+
+    /* 3. Verify PCC Timer 1 tick + Vectored IRQ 0x48 (vecbase 0x40 + PCCV_TIMER1 8) */
+    jes16_mvme147_write8(&emu, 0xFFFE102Du, 0x40u); /* vecbase = 0x40 */
+    jes16_mvme147_write8(&emu, 0xFFFE1027u, 0x10u); /* genctl IEN */
+    jes16_mvme147_write16(&emu, 0xFFFE1010u, 0xFFFEu); /* t1 pload = 0xFFFE (2 ticks to ovf) */
+    jes16_mvme147_write8(&emu, 0xFFFE1018u, 0x0Du); /* t1 irq: IEN | IPL 5 */
+    jes16_mvme147_write8(&emu, 0xFFFE1019u, 0x03u); /* t1 ctl: CEN | COC */
+    emu.total_cycles += 1000u;
+    jes16_mvme147_tick_cycles(&emu, 1000u);
+    assert(jes16_mvme147_active_ipl(&emu) == 5);
+    assert(jes16_mvme147_int_ack(&emu, 5) == 0x48);
+    jes16_mvme147_write8(&emu, 0xFFFE1018u, 0x80u); /* W1C clear t1 INT */
+
+    /* 4. Verify Z8530 SCC0 Ch A console TX */
+    jes16_mvme147_write8(&emu, 0xFFFE3003u, 'Z');
+    tn = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
+    tx[tn] = '\0';
+    assert(strcmp(tx, "Z") == 0);
+
+    /* 5. Verify WD33C93B SCSI READ(10) sector 0 via PCC direct DMA into RAM @ 0x00100000 */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 0u);  jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x08u | 7u); /* MYID | EAF */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 24u); jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x00u);      /* RESET */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 23u); (void)jes16_mvme147_read8(&emu, 0xFFFE4001u);         /* Read CSR */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 21u); jes16_mvme147_write8(&emu, 0xFFFE4001u, 0u);         /* SELID = target 0 */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 24u); jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x07u);      /* SEL -> CMD phase */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 23u); (void)jes16_mvme147_read8(&emu, 0xFFFE4001u);
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 18u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x00u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x00u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 10u); /* TC = 10 CDB bytes */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 24u); jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x20u); /* XFER_INFO PIO */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 25u);
+    const uint8_t read10[10] = { 0x28u, 0, 0, 0, 0, 0, 0, 0, 1, 0 };
+    for (int i = 0; i < 10; i++) jes16_mvme147_write8(&emu, 0xFFFE4001u, read10[i]); /* Write CDB -> DIN phase */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 23u); (void)jes16_mvme147_read8(&emu, 0xFFFE4001u);
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 1u);  jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x80u); /* CTL = DMA */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 18u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x00u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x02u);
+    jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x00u); /* TC = 512 */
+    jes16_mvme147_write32(&emu, 0xFFFE1004u, 0x00100000u); /* PCC dmadaddr */
+    jes16_mvme147_write32(&emu, 0xFFFE1008u, 512u);        /* PCC dmabcnt */
+    jes16_mvme147_write8(&emu, 0xFFFE4000u, 24u); jes16_mvme147_write8(&emu, 0xFFFE4001u, 0x20u); /* XFER_INFO (DMA) */
+    jes16_mvme147_write8(&emu, 0xFFFE1021u, 0x01u); /* PCC dmacsr ENABLE (read from SCSI into RAM) */
+    emu.total_cycles += 1000u;
+    jes16_mvme147_tick_cycles(&emu, 1000u);
+    assert(memcmp(emu.ram + 0x00100000u, "MVME147-OPENBSD55-SCSI-OK!", 26u) == 0);
+
+    /* 6. Verify AMD Am7990 LANCE le0 ARP request -> Virtual Gateway ARP reply! */
+    uint8_t *ib = emu.ram + 0x00120000u;
+    memset(ib, 0, 0x1000u);
+    ib[2] = 0x08u; ib[3] = 0x00u; ib[4] = 0x3Eu; ib[5] = 0x4Au; ib[6] = 0x14u; ib[7] = 0x70u;
+    /* RX ring @ 0x00120100 (1 desc), TX ring @ 0x00120200 (1 desc) */
+    ib[16] = 0x01u; ib[17] = 0x00u; ib[18] = 0x00u; ib[19] = 0x12u;
+    ib[20] = 0x02u; ib[21] = 0x00u; ib[22] = 0x00u; ib[23] = 0x12u;
+    /* RX desc 0: buf @ 0x00120800, OWN=1, BCNT=-1536 (0xFA00) */
+    ib[0x100] = 0x08u; ib[0x101] = 0x00u; ib[0x102] = 0x80u; ib[0x103] = 0x12u;
+    ib[0x104] = 0xFAu; ib[0x105] = 0x00u;
+    /* TX desc 0: buf @ 0x00120400, OWN|STP|ENP = 0x83, BCNT=-42 (0xFFD6) */
+    ib[0x200] = 0x04u; ib[0x201] = 0x00u; ib[0x202] = 0x83u; ib[0x203] = 0x12u;
+    ib[0x204] = 0xFFu; ib[0x205] = 0xD6u;
+    uint8_t *arp = ib + 0x400u;
+    memset(arp, 0xFF, 6u);
+    arp[6] = 0x08u; arp[7] = 0x00u; arp[8] = 0x3Eu; arp[9] = 0x4Au; arp[10] = 0x14u; arp[11] = 0x70u;
+    arp[12] = 0x08u; arp[13] = 0x06u; arp[15] = 1u; arp[16] = 0x08u; arp[18] = 6u; arp[19] = 4u; arp[21] = 1u;
+    memcpy(arp + 22u, arp + 6u, 6u);
+    arp[28] = 10u; arp[29] = 16u; arp[30] = 0u; arp[31] = 10u;
+    arp[38] = 10u; arp[39] = 16u; arp[40] = 0u; arp[41] = 254u;
+
+    jes16_mvme147_write16(&emu, 0xFFFE1802u, 1u); jes16_mvme147_write16(&emu, 0xFFFE1800u, 0x0000u);
+    jes16_mvme147_write16(&emu, 0xFFFE1802u, 2u); jes16_mvme147_write16(&emu, 0xFFFE1800u, 0x0012u);
+    jes16_mvme147_write16(&emu, 0xFFFE1802u, 0u);
+    jes16_mvme147_write16(&emu, 0xFFFE1800u, 0x0043u); /* INIT|STRT|INEA */
+    assert((jes16_mvme147_read16(&emu, 0xFFFE1800u) & 0x0130u) == 0x0130u);
+    jes16_mvme147_write16(&emu, 0xFFFE1800u, 0x0148u); /* TDMD|INEA */
+    assert(emu.mvme.lance.tx_packets == 1u && emu.mvme.lance.rx_packets == 1u);
+    assert((ib[0x102] & 0x80u) == 0u);
+    assert(ib[0x800u + 12u] == 0x08u && ib[0x800u + 13u] == 0x06u && ib[0x800u + 21u] == 2u);
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Motorola MVME147 (147Bug + MK48T02 + PCC Timers/IRQs/DMA + Z8530 + WD33C93B SCSI + LANCE le0) verified\n");
+}
+
 int main(void) {
     test_stage1_and_stage2_monitor();
     test_day1_bringup_rom();
@@ -1007,6 +1149,7 @@ int main(void) {
     test_virtual_gateway_networking();
     test_sun3x_chipset();
     test_amiga3000_chipset();
-    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + AMIGA 3000 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
+    test_mvme147_chipset();
+    printf("ALL JES-16 MC68030 + ECP5 + SEGA GENESIS + MAC IICI + TI-68K + SUN-3/80 + AMIGA 3000 + MVME147 + DUAL-LAN C11 EMULATOR TESTS PASSED!\n");
     return 0;
 }

@@ -81,6 +81,9 @@ static const char DEFAULT_WASM_MENU_CFG[] =
     "[SunOS 4.1.1 (Sun-3/80 Hydra)]\n"
     "mode=virt68k\n"
     "kernel=/SUN3X/VMUNIX\n"
+    "[OpenBSD 5.5 (MVME147 / mvme68k)]\n"
+    "mode=virt68k\n"
+    "kernel=/OPENBSD/BSD\n"
     "[Commodore Amiga 3000 (ECS + AROS/Kickstart)]\n"
     "mode=amiga\n"
     "rom=/AMIGA/KICK31.ROM\n"
@@ -112,11 +115,12 @@ WASM_EXPORT int jes16_wasm_menu_enter(int countdown_sec) {
         g_wasm_menu.timeout_sec = 0u;
         g_wasm_menu.countdown_active = false;
         snprintf(g_wasm_menu.status_msg, sizeof(g_wasm_menu.status_msg),
-                 "Arrows / 1-7 / Click to select, Enter to boot  [R]=Rescan");
+                 "Arrows / 1-9 / Click to select, Enter to boot  [R]=Rescan");
     }
     g_wasm_menu_active = true;
     g_wasm_emu.mode = JES16_EMU_MODE_VIRT68K;
     g_wasm_emu.sun3x.active = false;
+    g_wasm_emu.mvme.active = false;
     g_wasm_emu.led_mask = 0x01u | (g_wasm_emu.net_gw.host_bridge_connected ? 0x08u : 0x00u);
     jes16_vt100_reset(&g_wasm_emu.vt);
     wasm_menu_redraw();
@@ -241,7 +245,7 @@ WASM_EXPORT void jes16_wasm_hid_key(uint8_t mod, uint8_t usage) {
 }
 
 WASM_EXPORT void jes16_wasm_set_mode(int mode) {
-    if (!g_wasm_ready || mode < 0 || mode > 5) return;
+    if (!g_wasm_ready || mode < 0 || mode > 6) return;
     jes16_emu_set_mode(&g_wasm_emu, (jes16_emu_mode_t)mode);
 }
 
@@ -419,6 +423,13 @@ WASM_EXPORT void jes16_wasm_sun3x_set_video(int show_bwtwo) {
     g_wasm_emu.sun3x.show_bwtwo = (show_bwtwo != 0);
 }
 
+/* Motorola MVME147 (mvme68k) Mode WASM Hooks (OpenBSD 5.5 + 147Bug + PCC + WD33C93B + LANCE le0) */
+WASM_EXPORT int jes16_wasm_load_mvme147_kernel(const uint8_t *elf, uint32_t len, int single_user) {
+    if (!g_wasm_ready || !elf || len < 52u) return 0;
+    g_wasm_menu_active = false;
+    return jes16_mvme147_boot_elf(&g_wasm_emu, elf, len, single_user ? 0x02u : 0u) ? 1 : 0;
+}
+
 /* Commodore Amiga 3000 (ECS + AROS / Kickstart 2.04/3.1 + DF0 .ADF) WASM Hooks */
 WASM_EXPORT int jes16_wasm_boot_amiga_rom(const uint8_t *rom, uint32_t rom_len,
                                           const uint8_t *ext, uint32_t ext_len) {
@@ -519,6 +530,7 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         "\"mac_loaded\":%d,\"mac_label\":\"%s\",\"mac_scsi_cmds\":%u,\"mac_scsi_rd\":%u,\"mac_depth\":%u,"
         "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u,"
         "\"sun3x_active\":%d,\"sun3x_bwtwo\":%d,\"sun3x_prom\":%d,\"sun3x_le_tx\":%u,\"sun3x_le_rx\":%u,"
+        "\"mvme_active\":%d,\"mvme_le_tx\":%u,\"mvme_le_rx\":%u,"
         "\"amiga_loaded\":%d,\"amiga_frames\":%u,\"amiga_blits\":%u,\"amiga_cop\":%u,\"amiga_adf\":%d,"
         "\"amiga_pal\":%d,\"amiga_cyl\":%u,\"amiga_label\":\"%s\"}",
         pc,
@@ -560,6 +572,8 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         g_wasm_emu.sun3x.active ? 1 : 0, g_wasm_emu.sun3x.show_bwtwo ? 1 : 0,
         g_wasm_emu.sun3x.real_prom_loaded ? 1 : 0,
         g_wasm_emu.sun3x.lance.tx_packets, g_wasm_emu.sun3x.lance.rx_packets,
+        g_wasm_emu.mvme.active ? 1 : 0,
+        g_wasm_emu.mvme.lance.tx_packets, g_wasm_emu.mvme.lance.rx_packets,
         g_wasm_emu.amiga.rom_loaded ? 1 : 0, g_wasm_emu.amiga.frame_cnt,
         g_wasm_emu.amiga.blt_ops, g_wasm_emu.amiga.cop_instrs,
         g_wasm_emu.amiga.df0.inserted ? 1 : 0,

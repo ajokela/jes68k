@@ -10,6 +10,7 @@
 #include "jes16_ti68k.h"
 #include "jes16_sun3x.h"
 #include "jes16_amiga.h"
+#include "jes16_mvme147.h"
 #include "jes16_net.h"
 
 #ifdef __cplusplus
@@ -72,6 +73,7 @@ typedef enum {
     JES16_EMU_MODE_TI68K   = 3,
     JES16_EMU_MODE_SUN3X   = 4,
     JES16_EMU_MODE_AMIGA   = 5,
+    JES16_EMU_MODE_MVME147 = 6,
 } jes16_emu_mode_t;
 
 /* ----------------------------------------------------------------------------
@@ -235,6 +237,7 @@ typedef struct jes16_emu {
     jes16_ti68k_t      ti;     /* Full TI-89 / TI-92 Plus / V200 MC68000 + 4-shade LCD + Keypad */
     jes16_sun3x_t      sun3x;  /* Full Sun-3/80 (sun3x) MC68030 + MC68882 + IOMMU + ESP100 + LANCE */
     jes16_amiga_t      amiga;  /* Full Amiga 3000 MC68030 + ECS Agnus/Denise/Paula + Dual CIA + Ramsey */
+    jes16_mvme147_t    mvme;   /* Full Motorola MVME147 MC68030 + MC68882 + PCC + WD33C93B + LANCE */
 
     /* Front-panel LEDs & Telemetry */
     uint32_t           led_mask;        /* bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN */

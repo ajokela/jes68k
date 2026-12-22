@@ -294,6 +294,19 @@
     opacity: 0.65;
     cursor: wait;
   }
+  button.tactile.openbsd {
+    background: linear-gradient(180deg, #d89b1c 0%, #9e6b08 100%);
+    color: #ffffff;
+    border-color: #6b4604;
+    box-shadow: 0 2px 0 #523502, inset 0 1px 0 rgba(255,255,255,0.35);
+  }
+  button.tactile.openbsd:hover {
+    background: linear-gradient(180deg, #e8aa28 0%, #b57c0c 100%);
+  }
+  button.tactile.openbsd:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
   button.tactile.amiga {
     background: linear-gradient(180deg, #dc322f 0%, #9f1818 100%);
     color: #ffffff;
@@ -862,6 +875,18 @@
         <button class="tactile" id="btnSunLoadProm" title="Load a user-supplied 128 KB Sun-3/80 Boot PROM (.rom/.bin)">Load 3/80 PROM</button>
         <input type="file" id="sunPromInput" accept=".rom,.ROM,.bin,.303" hidden />
       </div>
+      <!-- Quick Motorola MVME147 / OpenBSD 5.5 Workstation Bar -->
+      <div class="cmd-bar" id="cmdBarOpenBSD" style="display:none;">
+        <span class="lbl">MVME147 · OpenBSD 5.5 (sd0a):</span>
+        <button class="tactile" data-cmd="root">Login: root</button>
+        <button class="tactile" data-cmd="uname -a">uname -a</button>
+        <button class="tactile" data-cmd="ifconfig le0">ifconfig le0</button>
+        <button class="tactile" data-cmd="ping -c 3 10.16.0.254">ping gw</button>
+        <button class="tactile" data-cmd="ping -c 3 1.1.1.1">ping 1.1.1.1</button>
+        <button class="tactile" data-cmd="ftp -o - http://10.16.0.254/">ftp gw</button>
+        <button class="tactile" data-cmd="fortune">fortune</button>
+        <button class="tactile" data-cmd="dmesg">dmesg</button>
+      </div>
       <!-- Quick Commodore Amiga 3000 (ECS + AROS / Kickstart + DF0: .ADF) Bar -->
       <div class="cmd-bar" id="cmdBarAmiga" style="display:none;">
         <span class="lbl">Amiga 3000 ECS (2MB Chip + 16MB Fast):</span>
@@ -983,6 +1008,7 @@
           <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
           <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
           <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Boot real SunOS 4.1.1 (sun3x) on Sun-3/80 Hydra (MC68030 + MC68882 + ESP100 SCSI + LANCE le0)">&#9728; SunOS 4.1.1 (3/80)</button>
+          <button class="tactile openbsd" id="btnOpenBSD" data-target="openbsd" title="Boot real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B SCSI + LANCE le0)">&#9733; OpenBSD 5.5 (147)</button>
           <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)">&#10003; Amiga 3000 (ECS)</button>
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
@@ -1009,7 +1035,7 @@
 <script src="jes16.js"></script>
 <script>
 (async function () {
-  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80", "AMIGA 3000"];
+  const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80", "AMIGA 3000", "MVME147"];
   const canvas = document.getElementById("hdmi");
   const ctx = canvas.getContext("2d", { alpha: false });
   const imgData = ctx.createImageData(640, 480);
@@ -1033,7 +1059,7 @@
   const fbPtr = Mod._jes16_wasm_fb_ptr();
   const fbSize = Mod._jes16_wasm_fb_size();
   let turboMode = false;
-  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "amiga" | "genesis" | "mac" | "ti68k" */
+  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "openbsd" | "amiga" | "genesis" | "mac" | "ti68k" */
   let statusOverride = "";
   let kbdPadMask = 0;
   let touchPadMask = 0;
@@ -1048,6 +1074,7 @@
   const btnGenesis = document.getElementById("btnGenesis");
   const btnMacII = document.getElementById("btnMacII");
   const btnSun3x = document.getElementById("btnSun3x");
+  const btnOpenBSD = document.getElementById("btnOpenBSD");
   const btnAmiga = document.getElementById("btnAmiga");
   const btnSunVideo = document.getElementById("btnSunVideo");
   const cpuTitle = document.getElementById("cpuTitle");
@@ -1060,6 +1087,7 @@
   const cmdBarMac = document.getElementById("cmdBarMac");
   const cmdBarTI = document.getElementById("cmdBarTI");
   const cmdBarSun3x = document.getElementById("cmdBarSun3x");
+  const cmdBarOpenBSD = document.getElementById("cmdBarOpenBSD");
   const cmdBarAmiga = document.getElementById("cmdBarAmiga");
   const amigaGuide = document.getElementById("amigaGuide");
   let sunShowBwtwo = false;
@@ -1141,6 +1169,7 @@
       netbsd_inst: "VIRT68K · SYSINST",
       linux: "VIRT68K · LINUX",
       sun3x: "SUN-3/80 · SUNOS",
+      openbsd: "MVME147 · OPENBSD",
       amiga: "AMIGA 3000 · ECS",
       genesis: "GENESIS · 68000",
       mac: "MAC II · 68030",
@@ -1160,6 +1189,7 @@
     cmdBarMac.style.display     = (kind === "mac") ? "flex" : "none";
     cmdBarTI.style.display      = (kind === "ti68k") ? "flex" : "none";
     cmdBarSun3x.style.display   = (kind === "sun3x") ? "flex" : "none";
+    cmdBarOpenBSD.style.display = (kind === "openbsd") ? "flex" : "none";
     cmdBarAmiga.style.display   = (kind === "amiga") ? "flex" : "none";
     amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
     ti68kKeypadPanel.classList.toggle("visible", kind === "ti68k");
@@ -1170,9 +1200,10 @@
       : (kind === "genesis") ? "Motorola MC68000 (7.67 MHz)"
       : (kind === "ti68k") ? "Motorola MC68000 (12 MHz)"
       : (kind === "sun3x") ? "MC68030RC + MC68882 (Sun-3/80)"
+      : (kind === "openbsd") ? "MC68030RC + MC68882 (MVME147)"
       : (kind === "amiga") ? "MC68030RC + MC68882 (Amiga 3000)"
       : "Motorola MC68030RC (25 MHz)";
-    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : (kind === "amiga") ? 5 : 0;
+    const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : (kind === "amiga") ? 5 : (kind === "openbsd") ? 6 : 0;
     updateModePills(m, kind);
   }
 
@@ -1191,7 +1222,7 @@
     setTurbo(false);
     Mod._jes16_wasm_menu_enter(0);
     setBootKind("menu");
-    focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-8 / Click + Enter · M = Monitor";
+    focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
     screenWrap.focus();
   }
 
@@ -1209,10 +1240,11 @@
     if (idx === 0) startNetBSD();
     else if (idx === 1) startLinux();
     else if (idx === 2) startSunOS411();
-    else if (idx === 3) startAmiga3000(false, true);
-    else if (idx === 4) startMacSystem7();
-    else if (idx === 5) startGenesisDefault();
-    else if (idx === 6) startTIBuiltin();
+    else if (idx === 3) startOpenBSD55();
+    else if (idx === 4) startAmiga3000(false, true);
+    else if (idx === 5) startMacSystem7();
+    else if (idx === 6) startGenesisDefault();
+    else if (idx === 7) startTIBuiltin();
     else startMonitor();
   }
 
@@ -1406,7 +1438,7 @@
 
   // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / Amiga Rawkey / TI-92+ Matrix
   screenWrap.addEventListener("focus", () => {
-    if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-8 / Click + Enter · M = Monitor";
+    if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
     else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
     else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
     else if (bootKind === "amiga") focusHint.textContent = "Amiga 3000 ECS Active · LMB/RMB Mouse + Keyboard · Drop Kickstart .rom / Floppy .adf";
@@ -1795,6 +1827,44 @@
       statusOverride = `Invalid Sun-3/80 PROM (expect 64–128 KB): ${file.name}`;
     }
   }
+
+  // 2c-bis. One-click Boot Real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B + LANCE le0!)
+  async function startOpenBSD55() {
+    btnOpenBSD.disabled = true;
+    statusOverride = "Fetching OpenBSD 5.5 (mvme68k) GENERIC bsd + 256 MB SCSI root disk...";
+    dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading OpenBSD 5.5 GENERIC kernel + 256 MB sd0...");
+    focusHint.textContent = "Streaming OpenBSD 5.5 root disk into sparse WD33C93B SCSI sd0...";
+    try {
+      const [kernel, diskResp] = await Promise.all([
+        fetchGunzip("os/openbsd55-bsd.gz"),
+        fetch("os/openbsd55-root.img.gz"),
+      ]);
+      if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/openbsd55-root.img.gz (run 'make openbsd-disk')`);
+      await streamGunzipToSparseDisk(diskResp.body, 524288, (pct) => {
+        statusOverride = `Streaming 256 MB OpenBSD 5.5 root disk into SCSI sd0: ${pct}%`;
+        dasmBox.textContent = statusOverride;
+        setMenuStatus(`Streaming OpenBSD 5.5 SCSI root disk: ${pct}%`);
+      });
+      const kPtr = Mod._malloc(kernel.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      const ok = Mod._jes16_wasm_load_mvme147_kernel(kPtr, kernel.length, 0);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("MVME147 loader rejected OpenBSD 5.5 ELF32 kernel");
+      setBootKind("openbsd");
+      setTurbo(true);
+      statusOverride = "";
+      focusHint.textContent = "Booting OpenBSD 5.5 (GENERIC) on Motorola MVME147...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `OpenBSD 5.5 boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+      setMenuStatus(statusOverride);
+    } finally {
+      btnOpenBSD.disabled = false;
+    }
+  }
+  btnOpenBSD.addEventListener("click", startOpenBSD55);
 
   // 3. One-click Boot Playable Sega Genesis Mode (Open-Source Homebrew Carts + Built-In 68000 Demo + Local ROM Drop!)
   function startGenesisDemo() {
@@ -2599,6 +2669,12 @@
         } else {
           focusHint.textContent = `Booting SunOS 4.1.1 on Sun-3/80 (${effMhz.toFixed(0)} MHz · sd0 R${t.blk_rd})...`;
         }
+      } else if (bootKind === "openbsd") {
+        if (isIdle) {
+          focusHint.textContent = "OpenBSD 5.5 Ready (MVME147 · sd0a + le0) — Login: root (press Enter at Password:)";
+        } else {
+          focusHint.textContent = `Booting OpenBSD 5.5 on MVME147 (${effMhz.toFixed(0)} MHz · sd0 R${t.blk_rd})...`;
+        }
       } else if (bootKind === "mac") {
         if (macAutoBootTurbo) {
           /* Wait ~15M cycles (~0.6s) so authentic 1x Startup Chime plays cleanly, then accelerate until Finder loads! */
@@ -2678,6 +2754,15 @@
           <div class="stat-card"><div class="k">Z8530 / bwtwo0</div><div class="v">${t.sun3x_bwtwo ? "1152×900 Mono" : "ttya 9600 VT100"}</div></div>
           <div class="stat-card"><div class="k">68030 + 68882</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M cyc</div></div>
           <div class="stat-card"><div class="k">IOMMU / IRQs</div><div class="v">${t.sun3x_prom ? "User PROM" : "OpenMON 3.0.3"} · ${t.irqs}</div></div>
+        `;
+      } else if (t.mode === 6 && t.mvme_active) {
+        statGrid.innerHTML = `
+          <div class="stat-card"><div class="k">Motorola MVME147</div><div class="v">32MB · 25MHz 68030</div></div>
+          <div class="stat-card"><div class="k">WD33C93B SCSI sd0</div><div class="v">${diskMb}MB · R${t.blk_rd}/W${t.blk_wr}</div></div>
+          <div class="stat-card"><div class="k">LANCE le0 (10M)</div><div class="v">TX ${t.mvme_le_tx} · RX ${t.mvme_le_rx}</div></div>
+          <div class="stat-card"><div class="k">PCC + Dual Z8530</div><div class="v">Rev 1 · zs0 VT100</div></div>
+          <div class="stat-card"><div class="k">68030 + 68882</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M cyc</div></div>
+          <div class="stat-card"><div class="k">147Bug / Vectored</div><div class="v">VMEchip1 · IRQ ${t.irqs}</div></div>
         `;
       } else if (t.mode === 5 && t.amiga_loaded) {
         statGrid.innerHTML = `

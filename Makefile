@@ -8,7 +8,7 @@ YOSYS      := $(if $(OSS_CAD),$(OSS_CAD)/yosys,yosys)
 NEXTPNR    := $(if $(OSS_CAD),$(OSS_CAD)/nextpnr-ecp5,nextpnr-ecp5)
 ECPPACK    := $(if $(OSS_CAD),$(OSS_CAD)/ecppack,ecppack)
 
-.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -61,6 +61,7 @@ EMU_SRCS := \
 	emulator/src/jes16_ti68k.c \
 	emulator/src/jes16_sun3x.c \
 	emulator/src/jes16_amiga.c \
+	emulator/src/jes16_mvme147.c \
 	emulator/src/jes16_soc.c \
 	emulator/src/jes16_stage2_rom.c \
 	boot/m68k_bootrom/jes16_bootinfo.c
@@ -112,6 +113,9 @@ linux-m68k:
 
 sunos-disk:
 	python3 tools/build_sun3x_disk.py
+
+openbsd-disk:
+	python3 tools/build_openbsd_disk.py
 
 test-emu:
 	@echo "--- [3b/5] JES-16 Full-Speed MC68030 + ECP5 C11 & WebAssembly (WASM) Emulator Tests ---"
