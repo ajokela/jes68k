@@ -478,8 +478,9 @@ module jes16_m68030_virt68k_bridge #(
                 bootrom_mapped <= !ipc_bootrom_unmap;
             end
 
-            // External MC68030 RESET instruction clears peripheral IRQ enables cleanly
-            if (ext_cpu_reset_instr) begin
+            // External MC68030 RESET instruction or RP2350B CPU_HOLD clears halt latch & IRQ enables cleanly
+            if (ext_cpu_reset_instr || cpu_isolate) begin
+                sys_halt_latched <= 1'b0;
                 pic_en0 <= 32'h0; pic_en1 <= 32'h0; pic_en2 <= 32'h0;
                 pic_en3 <= 32'h0; pic_en4 <= 32'h0; pic_en5 <= 32'h0;
                 rtc0_irq_en <= 1'b0; rtc0_alarm_arm <= 1'b0; rtc0_irq_pend <= 1'b0;
@@ -600,9 +601,10 @@ module jes16_m68030_virt68k_bridge #(
                                         case (fpga_d_in[2:0])
                                             3'd1: rom_overlay      <= 1'b0; // CTRL_CLEAR_OVERLAY
                                             3'd2: begin                     // CTRL_RESET (re-arm Boot ROM + pulse /RESET)
-                                                rom_overlay    <= 1'b1;
-                                                bootrom_mapped <= 1'b1;
-                                                sw_rst_cnt     <= 8'd128;
+                                                rom_overlay      <= 1'b1;
+                                                bootrom_mapped   <= 1'b1;
+                                                sys_halt_latched <= 1'b0;
+                                                sw_rst_cnt       <= 8'd128;
                                             end
                                             3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
                                             3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
@@ -613,9 +615,10 @@ module jes16_m68030_virt68k_bridge #(
                                         if (fpga_d_in == 32'd2 || fpga_d_in == 32'd3)
                                             sys_halt_latched <= 1'b1;
                                         else if (fpga_d_in == 32'd1) begin
-                                            rom_overlay    <= 1'b1;
-                                            bootrom_mapped <= 1'b1;
-                                            sw_rst_cnt     <= 8'd128;
+                                            rom_overlay      <= 1'b1;
+                                            bootrom_mapped   <= 1'b1;
+                                            sys_halt_latched <= 1'b0;
+                                            sw_rst_cnt       <= 8'd128;
                                         end
                                     end
                                     fpga_dsack0_n <= 1'b0;

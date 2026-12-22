@@ -7,8 +7,11 @@ OSS_CAD    := $(wildcard $(HOME)/tools/oss-cad-suite/bin)
 YOSYS      := $(if $(OSS_CAD),$(OSS_CAD)/yosys,yosys)
 NEXTPNR    := $(if $(OSS_CAD),$(OSS_CAD)/nextpnr-ecp5,nextpnr-ecp5)
 ECPPACK    := $(if $(OSS_CAD),$(OSS_CAD)/ecppack,ecppack)
+VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
+ARM_GCC    := arm-none-eabi-gcc
+QEMU_ARM   := qemu-system-arm
 
-.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
 
 all: test
 
@@ -208,6 +211,74 @@ test-rtl:
 test-hw:
 	@echo "--- [5/5] KiCad 10 Hardware IC, Pinout, GPIO-Parity, BOM/CPL & DRC Audit ---"
 	$(KICAD_PY) hardware/verify_all_ics.py
+
+COSIM_C_SRCS := \
+	firmware/rp2350_sysctrl/src/jes16_boot.c \
+	firmware/rp2350_sysctrl/src/jes16_fat32.c \
+	firmware/rp2350_sysctrl/src/jes16_w25q.c \
+	firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	firmware/rp2350_sysctrl/src/jes16_menu.c \
+	boot/m68k_bootrom/jes16_bootinfo.c \
+	emulator/src/jes16_stage2_rom.c
+
+COSIM_RTL_SRCS := \
+	rtl/jes16_bootrom.v \
+	rtl/jes16_sdram_ctrl.v \
+	rtl/jes16_virtio_blk_sd.v \
+	rtl/jes16_eth_rmii_mac.v \
+	rtl/jes16_virtio_net_mmio.v \
+	rtl/jes16_hdmi_vt100.v \
+	rtl/jes16_hdmi_audio.v \
+	rtl/jes16_ipc_sdram_loader.v \
+	rtl/jes16_m68030_virt68k_bridge.v \
+	rtl/jes16_ecp5_top.v
+
+M33_CFLAGS := -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O2 -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections
+
+test-cosim:
+	@echo "--- [COSIM 1/2] Full-Board 205-Pin Verilator Co-Simulation (Unmodified jes16_ecp5_top.v + External ICs + Linux 6.12) ---"
+	mkdir -p /tmp/jes16_cosim_obj /tmp/jes16_cosim_vdir
+	@for f in $(MUSASHI_SRCS); do \
+	  $(CC) -O3 -std=c11 -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_cosim_obj/$$(basename $$f .c).o; \
+	done
+	@for f in $(COSIM_C_SRCS); do \
+	  $(CC) -O3 -std=c11 -Wall -Wextra -Werror -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_cosim_obj/$$(basename $$f .c).o; \
+	done
+	$(VERILATOR) --cc --exe --build -j 0 -O3 -Wno-lint -Wno-MULTIDRIVEN -Wno-fatal \
+	  --top-module jes16_board_tb --Mdir /tmp/jes16_cosim_vdir \
+	  -CFLAGS "-O3 -std=c++17 -I$(CURDIR)/emulator/include -I$(CURDIR)/emulator/third_party/musashi -I$(CURDIR)/boot/m68k_bootrom -I$(CURDIR)/firmware/rp2350_sysctrl/include -DMUSASHI_CNF=\\\"jes16_m68kconf.h\\\"" \
+	  -LDFLAGS "$$(echo /tmp/jes16_cosim_obj/*.o) -lz -lm" \
+	  $(COSIM_RTL_SRCS) cosim/jes16_board_tb.v cosim/jes16_full_cosim.cpp >/dev/null
+	/tmp/jes16_cosim_vdir/Vjes16_board_tb
+	@echo "--- [COSIM 2/2] Real ARMv8-M Cortex-M33 Firmware Verification (QEMU mps2-an505 + UF2 Audit) ---"
+	mkdir -p /tmp/jes16_m33
+	$(ARM_GCC) $(M33_CFLAGS) -Ifirmware/rp2350_sysctrl/include -c firmware/rp2350_sysctrl/tests/test_sysctrl.c -Dmain=test_sysctrl_main -o /tmp/jes16_m33/test_sysctrl.o
+	$(ARM_GCC) $(M33_CFLAGS) -Iboot/m68k_bootrom -c boot/m68k_bootrom/test_bootinfo.c -Dmain=test_bootinfo_main -o /tmp/jes16_m33/test_bootinfo.o
+	$(ARM_GCC) $(M33_CFLAGS) \
+	  -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iboot/m68k_bootrom \
+	  -T cosim/arm_m33_test/mps2_an505.ld -nostartfiles -Wl,--gc-sections \
+	  cosim/arm_m33_test/start_m33.c \
+	  cosim/arm_m33_test/test_m33_main.c \
+	  firmware/rp2350_sysctrl/src/jes16_boot.c \
+	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
+	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
+	  firmware/rp2350_sysctrl/src/jes16_cli.c \
+	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  firmware/cart_dock_genesis/src/genesis_reader.c \
+	  firmware/cart_dock_genesis/src/jecd_protocol.c \
+	  boot/m68k_bootrom/jes16_bootinfo.c \
+	  /tmp/jes16_m33/test_sysctrl.o /tmp/jes16_m33/test_bootinfo.o \
+	  -o /tmp/jes16_m33/jes16_m33_test.elf
+	$(QEMU_ARM) -M mps2-an505 -cpu cortex-m33 -nographic -monitor none \
+	  -semihosting-config enable=on,target=native \
+	  -kernel /tmp/jes16_m33/jes16_m33_test.elf
+	@if [ -f build/jes16_sysctrl.uf2 ] && [ -f build/jes_dg64_dock.uf2 ] && command -v picotool >/dev/null 2>&1; then \
+	  picotool info -a build/jes16_sysctrl.uf2 >/dev/null && \
+	  picotool info -a build/jes_dg64_dock.uf2 >/dev/null && \
+	  echo "  [PASS] Verified flashable RP2350B UF2 images (build/jes16_sysctrl.uf2 & build/jes_dg64_dock.uf2) via picotool"; \
+	fi
+	rm -rf /tmp/jes16_cosim_obj /tmp/jes16_cosim_vdir /tmp/jes16_m33
 
 test: test-fw test-emu test-rtl test-hw
 	@echo ""
