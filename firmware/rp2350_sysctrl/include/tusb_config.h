@@ -1,15 +1,44 @@
 #ifndef JES16_TUSB_CONFIG_H
 #define JES16_TUSB_CONFIG_H
 
-#define CFG_TUSB_MCU              OPT_MCU_RP2040
-#define CFG_TUSB_OS               OPT_OS_PICO
-#define CFG_TUSB_RHPORT0_MODE     OPT_MODE_DEVICE
-#define CFG_TUD_ENDPOINT0_SIZE    64
+#ifdef __cplusplus
+extern "C" {
+#endif
 
-/* USB-C J_PWR: Dual CDC (Port 0 = NetBSD Goldfish TTY Console, Port 1 = System Control CLI) */
+#define CFG_TUSB_OS               OPT_OS_PICO
+
+/* Dual-Role USB on RP2350B:
+ *   RhPort 0 (Native USB PHY -> J_PWR USB-C) : Device Dual-CDC (Console + SysCtrl CLI)
+ *   RhPort 1 (PIO-USB GPIO30/31 -> FE1.1s)   : Host (Hub + HID Boot Keyboard/Mouse)
+ */
+#define CFG_TUD_ENABLED           1
+#define CFG_TUH_ENABLED           1
+#define CFG_TUH_RPI_PIO_USB       1
+
+#ifndef CFG_TUSB_MEM_SECTION
+#define CFG_TUSB_MEM_SECTION
+#endif
+#ifndef CFG_TUSB_MEM_ALIGN
+#define CFG_TUSB_MEM_ALIGN        __attribute__((aligned(4)))
+#endif
+
+/* Device Stack (J_PWR USB-C Dual CDC) */
+#define CFG_TUD_ENDPOINT0_SIZE    64
 #define CFG_TUD_CDC               2
 #define CFG_TUD_CDC_RX_BUFSIZE    1024
 #define CFG_TUD_CDC_TX_BUFSIZE    1024
 #define CFG_TUD_CDC_EP_BUFSIZE    64
+
+/* Host Stack (PIO-USB -> FE1.1s 4-Port Hub -> J_USBA x3 + J_ACC) */
+#define CFG_TUH_ENUMERATION_BUFSIZE 256
+#define CFG_TUH_HUB               1
+#define CFG_TUH_DEVICE_MAX        5
+#define CFG_TUH_HID               4
+#define CFG_TUH_HID_EPIN_BUFSIZE  64
+#define CFG_TUH_HID_EPOUT_BUFSIZE 64
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* JES16_TUSB_CONFIG_H */

@@ -1,10 +1,24 @@
 cmake_minimum_required(VERSION 3.13)
 
 # Build flashable RP2350B .uf2 firmware for JES-16 Rev 0.1 Motherboard:
-#   export PICO_SDK_PATH=/path/to/pico-sdk
-#   cmake -B build -DPICO_BOARD=pico2 -DPICO_PLATFORM=rp2350
-#   cmake --build build
-set(PICO_BOARD pico2 CACHE STRING "Target RP2350B board")
+#   cmake -B build/fw_sysctrl -S firmware/rp2350_sysctrl -G Ninja
+#   cmake --build build/fw_sysctrl
+if(NOT DEFINED ENV{PICO_SDK_PATH} OR "$ENV{PICO_SDK_PATH}" STREQUAL "")
+    if(EXISTS "$ENV{HOME}/tools/pico-sdk")
+        set(ENV{PICO_SDK_PATH} "$ENV{HOME}/tools/pico-sdk")
+    endif()
+endif()
+
+if(NOT DEFINED PICO_PIO_USB_PATH OR "${PICO_PIO_USB_PATH}" STREQUAL "")
+    if(DEFINED ENV{PICO_PIO_USB_PATH} AND NOT "$ENV{PICO_PIO_USB_PATH}" STREQUAL "")
+        set(PICO_PIO_USB_PATH "$ENV{PICO_PIO_USB_PATH}")
+    elseif(EXISTS "$ENV{HOME}/tools/Pico-PIO-USB")
+        set(PICO_PIO_USB_PATH "$ENV{HOME}/tools/Pico-PIO-USB")
+    endif()
+endif()
+
+set(PICO_BOARD_HEADER_DIRS "${CMAKE_CURRENT_LIST_DIR}/boards" CACHE STRING "JES-16 custom board headers")
+set(PICO_BOARD jes16_rp2350b CACHE STRING "Target JES-16 RP2350B board")
 set(PICO_PLATFORM rp2350 CACHE STRING "Target RP2350 platform")
 
 include($ENV{PICO_SDK_PATH}/external/pico_sdk_import.cmake)
@@ -15,13 +29,34 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
-add_executable(jes16_sysctrl
+if(NOT EXISTS "${PICO_PIO_USB_PATH}/CMakeLists.txt")
+    message(FATAL_ERROR "Pico-PIO-USB not found at '${PICO_PIO_USB_PATH}'. Set PICO_PIO_USB_PATH or clone into ~/tools/Pico-PIO-USB.")
+endif()
+add_subdirectory("${PICO_PIO_USB_PATH}" pico_pio_usb)
+
+set(JES16_SYSCTRL_SRCS
     src/jes16_boot.c
     src/jes16_fat32.c
     src/jes16_w25q.c
     src/jes16_cli.c
     src/jes16_hid_kbd.c
+    src/jes16_menu.c
+    src/usb_descriptors.c
     src/main_pico.c
+)
+
+add_executable(jes16_sysctrl
+    ${JES16_SYSCTRL_SRCS}
+    ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/dcd_pio_usb.c
+    ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/hcd_pio_usb.c
+)
+
+set_source_files_properties(${JES16_SYSCTRL_SRCS} PROPERTIES
+    COMPILE_OPTIONS "-Wall;-Wextra;-Werror"
+)
+
+target_compile_definitions(jes16_sysctrl PRIVATE
+    PIO_USB_USE_TINYUSB
 )
 
 target_include_directories(jes16_sysctrl PRIVATE
@@ -29,18 +64,20 @@ target_include_directories(jes16_sysctrl PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../../boot/m68k_bootrom
 )
 
-target_compile_options(jes16_sysctrl PRIVATE -Wall -Wextra -Werror)
-
 target_link_libraries(jes16_sysctrl
     pico_stdlib
+    pico_multicore
+    pico_unique_id
+    pico_pio_usb
+    hardware_clocks
     hardware_gpio
     hardware_spi
     hardware_uart
     hardware_i2c
     tinyusb_device
-    tinyusb_board
+    tinyusb_host
 )
 
-pico_enable_stdio_usb(jes16_sysctrl 1)
+pico_enable_stdio_usb(jes16_sysctrl 0)
 pico_enable_stdio_uart(jes16_sysctrl 0)
-pico_add_extra_outputs(jes16_sysctrl) # Generates jes16_sysctrl.uf2 + .bin + .hex
+pico_add_extra_outputs(jes16_sysctrl) # Generates jes16_sysctrl.uf2 + .bin + .hex + .elf

@@ -20,9 +20,13 @@
 #include "jes16_w25q.h"
 
 #include "pico/stdlib.h"
+#include "pico/multicore.h"
+#include "pico/util/queue.h"
+#include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/spi.h"
 #include "hardware/uart.h"
+#include "pio_usb.h"
 #include "tusb.h"
 
 #include <stdio.h>
@@ -278,6 +282,68 @@ static const jes16_ipc_hal_t g_ipc_hal = {
 
 static jes16_menu_t g_menu;
 static bool         g_in_boot_menu = false;
+static queue_t      g_kbd_queue;
+
+typedef struct {
+    uint8_t report[8];
+} kbd_report_msg_t;
+
+static void dbg_uart_puts(const char *s) {
+    if (!s) return;
+    while (*s) {
+        uart_putc_raw(uart0, *s++);
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * 5. Core 1 Dedicated PIO-USB Host (GPIO30=DP, GPIO31=DM -> FE1.1s 4-Port Hub)
+ *    Runs USB SOF & HID polling exclusively on Core 1; forwards 8-byte boot
+ *    keyboard reports safely to Core 0 via g_kbd_queue (zero SPI/UART races!).
+ * ------------------------------------------------------------------------- */
+static void core1_usb_host_main(void) {
+    sleep_ms(50);
+
+    pio_usb_configuration_t pio_cfg = PIO_USB_DEFAULT_CONFIG;
+    pio_cfg.pin_dp = JES16_PIN_PIO_USB_DP; /* GPIO30 = DP, GPIO31 = DM */
+    pio_cfg.pinout = PIO_USB_PINOUT_DPDM;
+    tuh_configure(1, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
+    tuh_init(1);
+
+    while (true) {
+        tuh_task();
+    }
+}
+
+void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
+                      uint8_t const *desc_report, uint16_t desc_len) {
+    (void)desc_report;
+    (void)desc_len;
+    uint8_t const itf_protocol = tuh_hid_interface_protocol(dev_addr, instance);
+    if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) {
+        if (tuh_hid_get_protocol(dev_addr, instance) == HID_PROTOCOL_REPORT) {
+            (void)tuh_hid_set_protocol(dev_addr, instance, HID_PROTOCOL_BOOT);
+        }
+        (void)tuh_hid_receive_report(dev_addr, instance);
+    } else if (itf_protocol == HID_ITF_PROTOCOL_MOUSE) {
+        (void)tuh_hid_receive_report(dev_addr, instance);
+    }
+}
+
+void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
+    (void)dev_addr;
+    (void)instance;
+}
+
+void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
+                                uint8_t const *report, uint16_t len) {
+    uint8_t const itf_protocol = tuh_hid_interface_protocol(dev_addr, instance);
+    if (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD && report && len >= 8u) {
+        kbd_report_msg_t msg;
+        memcpy(msg.report, report, 8u);
+        (void)queue_try_add(&g_kbd_queue, &msg);
+    }
+    (void)tuh_hid_receive_report(dev_addr, instance);
+}
 
 static void enter_microsd_boot_menu(jes16_sys_state_t *st) {
     if (!hw_get_fpga_done() || !hw_sd_card_present()) return;
@@ -330,26 +396,36 @@ static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t a
  * either to the On-Screen Boot Menu (while active) or directly into ECP5
  * Goldfish TTY RX (uart1 -> IPC_UART_RX -> gftty RX FIFO)!
  */
-void jes16_usb_kbd_on_report(const uint8_t report[8]) {
+static void jes16_usb_kbd_on_report(jes16_sys_state_t *st, const uint8_t report[8]) {
     uint8_t seq[16];
     size_t n = jes16_hid_kbd_process_report(&g_hid_kbd, report, seq, sizeof(seq));
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0u; i < n; i++) {
         if (g_in_boot_menu) {
             jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, seq[i]);
             if (act != JES16_MENU_ACT_NONE) {
-                /* Processed cleanly on main loop via UART/IPC */
-                if (act == JES16_MENU_ACT_REDRAW) jes16_menu_render(&g_menu, &g_ipc_hal);
+                handle_boot_menu_action(st, act);
             }
-        } else {
+        } else if (uart_is_writable(uart1)) {
             uart_putc_raw(uart1, (char)seq[i]);
         }
     }
 }
 
 int main(void) {
-    stdio_init_all();
-    tusb_init();
+    /* Pico-PIO-USB requires sys_clk to be a multiple of 12 MHz (120 MHz exact!) */
+    set_sys_clock_khz(120000, true);
+
+    /* Debug UART0 console header (J_UART: GPIO28=TX, GPIO29=RX, 115200 8N1) */
+    uart_init(uart0, 115200);
+    gpio_set_function(JES16_PIN_DBG_UART_TX, GPIO_FUNC_UART);
+    gpio_set_function(JES16_PIN_DBG_UART_RX, GPIO_FUNC_UART);
+    dbg_uart_puts("\r\n[JES-16] RP2350B SysCtrl Rev 0.1 (120 MHz, Dual-CDC + PIO-USB Host)\r\n");
+
     jes16_hid_kbd_init(&g_hid_kbd);
+    queue_init(&g_kbd_queue, sizeof(kbd_report_msg_t), 16u);
+
+    /* Native USB-C J_PWR Device stack (RhPort 0: Dual CDC) */
+    tud_init(0);
 
     gpio_init(JES16_PIN_FPGA_PROG_N); gpio_set_dir(JES16_PIN_FPGA_PROG_N, GPIO_OUT); gpio_put(JES16_PIN_FPGA_PROG_N, 1);
     gpio_init(JES16_PIN_FPGA_INIT_N); gpio_set_dir(JES16_PIN_FPGA_INIT_N, GPIO_IN);
@@ -375,6 +451,10 @@ int main(void) {
     jes16_sys_state_t state;
     jes16_sys_init(&state, &g_hal);
 
+    /* Start Core 1 PIO-USB Host after USB host power & FE1.1s hub reset are enabled */
+    multicore_reset_core1();
+    multicore_launch_core1(core1_usb_host_main);
+
     /* Launch MicroSD On-Screen Boot Menu automatically on power-up if card is inserted */
     sleep_ms(120);
     if (hw_get_fpga_done() && hw_sd_card_present()) {
@@ -390,6 +470,12 @@ int main(void) {
     while (true) {
         tud_task();
         jes16_sys_poll_usb_safety(&state, &g_hal);
+
+        /* Drain USB HID Boot Keyboard reports posted by Core 1 PIO-USB Host */
+        kbd_report_msg_t kmsg;
+        while (queue_try_remove(&g_kbd_queue, &kmsg)) {
+            jes16_usb_kbd_on_report(&state, kmsg.report);
+        }
 
         /* 1-second auto-boot countdown tick while Boot Menu is displayed */
         uint32_t now_ms = to_ms_since_boot(get_absolute_time());

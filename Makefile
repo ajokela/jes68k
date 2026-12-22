@@ -8,7 +8,7 @@ YOSYS      := $(if $(OSS_CAD),$(OSS_CAD)/yosys,yosys)
 NEXTPNR    := $(if $(OSS_CAD),$(OSS_CAD)/nextpnr-ecp5,nextpnr-ecp5)
 ECPPACK    := $(if $(OSS_CAD),$(OSS_CAD)/ecppack,ecppack)
 
-.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -44,6 +44,16 @@ bitstream:
 	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_ecp5_top.json --textcfg build/jes16_virt68k.config --report build/jes16_pnr_report.json
 	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_virt68k.config build/jes16_virt68k.bit
 	python3 -c 'import struct; d=open("build/jes16_virt68k.bit","rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] Flashable LFE5U-85F QSPI 62MHz bitstream: build/jes16_virt68k.bit ({len(d)/1024:.1f} KB, IDCODE=0x{idc:08X})")'
+
+firmware:
+	cmake -B build/fw_sysctrl -S firmware/rp2350_sysctrl -G Ninja
+	cmake --build build/fw_sysctrl
+	cp build/fw_sysctrl/jes16_sysctrl.uf2 build/jes16_sysctrl.uf2
+	cmake -B build/fw_dg64 -S firmware/cart_dock_genesis -G Ninja
+	cmake --build build/fw_dg64
+	cp build/fw_dg64/jes_dg64_dock.uf2 build/jes_dg64_dock.uf2
+	picotool info -a build/jes16_sysctrl.uf2
+	picotool info -a build/jes_dg64_dock.uf2
 
 MUSASHI_SRCS := \
 	emulator/third_party/musashi/m68kcpu.c \

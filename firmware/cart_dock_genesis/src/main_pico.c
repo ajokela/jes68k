@@ -190,7 +190,7 @@ static void send_jecd_resp(uint8_t cmd, uint8_t status, const uint8_t *payload, 
 }
 
 int main(void) {
-    tusb_init();
+    tud_init(0);
 
     /* Battery-safe default pin state: power OFF, bus Hi-Z, all active-low strobes HIGH */
     for (uint32_t i = 0; i < 8u; i++) {

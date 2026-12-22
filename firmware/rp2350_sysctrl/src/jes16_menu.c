@@ -104,6 +104,19 @@ static void copy_str(char *dst, size_t cap, const char *src) {
     dst[n] = '\0';
 }
 
+static void join_str(char *dst, size_t cap, const char *a, const char *sep, const char *b) {
+    if (cap == 0u) return;
+    size_t pos = 0u;
+    const char *parts[3] = { a, sep, b };
+    for (int p = 0; p < 3; p++) {
+        const char *s = parts[p];
+        while (s && *s && pos + 1u < cap) {
+            dst[pos++] = *s++;
+        }
+    }
+    dst[pos] = '\0';
+}
+
 static bool ci_eq(const char *a, const char *b) {
     while (*a && *b) {
         if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
@@ -260,12 +273,12 @@ static void scan_dir_for_roms(
         if (ci_eq(ents[i].name, "BOOTINFO.BIN")) continue;
 
         char full[JES16_MENU_PATH_MAX];
-        snprintf(full, sizeof(full), "%s/%s", dir, ents[i].name);
+        join_str(full, sizeof(full), dir, "/", ents[i].name);
         if (menu_has_payload(menu, full)) continue;
 
         jes16_menu_item_t *it = &menu->items[menu->count++];
         memset(it, 0, sizeof(*it));
-        snprintf(it->title, sizeof(it->title), "%s: %s", prefix, ents[i].name);
+        join_str(it->title, sizeof(it->title), prefix, ": ", ents[i].name);
         copy_str(it->bitstream, sizeof(it->bitstream), bitstream);
         copy_str(it->payload, sizeof(it->payload), full);
         it->load_addr       = load_addr;
