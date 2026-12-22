@@ -209,7 +209,7 @@ def run_inside_blender():
     parser.add_argument("--samples", type=int, default=128)
     parser.add_argument("--width", type=int, default=1800)
     parser.add_argument("--height", type=int, default=1200)
-    parser.add_argument("--views", nargs="*", default=["pcb_iso", "rear_iso", "exploded", "assembled"])
+    parser.add_argument("--views", nargs="*", default=["case_hero", "assembled", "exploded", "case_rear", "pcb_iso", "rear_iso"])
     args = parser.parse_args(argv)
 
     # Start completely clean
@@ -565,6 +565,16 @@ def run_inside_blender():
                         bsdf.inputs["Emission Strength"].default_value = 0.40
                     continue
 
+                # 7b. Cisco RJ45 Console Blue Stripe (Amphenol 54602)
+                if b > 0.35 and g > 0.18 and r < 0.10:
+                    bsdf.inputs["Base Color"].default_value = (0.05, 0.36, 0.68, 1.0)
+                    bsdf.inputs["Metallic"].default_value = 0.0
+                    bsdf.inputs["Roughness"].default_value = 0.30
+                    if "Emission Color" in bsdf.inputs:
+                        bsdf.inputs["Emission Color"].default_value = (0.08, 0.48, 0.85, 1.0)
+                        bsdf.inputs["Emission Strength"].default_value = 0.16
+                    continue
+
                 # 8. Fix KiCad STEP glTF bug: dark black epoxy/plastics exported as Metallic=1, Roughness=1
                 lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
                 chroma = max(r, g, b) - min(r, g, b)
@@ -703,7 +713,73 @@ def run_inside_blender():
             sobj.data.materials.append(build_simple_mat(f"Mat_Badge_{cname}", rgba, roughness=0.24, metallic=0.05))
             target_col.objects.link(sobj)
             sobj.parent = badge_root
+
+        # Crisp raised satin-silver "MODEL JES-16" typography right beside the 6-stripe emblem
+        tcurve = bpy.data.curves.new("JES16_Badge_Text", "FONT")
+        tcurve.body = "MODEL JES-16"
+        tcurve.size = 0.00225
+        tcurve.extrude = 0.00014
+        tcurve.space_character = 1.04
+        tcurve.align_x = "LEFT"
+        tcurve.align_y = "CENTER"
+        for fpath in (
+            "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
+            "/Library/Fonts/Arial Bold.ttf",
+            "/System/Library/Fonts/Helvetica.ttc",
+        ):
+            if os.path.exists(fpath):
+                try:
+                    tcurve.font = bpy.data.fonts.load(fpath)
+                    break
+                except Exception:
+                    pass
+        tobj = bpy.data.objects.new("JES16_Badge_Text", tcurve)
+        tobj.location = (x0 + 0.0064, y_face - 0.00024, z0 + bh * 0.50)
+        tobj.rotation_euler = (math.radians(90.0), 0.0, 0.0)
+        tobj.data.materials.append(build_simple_mat("Mat_Badge_SilverText", (0.86, 0.88, 0.90, 1.0), roughness=0.22, metallic=0.88))
+        target_col.objects.link(tobj)
+        tobj.parent = badge_root
         return badge_root
+
+    def build_front_led_cores(parent_empty, target_col):
+        """
+        5 physically illuminated front-panel SMD LED cores behind the 5 acrylic light-pipes:
+          PWR (28mm Green), 68K (35mm Amber), Z80 (42mm Blue), LAN (49mm Green), BT (70mm Royal Blue).
+        """
+        led_root = make_empty("JES16_Front_LED_Emitters", target_col, location=(0.0, 0.0, 0.0), parent=parent_empty)
+        leds = [
+            ("PWR", 28.0, (0.10, 0.95, 0.32, 1.0), 5.5),
+            ("68K", 35.0, (1.00, 0.58, 0.06, 1.0), 5.5),
+            ("Z80", 42.0, (0.12, 0.44, 0.96, 1.0), 1.4),
+            ("LAN", 49.0, (0.10, 0.95, 0.32, 1.0), 5.0),
+            ("BT",  70.0, (0.08, 0.48, 1.00, 1.0), 7.5),
+        ]
+        y_core = -JES16_CASE_D * 0.5 + 0.0044
+        z_core = 0.0104  # PCB_TOP (8.6mm) + 1.8mm lightpipe centerline
+        for tag, lx_mm, col, strength in leds:
+            x_w = (5.0 + lx_mm) * 0.001 - JES16_CASE_W * 0.5
+            mesh = bpy.data.meshes.new(f"JES16_LED_Core_{tag}")
+            bm = bmesh.new()
+            bmesh.ops.create_cone(
+                bm, cap_ends=True, cap_tris=False, segments=24,
+                radius1=0.00125, radius2=0.00125, depth=0.0014,
+                matrix=mathutils.Matrix.Translation((x_w, y_core, z_core))
+                @ mathutils.Matrix.Rotation(math.radians(90.0), 4, "X"),
+            )
+            bm.to_mesh(mesh)
+            bm.free()
+            obj = bpy.data.objects.new(f"JES16_LED_Core_{tag}", mesh)
+            mat = bpy.data.materials.new(f"Mat_LED_Emit_{tag}")
+            mat.use_nodes = True
+            bsdf = mat.node_tree.nodes.get("Principled BSDF")
+            bsdf.inputs["Base Color"].default_value = col
+            bsdf.inputs["Roughness"].default_value = 0.15
+            bsdf.inputs["Emission Color"].default_value = col
+            bsdf.inputs["Emission Strength"].default_value = strength
+            obj.data.materials.append(mat)
+            target_col.objects.link(obj)
+            obj.parent = led_root
+        return led_root
 
     # -------------------------------------------------------------------------
     # Procedural 3D EDAC 345-064-520-201 64-Pin Sega Genesis Cart Edge Slot
@@ -844,6 +920,7 @@ def run_inside_blender():
         os.path.join(STL_DIR, "jes16_console_lightpipes.stl"),
         "JES16_Case_Lightpipes", col_jes16_case, jes16_case_root, jes16_case_off, mat_pipe
     )
+    build_front_led_cores(jes16_case_root, col_jes16_case)
     # Explodable lid sub-assembly (right-side-up top shell + 360-deg charcoal waist trim + heritage badge)
     jes16_lid_pivot = make_empty("JES16_Lid_Explode_Pivot", col_jes16_case, location=(0.0, 0.0, 0.0), parent=jes16_case_root)
     jes16_top = import_case_stl(
@@ -1041,6 +1118,22 @@ def run_inside_blender():
         lens_mm=53.0,
         use_dof=False,
     )
+    # 5. Solo JES-16 Snow White Console Front-3/4 Hero Closeup (Heritage Badge + 5 Glowing LEDs incl. Blue BT + microSD!)
+    cam_case_hero = add_camera(
+        "Cam_05_Case_Hero_Front",
+        loc=(-0.155, -0.295, 0.145),
+        target=(0.002, -0.006, 0.018),
+        lens_mm=62.0,
+        use_dof=False,
+    )
+    # 6. Solo JES-16 Snow White Console Rear-3/4 I/O Showcase (All 8 Flush Rear Ports!)
+    cam_case_rear = add_camera(
+        "Cam_06_Case_Rear_IO",
+        loc=(0.150, 0.295, 0.140),
+        target=(-0.002, 0.004, 0.018),
+        lens_mm=62.0,
+        use_dof=False,
+    )
 
     # Helper to toggle collection viewport + render visibility cleanly
     def set_col_visible(col, visible: bool):
@@ -1102,6 +1195,30 @@ def run_inside_blender():
             scene.frame_set(1)
             scene.camera = cam_assembled
             scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_assembled.png")
+            print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
+            bpy.ops.render.render(write_still=True)
+
+        # E. Solo JES-16 Snow White Console Front Hero (Badge + 5 Glowing LEDs + microSD Floppy Slot, Frame 1)
+        if "case_hero" in args.views:
+            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_dg64_pcb, False)
+            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_dg64_case, False)
+            scene.frame_set(1)
+            scene.camera = cam_case_hero
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_case_hero.png")
+            print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
+            bpy.ops.render.render(write_still=True)
+
+        # F. Solo JES-16 Snow White Console Rear I/O Fascia (All 8 Flush Rear Ports, Frame 1)
+        if "case_rear" in args.views:
+            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_dg64_pcb, False)
+            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_dg64_case, False)
+            scene.frame_set(1)
+            scene.camera = cam_case_rear
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_case_rear.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
