@@ -44,13 +44,17 @@ DZ = 0.028
 SEAT_Z = 0.00156          # PCB top component seat inside the GLB
 GLB_CENTER = (0.1000, -0.1040)
 
+_LS = META.get('layer_stats', {})
+_L1_TRK = _LS.get('F.Cu', {}).get('tracks', 3080)
+_L3_TRK = _LS.get('In2.Cu', {}).get('tracks', 2108)
+_L4_TRK = _LS.get('In3.Cu', {}).get('tracks', 2560)
 LAYERS = [  # key, label, kicad name, z
-    dict(k='L6', name='L6 · B.Cu', tag='L6  B.CU', z=0.010, line2='BOTTOM SIGNAL & +5V / +1.1V ZONES'),
-    dict(k='L5', name='L5 · In4.Cu', tag='L5  IN4.CU', z=0.046, line2='SOLID +3.3V POWER PLANE'),
-    dict(k='L4', name='L4 · In3.Cu', tag='L4  IN3.CU', z=0.082, line2='INNER SIGNAL 2 — ECP5 / HDMI / LAN (2,560)'),
-    dict(k='L3', name='L3 · In2.Cu', tag='L3  IN2.CU', z=0.118, line2='INNER SIGNAL 1 — 68030 BUS & SDRAM (2,108)'),
-    dict(k='L2', name='L2 · In1.Cu', tag='L2  IN1.CU', z=0.154, line2='SOLID GND REFERENCE PLANE'),
-    dict(k='L1', name='L1 · F.Cu', tag='L1  F.CU', z=0.190, line2='TOP SIGNAL & 3D COMPONENTS (3,033 TRACKS)'),
+    dict(k='L6', name='L6 · B.Cu', tag='L6  B.CU', z=0.010, line2='BOTTOM SIGNAL, BT 5.2 & +5V / +1.1V ZONES'),
+    dict(k='L5', name='L5 · In4.Cu', tag='L5  IN4.CU', z=0.046, line2='SOLID +3.3V POWER PLANE (RF KEEPOUT)'),
+    dict(k='L4', name='L4 · In3.Cu', tag='L4  IN3.CU', z=0.082, line2=f'INNER SIGNAL 2 — ECP5 / HDMI / LAN ({_L4_TRK:,})'),
+    dict(k='L3', name='L3 · In2.Cu', tag='L3  IN2.CU', z=0.118, line2=f'INNER SIGNAL 1 — 68030 BUS & SDRAM ({_L3_TRK:,})'),
+    dict(k='L2', name='L2 · In1.Cu', tag='L2  IN1.CU', z=0.154, line2='SOLID GND REFERENCE PLANE (RF KEEPOUT)'),
+    dict(k='L1', name='L1 · F.Cu', tag='L1  F.CU', z=0.190, line2=f'TOP SIGNAL, RM2 BT 5.2 & 3D PARTS ({_L1_TRK:,})'),
 ]
 LBY = {l['k']: l for l in LAYERS}
 # collapsed (real ~1.6 mm) stack: slab z-scale 0.2 (0.28 mm) pitched at 0.3 mm
@@ -529,12 +533,17 @@ def classify_materials():
             chroma = max(r, g, b) - min(r, g, b)
             mx = max(r, g, b, 1e-6)
             is_moto = ('mc68030' in dn or 'mc68882' in dn)
+            is_rm2 = ('rm2' in dn or 'rmc20452' in dn)
             if is_moto and b > r and b > g:
                 cls = 'purple'
+            elif is_rm2 and g > r and g > b and r < 0.18:
+                cls = 'rm2_pcb'
             elif g > 0.4 and r < 0.15 and b < 0.15:
                 cls = 'led_green'
             elif r > 0.78 and 0.3 < g < 0.5 and b < 0.05:
                 cls = 'led_amber'
+            elif b > 0.45 and r < 0.12 and g < 0.30 and ('led' in dn or 'c191' in dn or 'd_bt' in o.name.lower() or 'd_z80' in o.name.lower()):
+                cls = 'led_blue'
             elif b > 0.35 and g > 0.18 and r < 0.10:
                 cls = 'cisco_blue'
             elif r > 0.5 and g > 0.32 and b < 0.22 and (r - b) > 0.32:
@@ -590,12 +599,22 @@ def classify_materials():
             elif cls == 'steel':
                 p.inputs['Metallic'].default_value = 0.85
                 p.inputs['Roughness'].default_value = 0.35
-            elif cls in ('led_green', 'led_amber'):
+            elif cls == 'rm2_pcb':
+                p.inputs['Base Color'].default_value = (0.015, 0.135, 0.048, 1)
+                p.inputs['Metallic'].default_value = 0.0
+                p.inputs['Roughness'].default_value = 0.28
+                setin(p, 'Coat Weight', 0.22)
+            elif cls in ('led_green', 'led_amber', 'led_blue'):
                 p.inputs['Metallic'].default_value = 0.0
                 p.inputs['Roughness'].default_value = 0.10
                 setin(p, 'Coat Weight', 0.5)
-                p.inputs['Emission Color'].default_value = (r, g, b, 1)
-                p.inputs['Emission Strength'].default_value = 0.45
+                if cls == 'led_blue':
+                    p.inputs['Base Color'].default_value = (0.08, 0.42, 1.0, 1)
+                    p.inputs['Emission Color'].default_value = (0.12, 0.52, 1.0, 1)
+                    p.inputs['Emission Strength'].default_value = 0.85
+                else:
+                    p.inputs['Emission Color'].default_value = (r, g, b, 1)
+                    p.inputs['Emission Strength'].default_value = 0.45
             else:
                 p.inputs['Metallic'].default_value = 0.0
                 p.inputs['Roughness'].default_value = 0.40

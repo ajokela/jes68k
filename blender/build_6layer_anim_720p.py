@@ -110,9 +110,9 @@ def classify_component_tier(part_obj) -> int:
     if ref in ("U1", "U_FPU") or "MC68030" in dnames or "MC68882" in dnames:
         return 4
 
-    # Tier 3: External I/O Connectors & microSD
-    if any(k in dnames for k in ("RJ45", "USB_A", "USB_C", "HDMI", "JACK_35MM", "MICROSD")) or ref.startswith(
-        ("J_ETH", "J_CON", "J_USBA", "J_PWR", "J_ACC", "J_HDMI", "J_AUDIO", "J_SD")
+    # Tier 3: External I/O Connectors, microSD & Built-In Raspberry Pi RM2 BT 5.2 RF Module!
+    if any(k in dnames for k in ("RJ45", "USB_A", "USB_C", "HDMI", "JACK_35MM", "MICROSD", "RM2", "RMC20452")) or ref.startswith(
+        ("J_ETH", "J_CON", "J_USBA", "J_PWR", "J_ACC", "J_HDMI", "J_AUDIO", "J_SD", "U_BT")
     ):
         return 3
 
