@@ -15,8 +15,9 @@ dist/
 *.glb
 *.step
 
-# Large downloaded NetBSD OS images (re-fetch via `make fetch-netbsd`)
+# Large downloaded OS & homebrew images (re-fetch via Makefile / tools/fetch_genesis_homebrew.py)
 emulator/web/os/*.gz
+emulator/web/os/genesis/*.gz
 
 # Never commit copyrighted Apple Macintosh ROMs, disk images, commercial Sega ROMs, or TI AMS ROMs
 roms/

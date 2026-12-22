@@ -86,7 +86,7 @@ static const char DEFAULT_WASM_MENU_CFG[] =
     "rom=/MAC/MACIICI.ROM\n"
     "[Sega Genesis / Mega Drive]\n"
     "mode=genesis\n"
-    "rom=/GENESIS/DEMO.MD\n"
+    "rom=/GENESIS/MINIPLANETS.GEN\n"
     "[TI-92 Plus / TI-89 CAS]\n"
     "mode=ti68k\n"
     "rom=/TI68K/TI92PLUS.ROM\n"
@@ -478,7 +478,7 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         "\"disk_sec\":%.0f,\"disk_alloc_kb\":%u,\"blk_rd\":%u,\"blk_wr\":%u,"
         "\"net0_tx\":%u,\"net0_rx\":%u,\"net1_tx\":%u,\"net1_rx\":%u,"
         "\"net_mode\":%u,\"net_bridge\":%d,\"net_gw_rep\":%u,\"net_routed\":%u,"
-        "\"gen_loaded\":%d,\"gen_title\":\"%s\",\"gen_frames\":%u,\"gen_psg\":%u,\"gen_ym\":%u,"
+        "\"gen_loaded\":%d,\"gen_title\":\"%s\",\"gen_frames\":%u,\"gen_psg\":%u,\"gen_ym\":%u,\"gen_z80_cyc\":%.0f,\"gen_z80_run\":%d,"
         "\"mac_loaded\":%d,\"mac_label\":\"%s\",\"mac_scsi_cmds\":%u,\"mac_scsi_rd\":%u,\"mac_depth\":%u,"
         "\"ti_loaded\":%d,\"ti_label\":\"%s\",\"ti_model\":%d,\"ti_lcd\":%u,\"ti_ai1\":%u,\"ti_swaps\":%u,"
         "\"sun3x_active\":%d,\"sun3x_bwtwo\":%d,\"sun3x_prom\":%d,\"sun3x_le_tx\":%u,\"sun3x_le_rx\":%u}",
@@ -512,6 +512,8 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         g_wasm_emu.net_gw.gw_replies, g_wasm_emu.net_gw.routed_packets,
         g_wasm_emu.gen.rom_loaded ? 1 : 0, gtitle, g_wasm_emu.gen.vdp.frame_cnt,
         g_wasm_emu.gen.psg.writes, g_wasm_emu.gen.ym.writes,
+        (double)g_wasm_emu.gen.z80.total_cycles,
+        (g_wasm_emu.gen.z80_reset_n && !g_wasm_emu.gen.z80_busreq) ? 1 : 0,
         g_wasm_emu.mac.rom_loaded ? 1 : 0, mlabel, g_wasm_emu.mac.scsi.cmds_executed,
         g_wasm_emu.mac.scsi.sectors_read, (unsigned)(1u << (g_wasm_emu.mac.rbv.mon_p & 3u)),
         g_wasm_emu.ti.rom_loaded ? 1 : 0, tlabel, (int)g_wasm_emu.ti.model,

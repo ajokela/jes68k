@@ -132,7 +132,20 @@ void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t val) {
             case 0x24u: y->timer_a_hi = val; break;
             case 0x25u: y->timer_a_lo = val; break;
             case 0x26u: y->timer_b    = val; break;
-            case 0x27u: y->timer_ctrl = val; break;
+            case 0x27u: {
+                uint8_t prev = y->timer_ctrl;
+                y->timer_ctrl = val;
+                if (val & 0x10u) y->status &= (uint8_t)~0x01u; /* Reset Timer A flag */
+                if (val & 0x20u) y->status &= (uint8_t)~0x02u; /* Reset Timer B flag */
+                if ((val & 0x01u) && !(prev & 0x01u)) {
+                    uint32_t ta = ((uint32_t)y->timer_a_hi << 2) | (y->timer_a_lo & 3u);
+                    y->timer_a_cnt = 18.77 * (double)(1024u - ta);
+                }
+                if ((val & 0x02u) && !(prev & 0x02u)) {
+                    y->timer_b_cnt = 300.3 * (double)(256u - y->timer_b);
+                }
+                break;
+            }
             case 0x28u: { /* Key On / Off */
                 uint8_t ch_bits = val & 7u;
                 uint8_t ch_idx = (ch_bits >= 4u) ? (uint8_t)((ch_bits & 3u) + 3u) : ch_bits;
@@ -302,6 +315,35 @@ static void ym_sample(jes16_ym2612_t *y, float *out_l, float *out_r) {
     *out_r = r;
 }
 
+uint8_t jes16_ym2612_read_status(const jes16_ym2612_t *y) {
+    return y ? (uint8_t)(y->status & 0x03u) : 0u;
+}
+
+void jes16_ym2612_tick_us(jes16_ym2612_t *y, double us) {
+    if (!y || us <= 0.0) return;
+    if (y->timer_ctrl & 0x01u) {
+        y->timer_a_cnt -= us;
+        if (y->timer_a_cnt <= 0.0) {
+            if (y->timer_ctrl & 0x04u) y->status |= 0x01u;
+            uint32_t ta = ((uint32_t)y->timer_a_hi << 2) | (y->timer_a_lo & 3u);
+            double period = 18.77 * (double)(1024u - ta);
+            if (period < 18.77) period = 18.77;
+            y->timer_a_cnt += period;
+            if (y->timer_a_cnt <= 0.0) y->timer_a_cnt = period;
+        }
+    }
+    if (y->timer_ctrl & 0x02u) {
+        y->timer_b_cnt -= us;
+        if (y->timer_b_cnt <= 0.0) {
+            if (y->timer_ctrl & 0x08u) y->status |= 0x02u;
+            double period = 300.3 * (double)(256u - y->timer_b);
+            if (period < 300.3) period = 300.3;
+            y->timer_b_cnt += period;
+            if (y->timer_b_cnt <= 0.0) y->timer_b_cnt = period;
+        }
+    }
+}
+
 void jes16_genesis_tick_audio(jes16_genesis_t *gen, uint32_t samples) {
     for (uint32_t i = 0u; i < samples; i++) {
         float psg = psg_sample(&gen->psg);
@@ -340,17 +382,27 @@ uint32_t jes16_genesis_drain_audio_f32(jes16_genesis_t *gen, float *out_l, float
  * ============================================================================ */
 static const uint8_t k_cram_3to8[8] = { 0, 36, 73, 109, 146, 182, 219, 255 };
 
-static inline uint32_t cram_word_to_rgba(uint16_t w) {
-    uint8_t r = k_cram_3to8[(w >> 1) & 7u];
-    uint8_t g = k_cram_3to8[(w >> 5) & 7u];
-    uint8_t b = k_cram_3to8[(w >> 9) & 7u];
-    return 0xFF000000u | ((uint32_t)b << 16) | ((uint32_t)g << 8) | (uint32_t)r;
+static inline uint32_t cram_word_to_rgba_sh(uint16_t w, int mode) {
+    /* mode: 0 = shadow (half), 1 = normal, 2 = highlight (half + 128) */
+    uint32_t r = k_cram_3to8[(w >> 1) & 7u];
+    uint32_t g = k_cram_3to8[(w >> 5) & 7u];
+    uint32_t b = k_cram_3to8[(w >> 9) & 7u];
+    if (mode == 0) {
+        r >>= 1; g >>= 1; b >>= 1;
+    } else if (mode == 2) {
+        r = (r >> 1) + 128u; if (r > 255u) r = 255u;
+        g = (g >> 1) + 128u; if (g > 255u) g = 255u;
+        b = (b >> 1) + 128u; if (b > 255u) b = 255u;
+    }
+    return 0xFF000000u | (b << 16) | (g << 8) | r;
 }
 
 static void vdp_write_cram(jes16_vdp_t *v, uint16_t byte_addr, uint16_t val) {
     uint8_t idx = (uint8_t)((byte_addr >> 1) & 0x3Fu);
-    v->cram[idx] = val & 0x0EEEu;
-    v->cram_rgba[idx] = cram_word_to_rgba(val);
+    v->cram[idx]             = val & 0x0EEEu;
+    v->cram_rgba[idx]        = cram_word_to_rgba_sh(val, 1);
+    v->cram_rgba_shadow[idx] = cram_word_to_rgba_sh(val, 0);
+    v->cram_rgba_hilite[idx] = cram_word_to_rgba_sh(val, 2);
 }
 
 static uint16_t vdp_read_vram16(const jes16_vdp_t *v, uint16_t addr) {
@@ -384,7 +436,14 @@ static uint16_t gen_read_rom16_raw(const jes16_genesis_t *gen, uint32_t addr24) 
 
 static uint16_t gen_dma_source_read16(const jes16_genesis_t *gen, uint32_t addr24) {
     addr24 &= 0x00FFFFFEu;
-    if (addr24 < 0x400000u) return gen_read_rom16_raw(gen, addr24);
+    if (addr24 < 0x400000u) {
+        if (addr24 >= 0x200000u && addr24 < 0x240000u &&
+            (gen->sram_enabled || (gen->sram_present && gen->rom_size <= 0x200000u))) {
+            uint32_t o = (addr24 - 0x200000u) & (JES16_GEN_SRAM_SIZE - 1u);
+            return (uint16_t)(((uint16_t)gen->sram[o] << 8) | gen->sram[(o + 1u) & (JES16_GEN_SRAM_SIZE - 1u)]);
+        }
+        return gen_read_rom16_raw(gen, addr24);
+    }
     if (addr24 >= 0xE00000u) {
         uint16_t o = (uint16_t)(addr24 & 0xFFFEu);
         return (uint16_t)(((uint16_t)gen->wram[o] << 8) | gen->wram[o + 1u]);
@@ -527,10 +586,10 @@ static void vdp_ctrl_write16(jes16_genesis_t *gen, uint16_t val) {
     }
 }
 
-/* Scanline renderer: renders line `line` (0..223) and 2x-scales into 640x480 RGBA */
+/* Scanline renderer: renders line `line` (0..223) with optional Shadow/Highlight -> 640x480 RGBA */
 static void vdp_draw_plane_line(const jes16_vdp_t *v, uint16_t line, uint16_t nt_base,
                                 int hscroll, int vscroll_col_idx, bool is_window,
-                                int scr_w, uint8_t *px_buf, uint8_t *pri_buf,
+                                int scr_w, uint8_t *px_buf, uint8_t *pri_buf, uint8_t *sh_buf,
                                 int x_start, int x_end) {
     static const int k_plane_dim[4] = { 32, 64, 32, 128 };
     int pw = is_window ? ((scr_w == 320) ? 64 : 32) : k_plane_dim[v->reg[16] & 3u];
@@ -557,6 +616,9 @@ static void vdp_draw_plane_line(const jes16_vdp_t *v, uint16_t line, uint16_t nt
         bool     hflip   = (entry & 0x0800u) != 0u;
         uint16_t tile    = entry & 0x07FFu;
 
+        /* In Shadow/Highlight mode, any high-priority plane tile lifts pixel from shadow to normal */
+        if (sh_buf && pri == 2u) sh_buf[sx] = 1u;
+
         int ty = vflip ? (7 - (wy & 7)) : (wy & 7);
         int tx = hflip ? (7 - (wx & 7)) : (wx & 7);
         uint8_t byte = v->vram[((uint32_t)tile * 32u + (uint32_t)ty * 4u + (uint32_t)(tx >> 1)) & 0xFFFFu];
@@ -572,18 +634,22 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
     if (line >= 224u) return;
     jes16_vdp_t *v = &gen->vdp;
     bool h40 = (v->reg[12] & 1u) != 0u;
+    bool sh_en = (v->reg[12] & 0x08u) != 0u;
     int scr_w = h40 ? 320 : 256;
-    uint32_t bg_rgba = v->cram_rgba[v->reg[7] & 0x3Fu];
+    uint8_t bg_idx = v->reg[7] & 0x3Fu;
+    uint32_t bg_rgba = sh_en ? v->cram_rgba_shadow[bg_idx] : v->cram_rgba[bg_idx];
 
     uint32_t line_rgba[320];
     if ((v->reg[1] & 0x40u) == 0u) {
         /* Display disabled: backdrop only */
-        for (int x = 0; x < scr_w; x++) line_rgba[x] = bg_rgba;
+        for (int x = 0; x < scr_w; x++) line_rgba[x] = v->cram_rgba[bg_idx];
     } else {
         uint8_t px_buf[320];
         uint8_t pri_buf[320];
+        uint8_t sh_buf[320];
         memset(px_buf, 0, sizeof(px_buf));
         memset(pri_buf, 0, sizeof(pri_buf));
+        if (sh_en) memset(sh_buf, 0, sizeof(sh_buf));
 
         /* HScroll table lookup */
         uint16_t hsc_base = (uint16_t)((v->reg[13] & 0x3Fu) << 10);
@@ -599,37 +665,38 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
         uint16_t nt_a = (uint16_t)((v->reg[2] & 0x38u) << 10);
         uint16_t nt_w = (uint16_t)((v->reg[3] & (h40 ? 0x3Cu : 0x3Eu)) << 10);
         uint16_t nt_b = (uint16_t)((v->reg[4] & 0x07u) << 13);
+        uint8_t *sh_ptr = sh_en ? sh_buf : NULL;
 
         /* 1. Plane B */
-        vdp_draw_plane_line(v, line, nt_b, hsc_b, 1, false, scr_w, px_buf, pri_buf, 0, scr_w);
+        vdp_draw_plane_line(v, line, nt_b, hsc_b, 1, false, scr_w, px_buf, pri_buf, sh_ptr, 0, scr_w);
 
         /* 2. Plane A / Window split */
         int wy_split = (v->reg[18] & 0x1Fu) * 8;
         bool w_down  = (v->reg[18] & 0x80u) != 0u;
         bool full_win_y = w_down ? ((int)line >= wy_split) : ((int)line < wy_split);
         if (full_win_y) {
-            vdp_draw_plane_line(v, line, nt_w, 0, 0, true, scr_w, px_buf, pri_buf, 0, scr_w);
+            vdp_draw_plane_line(v, line, nt_w, 0, 0, true, scr_w, px_buf, pri_buf, sh_ptr, 0, scr_w);
         } else {
             int wx_split = (v->reg[17] & 0x1Fu) * 16;
             if (wx_split > scr_w) wx_split = scr_w;
             bool w_right = (v->reg[17] & 0x80u) != 0u;
             if (w_right) {
-                if (wx_split > 0)     vdp_draw_plane_line(v, line, nt_a, hsc_a, 0, false, scr_w, px_buf, pri_buf, 0, wx_split);
-                if (wx_split < scr_w) vdp_draw_plane_line(v, line, nt_w, 0,     0, true,  scr_w, px_buf, pri_buf, wx_split, scr_w);
+                if (wx_split > 0)     vdp_draw_plane_line(v, line, nt_a, hsc_a, 0, false, scr_w, px_buf, pri_buf, sh_ptr, 0, wx_split);
+                if (wx_split < scr_w) vdp_draw_plane_line(v, line, nt_w, 0,     0, true,  scr_w, px_buf, pri_buf, sh_ptr, wx_split, scr_w);
             } else {
-                if (wx_split > 0)     vdp_draw_plane_line(v, line, nt_w, 0,     0, true,  scr_w, px_buf, pri_buf, 0, wx_split);
-                if (wx_split < scr_w) vdp_draw_plane_line(v, line, nt_a, hsc_a, 0, false, scr_w, px_buf, pri_buf, wx_split, scr_w);
+                if (wx_split > 0)     vdp_draw_plane_line(v, line, nt_w, 0,     0, true,  scr_w, px_buf, pri_buf, sh_ptr, 0, wx_split);
+                if (wx_split < scr_w) vdp_draw_plane_line(v, line, nt_a, hsc_a, 0, false, scr_w, px_buf, pri_buf, sh_ptr, wx_split, scr_w);
             }
         }
 
-        /* 3. Sprites (up to 80 in H40 / 64 in H32, 20 per line) */
+        /* 3. Sprites (up to 80 in H40 / 64 in H32, 20 per line, 320 sprite pixels/line) */
         uint16_t sat_base = (uint16_t)((v->reg[5] & (h40 ? 0x7Eu : 0x7Fu)) << 9);
         int max_spr  = h40 ? 80 : 64;
         int max_line = h40 ? 20 : 16;
         uint8_t spr_drawn[320];
         memset(spr_drawn, 0, sizeof(spr_drawn));
 
-        int idx = 0, on_line = 0, visited = 0;
+        int idx = 0, on_line = 0, visited = 0, spr_px_used = 0;
         bool saw_nonzero_x = false;
         while (visited < max_spr) {
             visited++;
@@ -643,7 +710,9 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
 
             if ((int)line >= sy && (int)line < sy + sh_px) {
                 on_line++;
-                if (on_line > max_line) { v->status |= 0x0040u; break; }
+                int sw_px = sw_tiles * 8;
+                if (on_line > max_line || spr_px_used >= scr_w) { v->status |= 0x0040u; break; }
+                spr_px_used += sw_px;
                 uint16_t w2 = vdp_read_vram16(v, (uint16_t)(sa + 4u));
                 uint16_t w3 = vdp_read_vram16(v, (uint16_t)(sa + 6u));
                 int raw_x = (int)(w3 & 0x1FFu);
@@ -651,7 +720,6 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
                 if (raw_x != 0) saw_nonzero_x = true;
 
                 int sx = raw_x - 128;
-                int sw_px = sw_tiles * 8;
                 uint8_t pri   = (w2 & 0x8000u) ? 2u : 1u;
                 uint8_t pal   = (uint8_t)((w2 >> 13) & 3u);
                 bool    vflip = (w2 & 0x1000u) != 0u;
@@ -676,8 +744,15 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
                         } else {
                             spr_drawn[dx] = 1u;
                             if (pri >= pri_buf[dx]) {
-                                px_buf[dx]  = (uint8_t)((pal << 4) | ci);
-                                pri_buf[dx] = pri;
+                                if (sh_en && pal == 3u && ci == 14u) {
+                                    if (sh_buf[dx] < 2u) sh_buf[dx]++;
+                                } else if (sh_en && pal == 3u && ci == 15u) {
+                                    if (sh_buf[dx] > 0u) sh_buf[dx]--;
+                                } else {
+                                    px_buf[dx]  = (uint8_t)((pal << 4) | ci);
+                                    pri_buf[dx] = pri;
+                                    if (sh_en && (pri == 2u || ci == 14u)) sh_buf[dx] = 1u;
+                                }
                             }
                         }
                     }
@@ -687,8 +762,18 @@ void jes16_genesis_render_scanline(jes16_genesis_t *gen, uint16_t line, uint32_t
             idx = link;
         }
 
-        for (int x = 0; x < scr_w; x++) {
-            line_rgba[x] = (px_buf[x] == 0u) ? bg_rgba : v->cram_rgba[px_buf[x] & 0x3Fu];
+        if (!sh_en) {
+            for (int x = 0; x < scr_w; x++) {
+                line_rgba[x] = (px_buf[x] == 0u) ? v->cram_rgba[bg_idx] : v->cram_rgba[px_buf[x] & 0x3Fu];
+            }
+        } else {
+            for (int x = 0; x < scr_w; x++) {
+                uint8_t cidx = (px_buf[x] == 0u) ? bg_idx : (px_buf[x] & 0x3Fu);
+                uint8_t sh = sh_buf[x];
+                line_rgba[x] = (sh == 0u) ? v->cram_rgba_shadow[cidx]
+                             : (sh == 2u) ? v->cram_rgba_hilite[cidx]
+                                          : v->cram_rgba[cidx];
+            }
         }
     }
 
@@ -750,6 +835,11 @@ static uint8_t pad_read_byte(const jes16_genesis_t *gen, int port) {
         if (b & JES16_PAD_MODE) lo &= (uint8_t)~0x08u;
         if (b & JES16_PAD_B)    lo &= (uint8_t)~0x10u;
         if (b & JES16_PAD_C)    lo &= (uint8_t)~0x20u;
+    } else if (step >= 4u && !th) {
+        /* 6-button 4th TH=0 phase: bits 3..0 = 1111, plus A & Start */
+        lo = 0x3Fu;
+        if (b & JES16_PAD_A)     lo &= (uint8_t)~0x10u;
+        if (b & JES16_PAD_START) lo &= (uint8_t)~0x20u;
     } else if (th) {
         /* Standard TH=1: Up(0), Down(1), Left(2), Right(3), B(4), C(5) */
         if (b & JES16_PAD_UP)    lo &= (uint8_t)~0x01u;
@@ -801,7 +891,7 @@ uint8_t jes16_genesis_read8(jes16_genesis_t *gen, uint32_t addr) {
     addr &= 0x00FFFFFFu;
     /* Cartridge ROM / Battery SRAM */
     if (addr < 0x400000u) {
-        if (addr >= 0x200000u && addr < 0x220000u && (gen->sram_enabled || (gen->sram_present && gen->rom_size <= 0x200000u))) {
+        if (addr >= 0x200000u && addr < 0x240000u && (gen->sram_enabled || (gen->sram_present && gen->rom_size <= 0x200000u))) {
             return gen->sram[(addr - 0x200000u) & (JES16_GEN_SRAM_SIZE - 1u)];
         }
         return jes16_genesis_peek8(gen, addr);
@@ -832,7 +922,7 @@ uint8_t jes16_genesis_read8(jes16_genesis_t *gen, uint32_t addr) {
     if (addr >= 0xA00000u && addr < 0xA10000u) {
         uint16_t za = (uint16_t)(addr & 0xFFFFu);
         if (za < 0x4000u) return gen->z80_ram[za & 0x1FFFu];
-        if (za >= 0x4000u && za < 0x4004u) return 0x00u; /* YM2612 ready (not busy) */
+        if (za >= 0x4000u && za < 0x6000u) return jes16_ym2612_read_status(&gen->ym);
         return 0xFFu;
     }
     /* I/O & System Control (0xA10000..0xA1FFFF) */
@@ -848,7 +938,7 @@ uint8_t jes16_genesis_read8(jes16_genesis_t *gen, uint32_t addr) {
             default:    return 0x00u;
         }
     }
-    if (addr == 0xA11100u) return (gen->z80_busreq || !gen->z80_reset_n) ? 0x00u : 0x01u;
+    if (addr == 0xA11100u) return gen->z80_busreq ? 0x00u : 0x01u;
     if (addr == 0xA11101u) return 0x00u;
     if (addr == 0xA11200u) return gen->z80_reset_n ? 0x01u : 0x00u;
     return 0xFFu;
@@ -857,7 +947,7 @@ uint8_t jes16_genesis_read8(jes16_genesis_t *gen, uint32_t addr) {
 uint16_t jes16_genesis_read16(jes16_genesis_t *gen, uint32_t addr) {
     addr &= 0x00FFFFFFu;
     if (addr < 0x400000u) {
-        if (addr >= 0x200000u && addr < 0x220000u && (gen->sram_enabled || (gen->sram_present && gen->rom_size <= 0x200000u))) {
+        if (addr >= 0x200000u && addr < 0x240000u && (gen->sram_enabled || (gen->sram_present && gen->rom_size <= 0x200000u))) {
             uint32_t o = (addr - 0x200000u) & (JES16_GEN_SRAM_SIZE - 1u);
             return (uint16_t)(((uint16_t)gen->sram[o] << 8) | gen->sram[(o + 1u) & (JES16_GEN_SRAM_SIZE - 1u)]);
         }
@@ -878,7 +968,7 @@ uint16_t jes16_genesis_read16(jes16_genesis_t *gen, uint32_t addr) {
         }
         return 0xFFFFu;
     }
-    if (addr == 0xA11100u) return (gen->z80_busreq || !gen->z80_reset_n) ? 0x0000u : 0x0100u;
+    if (addr == 0xA11100u) return gen->z80_busreq ? 0x0000u : 0x0100u;
     return (uint16_t)(((uint16_t)jes16_genesis_read8(gen, addr) << 8) |
                        (uint16_t)jes16_genesis_read8(gen, addr + 1u));
 }
@@ -894,7 +984,7 @@ void jes16_genesis_write8(jes16_genesis_t *gen, uint32_t addr, uint8_t val) {
         gen->wram[addr & 0xFFFFu] = val;
         return;
     }
-    if (addr >= 0x200000u && addr < 0x220000u && (gen->sram_enabled || gen->sram_present)) {
+    if (addr >= 0x200000u && addr < 0x240000u && gen->sram_writable && (gen->sram_enabled || gen->sram_present)) {
         gen->sram[(addr - 0x200000u) & (JES16_GEN_SRAM_SIZE - 1u)] = val;
         return;
     }
@@ -912,7 +1002,11 @@ void jes16_genesis_write8(jes16_genesis_t *gen, uint32_t addr, uint8_t val) {
     if (addr >= 0xA00000u && addr < 0xA10000u) {
         uint16_t za = (uint16_t)(addr & 0xFFFFu);
         if (za < 0x4000u) { gen->z80_ram[za & 0x1FFFu] = val; return; }
-        if (za >= 0x4000u && za < 0x4004u) { jes16_ym2612_write(&gen->ym, za & 3u, val); return; }
+        if (za >= 0x4000u && za < 0x6000u) { jes16_ym2612_write(&gen->ym, za & 3u, val); return; }
+        if (za >= 0x6000u && za < 0x6100u) {
+            gen->z80_bank = (uint16_t)(((gen->z80_bank >> 1) | ((uint16_t)(val & 1u) << 8)) & 0x1FFu);
+            return;
+        }
         if (za == 0x7F11u) { jes16_psg_write(&gen->psg, val); return; }
         return;
     }
@@ -928,13 +1022,26 @@ void jes16_genesis_write8(jes16_genesis_t *gen, uint32_t addr, uint8_t val) {
         return;
     }
     if (addr == 0xA11100u) { gen->z80_busreq = (val & 1u) != 0u; return; }
-    if (addr == 0xA11200u) { gen->z80_reset_n = (val & 1u) != 0u; return; }
-    if (addr == 0xA130F1u) { gen->sram_enabled = (val & 1u) != 0u; return; }
+    if (addr == 0xA11200u) {
+        bool nrst = (val & 1u) != 0u;
+        if (!nrst || (nrst && !gen->z80_reset_n)) {
+            jes16_z80_reset(&gen->z80);
+            gen->z80_bank = 0u;
+        }
+        gen->z80_reset_n = nrst;
+        return;
+    }
+    if (addr == 0xA130F1u) {
+        gen->sram_enabled  = (val & 1u) != 0u;
+        gen->sram_writable = (val & 2u) == 0u;
+        return;
+    }
     if (addr >= 0xA130F3u && addr <= 0xA130FFu && (addr & 1u)) {
         uint32_t slot = ((addr - 0xA130F1u) >> 1) & 7u;
         if (slot > 0u) gen->rom_banks[slot] = val & 0x0Fu;
         return;
     }
+    if (addr >= 0xA14000u && addr < 0xA14004u) return; /* TMSS 'SEGA' unlock */
 }
 
 void jes16_genesis_write16(jes16_genesis_t *gen, uint32_t addr, uint16_t val) {
@@ -955,10 +1062,80 @@ void jes16_genesis_write16(jes16_genesis_t *gen, uint32_t addr, uint16_t val) {
         }
         return;
     }
-    if (addr == 0xA11100u) { gen->z80_busreq  = (val & 0x0100u) != 0u; return; }
-    if (addr == 0xA11200u) { gen->z80_reset_n = (val & 0x0100u) != 0u; return; }
+    if (addr == 0xA11100u) { gen->z80_busreq = (val & 0x0100u) != 0u; return; }
+    if (addr == 0xA11200u) {
+        bool nrst = (val & 0x0100u) != 0u;
+        if (!nrst || (nrst && !gen->z80_reset_n)) {
+            jes16_z80_reset(&gen->z80);
+            gen->z80_bank = 0u;
+        }
+        gen->z80_reset_n = nrst;
+        return;
+    }
+    if (addr >= 0xA14000u && addr < 0xA14004u) return; /* TMSS 'SEGA' unlock */
     jes16_genesis_write8(gen, addr, (uint8_t)(val >> 8));
     jes16_genesis_write8(gen, addr + 1u, (uint8_t)(val & 0xFFu));
+}
+
+/* ============================================================================
+ * 5b. Z80 Sound Co-Processor Bus Map & Execution (3.579545 MHz)
+ * ============================================================================ */
+static uint8_t z80_bus_read(void *ctx, uint16_t addr) {
+    jes16_genesis_t *gen = (jes16_genesis_t *)ctx;
+    if (addr < 0x4000u) return gen->z80_ram[addr & 0x1FFFu];
+    if (addr < 0x6000u) return jes16_ym2612_read_status(&gen->ym);
+    if (addr >= 0x7F00u && addr < 0x8000u) {
+        uint8_t reg = (uint8_t)(addr & 0x1Fu);
+        if (reg == 0x08u) return (uint8_t)(gen->vdp.cur_line & 0xFFu);
+        if (reg == 0x09u) return (uint8_t)(gen->vdp.h_counter & 0xFFu);
+        return 0xFFu;
+    }
+    if (addr >= 0x8000u) {
+        uint32_t m68k_addr = ((uint32_t)gen->z80_bank << 15) | (uint32_t)(addr & 0x7FFFu);
+        if (m68k_addr < 0x400000u || m68k_addr >= 0xE00000u) {
+            return jes16_genesis_peek8(gen, m68k_addr);
+        }
+    }
+    return 0xFFu;
+}
+
+static void z80_bus_write(void *ctx, uint16_t addr, uint8_t val) {
+    jes16_genesis_t *gen = (jes16_genesis_t *)ctx;
+    if (addr < 0x4000u) {
+        gen->z80_ram[addr & 0x1FFFu] = val;
+        return;
+    }
+    if (addr < 0x6000u) {
+        jes16_ym2612_write(&gen->ym, addr & 3u, val);
+        return;
+    }
+    if (addr < 0x6100u) {
+        gen->z80_bank = (uint16_t)(((gen->z80_bank >> 1) | ((uint16_t)(val & 1u) << 8)) & 0x1FFu);
+        return;
+    }
+    if (addr >= 0x7F00u && addr < 0x8000u) {
+        uint8_t reg = (uint8_t)(addr & 0x1Fu);
+        if (reg == 0x11u || reg == 0x13u || reg == 0x15u || reg == 0x17u) {
+            jes16_psg_write(&gen->psg, val);
+        }
+        return;
+    }
+    if (addr >= 0x8000u) {
+        uint32_t m68k_addr = ((uint32_t)gen->z80_bank << 15) | (uint32_t)(addr & 0x7FFFu);
+        if (m68k_addr >= 0xE00000u) {
+            gen->wram[m68k_addr & 0xFFFFu] = val;
+        }
+    }
+}
+
+static uint8_t z80_io_read(void *ctx, uint16_t port) { (void)ctx; (void)port; return 0xFFu; }
+static void    z80_io_write(void *ctx, uint16_t port, uint8_t val) { (void)ctx; (void)port; (void)val; }
+
+void jes16_genesis_step_z80(jes16_genesis_t *gen, int cycles) {
+    if (!gen || cycles <= 0) return;
+    if (gen->z80_reset_n && !gen->z80_busreq) {
+        (void)jes16_z80_exec(&gen->z80, cycles);
+    }
 }
 
 void jes16_genesis_write32(jes16_genesis_t *gen, uint32_t addr, uint32_t val) {
@@ -998,17 +1175,25 @@ void jes16_genesis_reset(jes16_genesis_t *gen) {
     memset(&gen->vdp, 0, sizeof(gen->vdp));
     psg_reset(&gen->psg);
     ym_reset(&gen->ym);
+    jes16_z80_init(&gen->z80, gen, z80_bus_read, z80_bus_write, z80_io_read, z80_io_write);
 
     for (uint8_t i = 0u; i < 8u; i++) gen->rom_banks[i] = i;
-    gen->sram_enabled = false;
-    gen->z80_busreq   = false;
-    gen->z80_reset_n  = false;
-    gen->io_data[0] = gen->io_data[1] = 0x40u;
-    gen->io_ctrl[0] = gen->io_ctrl[1] = 0x40u;
+    gen->sram_enabled  = false;
+    gen->sram_writable = true;
+    gen->z80_bank      = 0u;
+    gen->z80_busreq    = false;
+    gen->z80_reset_n   = false;
+    gen->z80_irq_lines = 0u;
+    gen->io_data[0] = gen->io_data[1] = gen->io_data[2] = 0x40u;
+    gen->io_ctrl[0] = gen->io_ctrl[1] = gen->io_ctrl[2] = 0x00u; /* Must be 0 on cold boot (tst.l $A10008) */
     gen->pad_th_cnt[0] = gen->pad_th_cnt[1] = 0u;
 
     gen->vdp.reg[15] = 2u; /* Default auto-increment */
-    gen->vdp.cram_rgba[0] = 0xFF000000u;
+    for (int i = 0; i < 64; i++) {
+        gen->vdp.cram_rgba[i]        = 0xFF000000u;
+        gen->vdp.cram_rgba_shadow[i] = 0xFF000000u;
+        gen->vdp.cram_rgba_hilite[i] = 0xFF808080u;
+    }
     gen->audio_head = gen->audio_tail = gen->audio_count = 0u;
     gen->audio_phase = 0.0;
 }

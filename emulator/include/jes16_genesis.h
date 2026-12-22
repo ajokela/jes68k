@@ -1,6 +1,7 @@
 #ifndef JES16_GENESIS_H
 #define JES16_GENESIS_H
 
+#include "jes16_z80.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -88,6 +89,9 @@ typedef struct {
     uint8_t       timer_a_lo;
     uint8_t       timer_b;
     uint8_t       timer_ctrl;
+    uint8_t       status;          /* bit0=Timer A overflow, bit1=Timer B overflow */
+    double        timer_a_cnt;     /* microseconds remaining */
+    double        timer_b_cnt;     /* microseconds remaining */
     uint32_t      writes;
 } jes16_ym2612_t;
 
@@ -95,7 +99,9 @@ typedef struct {
 typedef struct {
     uint8_t  vram[JES16_GEN_VRAM_SIZE];
     uint16_t cram[64];
-    uint32_t cram_rgba[64];    /* Pre-decoded 0xAABBGGRR little-endian */
+    uint32_t cram_rgba[64];        /* Normal 0xAABBGGRR little-endian */
+    uint32_t cram_rgba_shadow[64]; /* Shadow/Highlight half-bright */
+    uint32_t cram_rgba_hilite[64]; /* Shadow/Highlight boosted */
     uint16_t vsram[40];
     uint8_t  reg[24];
 
@@ -121,6 +127,7 @@ typedef struct {
     uint32_t       rom_size;
     uint8_t        rom_banks[8];   /* SSF2 512 KB bank selector */
     bool           sram_enabled;
+    bool           sram_writable;
     bool           sram_present;
     bool           rom_loaded;
     bool           is_demo_rom;
@@ -130,8 +137,11 @@ typedef struct {
     uint8_t        z80_ram[JES16_GEN_Z80_RAM_SIZE];
     uint8_t        sram[JES16_GEN_SRAM_SIZE];
 
+    jes16_z80_t    z80;
+    uint16_t       z80_bank;       /* 9-bit 68k bank register ($6000) */
     bool           z80_busreq;
     bool           z80_reset_n;
+    uint32_t       z80_irq_lines;  /* VBlank Z80 /INT pulse duration */
 
     /* 3/6-button joypad state */
     uint16_t       pad_state[2];
@@ -178,9 +188,12 @@ void     jes16_genesis_fill_overscan(jes16_genesis_t *gen, uint32_t *fb_rgba_640
 void     jes16_genesis_tick_audio(jes16_genesis_t *gen, uint32_t samples);
 uint32_t jes16_genesis_drain_audio_f32(jes16_genesis_t *gen, float *out_l, float *out_r, uint32_t max_frames);
 
-/* Direct audio chip hooks (also usable from JES-16 Crossover Mode!) */
+/* Direct audio chip & Z80 hooks (also usable from JES-16 Crossover Mode!) */
 void     jes16_psg_write(jes16_psg_t *psg, uint8_t val);
 void     jes16_ym2612_write(jes16_ym2612_t *ym, uint32_t port, uint8_t val);
+uint8_t  jes16_ym2612_read_status(const jes16_ym2612_t *ym);
+void     jes16_ym2612_tick_us(jes16_ym2612_t *ym, double us);
+void     jes16_genesis_step_z80(jes16_genesis_t *gen, int cycles);
 
 #ifdef __cplusplus
 }

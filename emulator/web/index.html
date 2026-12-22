@@ -599,12 +599,14 @@
       </div>
       <!-- Quick Sega Genesis Cartridge & Joypad Bar -->
       <div class="cmd-bar" id="cmdBarGenesis" style="display:none;">
-        <span class="lbl">Genesis (Arrows + Z/X/C/Enter + Gamepad):</span>
-        <button class="tactile" id="btnGenLoadCart">Load .md/.bin/.gen/.smd</button>
-        <button class="tactile" id="btnGenDemo">Built-In Demo Cart</button>
-        <button class="tactile" data-pad="64">Hold A (SFX)</button>
-        <button class="tactile" data-pad="128">Start</button>
-        <input type="file" id="genFileInput" accept=".md,.bin,.gen,.smd" hidden />
+        <span class="lbl">Genesis Carts (Arrows · Z/X/C=A/B/C · Enter=Start):</span>
+        <button class="tactile" data-genrom="os/genesis/miniplanets.gen.gz" data-genname="Miniplanets">Miniplanets</button>
+        <button class="tactile" data-genrom="os/genesis/cavestory.gen.gz" data-genname="Cave Story MD">Cave Story MD</button>
+        <button class="tactile" data-genrom="os/genesis/oldtowers.gen.gz" data-genname="Old Towers">Old Towers</button>
+        <button class="tactile" data-genrom="os/genesis/mega-cheril-perils.gen.gz" data-genname="Mega Cheril Perils">Cheril Perils</button>
+        <button class="tactile" id="btnGenDemo">JES-16 Demo</button>
+        <button class="tactile" id="btnGenLoadCart">Load Local ROM...</button>
+        <input type="file" id="genFileInput" accept=".md,.bin,.gen,.smd,.gz" hidden />
       </div>
       <!-- Quick Classic Mac IIci / System 7 Bar -->
       <div class="cmd-bar" id="cmdBarMac" style="display:none;">
@@ -866,7 +868,7 @@
     else if (idx === 1) startLinux();
     else if (idx === 2) startSunOS411();
     else if (idx === 3) startMacSystem7();
-    else if (idx === 4) startGenesisDemo();
+    else if (idx === 4) startGenesisDefault();
     else if (idx === 5) startTIBuiltin();
     else startMonitor();
   }
@@ -1305,26 +1307,64 @@
     }
   }
 
-  // 3. One-click Boot Playable Sega Genesis Mode (Built-in 68000 Demo Cart + WebAudio)
+  // 3. One-click Boot Playable Sega Genesis Mode (Open-Source Homebrew Carts + Built-In 68000 Demo + Local ROM Drop!)
   function startGenesisDemo() {
     ensureAudio(true);
     statusOverride = "";
     setTurbo(false);
     if (Mod._jes16_wasm_boot_genesis_demo()) {
       setBootKind("genesis");
-      focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Drop .md/.bin/.gen/.smd!";
+      focusHint.textContent = "Genesis Demo · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start · Drop .md/.bin/.gen/.smd";
       screenWrap.focus();
     }
   }
-  btnGenesis.addEventListener("click", startGenesisDemo);
+  async function loadStagedGenesisRom(url, label) {
+    ensureAudio(true);
+    btnGenesis.disabled = true;
+    statusOverride = `Fetching Genesis cart: ${label}...`;
+    dasmBox.textContent = statusOverride;
+    setMenuStatus(`Loading Sega Genesis cart: ${label}...`);
+    try {
+      const arr = url.endsWith(".gz") ? await fetchGunzip(url) : new Uint8Array(await (await fetch(url)).arrayBuffer());
+      const ptr = Mod._malloc(arr.length);
+      Mod.HEAPU8.set(arr, ptr);
+      const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, arr.length);
+      Mod._free(ptr);
+      if (!ok) throw new Error(`Invalid Genesis ROM: ${label}`);
+      setTurbo(false);
+      setBootKind("genesis");
+      statusOverride = "";
+      focusHint.textContent = `${label} · Arrows=D-Pad · Z/X/C=A/B/C · Q/E/R=Z/Y/X · Enter=Start`;
+      screenWrap.focus();
+    } catch (_) {
+      startGenesisDemo();
+    } finally {
+      btnGenesis.disabled = false;
+    }
+  }
+  function startGenesisDefault() {
+    loadStagedGenesisRom("os/genesis/miniplanets.gen.gz", "Miniplanets");
+  }
+  btnGenesis.addEventListener("click", startGenesisDefault);
   document.getElementById("btnGenDemo").addEventListener("click", startGenesisDemo);
+  document.querySelectorAll("[data-genrom]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      loadStagedGenesisRom(btn.getAttribute("data-genrom"), btn.getAttribute("data-genname"));
+    });
+  });
   const genFileInput = document.getElementById("genFileInput");
   document.getElementById("btnGenLoadCart").addEventListener("click", () => genFileInput.click());
   genFileInput.addEventListener("change", (e) => { if (e.target.files[0]) loadGenesisFile(e.target.files[0]); });
 
   async function loadGenesisFile(file) {
     ensureAudio(true);
-    const arr = new Uint8Array(await file.arrayBuffer());
+    let arr;
+    if (file.name.toLowerCase().endsWith(".gz")) {
+      const ds = new DecompressionStream("gzip");
+      arr = new Uint8Array(await new Response(file.stream().pipeThrough(ds)).arrayBuffer());
+    } else {
+      arr = new Uint8Array(await file.arrayBuffer());
+    }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
     const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, arr.length);
@@ -1844,9 +1884,9 @@
         statGrid.innerHTML = `
           <div class="stat-card"><div class="k">Genesis Cart</div><div class="v">${t.gen_title.slice(0, 20)}</div></div>
           <div class="stat-card"><div class="k">VDP 315-5313</div><div class="v">320×224 · F${t.gen_frames}</div></div>
-          <div class="stat-card"><div class="k">SN76489 PSG</div><div class="v">${t.gen_psg} reg writes</div></div>
-          <div class="stat-card"><div class="k">YM2612 6-Ch FM</div><div class="v">${t.gen_ym} reg writes</div></div>
-          <div class="stat-card"><div class="k">68000 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
+          <div class="stat-card"><div class="k">Z80 @ 3.58 MHz</div><div class="v">${((t.gen_z80_cyc || 0) / 1e6).toFixed(2)}M · ${t.gen_z80_run ? "RUN" : "HOLD"}</div></div>
+          <div class="stat-card"><div class="k">YM2612 + PSG</div><div class="v">FM ${t.gen_ym} · PSG ${t.gen_psg}</div></div>
+          <div class="stat-card"><div class="k">68000 (7.67 MHz)</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M cyc</div></div>
           <div class="stat-card"><div class="k">VBlank / HBlank</div><div class="v">IRQ ${t.irqs}</div></div>
         `;
       } else if (t.mode === 1 && t.mac_loaded) {

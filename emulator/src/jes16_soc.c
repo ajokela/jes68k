@@ -1052,20 +1052,46 @@ uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles) {
 void jes16_emu_step_frame(jes16_emu_t *emu) {
     g_emu = emu;
 
-    /* Mode 2: Playable Sega Genesis / Mega Drive (MC68000 @ 7.67 MHz, 262 NTSC scanlines) */
+    /* Mode 2: Playable Sega Genesis / Mega Drive (MC68000 @ 7.67 MHz + Z80 @ 3.58 MHz, 262 NTSC scanlines) */
     if (emu->mode == JES16_EMU_MODE_GENESIS && emu->gen.rom_loaded) {
         jes16_genesis_t *g = &emu->gen;
         g->pad_th_cnt[0] = g->pad_th_cnt[1] = 0u;
+        g->vdp.vint_pending = false;
         g->vdp.hint_counter = (int16_t)g->vdp.reg[10];
+        const double samples_per_sub = ((double)JES16_AUDIO_RATE / ((double)JES16_EMU_FPS * (double)JES16_GEN_SCANLINES)) / 3.0;
+        const double us_per_sub      = (1000000.0 / ((double)JES16_EMU_FPS * (double)JES16_GEN_SCANLINES)) / 3.0;
+        static const uint16_t k_sub_m68k[3] = { 163u, 163u, 162u }; /* 488 cycles/line */
+        static const int      k_sub_z80[3]  = {  76,   76,   76  }; /* 228 cycles/line = 3.58 MHz */
+        static const uint16_t k_sub_hcnt[3] = {  16u, 104u, 180u }; /* Active -> Mid -> HBlank (>=160) */
+
         for (uint16_t line = 0u; line < JES16_GEN_SCANLINES; line++) {
-            g->vdp.cur_line  = line;
-            g->vdp.h_counter = 0u;
+            g->vdp.cur_line = line;
             if (line == 224u) {
                 g->vdp.vint_pending = true;
                 jes16_emu_update_irqs(emu);
+                /* Assert Z80 VBlank /INT for 1 full scanline (authentic Mega Drive timing!) */
+                g->z80_irq_lines = 1u;
+                jes16_z80_set_irq(&g->z80, true);
+            } else if (g->z80_irq_lines > 0u) {
+                g->z80_irq_lines--;
+                if (g->z80_irq_lines == 0u) jes16_z80_set_irq(&g->z80, false);
             }
-            int ran = m68k_execute((int)JES16_GEN_CYCLES_PER_LN);
-            if (ran > 0) emu->total_cycles += (uint64_t)ran;
+
+            /* 3 sub-scanline slices keep 68k, Z80, YM2612 timers & Ch6 PCM DAC sample-accurate! */
+            for (int s = 0; s < 3; s++) {
+                g->vdp.h_counter = k_sub_hcnt[s];
+                int ran = m68k_execute((int)k_sub_m68k[s]);
+                if (ran > 0) emu->total_cycles += (uint64_t)ran;
+                jes16_genesis_step_z80(g, k_sub_z80[s]);
+                jes16_ym2612_tick_us(&g->ym, us_per_sub);
+                g->audio_phase += samples_per_sub;
+                uint32_t nsamp = (uint32_t)g->audio_phase;
+                if (nsamp > 0u) {
+                    g->audio_phase -= (double)nsamp;
+                    jes16_genesis_tick_audio(g, nsamp);
+                }
+            }
+
             if (line < 224u) {
                 jes16_genesis_render_scanline(g, line, emu->vt.fb_rgba);
                 g->vdp.hint_counter--;
@@ -1078,9 +1104,8 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         }
         jes16_genesis_fill_overscan(g, emu->vt.fb_rgba);
         g->vdp.frame_cnt++;
-        jes16_genesis_tick_audio(g, JES16_AUDIO_RATE / JES16_EMU_FPS);
         emu->cpu_idle = false;
-        emu->led_mask = 0x07u; /* PWR + 68K + Z80 */
+        emu->led_mask = 0x03u | ((g->z80_reset_n && !g->z80_busreq) ? 0x04u : 0x00u); /* PWR + 68K + live Z80 */
         return;
     }
 

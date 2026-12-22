@@ -369,6 +369,44 @@ static void test_sega_genesis_core(void) {
     }
     assert(peak > 0.02f);
 
+    /* Verify real C11 Z80 CPU core: VBlank IM1 IRQ, 68k bank window ($6000), YM2612 Timer A & PSG writes! */
+    {
+        jes16_genesis_write16(&emu.gen, 0xA11100u, 0x0100u); /* BUSREQ = 1 */
+        jes16_genesis_write16(&emu.gen, 0xA11200u, 0x0000u); /* RESET  = 0 */
+        /* Tiny Z80 driver:
+         *   0x0000: DI; IM 1; LD SP, 0x1FF0
+         *           LD A, 0x27; LD (0x4000), A; LD A, 0x05; LD (0x4001), A  (Start YM2612 Timer A)
+         *           LD A, 0x90; LD (0x7F11), A                              (PSG Ch0 full volume)
+         *           LD HL, 0x6000; LD B, 9; XOR A; bank_loop: LD (HL), A; DJNZ bank_loop (Bank=0 -> ROM 0x0000)
+         *           LD A, (0x8100); LD (0x1800), A                          (Read ROM[0x100]='S' into Z80 RAM 0x1800!)
+         *           EI; loop: HALT; JR loop
+         *   0x0038: LD HL, 0x1801; INC (HL); EI; RETI                       (Count VBlank Z80 IRQs!)
+         */
+        static const uint8_t z80_prog[] = {
+            0xF3, 0xED, 0x56, 0x31, 0xF0, 0x1F,
+            0x3E, 0x27, 0x32, 0x00, 0x40, 0x3E, 0x05, 0x32, 0x01, 0x40,
+            0x3E, 0x90, 0x32, 0x11, 0x7F,
+            0x21, 0x00, 0x60, 0x06, 0x09, 0xAF, 0x77, 0x10, 0xFD,
+            0x3A, 0x00, 0x81, 0x32, 0x00, 0x18,
+            0xFB, 0x76, 0x18, 0xFD
+        };
+        static const uint8_t z80_isr[] = {
+            0x21, 0x01, 0x18, 0x34, 0xFB, 0xED, 0x4D
+        };
+        for (size_t i = 0; i < sizeof(z80_prog); i++) emu.gen.z80_ram[i] = z80_prog[i];
+        for (size_t i = 0; i < sizeof(z80_isr); i++)  emu.gen.z80_ram[0x38u + i] = z80_isr[i];
+        emu.gen.z80_ram[0x1800u] = 0u;
+        emu.gen.z80_ram[0x1801u] = 0u;
+        jes16_genesis_write16(&emu.gen, 0xA11200u, 0x0100u); /* Release Z80 RESET */
+        jes16_genesis_write16(&emu.gen, 0xA11100u, 0x0000u); /* Release Z80 BUSREQ -> Z80 runs! */
+        for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
+        assert(emu.gen.z80.total_cycles > 100000ull);
+        assert(emu.gen.z80_ram[0x1800u] == 'S');      /* Z80 banked ROM read @ 0x8100 -> ROM[0x100] = 'S'! */
+        assert(emu.gen.z80_ram[0x1801u] >= 3u);       /* VBlank Z80 IM1 IRQ fired every frame! */
+        assert((jes16_ym2612_read_status(&emu.gen.ym) & 0x01u) != 0u); /* YM2612 Timer A overflow flag set! */
+        assert((emu.led_mask & 0x04u) != 0u);         /* Live Z80 front-panel LED lit! */
+    }
+
     /* Verify .smd (Super Magic Drive) 16 KB odd/even deinterleaving loader */
     uint8_t *smd = (uint8_t *)calloc(1u, 512u + 16384u);
     assert(smd != NULL);
@@ -380,7 +418,7 @@ static void test_sega_genesis_core(void) {
     free(smd);
 
     jes16_emu_destroy(&emu);
-    printf("  [PASS] Sega Genesis MC68000 + VDP H40 + Joypad + SN76489 PSG + YM2612 FM + SMD loader verified\n");
+    printf("  [PASS] Sega Genesis MC68000 + Z80 + VDP H40/S&H + Joypad + PSG + YM2612 Timers + SMD verified\n");
 }
 
 /* 7. Classic Macintosh IIci / System 7 MC68030 + RBV 640x480 + VIA1/ADB + NCR5380 SCSI + ASC! */

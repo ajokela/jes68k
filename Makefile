@@ -5,7 +5,7 @@ IVERILOG   := iverilog
 VVP        := vvp
 YOSYS      := yosys
 
-.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw clean
+.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -35,6 +35,7 @@ EMU_SRCS := \
 	emulator/src/jes16_vt100.c \
 	emulator/src/jes16_virtio.c \
 	emulator/src/jes16_net.c \
+	emulator/src/jes16_z80.c \
 	emulator/src/jes16_genesis.c \
 	emulator/src/jes16_mac.c \
 	emulator/src/jes16_ti68k.c \
@@ -72,6 +73,12 @@ fetch-netbsd:
 	curl -fsSL https://nycdn.netbsd.org/pub/NetBSD-daily/netbsd-11/latest/virt68k/binary/kernel/netbsd-GENERIC.gz -o emulator/web/os/netbsd-GENERIC.gz
 	curl -fsSL https://nycdn.netbsd.org/pub/NetBSD-daily/netbsd-11/latest/virt68k/installation/ramdisks/inst-ramdisk.fs | gzip -9 -c > emulator/web/os/inst-ramdisk.fs.gz
 	ls -lh emulator/web/os/
+
+fetch-genesis:
+	python3 tools/fetch_genesis_homebrew.py
+
+test-genesis-local:
+	node tools/test_genesis_rom.mjs --dir roms/local
 
 netbsd-disk:
 	python3 tools/build_netbsd_disk.py

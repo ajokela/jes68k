@@ -90,6 +90,21 @@ const aRPtr = Mod._malloc(1024 * 4);
 const genAudioN = Mod._jes16_wasm_audio_drain(aLPtr, aRPtr, 1024);
 assert.ok(genAudioN > 0, "Genesis audio ring buffer empty");
 
+// If open-source Miniplanets homebrew cart is staged, verify real Z80 + VDP + Echo audio in WASM!
+const miniPath = new URL("../web/os/genesis/miniplanets.gen.gz", import.meta.url);
+if (fs.existsSync(miniPath)) {
+  const mrom = zlib.gunzipSync(fs.readFileSync(miniPath));
+  const mp = Mod._malloc(mrom.length);
+  Mod.HEAPU8.set(mrom, mp);
+  assert.equal(Mod._jes16_wasm_boot_genesis_rom(mp, mrom.length), 1, "Miniplanets ROM load failed");
+  Mod._free(mp);
+  for (let f = 0; f < 90; f++) Mod._jes16_wasm_step_frame();
+  const mpTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  assert.equal(mpTelem.gen_title, "MINIPLANETS");
+  assert.ok(mpTelem.gen_z80_cyc > 4000000 && mpTelem.gen_z80_run === 1, "Genesis Z80 Echo sound driver did not run");
+  assert.ok(mpTelem.gen_ym > 100 && mpTelem.gen_psg > 50, "Genesis Z80 YM2612/PSG writes missing");
+}
+
 // Verify Classic Macintosh IIci / System 7 Mode (MC68030 + RBV 640x480 + VIA1/ADB + NCR5380 SCSI + ASC) in WASM!
 assert.equal(Mod._jes16_wasm_boot_mac_selftest(), 1, "WASM Mac IIci self-test boot failed");
 for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
