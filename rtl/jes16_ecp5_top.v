@@ -158,7 +158,11 @@ module jes16_ecp5_top (
     end
     wire rst_100m_n = rst_100m_sync[1];
 
-    // Phase-locked 50 MHz enable strobe in 100 MHz domain (exact 1:2 toggle!)
+    // Phase-locked 50 MHz pre-edge strobe in 100 MHz domain (exact 1:2 toggle!)
+    // High during the 2nd 10ns half of each 50MHz cycle (immediately before posedge clk_sys_50m):
+    //   - 100MHz -> 50MHz strobes (tty_tx_valid, vio*_cs) are captured EXACTLY ONCE at posedge clk_sys_50m
+    //   - 50MHz -> 100MHz pulses (cpu_ack, tty_rx_valid) settle a full 20ns & are sampled EXACTLY ONCE
+`ifdef SYNTHESIS
     reg half_tog_50m;
     always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) half_tog_50m <= 1'b0;
@@ -169,7 +173,10 @@ module jes16_ecp5_top (
         if (!rst_100m_n) half_tog_100m <= 1'b0;
         else             half_tog_100m <= half_tog_50m;
     end
-    wire clk_50m_tick_100m = (half_tog_50m != half_tog_100m);
+    wire clk_50m_tick_100m = (half_tog_50m == half_tog_100m);
+`else
+    wire clk_50m_tick_100m = 1'b1;
+`endif
 
     // Clean dedicated ECP5 IOLOGIC ODDRX1F clock forwarding for MC68030 CLK (25 MHz) & SDRAM CLK (~50 MHz)
 `ifdef SYNTHESIS

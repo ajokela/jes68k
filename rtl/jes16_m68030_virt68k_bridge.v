@@ -173,24 +173,44 @@ module jes16_m68030_virt68k_bridge #(
     wire is_sdram      = (!is_cpu_space) && (fpga_a[31:26] == 6'b000000);   // 0x0000_0000..0x03FF_FFFF (64 MB)
     wire is_bootrom    = (!is_cpu_space) && bootrom_mapped && (fpga_a[31:12] == 20'hFF004);
     wire is_gf_pic     = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF00) && (fpga_a[15:12] <= 4'd5) && !is_bootrom;
-    wire [2:0] pic_sel = fpga_a[14:12];                                     // 0..5 (IPL 1..6)
     wire is_gf_rtc     = (!is_cpu_space) && ((fpga_a[31:12] == 20'hFF006) || (fpga_a[31:12] == 20'hFF007));
-    wire       rtc_sel = fpga_a[12];                                        // 0 = gfrtc0 (timer), 1 = gfrtc1 (TODR)
     wire is_gf_tty     = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF008);   // 0xFF00_8000 Goldfish TTY v1
     wire is_sys_ctrl   = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF009);   // 0xFF00_9000 JES-16 / virtctrl0
     wire is_vio_region = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF01);    // 0xFF01_0000..0xFF01_FFFF (128 slots)
-    wire is_vio0       = is_vio_region && (fpga_a[15:9] == 7'd0);           // Slot 0: ld0
-    wire is_vio1       = is_vio_region && (fpga_a[15:9] == 7'd1);           // Slot 1: vioif0
-    wire is_vio2       = is_vio_region && (fpga_a[15:9] == 7'd2);           // Slot 2: vioif1
+
+    // Registered bus-cycle address/region latches (decouples raw fpga_a pads from 100 MHz datapath!)
+    localparam [2:0]
+        REG_NONE    = 3'd0,
+        REG_SDRAM   = 3'd1,
+        REG_SYSCTRL = 3'd2,
+        REG_GFPIC   = 3'd3,
+        REG_GFRTC   = 3'd4,
+        REG_GFTTY   = 3'd5,
+        REG_VIO     = 3'd6,
+        REG_BOOTROM = 3'd7;
+
+    reg [2:0]  bus_region;
+    reg [25:0] bus_addr;
+    reg [3:0]  bus_be;
+    reg        bus_reg_aligned; // 1 when fpga_a[7:6]==2'b00 && fpga_a[1:0]==2'b00 (1-LUT decode!)
+
+    wire [2:0] pic_sel       = bus_addr[14:12]; // 0..5 (IPL 1..6)
+    wire       rtc_sel       = bus_addr[12];    // 0 = gfrtc0 (timer), 1 = gfrtc1 (TODR)
+    wire       bus_is_vio0   = (bus_addr[15:9] == 7'd0); // Slot 0: ld0
+    wire       bus_is_vio1   = (bus_addr[15:9] == 7'd1); // Slot 1: vioif0
+    wire       bus_is_vio2   = (bus_addr[15:9] == 7'd2); // Slot 2: vioif1
 
     // RTL-H6: Assert MC68030 /CIIN LOW on ALL non-SDRAM / non-BootROM MMIO accesses!
     assign fpga_ciin_n = (!cpu_isolate && !fpga_as_n && !is_cpu_space && !is_sdram && !is_bootrom) ? 1'b0 : 1'b1;
 
+    // Boot ROM indexed from registered bus_addr[11:2] with dedicated registered output!
     wire [31:0] bootrom_rdata;
     jes16_bootrom u_bootrom (
-        .word_addr(is_bootrom ? fpga_a[11:2] : {9'd0, fpga_a[2]}),
+        .word_addr(bus_addr[11:2]),
         .rdata(bootrom_rdata)
     );
+    reg [31:0] bootrom_rdata_q;
+    always @(posedge clk_50m) bootrom_rdata_q <= bootrom_rdata;
 
     // ------------------------------------------------------------------------
     // 2x Goldfish RTCs (Direct Registered 64-bit Counters — Fast 100 MHz Timing!)
@@ -322,30 +342,44 @@ module jes16_m68030_virt68k_bridge #(
         ST_TTY_RD_REQ  = 4'd6,
         ST_TTY_RD_WAIT = 4'd7,
         ST_ACK         = 4'd8,
-        ST_TURNAROUND  = 4'd9;  // Mandatory 1-cycle double-Hi-Z dead-time before next bus cycle!
+        ST_TURNAROUND  = 4'd9,  // Mandatory 1-cycle double-Hi-Z dead-time before next bus cycle!
+        ST_VIO_WAIT    = 4'd10, // Registered 100MHz<->50MHz VirtIO-MMIO handoff
+        ST_LOCAL_ACK   = 4'd11, // 2-stage pipelined local MMIO read -> fpga_d_out (>120MHz!)
+        ST_VIO_ACK     = 4'd12, // 2-stage pipelined VirtIO read -> fpga_d_out (>120MHz!)
+        ST_BOOTROM_ACK = 4'd13; // Dedicated registered Boot ROM read -> fpga_d_out (>120MHz!)
 
-    reg [3:0] state;
-    reg       tty_tx_hold;      // Keeps tty_tx_valid high across 1 full 50 MHz edge in 2x mode
+    reg [3:0]  state;
+    reg        tty_tx_hold;     // Keeps tty_tx_valid high across 1 full 50 MHz edge in 2x mode
+    reg [31:0] local_rd_q;      // Stage-1 registered local MMIO / BootROM read data
+    reg [31:0] vio_rd_q;        // Stage-1 registered VirtIO-MMIO read data
 
-    // VirtIO-MMIO strobes fire cleanly once on the 50 MHz peripheral edge!
-    wire bus_strobe_ok = (!cpu_isolate) && (state == ST_WR_SETTLE) && p_tick && !as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle;
-    assign vio0_cs    = bus_strobe_ok && is_vio0 && vio0_ext_en;
-    assign vio0_we    = !rw_s;
-    assign vio0_addr  = fpga_a[8:0];
-    assign vio0_be    = byte_lanes;
-    assign vio0_wdata = fpga_d_in;
+    // Registered VirtIO-MMIO outputs: launched on clk_sys_50m-aligned edge and held a full
+    // 50 MHz cycle so 100MHz -> 50MHz STA closes < 6ns and writes fire EXACTLY ONCE!
+    reg        vio0_cs_r, vio1_cs_r, vio2_cs_r;
+    reg        vio_we_r;
+    reg [8:0]  vio_addr_r;
+    reg [3:0]  vio_be_r;
+    reg [31:0] vio_wdata_r;
+    reg [1:0]  vio_slot_r;      // 0=vio0, 1=vio1, 2=vio2, 3=empty slot 3..127
+    reg        vio_ext_hit_r;
 
-    assign vio1_cs    = bus_strobe_ok && is_vio1 && vio1_ext_en;
-    assign vio1_we    = !rw_s;
-    assign vio1_addr  = fpga_a[8:0];
-    assign vio1_be    = byte_lanes;
-    assign vio1_wdata = fpga_d_in;
+    assign vio0_cs    = vio0_cs_r;
+    assign vio0_we    = vio_we_r;
+    assign vio0_addr  = vio_addr_r;
+    assign vio0_be    = vio_be_r;
+    assign vio0_wdata = vio_wdata_r;
 
-    assign vio2_cs    = bus_strobe_ok && is_vio2 && vio2_ext_en;
-    assign vio2_we    = !rw_s;
-    assign vio2_addr  = fpga_a[8:0];
-    assign vio2_be    = byte_lanes;
-    assign vio2_wdata = fpga_d_in;
+    assign vio1_cs    = vio1_cs_r;
+    assign vio1_we    = vio_we_r;
+    assign vio1_addr  = vio_addr_r;
+    assign vio1_be    = vio_be_r;
+    assign vio1_wdata = vio_wdata_r;
+
+    assign vio2_cs    = vio2_cs_r;
+    assign vio2_we    = vio_we_r;
+    assign vio2_addr  = vio_addr_r;
+    assign vio2_be    = vio_be_r;
+    assign vio2_wdata = vio_wdata_r;
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
@@ -400,6 +434,21 @@ module jes16_m68030_virt68k_bridge #(
             bootrom_mapped   <= 1'b1;
             sys_halt_latched <= 1'b0;
             sw_rst_cnt       <= 8'd0;
+            vio0_cs_r        <= 1'b0;
+            vio1_cs_r        <= 1'b0;
+            vio2_cs_r        <= 1'b0;
+            vio_we_r         <= 1'b0;
+            vio_addr_r       <= 9'd0;
+            vio_be_r         <= 4'h0;
+            vio_wdata_r      <= 32'h0;
+            vio_slot_r       <= 2'd3;
+            vio_ext_hit_r    <= 1'b0;
+            bus_region       <= REG_NONE;
+            bus_addr         <= 26'd0;
+            bus_be           <= 4'h0;
+            bus_reg_aligned  <= 1'b0;
+            local_rd_q       <= 32'h0;
+            vio_rd_q         <= 32'h0;
         end else begin
             // Registered monotonic nanosecond clocks + pipelined 32+32 alarm comparison!
             rtc0_now <= rtc0_now + {32'd0, CLK_NS};
@@ -424,7 +473,7 @@ module jes16_m68030_virt68k_bridge #(
                 sw_rst_cnt <= sw_rst_cnt - 8'd1;
 
             // RP2350B IPC Boot-Menu override for reset overlay / Boot ROM mapping
-            if (ipc_overlay_set) begin
+            if (ipc_overlay_set && p_tick) begin
                 rom_overlay    <= ipc_overlay_val;
                 bootrom_mapped <= !ipc_bootrom_unmap;
             end
@@ -454,6 +503,9 @@ module jes16_m68030_virt68k_bridge #(
                 fpga_dsack1_n  <= 1'b1;
                 fpga_berr_n    <= 1'b1;
                 mem_req        <= 1'b0;
+                vio0_cs_r      <= 1'b0;
+                vio1_cs_r      <= 1'b0;
+                vio2_cs_r      <= 1'b0;
             end else begin
                 case (state)
                     ST_IDLE: begin
@@ -465,6 +517,17 @@ module jes16_m68030_virt68k_bridge #(
                         mem_req        <= 1'b0;
 
                         if (!as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle) begin
+                            bus_addr        <= fpga_a[25:0];
+                            bus_be          <= byte_lanes;
+                            bus_reg_aligned <= (fpga_a[7:6] == 2'b00) && (fpga_a[1:0] == 2'b00);
+                            bus_region      <= (rw_s && (is_bootrom || (is_vec_low && rom_overlay))) ? REG_BOOTROM :
+                                               is_sdram      ? REG_SDRAM   :
+                                               is_sys_ctrl   ? REG_SYSCTRL :
+                                               is_gf_pic     ? REG_GFPIC   :
+                                               is_gf_rtc     ? REG_GFRTC   :
+                                               is_gf_tty     ? REG_GFTTY   :
+                                               is_vio_region ? REG_VIO     : REG_NONE;
+
                             if (is_cpu_space) begin
                                 // Non-FPU, non-IACK CPU space cycle (e.g., CpID 2..7) -> clean /BERR!
                                 fpga_berr_n <= 1'b0;
@@ -475,13 +538,8 @@ module jes16_m68030_virt68k_bridge #(
                                 fpga_data_oe_n <= 1'b0;
                                 state          <= BUS_2X_MODE ? ST_WR_ENABLE : ST_WR_SETTLE;
                             end else if (is_bootrom || (is_vec_low && rom_overlay)) begin
-                                fpga_d_out     <= bootrom_rdata;
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
-                                fpga_dsack0_n  <= 1'b0;
-                                fpga_dsack1_n  <= 1'b0;
-                                state          <= ST_ACK;
+                                fpga_data_dir <= 1'b1;
+                                state         <= ST_WR_SETTLE;
                             end else if (is_sdram) begin
                                 fpga_data_dir  <= 1'b1;
                                 mem_req        <= 1'b1;
@@ -489,19 +547,7 @@ module jes16_m68030_virt68k_bridge #(
                                 mem_word_addr  <= fpga_a[25:2];
                                 mem_be         <= byte_lanes;
                                 state          <= ST_MEM;
-                            end else if (is_sys_ctrl) begin
-                                case (fpga_a[7:0])
-                                    8'h00: fpga_d_out <= {24'h4A16_01, 4'd0, bootrom_mapped, rom_overlay, sys_halt_latched, 1'b1};
-                                    8'h04: fpga_d_out <= 32'h0000_003F;
-                                    default: fpga_d_out <= 32'h0;
-                                endcase
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
-                                fpga_dsack0_n  <= 1'b0;
-                                fpga_dsack1_n  <= 1'b0;
-                                state          <= ST_ACK;
-                            end else if (is_gf_pic || is_gf_rtc || is_gf_tty || is_vio_region) begin
+                            end else if (is_sys_ctrl || is_gf_pic || is_gf_rtc || is_gf_tty || is_vio_region) begin
                                 fpga_data_dir <= 1'b1;
                                 state         <= ST_WR_SETTLE;
                             end else begin
@@ -525,286 +571,362 @@ module jes16_m68030_virt68k_bridge #(
                         if (as_n_s || ds_n_s) begin
                             fpga_data_oe_n <= 1'b1;
                             state          <= ST_IDLE;
-                        end else if (is_vio_region && !p_tick) begin
-                            // Wait 1 cycle so VirtIO reg_cs aligns cleanly with 50 MHz peripheral edge!
-                            state <= ST_WR_SETTLE;
-                        end else if (is_sdram) begin
-                            mem_req       <= 1'b1;
-                            mem_we        <= !rw_s;
-                            mem_word_addr <= fpga_a[25:2];
-                            mem_be        <= byte_lanes;
-                            mem_wdata     <= fpga_d_in;
-                            state         <= ST_MEM;
-                        end else if (is_sys_ctrl) begin
-                            if (!rw_s) begin
-                                if (fpga_a[7:0] == 8'h00) begin
-                                    case (fpga_d_in[2:0])
-                                        3'd1: rom_overlay      <= 1'b0; // CTRL_CLEAR_OVERLAY
-                                        3'd2: begin                     // CTRL_RESET (re-arm Boot ROM + pulse /RESET)
+                        end else case (bus_region)
+                            REG_BOOTROM: begin
+                                // bootrom_rdata_q captures u_bootrom(bus_addr[11:2]) on this posedge!
+                                state <= ST_BOOTROM_ACK;
+                            end
+
+                            REG_SDRAM: begin
+                                mem_req       <= 1'b1;
+                                mem_we        <= !rw_s;
+                                mem_word_addr <= bus_addr[25:2];
+                                mem_be        <= bus_be;
+                                mem_wdata     <= fpga_d_in;
+                                state         <= ST_MEM;
+                            end
+
+                            REG_SYSCTRL: begin
+                                if (rw_s) begin
+                                    if (!bus_reg_aligned) local_rd_q <= 32'h0;
+                                    else case (bus_addr[5:2])
+                                        4'h0: local_rd_q <= {24'h4A16_01, 4'd0, bootrom_mapped, rom_overlay, sys_halt_latched, 1'b1};
+                                        4'h1: local_rd_q <= 32'h0000_003F;
+                                        default: local_rd_q <= 32'h0;
+                                    endcase
+                                    state <= ST_LOCAL_ACK;
+                                end else begin
+                                    if (bus_reg_aligned && bus_addr[5:2] == 4'h0) begin
+                                        case (fpga_d_in[2:0])
+                                            3'd1: rom_overlay      <= 1'b0; // CTRL_CLEAR_OVERLAY
+                                            3'd2: begin                     // CTRL_RESET (re-arm Boot ROM + pulse /RESET)
+                                                rom_overlay    <= 1'b1;
+                                                bootrom_mapped <= 1'b1;
+                                                sw_rst_cnt     <= 8'd128;
+                                            end
+                                            3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
+                                            3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
+                                            default: ;
+                                        endcase
+                                    end else if (bus_reg_aligned && bus_addr[5:2] == 4'h1) begin
+                                        // QEMU/NetBSD virtctrl CMD register: 1=RESET, 2=HALT, 3=PANIC
+                                        if (fpga_d_in == 32'd2 || fpga_d_in == 32'd3)
+                                            sys_halt_latched <= 1'b1;
+                                        else if (fpga_d_in == 32'd1) begin
                                             rom_overlay    <= 1'b1;
                                             bootrom_mapped <= 1'b1;
                                             sw_rst_cnt     <= 8'd128;
                                         end
-                                        3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
-                                        3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
-                                        default: ;
-                                    endcase
-                                end else if (fpga_a[7:0] == 8'h04) begin
-                                    // QEMU/NetBSD virtctrl CMD register: 1=RESET, 2=HALT, 3=PANIC
-                                    if (fpga_d_in == 32'd2 || fpga_d_in == 32'd3)
-                                        sys_halt_latched <= 1'b1;
-                                    else if (fpga_d_in == 32'd1) begin
-                                        rom_overlay    <= 1'b1;
-                                        bootrom_mapped <= 1'b1;
-                                        sw_rst_cnt     <= 8'd128;
                                     end
+                                    fpga_dsack0_n <= 1'b0;
+                                    fpga_dsack1_n <= 1'b0;
+                                    state         <= ST_ACK;
                                 end
                             end
-                            fpga_dsack0_n <= 1'b0;
-                            fpga_dsack1_n <= 1'b0;
-                            state         <= ST_ACK;
-                        end else if (is_gf_pic) begin
-                            if (rw_s) begin
-                                case (fpga_a[7:0])
-                                    8'h00: fpga_d_out <= pic_sel_cnt;
-                                    8'h04: fpga_d_out <= pic_sel_pend;
-                                    default: fpga_d_out <= 32'h0;
-                                endcase
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
-                            end else begin
-                                case (pic_sel)
-                                    3'd0: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en0 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en0 <= pic_en0 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en0 <= pic_en0 |  fpga_d_in;
-                                    end
-                                    3'd1: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en1 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en1 <= pic_en1 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en1 <= pic_en1 |  fpga_d_in;
-                                    end
-                                    3'd2: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en2 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en2 <= pic_en2 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en2 <= pic_en2 |  fpga_d_in;
-                                    end
-                                    3'd3: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en3 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en3 <= pic_en3 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en3 <= pic_en3 |  fpga_d_in;
-                                    end
-                                    3'd4: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en4 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en4 <= pic_en4 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en4 <= pic_en4 |  fpga_d_in;
-                                    end
-                                    3'd5: begin
-                                        if (fpga_a[7:0] == 8'h08)      pic_en5 <= 32'h0;
-                                        else if (fpga_a[7:0] == 8'h0C) pic_en5 <= pic_en5 & ~fpga_d_in;
-                                        else if (fpga_a[7:0] == 8'h10) pic_en5 <= pic_en5 |  fpga_d_in;
-                                    end
-                                    default: ;
-                                endcase
-                            end
-                            fpga_dsack0_n <= 1'b0;
-                            fpga_dsack1_n <= 1'b0;
-                            state         <= ST_ACK;
-                        end else if (is_gf_rtc) begin
-                            if (rw_s) begin
-                                if (!rtc_sel) begin
-                                    case (fpga_a[7:0])
-                                        8'h00: begin rtc0_hi_latch <= rtc0_now[63:32]; fpga_d_out <= rtc0_now[31:0]; end
-                                        8'h04: fpga_d_out <= rtc0_hi_latch;
-                                        8'h08: fpga_d_out <= rtc0_alarm_ns[31:0];
-                                        8'h0C: fpga_d_out <= rtc0_alarm_ns[63:32];
-                                        8'h10: fpga_d_out <= {31'd0, rtc0_irq_en};
-                                        8'h18: fpga_d_out <= {31'd0, rtc0_alarm_arm};
-                                        default: fpga_d_out <= 32'h0;
+
+                            REG_GFPIC: begin
+                                if (rw_s) begin
+                                    if (!bus_reg_aligned) local_rd_q <= 32'h0;
+                                    else case (bus_addr[5:2])
+                                        4'h0: local_rd_q <= pic_sel_cnt;
+                                        4'h1: local_rd_q <= pic_sel_pend;
+                                        default: local_rd_q <= 32'h0;
                                     endcase
+                                    state <= ST_LOCAL_ACK;
                                 end else begin
-                                    case (fpga_a[7:0])
-                                        8'h00: begin rtc1_hi_latch <= rtc1_now[63:32]; fpga_d_out <= rtc1_now[31:0]; end
-                                        8'h04: fpga_d_out <= rtc1_hi_latch;
-                                        8'h08: fpga_d_out <= rtc1_alarm_ns[31:0];
-                                        8'h0C: fpga_d_out <= rtc1_alarm_ns[63:32];
-                                        8'h10: fpga_d_out <= {31'd0, rtc1_irq_en};
-                                        8'h18: fpga_d_out <= {31'd0, rtc1_alarm_arm};
-                                        default: fpga_d_out <= 32'h0;
-                                    endcase
-                                end
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
-                            end else begin
-                                if (!rtc_sel) begin
-                                    case (fpga_a[7:0])
-                                        8'h00: rtc0_now       <= {rtc0_wr_hi, fpga_d_in};
-                                        8'h04: rtc0_wr_hi     <= fpga_d_in;
-                                        8'h08: begin
-                                            rtc0_alarm_ns  <= {rtc0_alarm_hi, fpga_d_in};
-                                            rtc0_alarm_arm <= 1'b1;
+                                    if (bus_reg_aligned) case (pic_sel)
+                                        3'd0: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en0 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en0 <= pic_en0 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en0 <= pic_en0 |  fpga_d_in;
                                         end
-                                        8'h0C: rtc0_alarm_hi  <= fpga_d_in;
-                                        8'h10: rtc0_irq_en    <= fpga_d_in[0];
-                                        8'h14: rtc0_alarm_arm <= 1'b0;
-                                        8'h1C: rtc0_irq_pend  <= 1'b0;
+                                        3'd1: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en1 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en1 <= pic_en1 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en1 <= pic_en1 |  fpga_d_in;
+                                        end
+                                        3'd2: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en2 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en2 <= pic_en2 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en2 <= pic_en2 |  fpga_d_in;
+                                        end
+                                        3'd3: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en3 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en3 <= pic_en3 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en3 <= pic_en3 |  fpga_d_in;
+                                        end
+                                        3'd4: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en4 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en4 <= pic_en4 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en4 <= pic_en4 |  fpga_d_in;
+                                        end
+                                        3'd5: begin
+                                            if (bus_addr[5:2] == 4'h2)      pic_en5 <= 32'h0;
+                                            else if (bus_addr[5:2] == 4'h3) pic_en5 <= pic_en5 & ~fpga_d_in;
+                                            else if (bus_addr[5:2] == 4'h4) pic_en5 <= pic_en5 |  fpga_d_in;
+                                        end
                                         default: ;
                                     endcase
-                                end else begin
-                                    case (fpga_a[7:0])
-                                        8'h00: rtc1_now       <= {rtc1_wr_hi, fpga_d_in};
-                                        8'h04: rtc1_wr_hi     <= fpga_d_in;
-                                        8'h08: begin
-                                            rtc1_alarm_ns  <= {rtc1_alarm_hi, fpga_d_in};
-                                            rtc1_alarm_arm <= 1'b1;
-                                        end
-                                        8'h0C: rtc1_alarm_hi  <= fpga_d_in;
-                                        8'h10: rtc1_irq_en    <= fpga_d_in[0];
-                                        8'h14: rtc1_alarm_arm <= 1'b0;
-                                        8'h1C: rtc1_irq_pend  <= 1'b0;
-                                        default: ;
-                                    endcase
+                                    fpga_dsack0_n <= 1'b0;
+                                    fpga_dsack1_n <= 1'b0;
+                                    state         <= ST_ACK;
                                 end
                             end
-                            fpga_dsack0_n <= 1'b0;
-                            fpga_dsack1_n <= 1'b0;
-                            state         <= ST_ACK;
-                        end else if (is_gf_tty) begin
-                            if (rw_s) begin
-                                case (fpga_a[7:0])
-                                    8'h04: fpga_d_out <= {25'd0, tty_rx_cnt}; // BYTES_READY
-                                    8'h10: fpga_d_out <= tty_data_ptr;
-                                    8'h14: fpga_d_out <= tty_data_len;
-                                    8'h18: fpga_d_out <= tty_data_ptr_hi;
-                                    8'h20: fpga_d_out <= 32'd1;               // VERSION=1 (Phys DMA)
-                                    default: fpga_d_out <= 32'h0;
-                                endcase
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
-                                fpga_dsack0_n  <= 1'b0;
-                                fpga_dsack1_n  <= 1'b0;
-                                state          <= ST_ACK;
-                            end else begin
-                                case (fpga_a[7:0])
-                                    8'h00: begin // PUT_CHAR (respect tty_tx_busy backpressure!)
-                                        if (!tty_tx_busy && !tty_tx_valid) begin
-                                            tty_tx_data   <= fpga_d_in[7:0];
-                                            tty_tx_valid  <= 1'b1;
-                                            tty_tx_hold   <= 1'b1;
+
+                            REG_GFRTC: begin
+                                if (rw_s) begin
+                                    if (!bus_reg_aligned) local_rd_q <= 32'h0;
+                                    else if (!rtc_sel) begin
+                                        case (bus_addr[5:2])
+                                            4'h0: begin rtc0_hi_latch <= rtc0_now[63:32]; local_rd_q <= rtc0_now[31:0]; end
+                                            4'h1: local_rd_q <= rtc0_hi_latch;
+                                            4'h2: local_rd_q <= rtc0_alarm_ns[31:0];
+                                            4'h3: local_rd_q <= rtc0_alarm_ns[63:32];
+                                            4'h4: local_rd_q <= {31'd0, rtc0_irq_en};
+                                            4'h6: local_rd_q <= {31'd0, rtc0_alarm_arm};
+                                            default: local_rd_q <= 32'h0;
+                                        endcase
+                                    end else begin
+                                        case (bus_addr[5:2])
+                                            4'h0: begin rtc1_hi_latch <= rtc1_now[63:32]; local_rd_q <= rtc1_now[31:0]; end
+                                            4'h1: local_rd_q <= rtc1_hi_latch;
+                                            4'h2: local_rd_q <= rtc1_alarm_ns[31:0];
+                                            4'h3: local_rd_q <= rtc1_alarm_ns[63:32];
+                                            4'h4: local_rd_q <= {31'd0, rtc1_irq_en};
+                                            4'h6: local_rd_q <= {31'd0, rtc1_alarm_arm};
+                                            default: local_rd_q <= 32'h0;
+                                        endcase
+                                    end
+                                    state <= ST_LOCAL_ACK;
+                                end else begin
+                                    if (bus_reg_aligned) begin
+                                        if (!rtc_sel) begin
+                                            case (bus_addr[5:2])
+                                                4'h0: rtc0_now       <= {rtc0_wr_hi, fpga_d_in};
+                                                4'h1: rtc0_wr_hi     <= fpga_d_in;
+                                                4'h2: begin
+                                                    rtc0_alarm_ns  <= {rtc0_alarm_hi, fpga_d_in};
+                                                    rtc0_alarm_arm <= 1'b1;
+                                                end
+                                                4'h3: rtc0_alarm_hi  <= fpga_d_in;
+                                                4'h4: rtc0_irq_en    <= fpga_d_in[0];
+                                                4'h5: rtc0_alarm_arm <= 1'b0;
+                                                4'h7: rtc0_irq_pend  <= 1'b0;
+                                                default: ;
+                                            endcase
+                                        end else begin
+                                            case (bus_addr[5:2])
+                                                4'h0: rtc1_now       <= {rtc1_wr_hi, fpga_d_in};
+                                                4'h1: rtc1_wr_hi     <= fpga_d_in;
+                                                4'h2: begin
+                                                    rtc1_alarm_ns  <= {rtc1_alarm_hi, fpga_d_in};
+                                                    rtc1_alarm_arm <= 1'b1;
+                                                end
+                                                4'h3: rtc1_alarm_hi  <= fpga_d_in;
+                                                4'h4: rtc1_irq_en    <= fpga_d_in[0];
+                                                4'h5: rtc1_alarm_arm <= 1'b0;
+                                                4'h7: rtc1_irq_pend  <= 1'b0;
+                                                default: ;
+                                            endcase
+                                        end
+                                    end
+                                    fpga_dsack0_n <= 1'b0;
+                                    fpga_dsack1_n <= 1'b0;
+                                    state         <= ST_ACK;
+                                end
+                            end
+
+                            REG_GFTTY: begin
+                                if (rw_s) begin
+                                    if (!bus_reg_aligned) local_rd_q <= 32'h0;
+                                    else case (bus_addr[5:2])
+                                        4'h1: local_rd_q <= {25'd0, tty_rx_cnt}; // BYTES_READY (0x04)
+                                        4'h4: local_rd_q <= tty_data_ptr;        // 0x10
+                                        4'h5: local_rd_q <= tty_data_len;        // 0x14
+                                        4'h6: local_rd_q <= tty_data_ptr_hi;     // 0x18
+                                        4'h8: local_rd_q <= 32'd1;               // VERSION=1 (0x20)
+                                        default: local_rd_q <= 32'h0;
+                                    endcase
+                                    state <= ST_LOCAL_ACK;
+                                end else begin
+                                    if (!bus_reg_aligned) begin
+                                        fpga_dsack0_n <= 1'b0;
+                                        fpga_dsack1_n <= 1'b0;
+                                        state         <= ST_ACK;
+                                    end else case (bus_addr[5:2])
+                                        4'h0: begin // PUT_CHAR (0x00, respect tty_tx_busy backpressure!)
+                                            if (!tty_tx_busy && !tty_tx_valid) begin
+                                                tty_tx_data   <= fpga_d_in[7:0];
+                                                tty_tx_valid  <= 1'b1;
+                                                tty_tx_hold   <= 1'b1;
+                                                fpga_dsack0_n <= 1'b0;
+                                                fpga_dsack1_n <= 1'b0;
+                                                state         <= ST_ACK;
+                                            end
+                                        end
+                                        4'h2: begin // CMD (0x08)
+                                            case (fpga_d_in[2:0])
+                                                3'd0: begin // INT_DISABLE
+                                                    tty_irq_en    <= 1'b0;
+                                                    fpga_dsack0_n <= 1'b0;
+                                                    fpga_dsack1_n <= 1'b0;
+                                                    state         <= ST_ACK;
+                                                end
+                                                3'd1: begin // INT_ENABLE
+                                                    tty_irq_en    <= 1'b1;
+                                                    fpga_dsack0_n <= 1'b0;
+                                                    fpga_dsack1_n <= 1'b0;
+                                                    state         <= ST_ACK;
+                                                end
+                                                3'd2: begin // CMD_WRITE_BUFFER
+                                                    if (tty_data_len != 32'd0) begin
+                                                        tty_dma_ptr <= tty_data_ptr;
+                                                        tty_dma_rem <= tty_data_len;
+                                                        state       <= ST_TTY_WR_REQ;
+                                                    end else begin
+                                                        fpga_dsack0_n <= 1'b0;
+                                                        fpga_dsack1_n <= 1'b0;
+                                                        state         <= ST_ACK;
+                                                    end
+                                                end
+                                                3'd3: begin // CMD_READ_BUFFER
+                                                    if (tty_data_len != 32'd0 && tty_rx_cnt != 7'd0) begin
+                                                        tty_dma_ptr <= tty_data_ptr;
+                                                        tty_dma_rem <= (tty_data_len < {25'd0, tty_rx_cnt}) ? tty_data_len : {25'd0, tty_rx_cnt};
+                                                        state       <= ST_TTY_RD_REQ;
+                                                    end else begin
+                                                        fpga_dsack0_n <= 1'b0;
+                                                        fpga_dsack1_n <= 1'b0;
+                                                        state         <= ST_ACK;
+                                                    end
+                                                end
+                                                default: begin
+                                                    fpga_dsack0_n <= 1'b0;
+                                                    fpga_dsack1_n <= 1'b0;
+                                                    state         <= ST_ACK;
+                                                end
+                                            endcase
+                                        end
+                                        4'h4: begin // DATA_PTR (0x10)
+                                            tty_data_ptr  <= fpga_d_in;
                                             fpga_dsack0_n <= 1'b0;
                                             fpga_dsack1_n <= 1'b0;
                                             state         <= ST_ACK;
                                         end
-                                    end
-                                    8'h08: begin // CMD
-                                        case (fpga_d_in[2:0])
-                                            3'd0: begin // INT_DISABLE
-                                                tty_irq_en    <= 1'b0;
-                                                fpga_dsack0_n <= 1'b0;
-                                                fpga_dsack1_n <= 1'b0;
-                                                state         <= ST_ACK;
-                                            end
-                                            3'd1: begin // INT_ENABLE
-                                                tty_irq_en    <= 1'b1;
-                                                fpga_dsack0_n <= 1'b0;
-                                                fpga_dsack1_n <= 1'b0;
-                                                state         <= ST_ACK;
-                                            end
-                                            3'd2: begin // CMD_WRITE_BUFFER
-                                                if (tty_data_len != 32'd0) begin
-                                                    tty_dma_ptr <= tty_data_ptr;
-                                                    tty_dma_rem <= tty_data_len;
-                                                    state       <= ST_TTY_WR_REQ;
-                                                end else begin
-                                                    fpga_dsack0_n <= 1'b0;
-                                                    fpga_dsack1_n <= 1'b0;
-                                                    state         <= ST_ACK;
-                                                end
-                                            end
-                                            3'd3: begin // CMD_READ_BUFFER
-                                                if (tty_data_len != 32'd0 && tty_rx_cnt != 7'd0) begin
-                                                    tty_dma_ptr <= tty_data_ptr;
-                                                    tty_dma_rem <= (tty_data_len < {25'd0, tty_rx_cnt}) ? tty_data_len : {25'd0, tty_rx_cnt};
-                                                    state       <= ST_TTY_RD_REQ;
-                                                end else begin
-                                                    fpga_dsack0_n <= 1'b0;
-                                                    fpga_dsack1_n <= 1'b0;
-                                                    state         <= ST_ACK;
-                                                end
-                                            end
-                                            default: begin
-                                                fpga_dsack0_n <= 1'b0;
-                                                fpga_dsack1_n <= 1'b0;
-                                                state         <= ST_ACK;
-                                            end
-                                        endcase
-                                    end
-                                    8'h10: begin
-                                        tty_data_ptr  <= fpga_d_in;
-                                        fpga_dsack0_n <= 1'b0;
-                                        fpga_dsack1_n <= 1'b0;
-                                        state         <= ST_ACK;
-                                    end
-                                    8'h14: begin
-                                        tty_data_len  <= fpga_d_in;
-                                        fpga_dsack0_n <= 1'b0;
-                                        fpga_dsack1_n <= 1'b0;
-                                        state         <= ST_ACK;
-                                    end
-                                    8'h18: begin
-                                        tty_data_ptr_hi <= fpga_d_in;
-                                        fpga_dsack0_n   <= 1'b0;
-                                        fpga_dsack1_n   <= 1'b0;
-                                        state           <= ST_ACK;
-                                    end
-                                    default: begin
-                                        fpga_dsack0_n <= 1'b0;
-                                        fpga_dsack1_n <= 1'b0;
-                                        state         <= ST_ACK;
-                                    end
-                                endcase
+                                        4'h5: begin // DATA_LEN (0x14)
+                                            tty_data_len  <= fpga_d_in;
+                                            fpga_dsack0_n <= 1'b0;
+                                            fpga_dsack1_n <= 1'b0;
+                                            state         <= ST_ACK;
+                                        end
+                                        4'h6: begin // DATA_PTR_HIGH (0x18)
+                                            tty_data_ptr_hi <= fpga_d_in;
+                                            fpga_dsack0_n   <= 1'b0;
+                                            fpga_dsack1_n   <= 1'b0;
+                                            state           <= ST_ACK;
+                                        end
+                                        default: begin
+                                            fpga_dsack0_n <= 1'b0;
+                                            fpga_dsack1_n <= 1'b0;
+                                            state         <= ST_ACK;
+                                        end
+                                    endcase
+                                end
                             end
-                        end else if (is_vio_region) begin
-                            if (rw_s) begin
-                                if (is_vio0 && vio0_ext_en) begin
-                                    fpga_d_out <= vio0_rdata;
-                                end else if (is_vio1 && vio1_ext_en) begin
-                                    fpga_d_out <= vio1_rdata;
-                                end else if (is_vio2 && vio2_ext_en) begin
-                                    fpga_d_out <= vio2_rdata;
-                                end else if (is_vio0 || is_vio1 || is_vio2) begin
-                                    case (fpga_a[7:0])
-                                        8'h00: fpga_d_out <= 32'h74726976; // "virt"
-                                        8'h04: fpga_d_out <= 32'h00000002; // VirtIO-MMIO v2
-                                        8'h08: fpga_d_out <= is_vio0 ? 32'h2 : 32'h1;
-                                        8'h0C: fpga_d_out <= 32'h4A455316; // Vendor "JES16"
-                                        default: fpga_d_out <= 32'h0;
+
+                            REG_VIO: begin
+                                if (!p_tick) begin
+                                    state <= ST_WR_SETTLE;
+                                end else begin
+                                    // Launch registered VirtIO-MMIO transaction on clk_sys_50m-aligned edge!
+                                    vio0_cs_r     <= bus_is_vio0 && vio0_ext_en;
+                                    vio1_cs_r     <= bus_is_vio1 && vio1_ext_en;
+                                    vio2_cs_r     <= bus_is_vio2 && vio2_ext_en;
+                                    vio_we_r      <= !rw_s;
+                                    vio_addr_r    <= bus_addr[8:0];
+                                    vio_be_r      <= bus_be;
+                                    vio_wdata_r   <= fpga_d_in;
+                                    vio_slot_r    <= bus_is_vio0 ? 2'd0 : (bus_is_vio1 ? 2'd1 : (bus_is_vio2 ? 2'd2 : 2'd3));
+                                    vio_ext_hit_r <= (bus_is_vio0 && vio0_ext_en) || (bus_is_vio1 && vio1_ext_en) || (bus_is_vio2 && vio2_ext_en);
+                                    state         <= ST_VIO_WAIT;
+                                end
+                            end
+
+                            default: begin
+                                fpga_berr_n <= 1'b0;
+                                state       <= ST_ACK;
+                            end
+                        endcase
+                    end
+
+                    ST_VIO_WAIT: begin
+                        // Hold registered vio*_cs/addr/wdata across 1 full 50 MHz period until p_tick!
+                        if (p_tick) begin
+                            vio0_cs_r <= 1'b0;
+                            vio1_cs_r <= 1'b0;
+                            vio2_cs_r <= 1'b0;
+                            if (!vio_we_r) begin
+                                if (vio_ext_hit_r) begin
+                                    case (vio_slot_r)
+                                        2'd0:    vio_rd_q <= vio0_rdata;
+                                        2'd1:    vio_rd_q <= vio1_rdata;
+                                        default: vio_rd_q <= vio2_rdata;
+                                    endcase
+                                end else if (vio_slot_r != 2'd3) begin
+                                    case (vio_addr_r[7:0])
+                                        8'h00: vio_rd_q <= 32'h74726976; // "virt"
+                                        8'h04: vio_rd_q <= 32'h00000002; // VirtIO-MMIO v2
+                                        8'h08: vio_rd_q <= (vio_slot_r == 2'd0) ? 32'h2 : 32'h1;
+                                        8'h0C: vio_rd_q <= 32'h4A455316; // Vendor "JES16"
+                                        default: vio_rd_q <= 32'h0;
                                     endcase
                                 end else begin
                                     // RTL-H2: Empty VirtIO-MMIO v2 slots 3..127 return valid LE header + DeviceID=0
-                                    // so NetBSD/Linux virtio_mmio probes never log bogus magic warnings!
-                                    case (fpga_a[7:0])
-                                        8'h00: fpga_d_out <= 32'h7669_7274; // LE "virt" (0x74726976) on BE bus
-                                        8'h04: fpga_d_out <= 32'h0200_0000; // LE Version 2 on BE bus
-                                        8'h08: fpga_d_out <= 32'h0000_0000; // DeviceID = 0 (empty slot)
-                                        8'h0C: fpga_d_out <= 32'h1653_454A; // LE Vendor "JES16"
-                                        default: fpga_d_out <= 32'h0;
+                                    case (vio_addr_r[7:0])
+                                        8'h00: vio_rd_q <= 32'h7669_7274; // LE "virt" (0x74726976) on BE bus
+                                        8'h04: vio_rd_q <= 32'h0200_0000; // LE Version 2 on BE bus
+                                        8'h08: vio_rd_q <= 32'h0000_0000; // DeviceID = 0 (empty slot)
+                                        8'h0C: vio_rd_q <= 32'h1653_454A; // LE Vendor "JES16"
+                                        default: vio_rd_q <= 32'h0;
                                     endcase
                                 end
-                                fpga_d_oe      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
+                                state <= ST_VIO_ACK;
+                            end else begin
+                                fpga_dsack0_n <= 1'b0;
+                                fpga_dsack1_n <= 1'b0;
+                                state         <= ST_ACK;
                             end
-                            fpga_dsack0_n <= 1'b0;
-                            fpga_dsack1_n <= 1'b0;
-                            state         <= ST_ACK;
-                        end else begin
-                            fpga_berr_n <= 1'b0;
-                            state       <= ST_ACK;
                         end
+                    end
+
+                    ST_LOCAL_ACK: begin
+                        fpga_d_out     <= local_rd_q;
+                        fpga_d_oe      <= 1'b1;
+                        fpga_data_dir  <= 1'b1;
+                        fpga_data_oe_n <= 1'b0;
+                        fpga_dsack0_n  <= 1'b0;
+                        fpga_dsack1_n  <= 1'b0;
+                        state          <= ST_ACK;
+                    end
+
+                    ST_VIO_ACK: begin
+                        fpga_d_out     <= vio_rd_q;
+                        fpga_d_oe      <= 1'b1;
+                        fpga_data_dir  <= 1'b1;
+                        fpga_data_oe_n <= 1'b0;
+                        fpga_dsack0_n  <= 1'b0;
+                        fpga_dsack1_n  <= 1'b0;
+                        state          <= ST_ACK;
+                    end
+
+                    ST_BOOTROM_ACK: begin
+                        fpga_d_out     <= bootrom_rdata_q;
+                        fpga_d_oe      <= 1'b1;
+                        fpga_data_dir  <= 1'b1;
+                        fpga_data_oe_n <= 1'b0;
+                        fpga_dsack0_n  <= 1'b0;
+                        fpga_dsack1_n  <= 1'b0;
+                        state          <= ST_ACK;
                     end
 
                     ST_MEM: begin
