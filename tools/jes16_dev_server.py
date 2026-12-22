@@ -20,7 +20,10 @@ import argparse
 import asyncio
 import base64
 import hashlib
+import hmac
+import ipaddress
 import mimetypes
+import os
 import socket
 import struct
 import sys
@@ -32,6 +35,106 @@ from typing import Optional
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WEB_DIR = ROOT / "emulator" / "web"
 WS_MAGIC = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+BLOCKED_PUBLIC_PORTS = frozenset({
+    25, 465, 587,          # SMTP / mail relay abuse
+    135, 137, 138, 139, 445,  # NetBIOS / SMB
+    1433, 1521, 3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017,  # DB / RDP / VNC
+})
+
+_NON_PUBLIC_NETS = (
+    ipaddress.IPv4Network("0.0.0.0/8"),
+    ipaddress.IPv4Network("10.0.0.0/8"),
+    ipaddress.IPv4Network("100.64.0.0/10"),   # CGNAT
+    ipaddress.IPv4Network("127.0.0.0/8"),
+    ipaddress.IPv4Network("169.254.0.0/16"),  # Link-local / AWS IMDS
+    ipaddress.IPv4Network("172.16.0.0/12"),
+    ipaddress.IPv4Network("192.0.0.0/24"),
+    ipaddress.IPv4Network("192.0.2.0/24"),
+    ipaddress.IPv4Network("192.168.0.0/16"),
+    ipaddress.IPv4Network("198.18.0.0/15"),
+    ipaddress.IPv4Network("198.51.100.0/24"),
+    ipaddress.IPv4Network("203.0.113.0/24"),
+    ipaddress.IPv4Network("224.0.0.0/4"),     # Multicast
+    ipaddress.IPv4Network("240.0.0.0/4"),     # Reserved / Broadcast
+)
+
+PUBLIC_DNS_SERVERS = ("1.1.1.1", "8.8.8.8")
+
+
+def is_public_ipv4(ip_u32: int) -> bool:
+    """Return True iff ip_u32 is a globally routable public unicast IPv4 address."""
+    try:
+        addr = ipaddress.IPv4Address(ip_u32 & 0xFFFFFFFF)
+    except ValueError:
+        return False
+    if not addr.is_global:
+        return False
+    return not any(addr in net for net in _NON_PUBLIC_NETS)
+
+
+def _skip_dns_name(buf: bytes, pos: int) -> int:
+    """Advance past a DNS name (handling RFC 1035 compression pointers)."""
+    n = len(buf)
+    steps = 0
+    while pos < n and steps < 128:
+        steps += 1
+        lab = buf[pos]
+        if lab == 0:
+            return pos + 1
+        if (lab & 0xC0) == 0xC0:
+            return pos + 2 if pos + 2 <= n else n
+        pos += 1 + lab
+    return n
+
+
+def _sync_public_dns_a(qname: str, timeout: float = 2.0) -> list[int]:
+    """Query public DNS (1.1.1.1 / 8.8.8.8) directly over UDP/53 so VPC resolver is never touched."""
+    labels = [p for p in qname.strip(".").split(".") if p]
+    if not labels or any(len(p) > 63 for p in labels):
+        return []
+    txid = os.urandom(2)
+    qwire = b"".join(bytes([len(p)]) + p.encode("ascii", errors="ignore") for p in labels) + b"\x00"
+    pkt = txid + b"\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00" + qwire + struct.pack("!HH", 1, 1)
+
+    for srv in PUBLIC_DNS_SERVERS:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            sock.settimeout(timeout)
+            sock.sendto(pkt, (srv, 53))
+            rep, _ = sock.recvfrom(1500)
+        except OSError:
+            continue
+        finally:
+            sock.close()
+        if len(rep) < 12 or rep[:2] != txid:
+            continue
+        qdcount, ancount = struct.unpack("!HH", rep[4:8])
+        pos = 12
+        for _ in range(qdcount):
+            pos = _skip_dns_name(rep, pos) + 4
+        ips: list[int] = []
+        seen: set[int] = set()
+        for _ in range(ancount):
+            if pos >= len(rep):
+                break
+            pos = _skip_dns_name(rep, pos)
+            if pos + 10 > len(rep):
+                break
+            rtype, rclass, _ttl, rdlen = struct.unpack("!HHIH", rep[pos : pos + 10])
+            pos += 10
+            if pos + rdlen > len(rep):
+                break
+            if rtype == 1 and rclass == 1 and rdlen == 4:
+                ip_u32 = struct.unpack("!I", rep[pos : pos + 4])[0]
+                if is_public_ipv4(ip_u32) and ip_u32 not in seen:
+                    seen.add(ip_u32)
+                    ips.append(ip_u32)
+                    if len(ips) >= 4:
+                        break
+            pos += rdlen
+        return ips
+    return []
 
 GW_MACS = (
     b"\x02\x4A\x45\x53\x00\xFE",
@@ -449,18 +552,72 @@ def _sync_icmp_echo(dst_ip_str: str, icmp_req: bytes, timeout: float = 1.8) -> O
 
 
 class GuestNetBridge:
-    def __init__(self, writer: asyncio.StreamWriter, verbose: bool = False) -> None:
+    def __init__(
+        self,
+        writer: asyncio.StreamWriter,
+        verbose: bool = False,
+        public_relay: bool = False,
+        max_flows: int = 64,
+        max_bps: int = 0,
+    ) -> None:
         self.writer = writer
         self.verbose = verbose
+        self.public_relay = public_relay
+        self.max_flows = max_flows
+        self.max_bps = max_bps
         self.write_lock = asyncio.Lock()
         self.ip_id = 0x2000
         self.closed = False
+        self.last_guest_rx = time.monotonic()
         self.tcp_flows: dict[tuple[int, int, int, int, int], TcpFlow] = {}
         self.udp_flows: dict[tuple[int, int, int, int, int], UdpProxyProtocol] = {}
+        # Token buckets for public-relay abuse protection (SYN rate & bytes/sec)
+        now = time.monotonic()
+        self._syn_tokens = 25.0
+        self._syn_ts = now
+        self._bw_tokens = float(max_bps * 2) if max_bps > 0 else 0.0
+        self._bw_ts = now
+
+    def _allow_syn(self) -> bool:
+        if not self.public_relay:
+            return True
+        now = time.monotonic()
+        self._syn_tokens = min(25.0, self._syn_tokens + (now - self._syn_ts) * 10.0)
+        self._syn_ts = now
+        if self._syn_tokens < 1.0:
+            return False
+        self._syn_tokens -= 1.0
+        return True
+
+    async def _pace_bw(self, nbytes: int) -> None:
+        if self.max_bps <= 0 or nbytes <= 0:
+            return
+        now = time.monotonic()
+        self._bw_tokens = min(float(self.max_bps * 2), self._bw_tokens + (now - self._bw_ts) * self.max_bps)
+        self._bw_ts = now
+        if self._bw_tokens < nbytes:
+            wait_s = min(0.5, (nbytes - self._bw_tokens) / float(self.max_bps))
+            if wait_s > 0.002:
+                await asyncio.sleep(wait_s)
+            now2 = time.monotonic()
+            self._bw_tokens = min(float(self.max_bps * 2), self._bw_tokens + (now2 - self._bw_ts) * self.max_bps)
+            self._bw_ts = now2
+        self._bw_tokens = max(0.0, self._bw_tokens - nbytes)
+
+    def _dest_allowed(self, dst_ip: int, dport: int = 0) -> bool:
+        if not self.public_relay:
+            return True
+        if not is_public_ipv4(dst_ip):
+            return False
+        if dport and dport in BLOCKED_PUBLIC_PORTS:
+            return False
+        return True
 
     async def send_ws_frame(self, opcode: int, payload: bytes) -> None:
         if self.closed:
             return
+        if opcode == 0x2 and self.max_bps > 0:
+            await self._pace_bw(len(payload))
         async with self.write_lock:
             if self.closed:
                 return
@@ -610,18 +767,24 @@ class GuestNetBridge:
         if qtype == 1 and qclass == 1 and qname:
             try:
                 loop = asyncio.get_running_loop()
-                infos = await asyncio.wait_for(
-                    loop.getaddrinfo(qname, None, family=socket.AF_INET, type=socket.SOCK_STREAM),
-                    timeout=3.0,
-                )
-                seen: set[str] = set()
-                for info in infos:
-                    ip_s = info[4][0]
-                    if ip_s not in seen:
-                        seen.add(ip_s)
-                        ips.append(str_to_ip(ip_s))
-                        if len(ips) >= 4:
-                            break
+                if self.public_relay:
+                    ips = await asyncio.wait_for(
+                        loop.run_in_executor(None, _sync_public_dns_a, qname, 2.0),
+                        timeout=3.0,
+                    )
+                else:
+                    infos = await asyncio.wait_for(
+                        loop.getaddrinfo(qname, None, family=socket.AF_INET, type=socket.SOCK_STREAM),
+                        timeout=3.0,
+                    )
+                    seen: set[str] = set()
+                    for info in infos:
+                        ip_s = info[4][0]
+                        if ip_s not in seen:
+                            seen.add(ip_s)
+                            ips.append(str_to_ip(ip_s))
+                            if len(ips) >= 4:
+                                break
             except Exception:
                 ips = []
 
@@ -650,6 +813,8 @@ class GuestNetBridge:
         dst_ip: int,
         icmp_req: bytes,
     ) -> None:
+        if not self._dest_allowed(dst_ip):
+            return
         dst_str = ip_to_str(dst_ip)
         loop = asyncio.get_running_loop()
         res = await loop.run_in_executor(None, _sync_icmp_echo, dst_str, icmp_req)
@@ -678,8 +843,15 @@ class GuestNetBridge:
         flow = self.tcp_flows.get(key)
         if flow is None:
             if (flags & 0x02) and not (flags & 0x10):  # Pure SYN
+                if not self._dest_allowed(dst_ip, dport) or not self._allow_syn():
+                    # Fail fast with RST|ACK for blocked private/IMDS/SMTP destinations
+                    seg = struct.pack("!HHIIBBHHH", dport, sport, 0, (seq + 1) & 0xFFFFFFFF, 0x50, 0x14, 0, 0, 0)
+                    csum = l4_csum(dst_ip, src_ip, 6, seg)
+                    seg = seg[:16] + struct.pack("!H", csum) + seg[18:]
+                    await self.send_ipv4(nic, guest_mac, gw_mac, dst_ip, src_ip, 6, seg)
+                    return
                 # Evict stale flows if at limit
-                if len(self.tcp_flows) >= 64:
+                if len(self.tcp_flows) >= self.max_flows:
                     oldest_k = min(self.tcp_flows, key=lambda k: self.tcp_flows[k].last_active)
                     self.tcp_flows[oldest_k].close()
                 flow = TcpFlow(
@@ -712,12 +884,19 @@ class GuestNetBridge:
         dport: int,
         data: bytes,
     ) -> None:
+        if not self._dest_allowed(dst_ip, dport):
+            return
         key = (nic, src_ip, sport, dst_ip, dport)
         proto = self.udp_flows.get(key)
         if proto is None:
             now = time.monotonic()
             for k in [k for k, p in self.udp_flows.items() if now - p.last_active > 30.0]:
                 p = self.udp_flows.pop(k)
+                if p.transport is not None:
+                    p.transport.close()
+            if len(self.udp_flows) >= self.max_flows:
+                oldest_k = min(self.udp_flows, key=lambda k: self.udp_flows[k].last_active)
+                p = self.udp_flows.pop(oldest_k)
                 if p.transport is not None:
                     p.transport.close()
             loop = asyncio.get_running_loop()
@@ -754,9 +933,43 @@ class GuestNetBridge:
 # Unified Async HTTP Static File Server + WebSocket /net Endpoint
 # ============================================================================
 class JES16DevServer:
-    def __init__(self, web_dir: Path, verbose: bool = False) -> None:
+    def __init__(
+        self,
+        web_dir: Path,
+        verbose: bool = False,
+        public_relay: bool = False,
+        allowed_origins: Optional[set[str]] = None,
+        relay_secret: str = "",
+        max_clients: int = 32,
+        max_per_ip: int = 4,
+        max_flows: int = 64,
+        max_bps: int = 0,
+        idle_timeout: float = 0.0,
+        ws_ping_interval: float = 25.0,
+    ) -> None:
         self.web_dir = web_dir.resolve()
         self.verbose = verbose
+        self.public_relay = public_relay
+        self.allowed_origins = allowed_origins or set()
+        self.relay_secret = relay_secret
+        self.max_clients = max_clients
+        self.max_per_ip = max_per_ip
+        self.max_flows = max_flows
+        self.max_bps = max_bps
+        self.idle_timeout = idle_timeout
+        self.ws_ping_interval = ws_ping_interval
+        self.active_clients = 0
+        self.clients_by_ip: dict[str, int] = {}
+
+    def _client_ip(self, headers: dict[str, str], writer: asyncio.StreamWriter) -> str:
+        cf_addr = headers.get("cloudfront-viewer-address", "")
+        if cf_addr:
+            return cf_addr.rsplit(":", 1)[0]
+        xff = headers.get("x-forwarded-for", "")
+        if xff:
+            return xff.split(",", 1)[0].strip()
+        peer = writer.get_extra_info("peername")
+        return str(peer[0]) if peer else "unknown"
 
     async def handle_client(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -784,11 +997,46 @@ class JES16DevServer:
                 k, v = line.split(":", 1)
                 headers[k.strip().lower()] = v.strip()
 
+        # Lightweight health endpoint (useful for AWS / CloudFront verification)
+        if path_only == "/healthz" and method in ("GET", "HEAD"):
+            body = b"ok\n"
+            writer.write(
+                f"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {len(body)}\r\n"
+                "Cache-Control: no-store\r\nConnection: close\r\n\r\n".encode("ascii")
+                + (body if method == "GET" else b"")
+            )
+            await writer.drain()
+            writer.close()
+            return
+
         # WebSocket Upgrade on /net
         if path_only == "/net" and headers.get("upgrade", "").lower() == "websocket":
+            if self.relay_secret:
+                got_secret = headers.get("x-jes16-relay-key", "")
+                if not hmac.compare_digest(got_secret, self.relay_secret):
+                    writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
+                    await writer.drain()
+                    writer.close()
+                    return
+            if self.allowed_origins:
+                origin = headers.get("origin", "")
+                if origin not in self.allowed_origins:
+                    writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
+                    await writer.drain()
+                    writer.close()
+                    return
             ws_key = headers.get("sec-websocket-key", "")
             if not ws_key:
                 writer.write(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
+                await writer.drain()
+                writer.close()
+                return
+            cip = self._client_ip(headers, writer)
+            if self.public_relay and (
+                self.active_clients >= self.max_clients
+                or self.clients_by_ip.get(cip, 0) >= self.max_per_ip
+            ):
+                writer.write(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n")
                 await writer.drain()
                 writer.close()
                 return
@@ -802,7 +1050,19 @@ class JES16DevServer:
             ).encode("ascii")
             writer.write(resp)
             await writer.drain()
-            await self._run_ws_bridge(reader, writer)
+            await self._run_ws_bridge(reader, writer, cip)
+            return
+
+        # In --public-relay mode, static file serving is disabled completely
+        if self.public_relay:
+            body = b"404 Not Found\n"
+            writer.write(
+                f"HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: {len(body)}\r\n"
+                "Connection: close\r\n\r\n".encode("ascii")
+                + (body if method == "GET" else b"")
+            )
+            await writer.drain()
+            writer.close()
             return
 
         # Standard Static File Server
@@ -868,11 +1128,40 @@ class JES16DevServer:
                 pass
 
     async def _run_ws_bridge(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, client_ip: str = "local"
     ) -> None:
-        bridge = GuestNetBridge(writer, verbose=self.verbose)
+        self.active_clients += 1
+        self.clients_by_ip[client_ip] = self.clients_by_ip.get(client_ip, 0) + 1
+        bridge = GuestNetBridge(
+            writer,
+            verbose=self.verbose,
+            public_relay=self.public_relay,
+            max_flows=self.max_flows,
+            max_bps=self.max_bps,
+        )
         if self.verbose:
-            print("  [ws/net] Browser emulator Ethernet bridge CONNECTED")
+            print(f"  [ws/net] Browser emulator Ethernet bridge CONNECTED ({client_ip}, active={self.active_clients})", flush=True)
+
+        async def keepalive_loop() -> None:
+            try:
+                while not bridge.closed:
+                    await asyncio.sleep(self.ws_ping_interval)
+                    if bridge.closed:
+                        break
+                    if self.idle_timeout > 0 and (time.monotonic() - bridge.last_guest_rx) > self.idle_timeout:
+                        await bridge.send_ws_frame(0x8, b"")
+                        bridge.closed = True
+                        try:
+                            writer.close()
+                        except Exception:
+                            pass
+                        break
+                    # RFC 6455 Ping keeps CloudFront 60s origin read timeout alive indefinitely
+                    await bridge.send_ws_frame(0x9, b"jes16")
+            except asyncio.CancelledError:
+                pass
+
+        ping_task = asyncio.create_task(keepalive_loop()) if self.ws_ping_interval > 0 else None
         try:
             while not bridge.closed:
                 msg = await ws_read_message(reader)
@@ -884,14 +1173,25 @@ class JES16DevServer:
                     break
                 elif opcode == 0x9:  # Ping -> Pong
                     await bridge.send_ws_frame(0xA, payload)
+                elif opcode == 0xA:  # Pong
+                    continue
                 elif opcode == 0x2 and len(payload) >= 15:  # [nic_idx][Ethernet frame]
+                    bridge.last_guest_rx = time.monotonic()
                     nic = payload[0] & 1
                     frame = payload[1:]
                     await bridge.handle_guest_frame(nic, frame)
         finally:
+            if ping_task is not None:
+                ping_task.cancel()
             bridge.close_all()
+            self.active_clients = max(0, self.active_clients - 1)
+            rem = self.clients_by_ip.get(client_ip, 1) - 1
+            if rem <= 0:
+                self.clients_by_ip.pop(client_ip, None)
+            else:
+                self.clients_by_ip[client_ip] = rem
             if self.verbose:
-                print("  [ws/net] Browser emulator Ethernet bridge DISCONNECTED")
+                print(f"  [ws/net] Browser emulator Ethernet bridge DISCONNECTED ({client_ip}, active={self.active_clients})", flush=True)
             try:
                 writer.close()
             except Exception:
@@ -1016,16 +1316,107 @@ async def _run_selftest() -> None:
                 break
         assert b"JES16_NAT_TCP_OK" in got_body, f"TCP NAT HTTP response missing: {got_body!r}"
         w.close()
-        print("  [PASS] jes16_dev_server.py HTTP + WebSocket /net + DNS + TCP NAT self-test passed!")
+
+        # 3. Verify --public-relay SSRF/IMDS/SMTP/Origin/Secret security hardening!
+        assert is_public_ipv4(str_to_ip("1.1.1.1")) and is_public_ipv4(str_to_ip("8.8.8.8"))
+        for bad_ip in ("127.0.0.1", "10.0.0.2", "10.0.1.50", "100.64.0.1", "169.254.169.254", "172.16.0.1", "192.168.1.1", "224.0.0.1"):
+            assert not is_public_ipv4(str_to_ip(bad_ip)), f"Public filter leaked {bad_ip}"
+
+        pub_srv_obj = JES16DevServer(
+            DEFAULT_WEB_DIR,
+            public_relay=True,
+            allowed_origins={"https://jes68k.jes.quest"},
+            relay_secret="selftest-secret-key",
+            max_flows=24,
+            max_bps=524288,
+            idle_timeout=900.0,
+        )
+        pub_srv = await asyncio.start_server(pub_srv_obj.handle_client, "127.0.0.1", 0)
+        pub_port = pub_srv.sockets[0].getsockname()[1]
+        try:
+            # 3a. /healthz -> 200 OK, /index.html -> 404 in relay-only mode
+            r, w = await asyncio.open_connection("127.0.0.1", pub_port)
+            w.write(b"GET /healthz HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            await w.drain()
+            assert b"200 OK" in await r.read()
+            w.close()
+
+            r, w = await asyncio.open_connection("127.0.0.1", pub_port)
+            w.write(b"GET /index.html HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
+            await w.drain()
+            assert b"404 Not Found" in await r.read()
+            w.close()
+
+            # 3b. Missing/wrong secret or wrong origin -> 403 Forbidden
+            r, w = await asyncio.open_connection("127.0.0.1", pub_port)
+            w.write(
+                f"GET /net HTTP/1.1\r\nHost: 127.0.0.1:{pub_port}\r\n"
+                f"Origin: https://evil.example\r\nX-JES16-Relay-Key: selftest-secret-key\r\n"
+                f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {ws_key}\r\n\r\n".encode("ascii")
+            )
+            await w.drain()
+            assert b"403 Forbidden" in await r.read()
+            w.close()
+
+            # 3c. Valid Origin + Secret upgrades, and blocks IMDS/private/loopback/SMTP with immediate RST|ACK
+            r, w = await asyncio.open_connection("127.0.0.1", pub_port)
+            w.write(
+                f"GET /net HTTP/1.1\r\nHost: 127.0.0.1:{pub_port}\r\n"
+                f"Origin: https://jes68k.jes.quest\r\nX-JES16-Relay-Key: selftest-secret-key\r\n"
+                f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {ws_key}\r\n\r\n".encode("ascii")
+            )
+            await w.drain()
+            hs = await r.readuntil(b"\r\n\r\n")
+            assert b"101 Switching Protocols" in hs
+            for blocked_ip, blocked_port in (("127.0.0.1", echo_port), ("169.254.169.254", 80), ("10.0.1.50", 22), ("1.1.1.1", 25)):
+                dip = str_to_ip(blocked_ip)
+                syn = struct.pack("!HHIIBBHHH", 44100, blocked_port, 5000, 0, 0x50, 0x02, 8192, 0, 0)
+                syn = syn[:16] + struct.pack("!H", l4_csum(guest_ip, dip, 6, syn)) + syn[18:]
+                send_masked(b"\x00" + _build_test_ipv4_frame(guest_mac, GW_MACS[0], guest_ip, dip, 6, syn))
+                await w.drain()
+                op, rst_msg = await asyncio.wait_for(ws_read_message(r), timeout=2.0)  # type: ignore[misc]
+                assert op == 0x2 and (rst_msg[1 + 14 + 20 + 13] & 0x04) != 0, f"Expected RST for {blocked_ip}:{blocked_port}"
+            w.close()
+        finally:
+            pub_srv.close()
+
+        print("  [PASS] jes16_dev_server.py HTTP + WebSocket /net + DNS + TCP NAT + public-relay security self-test passed!")
     finally:
         echo_srv.close()
         server.close()
 
 
-async def _serve(host: str, port: int, web_dir: Path, verbose: bool) -> None:
-    dev = JES16DevServer(web_dir, verbose=verbose)
+async def _serve(
+    host: str,
+    port: int,
+    web_dir: Path,
+    verbose: bool,
+    public_relay: bool = False,
+    allowed_origins: Optional[set[str]] = None,
+    relay_secret: str = "",
+    max_clients: int = 32,
+    max_per_ip: int = 4,
+    max_flows: int = 64,
+    max_bps: int = 0,
+    idle_timeout: float = 0.0,
+    ws_ping_interval: float = 25.0,
+) -> None:
+    dev = JES16DevServer(
+        web_dir,
+        verbose=verbose,
+        public_relay=public_relay,
+        allowed_origins=allowed_origins,
+        relay_secret=relay_secret,
+        max_clients=max_clients,
+        max_per_ip=max_per_ip,
+        max_flows=max_flows,
+        max_bps=max_bps,
+        idle_timeout=idle_timeout,
+        ws_ping_interval=ws_ping_interval,
+    )
     server = await asyncio.start_server(dev.handle_client, host, port)
-    print(f"JES-16 Dev Server running on http://{host}:{port}/  (WS Ethernet NAT bridge: ws://{host}:{port}/net)", flush=True)
+    mode = "HARDENED PUBLIC WSS RELAY" if public_relay else "Dev Server"
+    print(f"JES-16 {mode} running on http://{host}:{port}/  (WS Ethernet NAT bridge: ws://{host}:{port}/net)", flush=True)
     async with server:
         await server.serve_forever()
 
@@ -1037,13 +1428,43 @@ def main() -> int:
     ap.add_argument("--dir", type=Path, default=DEFAULT_WEB_DIR)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--public-relay", action="store_true", help="Enable hardened public relay mode (no static files, public IPv4 only, direct 1.1.1.1 DNS, port/rate limits)")
+    ap.add_argument("--allowed-origin", action="append", default=[], help="Allowed WebSocket Origin header (repeatable)")
+    ap.add_argument("--relay-secret", default="", help="Required X-JES16-Relay-Key header value (or JES16_RELAY_SECRET env)")
+    ap.add_argument("--max-clients", type=int, default=32)
+    ap.add_argument("--max-per-ip", type=int, default=4)
+    ap.add_argument("--max-flows", type=int, default=0, help="Max concurrent TCP/UDP flows per client (default 24 public, 64 local)")
+    ap.add_argument("--max-bps", type=int, default=-1, help="Max bytes/sec per client (default 524288 public, 0 unlimited local)")
+    ap.add_argument("--idle-timeout", type=float, default=-1.0, help="Disconnect idle WS clients after N seconds (default 900 public, 0 local)")
+    ap.add_argument("--ws-ping", type=float, default=25.0, help="WebSocket keepalive Ping interval in seconds")
     args = ap.parse_args()
 
     if args.selftest:
         asyncio.run(_run_selftest())
         return 0
+    secret = args.relay_secret or os.environ.get("JES16_RELAY_SECRET", "")
+    origins = {o.strip() for item in args.allowed_origin for o in item.split(",") if o.strip()}
+    max_flows = args.max_flows if args.max_flows > 0 else (24 if args.public_relay else 64)
+    max_bps = args.max_bps if args.max_bps >= 0 else (524288 if args.public_relay else 0)
+    idle_to = args.idle_timeout if args.idle_timeout >= 0 else (900.0 if args.public_relay else 0.0)
     try:
-        asyncio.run(_serve(args.host, args.port, args.dir, args.verbose))
+        asyncio.run(
+            _serve(
+                args.host,
+                args.port,
+                args.dir,
+                args.verbose,
+                public_relay=args.public_relay,
+                allowed_origins=origins,
+                relay_secret=secret,
+                max_clients=args.max_clients,
+                max_per_ip=args.max_per_ip,
+                max_flows=max_flows,
+                max_bps=max_bps,
+                idle_timeout=idle_to,
+                ws_ping_interval=args.ws_ping,
+            )
+        )
     except KeyboardInterrupt:
         pass
     return 0
