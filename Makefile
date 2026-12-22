@@ -5,7 +5,7 @@ IVERILOG   := iverilog
 VVP        := vvp
 YOSYS      := yosys
 
-.PHONY: all pcb fab enclosures bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -18,6 +18,9 @@ fab:
 
 enclosures:
 	python3 enclosures/build_enclosures.py
+
+blender:
+	python3 blender/build_blender_scene.py
 
 bitstream:
 	mkdir -p build
