@@ -20,7 +20,10 @@ dist/
 *.step
 *.blend
 *.blend1
+*.mp4
 blender/assets/
+blender/anim_frames_720p/
+blender/anim_preview/
 
 # Large downloaded OS & homebrew images (re-fetch via Makefile / tools/fetch_genesis_homebrew.py)
 emulator/web/os/*.gz

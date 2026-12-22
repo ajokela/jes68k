@@ -535,8 +535,12 @@ def classify_materials():
                 cls = 'led_green'
             elif r > 0.78 and 0.3 < g < 0.5 and b < 0.05:
                 cls = 'led_amber'
+            elif b > 0.35 and g > 0.18 and r < 0.10:
+                cls = 'cisco_blue'
             elif r > 0.5 and g > 0.32 and b < 0.22 and (r - b) > 0.32:
                 cls = 'gold'
+            elif lum < 0.005:
+                cls = 'cavity'
             elif lum < 0.14:
                 cls = 'dark'
             elif lum >= 0.35 and (chroma < 0.08 or chroma / mx < 0.30):
@@ -561,11 +565,25 @@ def classify_materials():
                 p.inputs['Base Color'].default_value = (0.11, 0.10, 0.16, 1)
                 p.inputs['Metallic'].default_value = 0.0
                 p.inputs['Roughness'].default_value = 0.50
-            elif cls == 'dark':
-                if lum < 0.03:
-                    p.inputs['Base Color'].default_value = (0.022, 0.024, 0.028, 1)
+            elif cls == 'cavity':
+                p.inputs['Base Color'].default_value = (0.003, 0.003, 0.004, 1)
                 p.inputs['Metallic'].default_value = 0.0
-                p.inputs['Roughness'].default_value = 0.38
+                p.inputs['Roughness'].default_value = 0.90
+            elif cls == 'cisco_blue':
+                p.inputs['Base Color'].default_value = (0.05, 0.34, 0.62, 1)
+                p.inputs['Metallic'].default_value = 0.0
+                p.inputs['Roughness'].default_value = 0.32
+                setin(p, 'Emission Color', (0.08, 0.48, 0.85, 1))
+                setin(p, 'Emission Strength', 0.18)
+            elif cls == 'dark':
+                if 'amphenol' in dn:
+                    p.inputs['Base Color'].default_value = (0.068, 0.072, 0.082, 1)
+                    p.inputs['Roughness'].default_value = 0.36
+                else:
+                    if lum < 0.03:
+                        p.inputs['Base Color'].default_value = (0.022, 0.024, 0.028, 1)
+                    p.inputs['Roughness'].default_value = 0.38
+                p.inputs['Metallic'].default_value = 0.0
             elif cls in ('nickel',):
                 p.inputs['Metallic'].default_value = 0.90
                 p.inputs['Roughness'].default_value = 0.28

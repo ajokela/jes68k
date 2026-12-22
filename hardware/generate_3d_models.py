@@ -37,8 +37,9 @@ MATERIALS = {
     "bga_sub":      ((0.08, 0.24, 0.14), (0.15, 0.25, 0.18), 0.25, 0.22, (0.0, 0.0, 0.0)),
     "silver_metal": ((0.74, 0.76, 0.79), (0.92, 0.93, 0.95), 0.80, 0.30, (0.02, 0.02, 0.02)),
     "nickel_shield":((0.68, 0.70, 0.73), (0.90, 0.91, 0.93), 0.78, 0.28, (0.02, 0.02, 0.02)),
-    "cavity_dark":  ((0.03, 0.03, 0.03), (0.05, 0.05, 0.05), 0.10, 0.10, (0.0, 0.0, 0.0)),
-    "plastic_blk":  ((0.09, 0.09, 0.10), (0.20, 0.20, 0.22), 0.30, 0.20, (0.0, 0.0, 0.0)),
+    "cavity_dark":  ((0.015, 0.015, 0.018), (0.02, 0.02, 0.02), 0.05, 0.05, (0.0, 0.0, 0.0)),
+    "plastic_blk":  ((0.18, 0.19, 0.21), (0.28, 0.28, 0.30), 0.35, 0.22, (0.0, 0.0, 0.0)),
+    "cisco_blue":   ((0.16, 0.56, 0.78), (0.35, 0.65, 0.85), 0.45, 0.28, (0.01, 0.04, 0.06)),
     "usb_tongue":   ((0.12, 0.12, 0.14), (0.20, 0.20, 0.22), 0.25, 0.20, (0.0, 0.0, 0.0)),
     "pin1_mark":    ((0.82, 0.82, 0.80), (0.40, 0.40, 0.40), 0.30, 0.30, (0.02, 0.02, 0.02)),
     "led_green":    ((0.18, 0.76, 0.24), (0.50, 0.90, 0.50), 0.70, 0.35, (0.05, 0.20, 0.05)),
@@ -268,6 +269,43 @@ def build_qfn(filename: str, body_mm: float, height_mm: float, pins_per_side: in
     return v.save(filename)
 
 
+def _add_hollow_rj45_mouth(v: VRMLBuilder, x0: float, x1: float, y0: float, y1: float, h: float,
+                           mw: float, shell_mat: str, recess_depth: float = 6.2):
+    """
+    Build a genuinely hollow, stepped-T 8P8C RJ45 modular jack housing with real open depth
+    and 8 gleaming gold spring contacts clearly visible inside the recessed mouth!
+    """
+    cx = 0.5 * (x0 + x1)
+    ym = y1 - recess_depth  # rear back-wall of hollow plug cavity
+
+    # 1. Solid rear housing behind the open modular cavity
+    v.box_pcb(x0, y0, 0.0, x1, ym, h, shell_mat)
+
+    # 2. Hollow front surround forming true open 3D stepped-T 8P8C silhouette
+    # Left & right outer sidewalls
+    v.box_pcb(x0,           ym, 0.0,  cx - mw / 2, y1, h,    shell_mat)
+    v.box_pcb(cx + mw / 2,  ym, 0.0,  x1,          y1, h,    shell_mat)
+    # Bottom sill & upper roof above clip latch notch
+    v.box_pcb(x0,           ym, 0.0,  x1,          y1, 1.85, shell_mat)
+    v.box_pcb(x0,           ym, 10.8, x1,          y1, h,    shell_mat)
+    # Classic stepped-T RJ45 upper shoulders (step 1: 8.2..10.8 mm wide cheeks; step 2: 9.5..10.8 mm narrow clip slot)
+    v.box_pcb(cx - mw / 2,  ym, 8.2,  cx - 3.3,    y1, 10.8, shell_mat)
+    v.box_pcb(cx + 3.3,     ym, 8.2,  cx + mw / 2, y1, 10.8, shell_mat)
+    v.box_pcb(cx - 3.3,     ym, 9.5,  cx - 2.1,    y1, 10.8, shell_mat)
+    v.box_pcb(cx + 2.1,     ym, 9.5,  cx + 3.3,    y1, 10.8, shell_mat)
+
+    # 3. Pitch-black recessed interior back-wall & dark comb floor (strictly BEHIND the open cavity!)
+    v.box_pcb(cx - mw / 2 + 0.05, ym - 0.05, 1.85, cx + mw / 2 - 0.05, ym + 0.35, 10.8, "cavity_dark")
+    v.box_pcb(cx - mw / 2 + 0.05, ym,        1.85, cx + mw / 2 - 0.05, y1 - 0.25, 2.20, "cavity_dark")
+
+    # 4. 8 gleaming gold 8P8C spring contacts exposed cleanly inside the open hollow mouth!
+    for i in range(8):
+        px = cx + (i - 3.5) * 1.02
+        # Lower ramp + upper contact tip visible straight through the open mouth
+        v.box_pcb(px - 0.22, ym + 0.6, 2.20, px + 0.22, y1 - 1.4, 3.60, "gold_pin")
+        v.box_pcb(px - 0.20, ym + 0.4, 3.50, px + 0.20, y1 - 2.4, 5.20, "gold_pin")
+
+
 def build_rj45_hr911105a():
     """
     HanRun HR911105A MagJack 100M Ethernet RJ45 (J_ETH, J_ETH1).
@@ -279,28 +317,12 @@ def build_rj45_hr911105a():
     y0, y1 = -4.05, 17.28
     cx = 0.5 * (x0 + x1)
     h = 13.50
-    wall = 0.55
 
-    # Brushed nickel EMI metal shell (back, top, left, right, bottom)
-    v.box_pcb(x0, y0, 0.0, x1, y1 - 0.5, h, "nickel_shield")
-    # Front bezel frame around recessed RJ45 jack mouth (at y=y1)
-    # Left pillar, right pillar, bottom sill, top header
-    mw = 12.0  # RJ45 mouth width
-    v.box_pcb(x0,           y1 - 0.6, 0.0, cx - mw / 2, y1, h,    "nickel_shield")
-    v.box_pcb(cx + mw / 2,  y1 - 0.6, 0.0, x1,          y1, h,    "nickel_shield")
-    v.box_pcb(x0,           y1 - 0.6, 0.0, x1,          y1, 1.8,  "nickel_shield")
-    v.box_pcb(x0,           y1 - 0.6, 9.6, x1,          y1, h,    "nickel_shield")
-    # Recessed dark modular plug cavity
-    v.box_pcb(cx - mw / 2, y1 - 2.0, 1.8, cx + mw / 2, y1 - 0.15, 9.6, "cavity_dark")
-    # Upper RJ45 clip tab slot cutout (centered at top of mouth)
-    v.box_pcb(cx - 2.3, y1 - 1.5, 9.5, cx + 2.3, y1 + 0.04, 11.4, "cavity_dark")
-    # 8 gold spring contacts inside the cavity
-    for i in range(8):
-        px = cx + (i - 3.5) * 1.02
-        v.box_pcb(px - 0.20, y1 - 1.2, 2.0, px + 0.20, y1 - 0.35, 5.2, "gold_pin")
+    _add_hollow_rj45_mouth(v, x0, x1, y0, y1, h, mw=12.0, shell_mat="nickel_shield", recess_depth=6.5)
+
     # Dual front-top Ethernet status LEDs (Green + Amber/Yellow) protruding cleanly at rear bezel
-    v.box_pcb(x0 + 1.0, y1 - 0.6, 10.6, x0 + 3.6, y1 + 0.15, 12.5, "led_green")
-    v.box_pcb(x1 - 3.6, y1 - 0.6, 10.6, x1 - 1.0, y1 + 0.15, 12.5, "led_amber")
+    v.box_pcb(x0 + 1.0, y1 - 0.6, 11.1, x0 + 3.6, y1 + 0.15, 12.8, "led_green")
+    v.box_pcb(x1 - 3.6, y1 - 0.6, 11.1, x1 - 1.0, y1 + 0.15, 12.8, "led_amber")
     # Subtle top EMI spring crease detail
     v.box_pcb(cx - 3.6, y0 + 4.5, h - 0.05, cx + 3.6, y0 + 10.5, h + 0.14, "nickel_shield")
     return v.save("RJ45_HR911105A.wrl")
@@ -310,29 +332,19 @@ def build_rj45_amphenol_54602():
     """
     Amphenol 54602-908LF Cisco RS-232 Console RJ45 (J_CON).
     Measured local F_Fab: x=[-3.27, 12.16] (15.43 mm), y=[-3.83, 14.03] (17.86 mm), h=13.3 mm.
-    Unshielded matte black PBT housing; opening faces local +y (rear edge after rot=180).
+    Unshielded matte charcoal PBT housing with real hollow 8P8C stepped mouth, 8 exposed
+    gold spring contacts, and iconic Cisco Console light-blue top identification stripe!
     """
     v = VRMLBuilder()
     x0, x1 = -3.25, 12.15
     y0, y1 = -3.80, 14.00
     cx = 0.5 * (x0 + x1)
     h = 13.30
-    mw = 11.8
 
-    # Matte black PBT housing
-    v.box_pcb(x0, y0, 0.0, x1, y1 - 0.5, h, "plastic_blk")
-    # Front surround bezel
-    v.box_pcb(x0,          y1 - 0.6, 0.0, cx - mw / 2, y1, h,   "plastic_blk")
-    v.box_pcb(cx + mw / 2, y1 - 0.6, 0.0, x1,          y1, h,   "plastic_blk")
-    v.box_pcb(x0,          y1 - 0.6, 0.0, x1,          y1, 1.8, "plastic_blk")
-    v.box_pcb(x0,          y1 - 0.6, 9.4, x1,          y1, h,   "plastic_blk")
-    # Dark modular cavity + top clip notch
-    v.box_pcb(cx - mw / 2, y1 - 2.0, 1.8, cx + mw / 2, y1 - 0.12, 9.4, "cavity_dark")
-    v.box_pcb(cx - 2.3,    y1 - 1.5, 9.3, cx + 2.3,    y1 + 0.04, 11.2, "cavity_dark")
-    # 8 gold contacts
-    for i in range(8):
-        px = cx + (i - 3.5) * 1.02
-        v.box_pcb(px - 0.20, y1 - 1.2, 2.0, px + 0.20, y1 - 0.35, 5.0, "gold_pin")
+    _add_hollow_rj45_mouth(v, x0, x1, y0, y1, h, mw=11.8, shell_mat="plastic_blk", recess_depth=6.2)
+
+    # Iconic Cisco RS-232 Console powder-blue accent bezel bar along upper front face
+    v.box_pcb(x0 + 1.4, y1 - 0.35, 11.35, x1 - 1.4, y1 + 0.10, 12.55, "cisco_blue")
     return v.save("RJ45_Amphenol_54602.wrl")
 
 
