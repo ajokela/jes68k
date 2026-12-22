@@ -1,0 +1,106 @@
+#ifndef JES16_MENU_H
+#define JES16_MENU_H
+
+#include "jes16_fat32.h"
+#include "jes16_hw.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+/*
+ * JES-16 (jes68k) — MicroSD On-Screen Boot Menu & RP2350B <-> ECP5 SPI IPC Loader
+ *
+ * Matches rtl/jes16_ipc_sdram_loader.v (Bank 8 IPC_CLK / IPC_CS_N / IPC_D0 / IPC_D1)
+ * byte-for-byte:
+ *   0x01 CMD_STATUS       -> {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold}
+ *   0x02 CMD_CPU_HOLD     -> holds MC68030 /RESET + /HALT & tri-states ECP5 SD pins
+ *   0x03 CMD_SET_ADDR     -> sets 26-bit SDRAM byte address (big-endian)
+ *   0x04 CMD_WRITE_STREAM -> streams N*4B BE words directly into 64 MB SDRAM
+ *   0x05 CMD_READ_WORD    -> reads back 32-bit BE word from SDRAM (verify)
+ *   0x06 CMD_SET_OVERLAY  -> controls rom_overlay & bootrom_unmap (gfpic4 exposure)
+ *   0x07 CMD_TTY_WRITE    -> injects ANSI/VT100 menu straight onto HDMI + UART!
+ */
+
+#define JES16_IPC_CMD_STATUS        0x01u
+#define JES16_IPC_CMD_CPU_HOLD      0x02u
+#define JES16_IPC_CMD_SET_ADDR      0x03u
+#define JES16_IPC_CMD_WRITE_STREAM  0x04u
+#define JES16_IPC_CMD_READ_WORD     0x05u
+#define JES16_IPC_CMD_SET_OVERLAY   0x06u
+#define JES16_IPC_CMD_TTY_WRITE     0x07u
+
+#define JES16_MENU_MAX_ITEMS        16u
+#define JES16_MENU_TITLE_MAX        40u
+#define JES16_MENU_PATH_MAX         48u
+#define JES16_MENU_ARGS_MAX         64u
+
+typedef struct {
+    void (*cs_set)(void *ctx, bool active);
+    void (*spi_txrx)(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len);
+    void *ctx;
+} jes16_ipc_hal_t;
+
+typedef struct {
+    char         title[JES16_MENU_TITLE_MAX];
+    char         bitstream[JES16_MENU_PATH_MAX];
+    char         payload[JES16_MENU_PATH_MAX];
+    char         bootinfo[JES16_MENU_PATH_MAX];
+    char         args[JES16_MENU_ARGS_MAX];
+    uint32_t     load_addr;
+    uint32_t     bootinfo_addr;
+    jes16_mode_t mode;
+    bool         overlay_en;
+    bool         unmap_bootrom;
+    bool         auto_discovered;
+} jes16_menu_item_t;
+
+typedef enum {
+    JES16_MENU_ACT_NONE   = 0,
+    JES16_MENU_ACT_REDRAW = 1,
+    JES16_MENU_ACT_BOOT   = 2,
+    JES16_MENU_ACT_RESCAN = 3,
+    JES16_MENU_ACT_MONITOR = 4
+} jes16_menu_action_t;
+
+typedef struct {
+    jes16_menu_item_t items[JES16_MENU_MAX_ITEMS];
+    uint32_t          count;
+    uint32_t          selected;
+    uint32_t          default_idx;
+    uint32_t          timeout_sec;
+    bool              countdown_active;
+    uint8_t           esc_state; /* 0=normal, 1=got ESC, 2=got ESC[ */
+    char              status_msg[64];
+} jes16_menu_t;
+
+/* Low-level RP2350B <-> ECP5 SPI IPC protocol helpers */
+uint8_t jes16_ipc_get_status(const jes16_ipc_hal_t *ipc);
+void    jes16_ipc_set_cpu_hold(const jes16_ipc_hal_t *ipc, bool hold);
+void    jes16_ipc_set_addr(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr);
+void    jes16_ipc_write_stream(const jes16_ipc_hal_t *ipc, const uint8_t *data, uint32_t len);
+int     jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint32_t *out_word);
+void    jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap);
+void    jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len);
+void    jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str);
+
+/* Menu configuration parsing & microSD auto-discovery */
+void jes16_menu_init(jes16_menu_t *menu);
+int  jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len);
+int  jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs);
+
+/* On-screen ANSI/VT100 rendering & interactive key handling */
+void                jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc);
+jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch);
+jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu);
+
+/* Full hardware boot sequence: hold CPU -> stream bitstream/payload/bootinfo -> verify -> release! */
+int jes16_menu_boot_item(
+    const jes16_menu_item_t *item,
+    jes16_sys_state_t       *sys,
+    const jes16_sys_hal_t   *sys_hal,
+    const jes16_ipc_hal_t   *ipc,
+    const jes16_fat32_t     *fs,
+    uint32_t                *out_loaded_bytes
+);
+
+#endif /* JES16_MENU_H */

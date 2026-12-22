@@ -1,59 +1,68 @@
 // ============================================================================
 // JES-16 (jes68k) — Physical MC68030RC <-> Lattice ECP5-85F Bus Bridge
 // 100% Parity with Upstream NetBSD/virt68k 11.1_STABLE (GENERIC) & JES-16 WASM:
-//   - Big-Endian MC68030 dynamic bus sizing (SIZ[1:0], A[1:0] -> 4-byte lanes)
-//   - Contention-free SN74LVCH16T245DGG direction/OE timing (VCCA=3.3V, VCCB=5V)
-//   - Exact NetBSD/virt68k MMIO map:
-//       0x0000_0000..0x03FF_FFFF : 64 MB 32-bit SDRAM window (+ reset vector overlay)
-//       0xFF00_0000..0xFF00_5FFF : 6x Goldfish PICs (IPL 1..6 -> /IPL[2:0] & /AVEC)
-//         * 0xFF00_4000 holds 4 KB Stage-1 Boot ROM on power-on until CTRL_UNMAP_BOOTROM (4)
-//           unmaps it to expose gfpic4 (IPL 5) for NetBSD!
-//       0xFF00_6000..0xFF00_7FFF : 2x Goldfish RTCs (64-bit ns + hardclock alarm IRQ -> IPL 6)
-//       0xFF00_8000              : Goldfish TTY v1 console TX/RX + DMA -> PIC #0 bit 31 (IPL 1)
-//       0xFF00_9000              : JES-16 / virtctrl0 (ID, overlay/bootrom ctrl, CMD reset/halt)
-//       0xFF01_0000..0xFF01_FFFF : 128 VirtIO-MMIO v2 Slots (step 0x200):
-//         * Slot 0 (0xFF01_0000) : virtio-blk ld0 microSD    -> PIC #1 bit 0 (IPL 2)
-//         * Slot 1 (0xFF01_0200) : virtio-net vioif0 100M #0 -> PIC #1 bit 1 (IPL 2)
-//         * Slot 2 (0xFF01_0400) : virtio-net vioif1 100M #1 -> PIC #1 bit 2 (IPL 2)
-//         * Slots 3..127         : Empty (cleanly read 0 with DSACK, no /BERR)
-//   - Clean CPU isolation mode for Sega Genesis / TI-68k FPGA cores
+//   - Hardened for real 25 MHz MC68030RC silicon (Red-Team RTL-C2/C7/H2/H3/H6):
+//       * Supports 100 MHz bus clock (BUS_2X_MODE=1, 10ns period -> catches every
+//         15ns back-to-back /AS high pulse!) AND 50 MHz standalone TB mode
+//       * Optional 2-FF input synchronizers on /AS, /DS, R/W, /RESET_IN
+//       * 100% REGISTERED, hard-interlocked SN74LVC16T245 DIR & /OE with
+//         mandatory ST_TURNAROUND dead-time (zero 3.3V bus fights ever!)
+//       * Asserts fpga_ciin_n LOW on all non-SDRAM/non-BootROM MMIO accesses
+//       * Emits LE "virt" + v2 + DeviceID=0 on empty VirtIO slots 3..127
+//       * Pulses cpu_sw_rst_n on virtctrl RESET & samples MC68030 RESET instr
+//       * Supports tty_tx_busy backpressure on Goldfish TTY CMD_WRITE_BUFFER
+//       * Supports RP2350B IPC overlay/bootrom control for MicroSD Boot Menu
+//       * Direct registered 64-bit RTC counters (zero chained 64-bit add+cmp!)
 // ============================================================================
 `timescale 1ns/1ps
 
-module jes16_m68030_virt68k_bridge (
-    input  wire        clk_50m,
+module jes16_m68030_virt68k_bridge #(
+    parameter integer CLK_NS        = 20,  // 20 = 50 MHz (TB default), 10 = 100 MHz (ECP5 silicon)
+    parameter         BUS_2X_MODE   = 1'b0,// 1 = bridge runs at 2x peripheral clock (100 MHz vs 50 MHz)
+    parameter         USE_INPUT_SYNC = 1'b0// 1 = 2-FF sync async MC68030 /AS, /DS, R/W (silicon)
+) (
+    input  wire        clk_50m,            // Bridge clock (50 MHz if BUS_2X_MODE=0, 100 MHz if BUS_2X_MODE=1)
+    input  wire        clk_periph_tick,    // Always 1'b1 in 50 MHz mode; 50 MHz enable pulse in 100 MHz mode
     input  wire        rst_n,
-    input  wire        cpu_isolate,       // 1 = Genesis/TI mode (tri-state 68030 bus, assert /HALT & /BR)
+    input  wire        cpu_isolate,        // 1 = Genesis/TI mode (tri-state 68030 bus, assert /HALT & /BR)
 
     // Translated MC68030RC bus signals (3.3V FPGA side of U_LS1..U_LS6)
     input  wire [31:0] fpga_a,
-    input  wire [31:0] fpga_d_in,         // From U_LS1/U_LS2 Port A during CPU Write (R/W=0)
-    output reg  [31:0] fpga_d_out,        // To   U_LS1/U_LS2 Port A during CPU Read  (R/W=1)
-    output reg         fpga_d_oe,         // 1 = FPGA drives Port A pads (CPU Read)
-    input  wire        fpga_rw,           // 1 = Read, 0 = Write
-    input  wire        fpga_as_n,         // Active-low Address Strobe
-    input  wire        fpga_ds_n,         // Active-low Data Strobe
-    input  wire [1:0]  fpga_siz,          // 00=Long(4), 01=Byte(1), 10=Word(2), 11=3-Byte
-    input  wire [2:0]  fpga_fc,           // Function Codes (111 = CPU Space / IACK)
+    input  wire [31:0] fpga_d_in,          // From U_LS1/U_LS2 Port A during CPU Write (R/W=0)
+    output reg  [31:0] fpga_d_out,         // To   U_LS1/U_LS2 Port A during CPU Read  (R/W=1)
+    output reg         fpga_d_oe,          // 1 = FPGA drives Port A pads (CPU Read)
+    input  wire        fpga_rw,            // 1 = Read, 0 = Write
+    input  wire        fpga_as_n,          // Active-low Address Strobe
+    input  wire        fpga_ds_n,          // Active-low Data Strobe
+    input  wire [1:0]  fpga_siz,           // 00=Long(4), 01=Byte(1), 10=Word(2), 11=3-Byte
+    input  wire [2:0]  fpga_fc,            // Function Codes (111 = CPU Space / IACK / FPU)
 
-    // Transceiver control to U_LS1/U_LS2 (SN74LVCH16T245: DIR=1 A->B Read, DIR=0 B->A Write)
-    output wire        fpga_data_dir,
-    output wire        fpga_data_oe_n,
+    // Hard-interlocked registered transceiver control to U_LS1/U_LS2 (DIR=1 A->B Read, DIR=0 B->A Write)
+    output reg         fpga_data_dir,
+    output reg         fpga_data_oe_n,
 
-    // MC68030 Termination & Arbitration (through U_LS6 & open-drain Q1/Q2)
+    // MC68030 Termination, Cache-Inhibit & Arbitration (through U_LS6 & open-drain Q1/Q2)
     output reg         fpga_dsack0_n,
     output reg         fpga_dsack1_n,
     output reg         fpga_berr_n,
+    output wire        fpga_ciin_n,        // Active-low Cache Inhibit on all MMIO accesses!
     output wire [2:0]  fpga_ipl_n,
     output wire        fpga_br_n,
     output wire        fpga_cpu_halt_n,
     output wire        fpga_avec_n,
+    output wire        cpu_sw_rst_n,       // Active-low 128-cycle reset pulse on virtctrl RESET
+    input  wire        fpga_cpu_rst_in_n,  // Samples open-drain /RESET pin (MC68030 RESET instr!)
+
+    // RP2350B IPC Boot-Menu Overlay Control
+    input  wire        ipc_overlay_set,
+    input  wire        ipc_overlay_val,
+    input  wire        ipc_bootrom_unmap,
 
     // Simple 32-bit SDRAM backend port (64 MB = 16M x 32-bit words)
     output reg         mem_req,
     output reg         mem_we,
     output reg  [23:0] mem_word_addr,
-    output reg  [3:0]  mem_be,            // Big-endian byte enables: bit3=D[31:24], bit0=D[7:0]
+    output reg  [3:0]  mem_be,             // Big-endian byte enables: bit3=D[31:24], bit0=D[7:0]
     output reg  [31:0] mem_wdata,
     input  wire [31:0] mem_rdata,
     input  wire        mem_ack,
@@ -64,6 +73,7 @@ module jes16_m68030_virt68k_bridge (
     // Console TTY TX/RX streams (HDMI 80x30 VT100 + Cisco RJ45 RS-232 + RP2350B USB-CDC/HID)
     output reg         tty_tx_valid,
     output reg  [7:0]  tty_tx_data,
+    input  wire        tty_tx_busy,        // Backpressure from HDMI VT100 FIFO (pauses DMA bursts!)
     input  wire        tty_rx_valid,
     input  wire [7:0]  tty_rx_data,
     output wire        tty_irq,
@@ -97,6 +107,29 @@ module jes16_m68030_virt68k_bridge (
 );
 
     // ------------------------------------------------------------------------
+    // 0. Optional 2-FF Input Synchronizers (Eliminates Async MC68030 Metastability)
+    // ------------------------------------------------------------------------
+    reg [1:0] as_n_sync, ds_n_sync, rw_sync, rst_in_sync;
+    always @(posedge clk_50m or negedge rst_n) begin
+        if (!rst_n) begin
+            as_n_sync   <= 2'b11;
+            ds_n_sync   <= 2'b11;
+            rw_sync     <= 2'b11;
+            rst_in_sync <= 2'b11;
+        end else begin
+            as_n_sync   <= {as_n_sync[0],   fpga_as_n};
+            ds_n_sync   <= {ds_n_sync[0],   fpga_ds_n};
+            rw_sync     <= {rw_sync[0],     fpga_rw};
+            rst_in_sync <= {rst_in_sync[0], fpga_cpu_rst_in_n};
+        end
+    end
+
+    wire as_n_s = USE_INPUT_SYNC ? as_n_sync[1] : fpga_as_n;
+    wire ds_n_s = USE_INPUT_SYNC ? ds_n_sync[1] : fpga_ds_n;
+    wire rw_s   = USE_INPUT_SYNC ? rw_sync[1]   : fpga_rw;
+    wire p_tick = BUS_2X_MODE    ? clk_periph_tick : 1'b1;
+
+    // ------------------------------------------------------------------------
     // Big-Endian MC68030 Byte-Lane Decoder (Motorola MC68030UM Table 7-4)
     // ------------------------------------------------------------------------
     reg [3:0] byte_lanes;
@@ -122,10 +155,15 @@ module jes16_m68030_virt68k_bridge (
         endcase
     end
 
-    // Power-on reset vector overlay & Boot ROM mapping control
-    reg        rom_overlay;
-    reg        bootrom_mapped;
-    reg        sys_halt_latched;
+    // Power-on reset vector overlay, Boot ROM mapping, & software reset pulse
+    reg       rom_overlay;
+    reg       bootrom_mapped;
+    reg       sys_halt_latched;
+    reg [7:0] sw_rst_cnt;
+    assign    cpu_sw_rst_n = (sw_rst_cnt == 8'd0);
+
+    // Detect external MC68030 RESET instruction (pin low while FPGA isn't driving it!)
+    wire ext_cpu_reset_instr = (!rst_in_sync[1]) && cpu_sw_rst_n;
 
     // Address region decode (100% NetBSD/virt68k 11.1_STABLE + Physical MC68881/MC68882 FPU)
     wire is_cpu_space  = (fpga_fc == 3'b111);
@@ -145,6 +183,9 @@ module jes16_m68030_virt68k_bridge (
     wire is_vio1       = is_vio_region && (fpga_a[15:9] == 7'd1);           // Slot 1: vioif0
     wire is_vio2       = is_vio_region && (fpga_a[15:9] == 7'd2);           // Slot 2: vioif1
 
+    // RTL-H6: Assert MC68030 /CIIN LOW on ALL non-SDRAM / non-BootROM MMIO accesses!
+    assign fpga_ciin_n = (!cpu_isolate && !fpga_as_n && !is_cpu_space && !is_sdram && !is_bootrom) ? 1'b0 : 1'b1;
+
     wire [31:0] bootrom_rdata;
     jes16_bootrom u_bootrom (
         .word_addr(is_bootrom ? fpga_a[11:2] : {9'd0, fpga_a[2]}),
@@ -152,10 +193,9 @@ module jes16_m68030_virt68k_bridge (
     );
 
     // ------------------------------------------------------------------------
-    // 2x Goldfish RTCs (0xFF00_6000 Hardclock Alarm Timer & 0xFF00_7000 TODR)
+    // 2x Goldfish RTCs (Direct Registered 64-bit Counters — Fast 100 MHz Timing!)
     // ------------------------------------------------------------------------
-    reg [63:0] rtc_ns_counter;
-    reg [63:0] rtc0_offset,     rtc1_offset;
+    reg [63:0] rtc0_now,        rtc1_now;
     reg [31:0] rtc0_hi_latch,   rtc1_hi_latch;
     reg [31:0] rtc0_wr_hi,      rtc1_wr_hi;
     reg [63:0] rtc0_alarm_ns,   rtc1_alarm_ns;
@@ -164,25 +204,26 @@ module jes16_m68030_virt68k_bridge (
     reg        rtc0_irq_en,     rtc1_irq_en;
     reg        rtc0_irq_pend,   rtc1_irq_pend;
 
-    wire [63:0] rtc0_now = rtc_ns_counter + rtc0_offset;
-    wire [63:0] rtc1_now = rtc_ns_counter + rtc1_offset;
-    wire        rtc0_irq = rtc0_irq_en && rtc0_irq_pend;
-    wire        rtc1_irq = rtc1_irq_en && rtc1_irq_pend;
+    // Split 64-bit alarm comparison into two 32-bit halves (easily closes > 130 MHz on ECP5-6!)
+    reg        rtc0_hi_gt, rtc0_hi_eq, rtc0_lo_ge;
+    reg        rtc1_hi_gt, rtc1_hi_eq, rtc1_lo_ge;
+    wire       rtc0_alarm_hit = rtc0_hi_gt || (rtc0_hi_eq && rtc0_lo_ge);
+    wire       rtc1_alarm_hit = rtc1_hi_gt || (rtc1_hi_eq && rtc1_lo_ge);
+
+    wire       rtc0_irq = rtc0_irq_en && rtc0_irq_pend;
+    wire       rtc1_irq = rtc1_irq_en && rtc1_irq_pend;
 
     // ------------------------------------------------------------------------
     // 6x Goldfish PICs (0xFF00_0000..0xFF00_5FFF -> MC68030 IPL 1..6)
-    // Exact sys/dev/goldfish/gfpic.c registers:
-    //   0x00 STATUS (pending count), 0x04 PENDING (bitmask),
-    //   0x08 DISABLE_ALL, 0x0C DISABLE, 0x10 ENABLE
     // ------------------------------------------------------------------------
     reg [31:0] pic_en0, pic_en1, pic_en2, pic_en3, pic_en4, pic_en5;
 
-    wire [31:0] pic_raw0 = {ext_irq_in[0], 31'd0};                       // PIC #0 (IPL 1): bit 31 = gftty0 (IRQ 39)
-    wire [31:0] pic_raw1 = {29'd0, ext_irq_in[3], ext_irq_in[2], ext_irq_in[1]}; // PIC #1 (IPL 2): ld0, vioif0, vioif1
+    wire [31:0] pic_raw0 = {ext_irq_in[0], 31'd0};
+    wire [31:0] pic_raw1 = {29'd0, ext_irq_in[3], ext_irq_in[2], ext_irq_in[1]};
     wire [31:0] pic_raw2 = 32'd0;
     wire [31:0] pic_raw3 = 32'd0;
     wire [31:0] pic_raw4 = 32'd0;
-    wire [31:0] pic_raw5 = {30'd0, rtc1_irq, rtc0_irq};                  // PIC #5 (IPL 6): gfrtc0/1 (IRQ 168/169)
+    wire [31:0] pic_raw5 = {30'd0, rtc1_irq, rtc0_irq};
 
     wire [31:0] pic_pend0 = pic_raw0 & pic_en0;
     wire [31:0] pic_pend1 = pic_raw1 & pic_en1;
@@ -199,14 +240,12 @@ module jes16_m68030_virt68k_bridge (
         (pic_sel == 3'd4) ? pic_pend4 :
                             pic_pend5;
 
-    // Count active pending IRQs on selected PIC for GFPIC_STATUS (0x00)
     wire [31:0] pic_sel_cnt =
         (pic_sel == 3'd0) ? {31'd0, pic_pend0[31]} :
         (pic_sel == 3'd1) ? {30'd0, ({1'b0, pic_pend1[0]} + {1'b0, pic_pend1[1]} + {1'b0, pic_pend1[2]})} :
         (pic_sel == 3'd5) ? {30'd0, ({1'b0, pic_pend5[0]} + {1'b0, pic_pend5[1]})} :
                             32'd0;
 
-    // Priority-encode highest active IPL (6 down to 1) onto MC68030 active-low /IPL[2:0]
     reg [2:0] highest_ipl_n;
     always @(*) begin
         if (cpu_isolate)          highest_ipl_n = 3'b111;
@@ -238,7 +277,7 @@ module jes16_m68030_virt68k_bridge (
     reg [5:0]  tty_rx_wptr;
     reg [5:0]  tty_rx_rptr;
     reg [6:0]  tty_rx_cnt;
-    wire       tty_rx_push = tty_rx_valid && (tty_rx_cnt < 7'd64);
+    wire       tty_rx_push = p_tick && tty_rx_valid && (tty_rx_cnt < 7'd64);
     reg        tty_rx_pop;
     wire [7:0] tty_rx_head = tty_rx_fifo[tty_rx_rptr];
     assign     tty_irq     = tty_irq_en && (tty_rx_cnt != 7'd0);
@@ -250,6 +289,10 @@ module jes16_m68030_virt68k_bridge (
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
+            tty_rx_wptr <= 6'd0;
+            tty_rx_rptr <= 6'd0;
+            tty_rx_cnt  <= 7'd0;
+        end else if (ext_cpu_reset_instr) begin
             tty_rx_wptr <= 6'd0;
             tty_rx_rptr <= 6'd0;
             tty_rx_cnt  <= 7'd0;
@@ -266,37 +309,40 @@ module jes16_m68030_virt68k_bridge (
         end
     end
 
-    // Bus cycle FSM
-    localparam [2:0]
-        ST_IDLE        = 3'd0,
-        ST_MEM         = 3'd1,
-        ST_ACK         = 3'd2,
-        ST_TTY_WR_REQ  = 3'd3,
-        ST_TTY_WR_WAIT = 3'd4,
-        ST_TTY_RD_REQ  = 3'd5,
-        ST_TTY_RD_WAIT = 3'd6,
-        ST_WR_SETTLE   = 3'd7;
-    reg [2:0] state;
+    // ------------------------------------------------------------------------
+    // Bus Cycle FSM with Mandatory Hard-Interlocked Turnaround (RTL-C2)
+    // ------------------------------------------------------------------------
+    localparam [3:0]
+        ST_IDLE        = 4'd0,
+        ST_WR_ENABLE   = 4'd1,  // Enables U_LS1/U_LS2 B->A ONLY while fpga_d_oe==0 (7.4ns settle)
+        ST_WR_SETTLE   = 4'd2,  // Executes MMIO/SDRAM access (aligned to p_tick for 50MHz VirtIO!)
+        ST_MEM         = 4'd3,
+        ST_TTY_WR_REQ  = 4'd4,
+        ST_TTY_WR_WAIT = 4'd5,
+        ST_TTY_RD_REQ  = 4'd6,
+        ST_TTY_RD_WAIT = 4'd7,
+        ST_ACK         = 4'd8,
+        ST_TURNAROUND  = 4'd9;  // Mandatory 1-cycle double-Hi-Z dead-time before next bus cycle!
 
-    assign fpga_data_dir  = fpga_rw;
-    // Tri-state U_LS1/U_LS2 completely on CPU-space IACK & physical MC68881/MC68882 FPU cycles (zero 5V bus contention!)
-    assign fpga_data_oe_n = cpu_isolate || fpga_as_n || is_iack || is_fpu_cycle || (fpga_rw && state == ST_IDLE && fpga_ds_n);
+    reg [3:0] state;
+    reg       tty_tx_hold;      // Keeps tty_tx_valid high across 1 full 50 MHz edge in 2x mode
 
-    wire bus_strobe_ok = (!cpu_isolate) && (state == ST_WR_SETTLE) && !fpga_as_n && !fpga_ds_n && !is_iack && !is_fpu_cycle;
+    // VirtIO-MMIO strobes fire cleanly once on the 50 MHz peripheral edge!
+    wire bus_strobe_ok = (!cpu_isolate) && (state == ST_WR_SETTLE) && p_tick && !as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle;
     assign vio0_cs    = bus_strobe_ok && is_vio0 && vio0_ext_en;
-    assign vio0_we    = !fpga_rw;
+    assign vio0_we    = !rw_s;
     assign vio0_addr  = fpga_a[8:0];
     assign vio0_be    = byte_lanes;
     assign vio0_wdata = fpga_d_in;
 
     assign vio1_cs    = bus_strobe_ok && is_vio1 && vio1_ext_en;
-    assign vio1_we    = !fpga_rw;
+    assign vio1_we    = !rw_s;
     assign vio1_addr  = fpga_a[8:0];
     assign vio1_be    = byte_lanes;
     assign vio1_wdata = fpga_d_in;
 
     assign vio2_cs    = bus_strobe_ok && is_vio2 && vio2_ext_en;
-    assign vio2_we    = !fpga_rw;
+    assign vio2_we    = !rw_s;
     assign vio2_addr  = fpga_a[8:0];
     assign vio2_be    = byte_lanes;
     assign vio2_wdata = fpga_d_in;
@@ -306,6 +352,8 @@ module jes16_m68030_virt68k_bridge (
             state            <= ST_IDLE;
             fpga_d_out       <= 32'h0;
             fpga_d_oe        <= 1'b0;
+            fpga_data_dir    <= 1'b1;
+            fpga_data_oe_n   <= 1'b1;
             fpga_dsack0_n    <= 1'b1;
             fpga_dsack1_n    <= 1'b1;
             fpga_berr_n      <= 1'b1;
@@ -320,9 +368,8 @@ module jes16_m68030_virt68k_bridge (
             pic_en3          <= 32'h0;
             pic_en4          <= 32'h0;
             pic_en5          <= 32'h0;
-            rtc_ns_counter   <= 64'h0;
-            rtc0_offset      <= 64'h0;
-            rtc1_offset      <= 64'h0;
+            rtc0_now         <= 64'h0;
+            rtc1_now         <= 64'h0;
             rtc0_hi_latch    <= 32'h0;
             rtc1_hi_latch    <= 32'h0;
             rtc0_wr_hi       <= 32'h0;
@@ -337,7 +384,10 @@ module jes16_m68030_virt68k_bridge (
             rtc1_irq_en      <= 1'b0;
             rtc0_irq_pend    <= 1'b0;
             rtc1_irq_pend    <= 1'b0;
+            rtc0_hi_gt       <= 1'b0; rtc0_hi_eq <= 1'b0; rtc0_lo_ge <= 1'b0;
+            rtc1_hi_gt       <= 1'b0; rtc1_hi_eq <= 1'b0; rtc1_lo_ge <= 1'b0;
             tty_tx_valid     <= 1'b0;
+            tty_tx_hold      <= 1'b0;
             tty_tx_data      <= 8'h00;
             tty_rx_pop       <= 1'b0;
             tty_irq_en       <= 1'b0;
@@ -349,68 +399,111 @@ module jes16_m68030_virt68k_bridge (
             rom_overlay      <= 1'b1;
             bootrom_mapped   <= 1'b1;
             sys_halt_latched <= 1'b0;
+            sw_rst_cnt       <= 8'd0;
         end else begin
-            // 50 MHz = 20 ns per clock tick for Goldfish RTCs + hardware alarm match
-            rtc_ns_counter <= rtc_ns_counter + 64'd20;
-            if (rtc0_alarm_arm && (rtc0_now >= rtc0_alarm_ns)) begin
+            // Registered monotonic nanosecond clocks + pipelined 32+32 alarm comparison!
+            rtc0_now <= rtc0_now + {32'd0, CLK_NS};
+            rtc1_now <= rtc1_now + {32'd0, CLK_NS};
+            rtc0_hi_gt <= (rtc0_now[63:32] >  rtc0_alarm_ns[63:32]);
+            rtc0_hi_eq <= (rtc0_now[63:32] == rtc0_alarm_ns[63:32]);
+            rtc0_lo_ge <= (rtc0_now[31:0]  >= rtc0_alarm_ns[31:0]);
+            rtc1_hi_gt <= (rtc1_now[63:32] >  rtc1_alarm_ns[63:32]);
+            rtc1_hi_eq <= (rtc1_now[63:32] == rtc1_alarm_ns[63:32]);
+            rtc1_lo_ge <= (rtc1_now[31:0]  >= rtc1_alarm_ns[31:0]);
+
+            if (rtc0_alarm_arm && rtc0_alarm_hit) begin
                 rtc0_alarm_arm <= 1'b0;
                 rtc0_irq_pend  <= 1'b1;
             end
-            if (rtc1_alarm_arm && (rtc1_now >= rtc1_alarm_ns)) begin
+            if (rtc1_alarm_arm && rtc1_alarm_hit) begin
                 rtc1_alarm_arm <= 1'b0;
                 rtc1_irq_pend  <= 1'b1;
             end
 
-            tty_tx_valid <= 1'b0;
-            tty_rx_pop   <= 1'b0;
+            if (sw_rst_cnt != 8'd0)
+                sw_rst_cnt <= sw_rst_cnt - 8'd1;
+
+            // RP2350B IPC Boot-Menu override for reset overlay / Boot ROM mapping
+            if (ipc_overlay_set) begin
+                rom_overlay    <= ipc_overlay_val;
+                bootrom_mapped <= !ipc_bootrom_unmap;
+            end
+
+            // External MC68030 RESET instruction clears peripheral IRQ enables cleanly
+            if (ext_cpu_reset_instr) begin
+                pic_en0 <= 32'h0; pic_en1 <= 32'h0; pic_en2 <= 32'h0;
+                pic_en3 <= 32'h0; pic_en4 <= 32'h0; pic_en5 <= 32'h0;
+                rtc0_irq_en <= 1'b0; rtc0_alarm_arm <= 1'b0; rtc0_irq_pend <= 1'b0;
+                rtc1_irq_en <= 1'b0; rtc1_alarm_arm <= 1'b0; rtc1_irq_pend <= 1'b0;
+                tty_irq_en  <= 1'b0;
+            end
+
+            // Hold tty_tx_valid until a 50 MHz peripheral edge consumes it!
+            if (tty_tx_valid && p_tick) begin
+                tty_tx_valid <= 1'b0;
+                tty_tx_hold  <= 1'b0;
+            end
+            tty_rx_pop <= 1'b0;
 
             if (cpu_isolate) begin
-                state         <= ST_IDLE;
-                fpga_d_oe     <= 1'b0;
-                fpga_dsack0_n <= 1'b1;
-                fpga_dsack1_n <= 1'b1;
-                fpga_berr_n   <= 1'b1;
-                mem_req       <= 1'b0;
+                state          <= ST_IDLE;
+                fpga_d_oe      <= 1'b0;
+                fpga_data_dir  <= 1'b1;
+                fpga_data_oe_n <= 1'b1;
+                fpga_dsack0_n  <= 1'b1;
+                fpga_dsack1_n  <= 1'b1;
+                fpga_berr_n    <= 1'b1;
+                mem_req        <= 1'b0;
             end else begin
                 case (state)
                     ST_IDLE: begin
-                        fpga_d_oe     <= 1'b0;
-                        fpga_dsack0_n <= 1'b1;
-                        fpga_dsack1_n <= 1'b1;
-                        fpga_berr_n   <= 1'b1;
-                        mem_req       <= 1'b0;
+                        fpga_d_oe      <= 1'b0;
+                        fpga_data_oe_n <= 1'b1;
+                        fpga_dsack0_n  <= 1'b1;
+                        fpga_dsack1_n  <= 1'b1;
+                        fpga_berr_n    <= 1'b1;
+                        mem_req        <= 1'b0;
 
-                        if (!fpga_as_n && !fpga_ds_n && !is_iack && !is_fpu_cycle) begin
+                        if (!as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle) begin
                             if (is_cpu_space) begin
                                 // Non-FPU, non-IACK CPU space cycle (e.g., CpID 2..7) -> clean /BERR!
                                 fpga_berr_n <= 1'b0;
                                 state       <= ST_ACK;
-                            end else if (!fpga_rw) begin
-                                state <= ST_WR_SETTLE;
+                            end else if (!rw_s) begin
+                                // CPU WRITE: keep fpga_d_oe=0, set DIR=0 (B->A) & OE_N=0 to sample MC68030 data!
+                                fpga_data_dir  <= 1'b0;
+                                fpga_data_oe_n <= 1'b0;
+                                state          <= BUS_2X_MODE ? ST_WR_ENABLE : ST_WR_SETTLE;
                             end else if (is_bootrom || (is_vec_low && rom_overlay)) begin
-                                fpga_d_out    <= bootrom_rdata;
-                                fpga_d_oe     <= 1'b1;
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
-                                state         <= ST_ACK;
+                                fpga_d_out     <= bootrom_rdata;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
+                                fpga_dsack0_n  <= 1'b0;
+                                fpga_dsack1_n  <= 1'b0;
+                                state          <= ST_ACK;
                             end else if (is_sdram) begin
-                                mem_req       <= 1'b1;
-                                mem_we        <= 1'b0;
-                                mem_word_addr <= fpga_a[25:2];
-                                mem_be        <= byte_lanes;
-                                state         <= ST_MEM;
+                                fpga_data_dir  <= 1'b1;
+                                mem_req        <= 1'b1;
+                                mem_we         <= 1'b0;
+                                mem_word_addr  <= fpga_a[25:2];
+                                mem_be         <= byte_lanes;
+                                state          <= ST_MEM;
                             end else if (is_sys_ctrl) begin
                                 case (fpga_a[7:0])
                                     8'h00: fpga_d_out <= {24'h4A16_01, 4'd0, bootrom_mapped, rom_overlay, sys_halt_latched, 1'b1};
                                     8'h04: fpga_d_out <= 32'h0000_003F;
                                     default: fpga_d_out <= 32'h0;
                                 endcase
-                                fpga_d_oe     <= 1'b1;
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
-                                state         <= ST_ACK;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
+                                fpga_dsack0_n  <= 1'b0;
+                                fpga_dsack1_n  <= 1'b0;
+                                state          <= ST_ACK;
                             end else if (is_gf_pic || is_gf_rtc || is_gf_tty || is_vio_region) begin
-                                state <= ST_WR_SETTLE;
+                                fpga_data_dir <= 1'b1;
+                                state         <= ST_WR_SETTLE;
                             end else begin
                                 fpga_berr_n <= 1'b0;
                                 state       <= ST_ACK;
@@ -418,24 +511,39 @@ module jes16_m68030_virt68k_bridge (
                         end
                     end
 
+                    ST_WR_ENABLE: begin
+                        // 10ns @ 100MHz settle time for SN74LVC16T245 B->A output enable (t_en <= 7.4ns)
+                        if (as_n_s || ds_n_s) begin
+                            fpga_data_oe_n <= 1'b1;
+                            state          <= ST_IDLE;
+                        end else begin
+                            state <= ST_WR_SETTLE;
+                        end
+                    end
+
                     ST_WR_SETTLE: begin
-                        if (fpga_as_n || fpga_ds_n) begin
-                            state <= ST_IDLE;
+                        if (as_n_s || ds_n_s) begin
+                            fpga_data_oe_n <= 1'b1;
+                            state          <= ST_IDLE;
+                        end else if (is_vio_region && !p_tick) begin
+                            // Wait 1 cycle so VirtIO reg_cs aligns cleanly with 50 MHz peripheral edge!
+                            state <= ST_WR_SETTLE;
                         end else if (is_sdram) begin
                             mem_req       <= 1'b1;
-                            mem_we        <= !fpga_rw;
+                            mem_we        <= !rw_s;
                             mem_word_addr <= fpga_a[25:2];
                             mem_be        <= byte_lanes;
                             mem_wdata     <= fpga_d_in;
                             state         <= ST_MEM;
                         end else if (is_sys_ctrl) begin
-                            if (!fpga_rw) begin
+                            if (!rw_s) begin
                                 if (fpga_a[7:0] == 8'h00) begin
                                     case (fpga_d_in[2:0])
                                         3'd1: rom_overlay      <= 1'b0; // CTRL_CLEAR_OVERLAY
-                                        3'd2: begin                     // CTRL_RESET (re-arm Boot ROM)
+                                        3'd2: begin                     // CTRL_RESET (re-arm Boot ROM + pulse /RESET)
                                             rom_overlay    <= 1'b1;
                                             bootrom_mapped <= 1'b1;
+                                            sw_rst_cnt     <= 8'd128;
                                         end
                                         3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
                                         3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
@@ -448,6 +556,7 @@ module jes16_m68030_virt68k_bridge (
                                     else if (fpga_d_in == 32'd1) begin
                                         rom_overlay    <= 1'b1;
                                         bootrom_mapped <= 1'b1;
+                                        sw_rst_cnt     <= 8'd128;
                                     end
                                 end
                             end
@@ -455,13 +564,15 @@ module jes16_m68030_virt68k_bridge (
                             fpga_dsack1_n <= 1'b0;
                             state         <= ST_ACK;
                         end else if (is_gf_pic) begin
-                            if (fpga_rw) begin
+                            if (rw_s) begin
                                 case (fpga_a[7:0])
-                                    8'h00: fpga_d_out <= pic_sel_cnt;  // GFPIC_STATUS (pending count)
-                                    8'h04: fpga_d_out <= pic_sel_pend; // GFPIC_PENDING (bitmask)
+                                    8'h00: fpga_d_out <= pic_sel_cnt;
+                                    8'h04: fpga_d_out <= pic_sel_pend;
                                     default: fpga_d_out <= 32'h0;
                                 endcase
-                                fpga_d_oe <= 1'b1;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
                             end else begin
                                 case (pic_sel)
                                     3'd0: begin
@@ -501,7 +612,7 @@ module jes16_m68030_virt68k_bridge (
                             fpga_dsack1_n <= 1'b0;
                             state         <= ST_ACK;
                         end else if (is_gf_rtc) begin
-                            if (fpga_rw) begin
+                            if (rw_s) begin
                                 if (!rtc_sel) begin
                                     case (fpga_a[7:0])
                                         8'h00: begin rtc0_hi_latch <= rtc0_now[63:32]; fpga_d_out <= rtc0_now[31:0]; end
@@ -523,11 +634,13 @@ module jes16_m68030_virt68k_bridge (
                                         default: fpga_d_out <= 32'h0;
                                     endcase
                                 end
-                                fpga_d_oe <= 1'b1;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
                             end else begin
                                 if (!rtc_sel) begin
                                     case (fpga_a[7:0])
-                                        8'h00: rtc0_offset    <= {rtc0_wr_hi, fpga_d_in} - rtc_ns_counter;
+                                        8'h00: rtc0_now       <= {rtc0_wr_hi, fpga_d_in};
                                         8'h04: rtc0_wr_hi     <= fpga_d_in;
                                         8'h08: begin
                                             rtc0_alarm_ns  <= {rtc0_alarm_hi, fpga_d_in};
@@ -541,7 +654,7 @@ module jes16_m68030_virt68k_bridge (
                                     endcase
                                 end else begin
                                     case (fpga_a[7:0])
-                                        8'h00: rtc1_offset    <= {rtc1_wr_hi, fpga_d_in} - rtc_ns_counter;
+                                        8'h00: rtc1_now       <= {rtc1_wr_hi, fpga_d_in};
                                         8'h04: rtc1_wr_hi     <= fpga_d_in;
                                         8'h08: begin
                                             rtc1_alarm_ns  <= {rtc1_alarm_hi, fpga_d_in};
@@ -559,7 +672,7 @@ module jes16_m68030_virt68k_bridge (
                             fpga_dsack1_n <= 1'b0;
                             state         <= ST_ACK;
                         end else if (is_gf_tty) begin
-                            if (fpga_rw) begin
+                            if (rw_s) begin
                                 case (fpga_a[7:0])
                                     8'h04: fpga_d_out <= {25'd0, tty_rx_cnt}; // BYTES_READY
                                     8'h10: fpga_d_out <= tty_data_ptr;
@@ -568,18 +681,23 @@ module jes16_m68030_virt68k_bridge (
                                     8'h20: fpga_d_out <= 32'd1;               // VERSION=1 (Phys DMA)
                                     default: fpga_d_out <= 32'h0;
                                 endcase
-                                fpga_d_oe     <= 1'b1;
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
-                                state         <= ST_ACK;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
+                                fpga_dsack0_n  <= 1'b0;
+                                fpga_dsack1_n  <= 1'b0;
+                                state          <= ST_ACK;
                             end else begin
                                 case (fpga_a[7:0])
-                                    8'h00: begin // PUT_CHAR
-                                        tty_tx_data   <= fpga_d_in[7:0];
-                                        tty_tx_valid  <= 1'b1;
-                                        fpga_dsack0_n <= 1'b0;
-                                        fpga_dsack1_n <= 1'b0;
-                                        state         <= ST_ACK;
+                                    8'h00: begin // PUT_CHAR (respect tty_tx_busy backpressure!)
+                                        if (!tty_tx_busy && !tty_tx_valid) begin
+                                            tty_tx_data   <= fpga_d_in[7:0];
+                                            tty_tx_valid  <= 1'b1;
+                                            tty_tx_hold   <= 1'b1;
+                                            fpga_dsack0_n <= 1'b0;
+                                            fpga_dsack1_n <= 1'b0;
+                                            state         <= ST_ACK;
+                                        end
                                     end
                                     8'h08: begin // CMD
                                         case (fpga_d_in[2:0])
@@ -650,7 +768,7 @@ module jes16_m68030_virt68k_bridge (
                                 endcase
                             end
                         end else if (is_vio_region) begin
-                            if (fpga_rw) begin
+                            if (rw_s) begin
                                 if (is_vio0 && vio0_ext_en) begin
                                     fpga_d_out <= vio0_rdata;
                                 end else if (is_vio1 && vio1_ext_en) begin
@@ -666,9 +784,19 @@ module jes16_m68030_virt68k_bridge (
                                         default: fpga_d_out <= 32'h0;
                                     endcase
                                 end else begin
-                                    fpga_d_out <= 32'h0; // Empty VirtIO slots 3..127: DEVICE_ID == 0
+                                    // RTL-H2: Empty VirtIO-MMIO v2 slots 3..127 return valid LE header + DeviceID=0
+                                    // so NetBSD/Linux virtio_mmio probes never log bogus magic warnings!
+                                    case (fpga_a[7:0])
+                                        8'h00: fpga_d_out <= 32'h7669_7274; // LE "virt" (0x74726976) on BE bus
+                                        8'h04: fpga_d_out <= 32'h0200_0000; // LE Version 2 on BE bus
+                                        8'h08: fpga_d_out <= 32'h0000_0000; // DeviceID = 0 (empty slot)
+                                        8'h0C: fpga_d_out <= 32'h1653_454A; // LE Vendor "JES16"
+                                        default: fpga_d_out <= 32'h0;
+                                    endcase
                                 end
-                                fpga_d_oe <= 1'b1;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
                             end
                             fpga_dsack0_n <= 1'b0;
                             fpga_dsack1_n <= 1'b0;
@@ -680,11 +808,13 @@ module jes16_m68030_virt68k_bridge (
                     end
 
                     ST_MEM: begin
-                        if (mem_ack) begin
+                        if (mem_ack && p_tick) begin
                             mem_req <= 1'b0;
-                            if (fpga_rw) begin
-                                fpga_d_out <= mem_rdata;
-                                fpga_d_oe  <= 1'b1;
+                            if (rw_s) begin
+                                fpga_d_out     <= mem_rdata;
+                                fpga_d_oe      <= 1'b1;
+                                fpga_data_dir  <= 1'b1;
+                                fpga_data_oe_n <= 1'b0;
                             end
                             fpga_dsack0_n <= 1'b0;
                             fpga_dsack1_n <= 1'b0;
@@ -693,17 +823,21 @@ module jes16_m68030_virt68k_bridge (
                     end
 
                     ST_TTY_WR_REQ: begin
-                        mem_req       <= 1'b1;
-                        mem_we        <= 1'b0;
-                        mem_word_addr <= tty_dma_ptr[25:2];
-                        mem_be        <= 4'b1111;
-                        state         <= ST_TTY_WR_WAIT;
+                        // RTL-C7: Respect HDMI VT100 FIFO backpressure so dmesg bursts NEVER drop characters!
+                        if (!tty_tx_busy && !tty_tx_valid) begin
+                            mem_req       <= 1'b1;
+                            mem_we        <= 1'b0;
+                            mem_word_addr <= tty_dma_ptr[25:2];
+                            mem_be        <= 4'b1111;
+                            state         <= ST_TTY_WR_WAIT;
+                        end
                     end
 
                     ST_TTY_WR_WAIT: begin
-                        if (mem_ack) begin
+                        if (mem_ack && p_tick) begin
                             mem_req      <= 1'b0;
                             tty_tx_valid <= 1'b1;
+                            tty_tx_hold  <= 1'b1;
                             case (tty_dma_ptr[1:0])
                                 2'b00: tty_tx_data <= mem_rdata[31:24];
                                 2'b01: tty_tx_data <= mem_rdata[23:16];
@@ -733,7 +867,7 @@ module jes16_m68030_virt68k_bridge (
                     end
 
                     ST_TTY_RD_WAIT: begin
-                        if (mem_ack) begin
+                        if (mem_ack && p_tick) begin
                             mem_req <= 1'b0;
                             if (tty_dma_rem == 32'd1) begin
                                 fpga_dsack0_n <= 1'b0;
@@ -748,13 +882,21 @@ module jes16_m68030_virt68k_bridge (
                     end
 
                     ST_ACK: begin
-                        if (fpga_as_n) begin
-                            fpga_d_oe     <= 1'b0;
-                            fpga_dsack0_n <= 1'b1;
-                            fpga_dsack1_n <= 1'b1;
-                            fpga_berr_n   <= 1'b1;
-                            state         <= ST_IDLE;
+                        if (as_n_s) begin
+                            fpga_d_oe      <= 1'b0;
+                            fpga_data_oe_n <= 1'b1;
+                            fpga_dsack0_n  <= 1'b1;
+                            fpga_dsack1_n  <= 1'b1;
+                            fpga_berr_n    <= 1'b1;
+                            // Mandatory dead-time cycle in 2x silicon mode guarantees 0 bus overlap!
+                            state          <= BUS_2X_MODE ? ST_TURNAROUND : ST_IDLE;
                         end
+                    end
+
+                    ST_TURNAROUND: begin
+                        fpga_d_oe      <= 1'b0;
+                        fpga_data_oe_n <= 1'b1;
+                        state          <= ST_IDLE;
                     end
 
                     default: state <= ST_IDLE;

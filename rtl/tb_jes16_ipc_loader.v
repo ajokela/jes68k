@@ -1,0 +1,175 @@
+// ============================================================================
+// JES-16 (jes68k) — Unit Testbench for RP2350B <-> ECP5 SPI IPC SDRAM Loader
+// Verifies every command used by the MicroSD On-Screen Boot Menu:
+//   0x01 CMD_STATUS       (returns {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold})
+//   0x02 CMD_CPU_HOLD     (asserts/releases cpu_hold_req -> holds 68030 & tri-states SD!)
+//   0x03 CMD_SET_ADDR     (sets 26-bit SDRAM byte address)
+//   0x04 CMD_WRITE_STREAM (streams N*4B BE words directly into 64 MB SDRAM!)
+//   0x05 CMD_READ_WORD    (reads back 32-bit BE word from SDRAM with auto-inc!)
+//   0x06 CMD_SET_OVERLAY  (controls rom_overlay & bootrom_unmap for direct OS boot!)
+//   0x07 CMD_TTY_WRITE    (injects ANSI/VT100 boot menu bytes directly onto HDMI!)
+// ============================================================================
+`timescale 1ns/1ps
+
+module tb_jes16_ipc_loader;
+    reg clk_50m = 1'b0;
+    reg rst_n   = 1'b0;
+    always #10 clk_50m = ~clk_50m; // 50 MHz
+
+    reg  ipc_clk  = 1'b0;
+    reg  ipc_cs_n = 1'b1;
+    reg  ipc_mosi = 1'b0;
+    wire ipc_miso, ipc_miso_oe;
+
+    wire       cpu_hold_req;
+    wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
+    wire       ipc_tty_valid;
+    wire [7:0] ipc_tty_data;
+
+    wire        dma_req, dma_we;
+    wire [23:0] dma_word_addr;
+    wire [3:0]  dma_be;
+    wire [31:0] dma_wdata;
+    reg  [31:0] dma_rdata = 32'h0;
+    reg         dma_ack   = 1'b0;
+
+    jes16_ipc_sdram_loader dut (
+        .clk_50m(clk_50m), .rst_n(rst_n),
+        .ipc_clk(ipc_clk), .ipc_cs_n(ipc_cs_n), .ipc_mosi(ipc_mosi),
+        .ipc_miso(ipc_miso), .ipc_miso_oe(ipc_miso_oe),
+        .sd_ready(1'b1), .sdram_init_done(1'b1), .pll_locked(1'b1),
+        .cpu_hold_req(cpu_hold_req),
+        .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
+        .ipc_bootrom_unmap(ipc_bootrom_unmap),
+        .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
+        .dma_req(dma_req), .dma_we(dma_we), .dma_word_addr(dma_word_addr),
+        .dma_be(dma_be), .dma_wdata(dma_wdata), .dma_rdata(dma_rdata), .dma_ack(dma_ack)
+    );
+
+    // Behavioral 256-word SDRAM + TTY capture + overlay latch
+    reg [31:0] sdram [0:255];
+    reg [7:0]  tty_cap [0:15];
+    integer    tty_n = 0;
+    reg        ov_latched = 1'b1, unmap_latched = 1'b0;
+
+    always @(posedge clk_50m) begin
+        dma_ack <= 1'b0;
+        if (dma_req && !dma_ack) begin
+            if (dma_we) sdram[dma_word_addr[7:0]] <= dma_wdata;
+            else        dma_rdata <= sdram[dma_word_addr[7:0]];
+            dma_ack <= 1'b1;
+        end
+        if (ipc_tty_valid) begin
+            tty_cap[tty_n] <= ipc_tty_data;
+            tty_n <= tty_n + 1;
+        end
+        if (ipc_overlay_set) begin
+            ov_latched    <= ipc_overlay_val;
+            unmap_latched <= ipc_bootrom_unmap;
+        end
+    end
+
+    // 4 MHz SPI Mode-0 byte transfer task (125 ns half-period)
+    task automatic spi_xfer(input [7:0] tx_b, output [7:0] rx_b);
+        integer b;
+        begin
+            rx_b = 8'h00;
+            for (b = 7; b >= 0; b = b - 1) begin
+                ipc_mosi = tx_b[b];
+                #125;
+                ipc_clk = 1'b1;
+                #60;
+                rx_b[b] = ipc_miso;
+                #65;
+                ipc_clk = 1'b0;
+            end
+        end
+    endtask
+
+    reg [7:0] r0, r1, r2, r3, r4;
+    integer i, errors = 0;
+
+    initial begin
+        for (i = 0; i < 256; i = i + 1) sdram[i] = 32'h0;
+        rst_n = 1'b0;
+        repeat (5) @(posedge clk_50m);
+        rst_n = 1'b1;
+        repeat (5) @(posedge clk_50m);
+
+        // 1. CMD_CPU_HOLD (assert hold=1) + CMD_STATUS check
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h02, r0);
+        spi_xfer(8'h01, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        if (!cpu_hold_req) begin $display("  [FAIL] cpu_hold_req did not assert"); errors = errors + 1; end
+
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h01, r0); // CMD_STATUS
+        spi_xfer(8'h00, r1);
+        #100; ipc_cs_n = 1'b1; #200;
+        if (r1 !== 8'hAF) begin $display("  [FAIL] CMD_STATUS expected 0xAF, got 0x%02x", r1); errors = errors + 1; end
+        else $display("  [PASS] IPC CMD_CPU_HOLD & CMD_STATUS (0xAF) verified");
+
+        // 2. CMD_SET_ADDR (0x0000_0080) + CMD_WRITE_STREAM (2 words = 8 bytes)
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h03, r0);
+        spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h80, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h04, r0); // CMD_WRITE_STREAM
+        spi_xfer(8'hDE, r0); spi_xfer(8'hAD, r0); spi_xfer(8'hBE, r0); spi_xfer(8'hEF, r0);
+        spi_xfer(8'hCA, r0); spi_xfer(8'hFE, r0); spi_xfer(8'h4A, r0); spi_xfer(8'h16, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        if (sdram[32'h20] !== 32'hDEADBEEF || sdram[32'h21] !== 32'hCAFE4A16) begin
+            $display("  [FAIL] SDRAM stream write mismatch: %h %h", sdram[32'h20], sdram[32'h21]);
+            errors = errors + 1;
+        end else
+            $display("  [PASS] IPC CMD_SET_ADDR + CMD_WRITE_STREAM SDRAM DMA verified");
+
+        // 3. CMD_SET_ADDR (0x0000_0080) + CMD_READ_WORD readback verify
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h03, r0);
+        spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h80, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h05, r0); // CMD_READ_WORD
+        spi_xfer(8'h00, r0); // Dummy wait while SDRAM read completes
+        spi_xfer(8'h00, r1);
+        spi_xfer(8'h00, r2);
+        spi_xfer(8'h00, r3);
+        spi_xfer(8'h00, r4);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        if ({r1, r2, r3, r4} !== 32'hDEADBEEF) begin
+            $display("  [FAIL] CMD_READ_WORD expected DEADBEEF, got %02x%02x%02x%02x", r1, r2, r3, r4);
+            errors = errors + 1;
+        end else
+            $display("  [PASS] IPC CMD_READ_WORD SDRAM verify (0xDEADBEEF) verified");
+
+        // 4. CMD_SET_OVERLAY (clear overlay=0, unmap bootrom=1, apply=1 -> 0x82) + CMD_TTY_WRITE ("JES16")
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h06, r0);
+        spi_xfer(8'h82, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h07, r0);
+        spi_xfer("J", r0); spi_xfer("E", r0); spi_xfer("S", r0); spi_xfer("1", r0); spi_xfer("6", r0);
+        #100; ipc_cs_n = 1'b1; #200;
+
+        if (ov_latched !== 1'b0 || unmap_latched !== 1'b1 || tty_n !== 5 || tty_cap[0] !== "J" || tty_cap[4] !== "6") begin
+            $display("  [FAIL] Overlay/TTY check failed: ov=%b unmap=%b tty_n=%0d", ov_latched, unmap_latched, tty_n);
+            errors = errors + 1;
+        end else
+            $display("  [PASS] IPC CMD_SET_OVERLAY + CMD_TTY_WRITE ('JES16' HDMI Boot Menu) verified");
+
+        if (errors == 0) begin
+            $display("ALL JES-16 RP2350B <-> ECP5 IPC SDRAM LOADER TESTS PASSED!");
+            $finish;
+        end else
+            $fatal(1);
+    end
+endmodule

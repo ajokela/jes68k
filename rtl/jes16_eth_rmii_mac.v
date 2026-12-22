@@ -104,11 +104,12 @@ module jes16_eth_rmii_mac #(
     endfunction
 
     // ------------------------------------------------------------------------
-    // RMII 10/100 Baud Tick Generator (1 tick/clk at 100M, 1 tick/10 clks at 10M)
+    // RMII 10/100 Baud Tick Generators (1 tick/clk at 100M, 1 tick/10 clks at 10M)
+    // Dedicated RX 10BASE-T divider locks to CRS_DV rising edge (mid-symbol @ div=4)!
     // ------------------------------------------------------------------------
     wire      active_speed_100 = MDIO_ENABLE ? speed_100 : ext_speed_100;
     reg [3:0] rmii_div;
-    wire      rmii_tick = active_speed_100 ? 1'b1 : (rmii_div == 4'd9);
+    wire      rmii_tx_tick = active_speed_100 ? 1'b1 : (rmii_div == 4'd9);
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
@@ -121,10 +122,10 @@ module jes16_eth_rmii_mac #(
     end
 
     // ------------------------------------------------------------------------
-    // 2 KB EBR Packet Buffers (synthesizes cleanly into Lattice ECP5 DP16KD)
+    // 2 KB TX EBR + 4-Slot (8 KB) RX Ring EBR (absorbs 4 back-to-back TCP frames!)
     // ------------------------------------------------------------------------
     reg [7:0] tx_ram [0:2047];
-    reg [7:0] rx_ram [0:2047];
+    reg [7:0] rx_ram [0:8191]; // 4 x 2048-byte ring slots (4 DP16KD EBRs)
 
     reg [10:0] tx_ram_raddr;
     reg [7:0]  tx_ram_rdata;
@@ -135,12 +136,17 @@ module jes16_eth_rmii_mac #(
     end
 
     reg        rx_ram_we;
+    reg [1:0]  rx_wr_slot;
+    reg [1:0]  rx_rd_slot;
+    reg [2:0]  rx_slot_cnt;
+    reg [10:0] rx_slot_len [0:3];
     reg [10:0] rx_ram_waddr;
     reg [7:0]  rx_ram_wdata;
+
     always @(posedge clk_50m) begin
         if (rx_ram_we)
-            rx_ram[rx_ram_waddr] <= rx_ram_wdata;
-        rx_ram_rdata <= rx_ram[rx_ram_raddr];
+            rx_ram[{rx_wr_slot, rx_ram_waddr}] <= rx_ram_wdata;
+        rx_ram_rdata <= rx_ram[{rx_rd_slot, rx_ram_raddr}];
     end
 
     // ------------------------------------------------------------------------
@@ -197,7 +203,7 @@ module jes16_eth_rmii_mac #(
                 end
 
                 TX_PREAMBLE: begin
-                    if (rmii_tick) begin
+                    if (rmii_tx_tick) begin
                         eth_txen <= 1'b1;
                         // 31 dibits of 2'b01 (7x 0x55 + 3 dibits of 0xD5), then final SFD dibit 2'b11
                         if (tx_dibit_cnt == 6'd31) begin
@@ -215,7 +221,7 @@ module jes16_eth_rmii_mac #(
                 end
 
                 TX_DATA: begin
-                    if (rmii_tick) begin
+                    if (rmii_tx_tick) begin
                         eth_txen <= 1'b1;
                         eth_txd  <= tx_data_dibit;
                         tx_crc   <= crc32_dibit(tx_crc, tx_data_dibit);
@@ -245,7 +251,7 @@ module jes16_eth_rmii_mac #(
                 end
 
                 TX_PAD: begin
-                    if (rmii_tick) begin
+                    if (rmii_tx_tick) begin
                         eth_txen <= 1'b1;
                         eth_txd  <= 2'b00;
                         tx_crc   <= crc32_dibit(tx_crc, 2'b00);
@@ -265,7 +271,7 @@ module jes16_eth_rmii_mac #(
                 end
 
                 TX_FCS: begin
-                    if (rmii_tick) begin
+                    if (rmii_tx_tick) begin
                         eth_txen <= 1'b1;
                         // Emit ~tx_crc LSB-first (2 bits per tick, 16 ticks = 32 bits)
                         eth_txd  <= tx_fcs_inv[tx_dibit_cnt[3:0]*2 +: 2];
@@ -280,7 +286,7 @@ module jes16_eth_rmii_mac #(
                 end
 
                 TX_IFG: begin
-                    if (rmii_tick) begin
+                    if (rmii_tx_tick) begin
                         eth_txen <= 1'b0;
                         eth_txd  <= 2'b00;
                         // IEEE 802.3 mandatory 96-bit Interframe Gap = 48 dibits
@@ -298,35 +304,43 @@ module jes16_eth_rmii_mac #(
     end
 
     // ------------------------------------------------------------------------
-    // RMII Receive FSM (RMII 1.2 Lookahead CRS_DV + SFD + CRC-32 Check + Strip)
+    // RMII Receive FSM (Strict RMII 1.2 Sec 5.3.2 CRS_DV EOF + 4-Slot Ring FIFO)
     // ------------------------------------------------------------------------
-    // Double-register raw pins for clean timing, plus 1-stage RMII 1.2 lookahead
-    reg [1:0] rxd_s1, rxd_s2, rxd_d1;
-    reg       crs_s1, crs_s2, crs_d1;
-    reg       rxer_s1, rxer_s2, rxer_d1;
+    // Double-register raw pins to eliminate metastability; lock 10BASE-T RX divider
+    // directly to CRS_DV assertion so 10M dibits are always sampled mid-symbol!
+    reg [1:0] rxd_s1, rxd_s2;
+    reg       crs_s1, crs_s2, crs_s2_prev;
+    reg       rxer_s1, rxer_s2;
+    reg [3:0] rmii_rx_div;
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
-            rxd_s1  <= 2'b00; rxd_s2  <= 2'b00; rxd_d1  <= 2'b00;
-            crs_s1  <= 1'b0;  crs_s2  <= 1'b0;  crs_d1  <= 1'b0;
-            rxer_s1 <= 1'b0;  rxer_s2 <= 1'b0;  rxer_d1 <= 1'b0;
+            rxd_s1      <= 2'b00; rxd_s2      <= 2'b00;
+            crs_s1      <= 1'b0;  crs_s2      <= 1'b0;  crs_s2_prev <= 1'b0;
+            rxer_s1     <= 1'b0;  rxer_s2     <= 1'b0;
+            rmii_rx_div <= 4'd0;
         end else begin
-            rxd_s1  <= eth_rxd;
-            crs_s1  <= eth_crs_dv;
-            rxer_s1 <= eth_rxer;
-            rxd_s2  <= rxd_s1;
-            crs_s2  <= crs_s1;
-            rxer_s2 <= rxer_s1;
-            if (rmii_tick) begin
-                rxd_d1  <= rxd_s2;
-                crs_d1  <= crs_s2;
-                rxer_d1 <= rxer_s2;
+            rxd_s1      <= eth_rxd;
+            crs_s1      <= eth_crs_dv;
+            rxer_s1     <= eth_rxer;
+            rxd_s2      <= rxd_s1;
+            crs_s2      <= crs_s1;
+            crs_s2_prev <= crs_s2;
+            rxer_s2     <= rxer_s1;
+            if (active_speed_100) begin
+                rmii_rx_div <= 4'd0;
+            end else if (crs_s1 && !crs_s2) begin
+                // Sync 10BASE-T RX sampling phase to rising CRS_DV (sample at div==4)
+                rmii_rx_div <= 4'd0;
+            end else if (rmii_rx_div == 4'd9) begin
+                rmii_rx_div <= 4'd0;
+            end else begin
+                rmii_rx_div <= rmii_rx_div + 4'd1;
             end
         end
     end
 
-    // RMII 1.2 lookahead: dibit in rxd_d1 is valid as long as crs_d1 OR crs_s2 is high
-    wire rmii_dv_valid = crs_d1 || crs_s2;
+    wire rmii_rx_tick = active_speed_100 ? 1'b1 : (rmii_rx_div == 4'd4);
 
     localparam [1:0]
         RX_IDLE     = 2'd0,
@@ -342,6 +356,13 @@ module jes16_eth_rmii_mac #(
     reg [31:0] rx_crc;
     reg        rx_err_seen;
 
+    wire       rx_push_ok   = (rx_state == RX_DATA) && rmii_rx_tick &&
+                              (rx_sub_dibit[0] == 1'b0) && !crs_s2 &&
+                              !rx_err_seen && (rx_byte_cnt >= 12'd64) &&
+                              (rx_byte_cnt <= 12'd1522) && (rx_sub_dibit == 2'd0) &&
+                              (rx_crc == CRC32_RESIDUE);
+    wire       rx_pop_ok    = rx_consume && (rx_slot_cnt != 3'd0);
+
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
             rx_state       <= RX_IDLE;
@@ -354,6 +375,11 @@ module jes16_eth_rmii_mac #(
             rx_ram_we      <= 1'b0;
             rx_ram_waddr   <= 11'd0;
             rx_ram_wdata   <= 8'h00;
+            rx_wr_slot     <= 2'd0;
+            rx_rd_slot     <= 2'd0;
+            rx_slot_cnt    <= 3'd0;
+            rx_slot_len[0] <= 11'd0; rx_slot_len[1] <= 11'd0;
+            rx_slot_len[2] <= 11'd0; rx_slot_len[3] <= 11'd0;
             rx_frame_ready <= 1'b0;
             rx_frame_len   <= 11'd0;
             rx_ok_cnt      <= 16'd0;
@@ -361,78 +387,106 @@ module jes16_eth_rmii_mac #(
             rx_drop_cnt    <= 16'd0;
         end else begin
             rx_ram_we <= 1'b0;
-            if (rx_consume)
-                rx_frame_ready <= 1'b0;
 
-            if (rmii_tick) begin
+            // Update 4-slot RX FIFO pointers & head status cleanly (handles simultaneous push + consume!)
+            if (rx_push_ok) begin
+                rx_slot_len[rx_wr_slot] <= rx_byte_cnt[10:0] - 11'd4; // Strip 4-byte FCS
+                rx_wr_slot              <= rx_wr_slot + 2'd1;
+            end
+            if (rx_pop_ok) begin
+                rx_rd_slot <= rx_rd_slot + 2'd1;
+            end
+            case ({rx_push_ok, rx_pop_ok})
+                2'b10: begin
+                    rx_slot_cnt    <= rx_slot_cnt + 3'd1;
+                    rx_frame_ready <= 1'b1;
+                    if (rx_slot_cnt == 3'd0)
+                        rx_frame_len <= rx_byte_cnt[10:0] - 11'd4;
+                end
+                2'b01: begin
+                    rx_slot_cnt    <= rx_slot_cnt - 3'd1;
+                    rx_frame_ready <= (rx_slot_cnt > 3'd1);
+                    rx_frame_len   <= rx_slot_len[rx_rd_slot + 2'd1];
+                end
+                2'b11: begin
+                    rx_frame_ready <= 1'b1;
+                    rx_frame_len   <= (rx_slot_cnt == 3'd1) ? (rx_byte_cnt[10:0] - 11'd4) : rx_slot_len[rx_rd_slot + 2'd1];
+                end
+                default: begin
+                    rx_frame_ready <= (rx_slot_cnt != 3'd0);
+                    rx_frame_len   <= rx_slot_len[rx_rd_slot];
+                end
+            endcase
+
+            if (rmii_rx_tick) begin
                 case (rx_state)
                     RX_IDLE: begin
-                        if (crs_d1) begin
-                            if (rx_frame_ready) begin
-                                // Previous frame not yet consumed by DMA -> drop incoming cleanly
+                        if (crs_s2) begin
+                            if (rx_slot_cnt >= 3'd4) begin
+                                // All 4 RX slots full -> drop incoming cleanly
                                 rx_drop_cnt <= rx_drop_cnt + 16'd1;
                                 rx_state    <= RX_WAIT_END;
                             end else begin
-                                rx_saw_pre <= (rxd_d1 == 2'b01);
+                                rx_saw_pre <= (rxd_s2 == 2'b01);
                                 rx_state   <= RX_PREAMBLE;
                             end
                         end
                     end
 
                     RX_PREAMBLE: begin
-                        if (!rmii_dv_valid) begin
+                        if (!crs_s2) begin
                             rx_state <= RX_IDLE;
-                        end else if (rxd_d1 == 2'b01) begin
+                        end else if (rxd_s2 == 2'b01) begin
                             rx_saw_pre <= 1'b1;
-                        end else if (rx_saw_pre && rxd_d1 == 2'b11) begin
-                            // SFD (0xD5) end dibit detected!
+                        end else if (rx_saw_pre && rxd_s2 == 2'b11) begin
+                            // SFD (0xD5) end dibit detected! Next dibit is even dibit 0 of Dest MAC[0]
                             rx_sub_dibit <= 2'd0;
                             rx_byte_cnt  <= 12'd0;
                             rx_crc       <= CRC32_INIT;
                             rx_err_seen  <= 1'b0;
                             rx_state     <= RX_DATA;
-                        end else if (rxd_d1 != 2'b00) begin
+                        end else if (rxd_s2 != 2'b00) begin
                             rx_state <= RX_WAIT_END;
                         end
                     end
 
                     RX_DATA: begin
-                        if (!rmii_dv_valid) begin
-                            // End of frame! Validate minimum size (64 B incl. FCS), RXER, & CRC-32 residue
-                            if (!rx_err_seen && rx_byte_cnt >= 12'd64 && rx_byte_cnt <= 12'd1522 &&
-                                rx_sub_dibit == 2'd0 && rx_crc == CRC32_RESIDUE) begin
-                                rx_frame_ready <= 1'b1;
-                                rx_frame_len   <= rx_byte_cnt[10:0] - 11'd4; // Strip 4-byte FCS
-                                rx_ok_cnt      <= rx_ok_cnt + 16'd1;
+                        // RMII 1.2 Sec 5.3.2: CRS_DV may toggle at 25 MHz during EOF (HIGH on even dibits,
+                        // LOW on odd dibits while RXD[1:0] still carries the valid odd dibit!).
+                        // Therefore odd dibits (rx_sub_dibit[0]==1) are ALWAYS valid; EOF occurs ONLY when
+                        // CRS_DV==0 on an even dibit (rx_sub_dibit[0]==0)!
+                        if (rx_sub_dibit[0] == 1'b0 && !crs_s2) begin
+                            if (rx_push_ok) begin
+                                rx_ok_cnt <= rx_ok_cnt + 16'd1;
                             end else begin
                                 rx_crc_err_cnt <= rx_crc_err_cnt + 16'd1;
                             end
                             rx_state <= RX_IDLE;
                         end else begin
-                            if (rxer_d1)
+                            if (rxer_s2)
                                 rx_err_seen <= 1'b1;
 
-                            rx_crc <= crc32_dibit(rx_crc, rxd_d1);
+                            rx_crc <= crc32_dibit(rx_crc, rxd_s2);
 
                             if (rx_sub_dibit == 2'd3) begin
                                 rx_sub_dibit <= 2'd0;
                                 if (rx_byte_cnt < 12'd2048) begin
                                     rx_ram_we    <= 1'b1;
                                     rx_ram_waddr <= rx_byte_cnt[10:0];
-                                    rx_ram_wdata <= {rxd_d1, rx_byte_acc[7:2]};
+                                    rx_ram_wdata <= {rxd_s2, rx_byte_acc[7:2]};
                                     rx_byte_cnt  <= rx_byte_cnt + 12'd1;
                                 end else begin
                                     rx_err_seen <= 1'b1;
                                 end
                             end else begin
                                 rx_sub_dibit <= rx_sub_dibit + 2'd1;
-                                rx_byte_acc  <= {rxd_d1, rx_byte_acc[7:2]};
+                                rx_byte_acc  <= {rxd_s2, rx_byte_acc[7:2]};
                             end
                         end
                     end
 
                     RX_WAIT_END: begin
-                        if (!rmii_dv_valid)
+                        if (!crs_s2 && !crs_s2_prev)
                             rx_state <= RX_IDLE;
                     end
                 endcase

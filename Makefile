@@ -21,7 +21,7 @@ enclosures:
 
 bitstream:
 	mkdir -p build
-	$(YOSYS) -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
+	$(YOSYS) -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
 	nextpnr-ecp5 --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_ecp5_top.json --textcfg build/jes16_virt68k.config
 	ecppack --compress build/jes16_virt68k.config build/jes16_virt68k.bit
 
@@ -99,6 +99,7 @@ test-fw:
 	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	  firmware/rp2350_sysctrl/src/jes16_cli.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_menu.c \
 	  firmware/rp2350_sysctrl/tests/test_sysctrl.c \
 	  -o /tmp/jes16_test_sysctrl && /tmp/jes16_test_sysctrl && rm -f /tmp/jes16_test_sysctrl
 	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
@@ -144,7 +145,10 @@ test-rtl:
 	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_vt100 \
 	  rtl/jes16_bootrom.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/tb_jes16_hdmi_vt100.v \
 	  && $(VVP) /tmp/jes16_tb_vt100 && rm -f /tmp/jes16_tb_vt100
-	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_ipc \
+	  rtl/jes16_ipc_sdram_loader.v rtl/tb_jes16_ipc_loader.v \
+	  && $(VVP) /tmp/jes16_tb_ipc && rm -f /tmp/jes16_tb_ipc
+	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
 	python3 -c 'import json, re; lpf=set(re.findall(r"LOCATE COMP \"([^\"]+)\"", open("hardware/jes16_rev01.lpf").read())); rtl=set(json.load(open("/tmp/jes16_ecp5_top.json"))["modules"]["jes16_ecp5_top"]["ports"].keys()); assert lpf==rtl, f"LPF mismatch: {lpf^rtl}"; print(f"  [PASS] 100% 1:1 LPF <-> jes16_ecp5_top.v synthesized netlist parity ({len(lpf)}/205 pins)")'
 	rm -f /tmp/jes16_ecp5_top.json
 	$(YOSYS) -q -p "read_verilog rtl/jes16_mac_ti_genesis_modes.v; synth_ecp5 -top jes16_mac_ti_genesis_modes"

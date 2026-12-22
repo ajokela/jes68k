@@ -47,15 +47,16 @@ module jes16_hdmi_vt100 #(
     localparam [7:0] DEFAULT_ATTR = 8'h07; // {bg[3:0], fg[3:0]}
 
     // ------------------------------------------------------------------------
-    // 1. 256-Byte Input Byte FIFO (absorbs back-to-back CPU/DMA TTY bursts)
+    // 1. 4096-Byte Input Byte FIFO (single DP16KD EBR -> lossless dmesg bursts!)
     // ------------------------------------------------------------------------
-    reg [7:0] in_fifo [0:255];
-    reg [7:0] fifo_wptr;
-    reg [7:0] fifo_rptr;
-    reg [8:0] fifo_cnt;
+    reg [7:0]  in_fifo [0:4095];
+    reg [11:0] fifo_wptr;
+    reg [11:0] fifo_rptr;
+    reg [12:0] fifo_cnt;
 
-    wire fifo_empty = (fifo_cnt == 9'd0);
-    assign fifo_full = (fifo_cnt == 9'd256);
+    wire fifo_empty = (fifo_cnt == 13'd0);
+    // Assert backpressure slightly before 4096 so pipelined DMA bytes never drop!
+    assign fifo_full = (fifo_cnt >= 13'd4080);
 
     localparam [2:0]
         ST_CLEAR_ALL   = 3'd0,
@@ -64,7 +65,7 @@ module jes16_hdmi_vt100 #(
         ST_CLEAR_RANGE = 3'd3;
     reg [2:0] st;
 
-    wire       fifo_push = tx_valid && !fifo_full;
+    wire       fifo_push = tx_valid && (fifo_cnt < 13'd4096);
     wire       fifo_pop  = (st == ST_IDLE) && !fifo_empty;
     reg  [7:0] fifo_dout;
 
@@ -77,17 +78,17 @@ module jes16_hdmi_vt100 #(
 
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
-            fifo_wptr <= 8'd0;
-            fifo_rptr <= 8'd0;
-            fifo_cnt  <= 9'd0;
+            fifo_wptr <= 12'd0;
+            fifo_rptr <= 12'd0;
+            fifo_cnt  <= 13'd0;
         end else begin
             if (fifo_push)
-                fifo_wptr <= fifo_wptr + 8'd1;
+                fifo_wptr <= fifo_wptr + 12'd1;
             if (fifo_pop)
-                fifo_rptr <= fifo_rptr + 8'd1;
+                fifo_rptr <= fifo_rptr + 12'd1;
             case ({fifo_push, fifo_pop})
-                2'b10: fifo_cnt <= fifo_cnt + 9'd1;
-                2'b01: fifo_cnt <= fifo_cnt - 9'd1;
+                2'b10: fifo_cnt <= fifo_cnt + 13'd1;
+                2'b01: fifo_cnt <= fifo_cnt - 13'd1;
                 default: ;
             endcase
         end

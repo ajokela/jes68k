@@ -30,7 +30,7 @@ module tb_jes16_modes;
 
     always #10 clk_50m = ~clk_50m;
 
-    jes16_mac_ti_genesis_modes dut (
+    jes16_mac_ti_genesis_modes #(.TI_TICK_DIV(15)) dut (
         .clk_50m            (clk_50m),
         .rst_n              (rst_n),
         .sys_mode           (sys_mode),

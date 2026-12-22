@@ -204,3 +204,84 @@ int32_t jes16_fat32_read(const jes16_fat32_t *fs, jes16_fat32_file_t *file, uint
     }
     return (int32_t)total;
 }
+
+static void decode_83(const uint8_t raw[11], char out[13]) {
+    size_t o = 0u;
+    size_t base_end = 8u;
+    while (base_end > 0u && raw[base_end - 1u] == ' ') base_end--;
+    for (size_t i = 0u; i < base_end; i++) out[o++] = (char)raw[i];
+
+    size_t ext_end = 3u;
+    while (ext_end > 0u && raw[8u + ext_end - 1u] == ' ') ext_end--;
+    if (ext_end > 0u) {
+        out[o++] = '.';
+        for (size_t i = 0u; i < ext_end; i++) out[o++] = (char)raw[8u + i];
+    }
+    out[o] = '\0';
+}
+
+int jes16_fat32_listdir(
+    const jes16_fat32_t  *fs,
+    const char           *dir_path,
+    jes16_fat32_dirent_t *out_entries,
+    uint32_t              max_entries,
+    uint32_t             *out_count
+) {
+    if (!fs || !fs->mounted || !dir_path || !out_entries || !out_count) return -1;
+    *out_count = 0u;
+
+    uint32_t cur_dir = fs->root_cluster;
+    const char *p = dir_path;
+    while (*p == '/') p++;
+
+    while (*p != '\0') {
+        const char *slash = strchr(p, '/');
+        size_t clen = slash ? (size_t)(slash - p) : strlen(p);
+        if (clen == 0u) {
+            if (!slash) break;
+            p = slash + 1;
+            continue;
+        }
+        uint8_t name83[11];
+        format_83(p, clen, name83);
+        uint32_t ent_clus = 0u, ent_size = 0u;
+        uint8_t  ent_attr = 0u;
+        if (find_in_dir(fs, cur_dir, name83, &ent_clus, &ent_size, &ent_attr) != 0) return -2;
+        if ((ent_attr & 0x10u) == 0u) return -3;
+        cur_dir = (ent_clus == 0u) ? fs->root_cluster : ent_clus;
+        if (!slash) break;
+        p = slash + 1;
+        while (*p == '/') p++;
+    }
+
+    uint8_t sec[512];
+    uint32_t clus = cur_dir;
+    uint32_t guard = 0u;
+    uint32_t cnt = 0u;
+
+    while (!is_eoc(clus) && guard++ < 4096u) {
+        uint32_t base_lba = cluster_to_lba(fs, clus);
+        for (uint32_t s = 0u; s < fs->sectors_per_cluster; s++) {
+            if (fs->read_sector(fs->ctx, base_lba + s, sec) != 0) return -4;
+            for (uint32_t off = 0u; off < 512u; off += 32u) {
+                uint8_t first = sec[off];
+                if (first == 0x00u) {
+                    *out_count = cnt;
+                    return 0;
+                }
+                if (first == 0xE5u || first == '.') continue;
+                uint8_t attr = sec[off + 11u];
+                if (attr == 0x0Fu || (attr & 0x08u)) continue;
+                if (cnt < max_entries) {
+                    decode_83(&sec[off], out_entries[cnt].name);
+                    out_entries[cnt].size_bytes = rd_le32(&sec[off + 28u]);
+                    out_entries[cnt].is_dir     = (attr & 0x10u) != 0u;
+                    cnt++;
+                }
+            }
+        }
+        clus = next_cluster(fs, clus);
+    }
+    *out_count = cnt;
+    return 0;
+}

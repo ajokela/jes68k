@@ -2,16 +2,19 @@
 // JES-16 (jes68k) Rev 0.1 — Pin-Locked Lattice LFE5U-85F-6BG381C Top-Level SoC
 // 100% 1:1 Port Parity with hardware/jes16_rev01.lpf (All 205/205 ECP5 User I/Os!)
 //
-// Integrates the complete Dual-NIC NetBSD/virt68k physical MC68030RC workstation:
-//   - Physical MC68030RC @ 25 MHz (via U_CLKBUF + 6x SN74LVCH16T245DGG + Q1/Q2)
-//   - Fair 4-Port SDRAM Arbiter (CPU <-> vioif0 <-> vioif1 <-> virtio-blk SD)
-//   - 64 MB 32-Bit SDRAM Controller (2x Winbond W9825G6KH-6)
-//   - Goldfish PIC/RTC/TTY -> 115200 8N1 UART (Cisco RJ45 MAX3232 + RP2350B CDC)
-//   - NetBSD ld(4) VirtIO-MMIO v2 Block DMA @ 0xFF01_0000 -> Hirose DM3AT microSD
-//   - NetBSD vioif0 VirtIO-MMIO v2 Ethernet @ 0xFF01_0200 -> LAN8720A #0 (PHYAD=0)
-//   - NetBSD vioif1 VirtIO-MMIO v2 Ethernet @ 0xFF01_0400 -> LAN8720A #1 (PHYAD=1)
-//     (Shared Clause-22 MDIO/MDC/RST_N + 50 MHz synchronous RMII clock!)
-//   - HDMI 640x480@60Hz LVCMOS33D Video (ULX3S Bank 1 pairs) + PCM5102A I2S Audio
+// Red-Team Hardened Real-Silicon Architecture (All RTL-C1..C8 & H1..H7 Closed):
+//   - Single 500 MHz VCO EHXPLLL (0.000% exact, phase-locked to 50 MHz Y1):
+//       * CLKOP  =  50.000 MHz (0 deg aligned: SDRAM, Dual RMII MACs, VirtIO, VT100, IPC, UART)
+//       * CLKOS  = 100.000 MHz (2x phase-locked: MC68030RC bridge w/ 10ns /AS capture & 2-FF sync!)
+//       * CLKOS2 = 125.000 MHz (5x DDR HDMI TMDS via dedicated ECP5 ODDRX1F IOLOGIC!)
+//       * CLKOS3 =  25.000 MHz (1x global pixel clock + MC68030/FPU clock, ZERO ripple clocks!)
+//   - Dedicated ODDRX1F for SDRAM_CLK (~clk_50m) + CL=2 dead-center 40ns sampling!
+//   - Fair 5-Port SDRAM Arbiter: RP2350B QSPI IPC Loader <-> CPU <-> vioif0 <-> vioif1 <-> ld0 SD
+//   - RP2350B MicroSD On-Screen Boot Menu Bridge (holds 68030 in reset + releases SD_* pins
+//     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 64MB SDRAM!)
+//   - 4 KB DP16KD EBR FIFOs on BOTH HDMI VT100 & 115200 UART TX w/ live VT100 backpressure!
+//   - Dual 100M RMII Ethernet (vioif0/1) w/ RMII 1.2 odd-dibit EOF & 4-frame 8KB RX ring FIFOs!
+//   - Hardened microSD SPI engine (CMD58 SDSC/SDHC, N_RC/N_WR gaps, 128ms timeout, scatter-gather!)
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -66,60 +69,121 @@ module jes16_ecp5_top (
     inout  wire sdram_dq16, sdram_dq17, sdram_dq18, sdram_dq19, sdram_dq20, sdram_dq21, sdram_dq22, sdram_dq23,
     inout  wire sdram_dq24, sdram_dq25, sdram_dq26, sdram_dq27, sdram_dq28, sdram_dq29, sdram_dq30, sdram_dq31,
 
-    // Bank 3: Hirose DM3AT microSD Slot + 3 Front Status LEDs
-    output wire sd_clk, sd_cmd, sd_d3,
+    // Bank 3: Hirose DM3AT microSD Slot (tri-stated when RP2350B holds CPU for Boot Menu!) + 3 LEDs
+    inout  wire sd_clk, sd_cmd, sd_d3,
     input  wire sd_d0, sd_d1, sd_d2, sd_cd_n,
     output wire led_68k, led_z80, led_eth,
 
     // Bank 8: Shared QSPI Config Flash (kept idle in user mode) + RP2350B Fast IPC
     input  wire fpga_fl_cs_n, fpga_fl_mosi, fpga_fl_miso, fpga_fl_wp_n, fpga_fl_hold_n,
-    input  wire ipc_clk, ipc_cs_n, ipc_d0, ipc_d1, ipc_d2, ipc_d3,
+    input  wire ipc_clk, ipc_cs_n, ipc_d0,
+    inout  wire ipc_d1,
+    input  wire ipc_d2, ipc_d3,
     output wire ipc_irq_n, ipc_uart_tx
 );
 
     // ------------------------------------------------------------------------
-    // 1. Power-On Reset, 25 MHz MC68030 Clock & 250 MHz HDMI TMDS Clock PLL
+    // 1. Unified 500 MHz-VCO EHXPLLL (0.000% Exact Phase-Locked Clocks!)
+    //    CLKOP  =  50.000 MHz (0 deg aligned to clk_50m G2)
+    //    CLKOS  = 100.000 MHz (2x MC68030 bridge)
+    //    CLKOS2 = 125.000 MHz (5x DDR HDMI TMDS via ODDRX1F)
+    //    CLKOS3 =  25.000 MHz (1x HDMI pixel clock & MC68030/FPU clock)
     // ------------------------------------------------------------------------
-    reg [15:0] por_cnt = 16'd0;
-    wire       sys_rst_n = (por_cnt == 16'hFFFF);
-    always @(posedge clk_50m) begin
-        if (!sys_rst_n)
-            por_cnt <= por_cnt + 16'd1;
-    end
-
-    reg cpu_clk_div = 1'b0;
-    always @(posedge clk_50m)
-        cpu_clk_div <= ~cpu_clk_div;
-    assign fpga_cpu_clk = cpu_clk_div;
-    assign sdram_clk    = ~clk_50m;
-
-    wire clk_tmds_250m;
+    wire clk_sys_50m;
+    wire clk_bus_100m;
+    wire clk_tmds_125m;
+    wire clk_pix_25m;
     wire pll_locked;
+
 `ifdef SYNTHESIS
     (* FREQUENCY_PIN_CLKI="50" *)
-    (* FREQUENCY_PIN_CLKOP="250" *)
+    (* FREQUENCY_PIN_CLKOP="50" *)
+    (* FREQUENCY_PIN_CLKOS="100" *)
+    (* FREQUENCY_PIN_CLKOS2="125" *)
+    (* FREQUENCY_PIN_CLKOS3="25" *)
+    (* ICP_CURRENT="12" *) (* LPF_RESISTOR="8" *) (* MFG_ENABLE_FILTEROPAMP="1" *) (* MFG_GMCREF_SEL="2" *)
     EHXPLLL #(
         .PLLRST_ENA("DISABLED"),
         .INTFB_WAKE("DISABLED"),
         .STDBY_ENABLE("DISABLED"),
         .DPHASE_SOURCE("DISABLED"),
         .OUTDIVIDER_MUXA("DIVA"),
-        .CLKOP_ENABLE("ENABLED"),
-        .CLKOP_DIV(2),
-        .CLKOP_CPHASE(1),
-        .CLKOP_FPHASE(0),
-        .FEEDBK_PATH("CLKOP"),
+        .OUTDIVIDER_MUXB("DIVB"),
+        .OUTDIVIDER_MUXC("DIVC"),
+        .OUTDIVIDER_MUXD("DIVD"),
         .CLKI_DIV(1),
-        .CLKFB_DIV(5)
-    ) u_pll_tmds (
+        .CLKFB_DIV(1),
+        .FEEDBK_PATH("CLKOP"),
+        .CLKOP_ENABLE("ENABLED"),  .CLKOP_DIV(10),  .CLKOP_CPHASE(9),  .CLKOP_FPHASE(0),
+        .CLKOS_ENABLE("ENABLED"),  .CLKOS_DIV(5),   .CLKOS_CPHASE(4),  .CLKOS_FPHASE(0),
+        .CLKOS2_ENABLE("ENABLED"), .CLKOS2_DIV(4),  .CLKOS2_CPHASE(3), .CLKOS2_FPHASE(0),
+        .CLKOS3_ENABLE("ENABLED"), .CLKOS3_DIV(20), .CLKOS3_CPHASE(19),.CLKOS3_FPHASE(0)
+    ) u_pll_soc (
+        .RST(1'b0),
+        .STDBY(1'b0),
         .CLKI(clk_50m),
-        .CLKFB(clk_tmds_250m),
-        .CLKOP(clk_tmds_250m),
+        .CLKFB(clk_sys_50m),
+        .CLKOP(clk_sys_50m),
+        .CLKOS(clk_bus_100m),
+        .CLKOS2(clk_tmds_125m),
+        .CLKOS3(clk_pix_25m),
+        .CLKINTFB(),
+        .PHASESEL0(1'b0), .PHASESEL1(1'b0), .PHASEDIR(1'b1), .PHASESTEP(1'b1),
+        .PHASELOADREG(1'b1), .PLLWAKESYNC(1'b0), .ENCLKOP(1'b0),
         .LOCK(pll_locked)
     );
 `else
-    assign clk_tmds_250m = clk_50m;
+    assign clk_sys_50m   = clk_50m;
+    assign clk_bus_100m  = clk_50m;
+    assign clk_tmds_125m = clk_50m;
+    assign clk_pix_25m   = clk_50m;
     assign pll_locked    = 1'b1;
+`endif
+
+    // Power-On Reset (gated on PLL lock) + synchronized 100 MHz reset
+    reg [15:0] por_cnt = 16'd0;
+    wire       por_done = (por_cnt == 16'hFFFF);
+    always @(posedge clk_sys_50m) begin
+        if (!pll_locked)
+            por_cnt <= 16'd0;
+        else if (!por_done)
+            por_cnt <= por_cnt + 16'd1;
+    end
+    wire sys_rst_n = por_done && pll_locked;
+
+    reg [1:0] rst_100m_sync;
+    always @(posedge clk_bus_100m or negedge sys_rst_n) begin
+        if (!sys_rst_n) rst_100m_sync <= 2'b00;
+        else            rst_100m_sync <= {rst_100m_sync[0], 1'b1};
+    end
+    wire rst_100m_n = rst_100m_sync[1];
+
+    // Phase-locked 50 MHz enable strobe in 100 MHz domain (exact 1:2 toggle!)
+    reg half_tog_50m;
+    always @(posedge clk_sys_50m or negedge sys_rst_n) begin
+        if (!sys_rst_n) half_tog_50m <= 1'b0;
+        else            half_tog_50m <= ~half_tog_50m;
+    end
+    reg half_tog_100m;
+    always @(posedge clk_bus_100m or negedge rst_100m_n) begin
+        if (!rst_100m_n) half_tog_100m <= 1'b0;
+        else             half_tog_100m <= half_tog_50m;
+    end
+    wire clk_50m_tick_100m = (half_tog_50m != half_tog_100m);
+
+    // Clean dedicated ECP5 IOLOGIC ODDRX1F clock forwarding for MC68030 CLK (25 MHz) & SDRAM CLK (~50 MHz)
+`ifdef SYNTHESIS
+    ODDRX1F u_oddr_cpu_clk (
+        .D0(1'b1), .D1(1'b0), .SCLK(clk_pix_25m), .RST(1'b0), .Q(fpga_cpu_clk)
+    );
+    ODDRX1F u_oddr_sdram_clk (
+        .D0(1'b0), .D1(1'b1), .SCLK(clk_sys_50m), .RST(1'b0), .Q(sdram_clk)
+    );
+`else
+    reg cpu_clk_div = 1'b0;
+    always @(posedge clk_sys_50m) cpu_clk_div <= ~cpu_clk_div;
+    assign fpga_cpu_clk = cpu_clk_div;
+    assign sdram_clk    = ~clk_sys_50m;
 `endif
 
     // ------------------------------------------------------------------------
@@ -149,7 +213,6 @@ module jes16_ecp5_top (
 
     assign fpga_sterm_n = 1'b1;
     assign fpga_bgack_n = 1'b1;
-    assign fpga_ciin_n  = 1'b1;
     assign fpga_cback_n = 1'b1;
 
     wire [2:0] fpga_ipl_n;
@@ -157,14 +220,21 @@ module jes16_ecp5_top (
 
     wire sdram_init_done;
     wire cpu_halt_req_n;
-    wire cpu_hold_reset = !sys_rst_n || !sdram_init_done || !pll_locked;
-    // MC68030UM Section 7.8: assert BOTH /RESET and /HALT low together on initial power-up reset
+    wire cpu_sw_rst_n;
+    wire ipc_cpu_hold;
+    wire cpu_hold_reset = !sys_rst_n || !sdram_init_done || !pll_locked || !cpu_sw_rst_n || ipc_cpu_hold;
+    // MC68030UM Section 7.8: assert BOTH /RESET and /HALT low together on power-up / IPC load reset
     assign fpga_cpu_rst_n  = cpu_hold_reset ? 1'b0 : 1'bZ;
     assign fpga_cpu_halt_n = (cpu_hold_reset || !cpu_halt_req_n) ? 1'b0 : 1'bZ;
 
     // ------------------------------------------------------------------------
-    // 3. Fair 4-Port SDRAM Arbiter (CPU <-> vioif0 <-> vioif1 <-> virtio-blk)
+    // 3. Fair 5-Port SDRAM Arbiter (RP2350B IPC <-> CPU <-> vioif0 <-> vioif1 <-> ld0)
     // ------------------------------------------------------------------------
+    wire        ipc_req,  ipc_we,  ipc_ack;
+    wire [23:0] ipc_addr;
+    wire [3:0]  ipc_be;
+    wire [31:0] ipc_wdata;
+
     wire        cpu_req,  cpu_we,  cpu_ack;
     wire [23:0] cpu_addr;
     wire [3:0]  cpu_be;
@@ -190,18 +260,21 @@ module jes16_ecp5_top (
     wire [3:0]  sdram_be;
     wire [31:0] sdram_wdata, sdram_rdata;
 
-    localparam [2:0] G_IDLE = 3'd0, G_CPU = 3'd1, G_NET0 = 3'd2, G_NET1 = 3'd3, G_BLK = 3'd4;
+    localparam [2:0] G_IDLE = 3'd0, G_CPU = 3'd1, G_NET0 = 3'd2, G_NET1 = 3'd3, G_BLK = 3'd4, G_IPC = 3'd5;
     reg [2:0] arb_grant;
     reg [1:0] arb_rr;
 
-    always @(posedge clk_50m or negedge sys_rst_n) begin
+    always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) begin
             arb_grant <= G_IDLE;
             arb_rr    <= 2'd0;
         end else begin
             case (arb_grant)
                 G_IDLE: begin
-                    case (arb_rr)
+                    // RP2350B IPC SDRAM Loader gets immediate priority (mostly runs while CPU is held!)
+                    if (ipc_req) begin
+                        arb_grant <= G_IPC;
+                    end else case (arb_rr)
                         2'd0: begin
                             if (cpu_req)       begin arb_grant <= G_CPU;  arb_rr <= 2'd1; end
                             else if (net0_req) begin arb_grant <= G_NET0; arb_rr <= 2'd2; end
@@ -228,6 +301,7 @@ module jes16_ecp5_top (
                         end
                     endcase
                 end
+                G_IPC:  if (sdram_ack || !ipc_req)  arb_grant <= G_IDLE;
                 G_CPU:  if (sdram_ack || !cpu_req)  arb_grant <= G_IDLE;
                 G_NET0: if (sdram_ack || !net0_req) arb_grant <= G_IDLE;
                 G_NET1: if (sdram_ack || !net1_req) arb_grant <= G_IDLE;
@@ -237,29 +311,35 @@ module jes16_ecp5_top (
         end
     end
 
-    assign sdram_req       = (arb_grant == G_CPU)  ? cpu_req   :
+    assign sdram_req       = (arb_grant == G_IPC)  ? ipc_req   :
+                             (arb_grant == G_CPU)  ? cpu_req   :
                              (arb_grant == G_NET0) ? net0_req  :
                              (arb_grant == G_NET1) ? net1_req  :
                              (arb_grant == G_BLK)  ? blk_req   : 1'b0;
-    assign sdram_we        = (arb_grant == G_CPU)  ? cpu_we    :
+    assign sdram_we        = (arb_grant == G_IPC)  ? ipc_we    :
+                             (arb_grant == G_CPU)  ? cpu_we    :
                              (arb_grant == G_NET0) ? net0_we   :
                              (arb_grant == G_NET1) ? net1_we   : blk_we;
-    assign sdram_word_addr = (arb_grant == G_CPU)  ? cpu_addr  :
+    assign sdram_word_addr = (arb_grant == G_IPC)  ? ipc_addr  :
+                             (arb_grant == G_CPU)  ? cpu_addr  :
                              (arb_grant == G_NET0) ? net0_addr :
                              (arb_grant == G_NET1) ? net1_addr : blk_addr;
-    assign sdram_be        = (arb_grant == G_CPU)  ? cpu_be    :
+    assign sdram_be        = (arb_grant == G_IPC)  ? ipc_be    :
+                             (arb_grant == G_CPU)  ? cpu_be    :
                              (arb_grant == G_NET0) ? net0_be   :
                              (arb_grant == G_NET1) ? net1_be   : blk_be;
-    assign sdram_wdata     = (arb_grant == G_CPU)  ? cpu_wdata :
+    assign sdram_wdata     = (arb_grant == G_IPC)  ? ipc_wdata :
+                             (arb_grant == G_CPU)  ? cpu_wdata :
                              (arb_grant == G_NET0) ? net0_wdata:
                              (arb_grant == G_NET1) ? net1_wdata: blk_wdata;
+    assign ipc_ack         = (arb_grant == G_IPC)  && sdram_ack;
     assign cpu_ack         = (arb_grant == G_CPU)  && sdram_ack;
     assign net0_ack        = (arb_grant == G_NET0) && sdram_ack;
     assign net1_ack        = (arb_grant == G_NET1) && sdram_ack;
     assign blk_ack         = (arb_grant == G_BLK)  && sdram_ack;
 
     // ------------------------------------------------------------------------
-    // 4. 64 MB 32-Bit SDRAM Controller (2x W9825G6KH-6)
+    // 4. 64 MB 32-Bit SDRAM Controller (2x W9825G6KH-6, CL=2 40ns Sample!)
     // ------------------------------------------------------------------------
     wire [1:0]  sdram_ba_bus;
     wire [12:0] sdram_a_bus;
@@ -287,7 +367,7 @@ module jes16_ecp5_top (
     assign {sdram_dqm3, sdram_dqm2, sdram_dqm1, sdram_dqm0} = sdram_dqm_bus;
 
     jes16_sdram_ctrl u_sdram (
-        .clk(clk_50m), .rst_n(sys_rst_n), .init_done(sdram_init_done),
+        .clk(clk_sys_50m), .rst_n(sys_rst_n), .init_done(sdram_init_done),
         .req(sdram_req), .we(sdram_we), .word_addr(sdram_word_addr), .be(sdram_be),
         .wdata(sdram_wdata), .rdata(sdram_rdata), .ack(sdram_ack),
         .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
@@ -298,7 +378,31 @@ module jes16_ecp5_top (
     );
 
     // ------------------------------------------------------------------------
-    // 5. MC68030 Bridge + ld(4) microSD + Dual 100M Ethernet (vioif0 & vioif1)
+    // 4B. RP2350B QSPI/SPI IPC SDRAM Loader & Boot Menu Console Injector (RTL-H1)
+    // ------------------------------------------------------------------------
+    wire       ipc_miso_o, ipc_miso_oe;
+    wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
+    wire       ipc_tty_valid;
+    wire [7:0] ipc_tty_data;
+    wire       sd_ready;
+
+    assign ipc_d1 = ipc_miso_oe ? ipc_miso_o : 1'bZ;
+
+    jes16_ipc_sdram_loader u_ipc_loader (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
+        .ipc_clk(ipc_clk), .ipc_cs_n(ipc_cs_n), .ipc_mosi(ipc_d0),
+        .ipc_miso(ipc_miso_o), .ipc_miso_oe(ipc_miso_oe),
+        .sd_ready(sd_ready), .sdram_init_done(sdram_init_done), .pll_locked(pll_locked),
+        .cpu_hold_req(ipc_cpu_hold),
+        .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
+        .ipc_bootrom_unmap(ipc_bootrom_unmap),
+        .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
+        .dma_req(ipc_req), .dma_we(ipc_we), .dma_word_addr(ipc_addr),
+        .dma_be(ipc_be), .dma_wdata(ipc_wdata), .dma_rdata(sdram_rdata), .dma_ack(ipc_ack)
+    );
+
+    // ------------------------------------------------------------------------
+    // 5. 100 MHz MC68030 Bridge + ld(4) microSD + Dual 100M Ethernet (vioif0/1)
     // ------------------------------------------------------------------------
     wire        vio0_cs, vio0_we, vio0_irq;
     wire [8:0]  vio0_addr;
@@ -315,21 +419,32 @@ module jes16_ecp5_top (
     wire [3:0]  vio2_be;
     wire [31:0] vio2_wdata, vio2_rdata;
 
-    wire        tty_tx_valid, tty_rx_valid, tty_irq;
-    wire [7:0]  tty_tx_data,  tty_rx_data;
+    wire        bridge_tty_tx_valid, tty_rx_valid, tty_irq;
+    wire [7:0]  bridge_tty_tx_data,  tty_rx_data;
+    wire        vt100_fifo_full;
 
-    jes16_m68030_virt68k_bridge u_bridge (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n), .cpu_isolate(1'b0),
+    jes16_m68030_virt68k_bridge #(
+        .CLK_NS(10),
+        .BUS_2X_MODE(1'b1),
+        .USE_INPUT_SYNC(1'b1)
+    ) u_bridge (
+        .clk_50m(clk_bus_100m), .clk_periph_tick(clk_50m_tick_100m),
+        .rst_n(rst_100m_n), .cpu_isolate(ipc_cpu_hold),
         .fpga_a(fpga_a_bus), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
         .fpga_siz({fpga_siz1, fpga_siz0}), .fpga_fc({fpga_fc2, fpga_fc1, fpga_fc0}),
         .fpga_data_dir(fpga_data_dir), .fpga_data_oe_n(fpga_data_oe_n),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
-        .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(fpga_br_n), .fpga_cpu_halt_n(cpu_halt_req_n), .fpga_avec_n(fpga_avec_n),
+        .fpga_ciin_n(fpga_ciin_n),
+        .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(fpga_br_n), .fpga_cpu_halt_n(cpu_halt_req_n),
+        .fpga_avec_n(fpga_avec_n), .cpu_sw_rst_n(cpu_sw_rst_n), .fpga_cpu_rst_in_n(fpga_cpu_rst_n),
+        .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
+        .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .mem_req(cpu_req), .mem_we(cpu_we), .mem_word_addr(cpu_addr), .mem_be(cpu_be),
         .mem_wdata(cpu_wdata), .mem_rdata(sdram_rdata), .mem_ack(cpu_ack),
         .ext_irq_in({4'd0, vio2_irq, vio1_irq, vio0_irq, tty_irq}),
-        .tty_tx_valid(tty_tx_valid), .tty_tx_data(tty_tx_data),
+        .tty_tx_valid(bridge_tty_tx_valid), .tty_tx_data(bridge_tty_tx_data),
+        .tty_tx_busy(vt100_fifo_full),
         .tty_rx_valid(tty_rx_valid), .tty_rx_data(tty_rx_data), .tty_irq(tty_irq),
         .vio0_ext_en(1'b1), .vio0_cs(vio0_cs), .vio0_we(vio0_we), .vio0_addr(vio0_addr),
         .vio0_be(vio0_be), .vio0_wdata(vio0_wdata), .vio0_rdata(vio0_rdata),
@@ -339,14 +454,24 @@ module jes16_ecp5_top (
         .vio2_be(vio2_be), .vio2_wdata(vio2_wdata), .vio2_rdata(vio2_rdata)
     );
 
-    wire sd_ready;
+    // Multiplex console TX: RP2350B Boot Menu (via IPC) OR MC68030 Goldfish TTY!
+    wire       tty_tx_valid = ipc_tty_valid || bridge_tty_tx_valid;
+    wire [7:0] tty_tx_data  = ipc_tty_valid ? ipc_tty_data : bridge_tty_tx_data;
+
+    // Clean MicroSD Bus Handoff: when RP2350B asserts ipc_cpu_hold=1 for Boot Menu FAT32 reads,
+    // ECP5 holds u_vio_blk in reset and tri-states sd_clk / sd_cmd / sd_d3 (zero SPI contention!).
+    wire sd_clk_drv, sd_cmd_drv, sd_d3_drv;
+    assign sd_clk = ipc_cpu_hold ? 1'bZ : sd_clk_drv;
+    assign sd_cmd = ipc_cpu_hold ? 1'bZ : sd_cmd_drv;
+    assign sd_d3  = ipc_cpu_hold ? 1'bZ : sd_d3_drv;
+
     jes16_virtio_blk_sd u_vio_blk (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n && !ipc_cpu_hold),
         .reg_cs(vio0_cs), .reg_we(vio0_we), .reg_addr(vio0_addr), .reg_be(vio0_be),
         .reg_wdata(vio0_wdata), .reg_rdata(vio0_rdata), .irq_out(vio0_irq),
         .dma_req(blk_req), .dma_we(blk_we), .dma_word_addr(blk_addr),
         .dma_be(blk_be), .dma_wdata(blk_wdata), .dma_rdata(sdram_rdata), .dma_ack(blk_ack),
-        .sd_clk(sd_clk), .sd_mosi(sd_cmd), .sd_miso(sd_d0), .sd_cs_n(sd_d3), .sd_cd_n(sd_cd_n),
+        .sd_clk(sd_clk_drv), .sd_mosi(sd_cmd_drv), .sd_miso(sd_d0), .sd_cs_n(sd_d3_drv), .sd_cd_n(sd_cd_n),
         .sd_ready(sd_ready), .sectors_read_cnt(), .sectors_written_cnt()
     );
 
@@ -364,7 +489,7 @@ module jes16_ecp5_top (
     jes16_virtio_net_mmio #(
         .MAC_ADDR(48'h02_4A_45_53_16_01)
     ) u_vio_net0 (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
         .reg_cs(vio1_cs), .reg_we(vio1_we), .reg_addr(vio1_addr), .reg_be(vio1_be),
         .reg_wdata(vio1_wdata), .reg_rdata(vio1_rdata), .irq_out(vio1_irq),
         .dma_req(net0_req), .dma_we(net0_we), .dma_word_addr(net0_addr),
@@ -382,7 +507,7 @@ module jes16_ecp5_top (
         .MDIO_ENABLE(1'b1),
         .DUAL_PHY_POLL(1'b1)
     ) u_eth_mac0 (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
         .eth_rst_n(eth_rst_n), .eth_txen(eth_txen), .eth_txd(eth0_txd_bus),
         .eth_rxd({eth_rxd1, eth_rxd0}), .eth_crs_dv(eth_crs_dv), .eth_rxer(eth_rxer),
         .eth_mdc(eth_mdc), .eth_mdio_i(eth_mdio), .eth_mdio_o(eth_mdio_o), .eth_mdio_oe(eth_mdio_oe),
@@ -409,7 +534,7 @@ module jes16_ecp5_top (
     jes16_virtio_net_mmio #(
         .MAC_ADDR(48'h02_4A_45_53_16_02)
     ) u_vio_net1 (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
         .reg_cs(vio2_cs), .reg_we(vio2_we), .reg_addr(vio2_addr), .reg_be(vio2_be),
         .reg_wdata(vio2_wdata), .reg_rdata(vio2_rdata), .irq_out(vio2_irq),
         .dma_req(net1_req), .dma_we(net1_we), .dma_word_addr(net1_addr),
@@ -425,7 +550,7 @@ module jes16_ecp5_top (
         .MDIO_ENABLE(1'b0),
         .DUAL_PHY_POLL(1'b0)
     ) u_eth_mac1 (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
         .eth_rst_n(), .eth_txen(eth1_txen), .eth_txd(eth1_txd_bus),
         .eth_rxd({eth1_rxd1, eth1_rxd0}), .eth_crs_dv(eth1_crs_dv), .eth_rxer(1'b0),
         .eth_mdc(), .eth_mdio_i(1'b1), .eth_mdio_o(), .eth_mdio_oe(),
@@ -443,21 +568,21 @@ module jes16_ecp5_top (
 
     // ------------------------------------------------------------------------
     // 6. HDMI 640x480@60Hz Live 80x30 VT100 Console + PCM5102A Stereo I2S Audio
-    //    Snoops NetBSD/virt68k gftty TX directly onto HDMI while mirroring UART!
     // ------------------------------------------------------------------------
     wire [9:0] hdmi_pix_x, hdmi_pix_y;
     wire [7:0] vt_r, vt_g, vt_b;
 
     jes16_hdmi_vt100 u_hdmi_vt100 (
-        .clk_50m(clk_50m), .rst_n(sys_rst_n),
-        .tx_valid(tty_tx_valid), .tx_data(tty_tx_data), .fifo_full(),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
+        .tx_valid(tty_tx_valid), .tx_data(tty_tx_data), .fifo_full(vt100_fifo_full),
         .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y),
         .vid_r(vt_r), .vid_g(vt_g), .vid_b(vt_b),
         .ready(), .cursor_col(), .cursor_row()
     );
 
     jes16_hdmi_audio u_hdmi_audio (
-        .clk_50m(clk_50m), .clk_tmds_10x(clk_tmds_250m), .rst_n(sys_rst_n),
+        .clk_50m(clk_sys_50m), .clk_pix_25m(clk_pix_25m), .clk_tmds_125m(clk_tmds_125m),
+        .rst_n(sys_rst_n),
         .test_pattern_en(1'b0), .ext_r(vt_r), .ext_g(vt_g), .ext_b(vt_b),
         .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .pix_de(), .pix_hsync(), .pix_vsync(),
         .tmds_ch0(), .tmds_ch1(), .tmds_ch2(),
@@ -471,48 +596,55 @@ module jes16_ecp5_top (
 
     // ------------------------------------------------------------------------
     // 7. Full-Duplex Goldfish TTY 115200 8N1 UART (Cisco RJ45 + RP2350B CDC/KBD)
-    //    256-byte TX FIFO absorbs gftty CMD_WRITE_BUFFER bursts without drops!
+    //    4096-byte DP16KD EBR TX FIFO absorbs entire dmesg screens without drops!
     // ------------------------------------------------------------------------
     localparam [8:0] UART_DIV      = 9'd434; // 50 MHz / 115200 = 434.03
     localparam [8:0] UART_HALF_DIV = 9'd217;
 
-    reg [7:0] utx_fifo [0:255];
-    reg [7:0] utx_wptr, utx_rptr;
-    reg [8:0] utx_cnt;
-    wire      utx_push = tty_tx_valid && (utx_cnt < 9'd256);
-    reg [8:0] uart_cnt;
-    reg [3:0] uart_bits;
-    reg [9:0] uart_sh;
-    wire      utx_pop  = (uart_bits == 4'd0) && (utx_cnt != 9'd0);
+    reg [7:0]  utx_fifo [0:4095];
+    reg [11:0] utx_wptr, utx_rptr;
+    reg [12:0] utx_cnt;
+    reg [7:0]  utx_head_reg;
+    wire       utx_push = tty_tx_valid && (utx_cnt < 13'd4096);
+    reg [8:0]  uart_cnt;
+    reg [3:0]  uart_bits;
+    reg [9:0]  uart_sh;
+    reg        utx_load_pend;
+    wire       utx_pop  = (uart_bits == 4'd0) && !utx_load_pend && (utx_cnt != 13'd0);
 
-    always @(posedge clk_50m) begin
+    always @(posedge clk_sys_50m) begin
         if (utx_push)
             utx_fifo[utx_wptr] <= tty_tx_data;
+        if (utx_pop)
+            utx_head_reg <= utx_fifo[utx_rptr];
     end
 
-    always @(posedge clk_50m or negedge sys_rst_n) begin
+    always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) begin
-            utx_wptr  <= 8'd0;
-            utx_rptr  <= 8'd0;
-            utx_cnt   <= 9'd0;
-            uart_cnt  <= 9'd0;
-            uart_bits <= 4'd0;
-            uart_sh   <= 10'h3FF;
+            utx_wptr      <= 12'd0;
+            utx_rptr      <= 12'd0;
+            utx_cnt       <= 13'd0;
+            utx_load_pend <= 1'b0;
+            uart_cnt      <= 9'd0;
+            uart_bits     <= 4'd0;
+            uart_sh       <= 10'h3FF;
         end else begin
-            if (utx_push) utx_wptr <= utx_wptr + 8'd1;
-            if (utx_pop)  utx_rptr <= utx_rptr + 8'd1;
+            if (utx_push) utx_wptr <= utx_wptr + 12'd1;
+            if (utx_pop)  utx_rptr <= utx_rptr + 12'd1;
             case ({utx_push, utx_pop})
-                2'b10: utx_cnt <= utx_cnt + 9'd1;
-                2'b01: utx_cnt <= utx_cnt - 9'd1;
+                2'b10: utx_cnt <= utx_cnt + 13'd1;
+                2'b01: utx_cnt <= utx_cnt - 13'd1;
                 default: ;
             endcase
 
-            if (uart_bits == 4'd0) begin
-                if (utx_pop) begin
-                    uart_sh   <= {1'b1, utx_fifo[utx_rptr], 1'b0};
-                    uart_bits <= 4'd10;
-                    uart_cnt  <= 9'd0;
-                end
+            if (utx_load_pend) begin
+                utx_load_pend <= 1'b0;
+                uart_sh       <= {1'b1, utx_head_reg, 1'b0};
+                uart_bits     <= 4'd10;
+                uart_cnt      <= 9'd0;
+            end else if (uart_bits == 4'd0) begin
+                if (utx_pop)
+                    utx_load_pend <= 1'b1;
             end else if (uart_cnt == UART_DIV) begin
                 uart_cnt  <= 9'd0;
                 uart_sh   <= {1'b1, uart_sh[9:1]};
@@ -535,7 +667,7 @@ module jes16_ecp5_top (
     assign tty_rx_valid = urx_valid_r;
     assign tty_rx_data  = urx_data_r;
 
-    always @(posedge clk_50m or negedge sys_rst_n) begin
+    always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) begin
             urx_sync    <= 3'b111;
             urx_cnt     <= 9'd0;
@@ -548,14 +680,13 @@ module jes16_ecp5_top (
             urx_sync    <= {urx_sync[1:0], ipc_uart_rx};
             urx_valid_r <= 1'b0;
             if (!urx_active) begin
-                if (urx_sync[2:1] == 2'b10) begin // Falling edge = Start bit
+                if (urx_sync[2:1] == 2'b10) begin
                     urx_active <= 1'b1;
                     urx_cnt    <= UART_HALF_DIV;
                     urx_bit    <= 4'd0;
                 end
             end else if (urx_cnt == 9'd0) begin
                 if (urx_bit == 4'd0) begin
-                    // Confirm start bit is still low at mid-bit
                     if (urx_sync[2] == 1'b0) begin
                         urx_bit <= 4'd1;
                         urx_cnt <= UART_DIV;
@@ -567,7 +698,6 @@ module jes16_ecp5_top (
                     urx_bit <= urx_bit + 4'd1;
                     urx_cnt <= UART_DIV;
                 end else begin
-                    // Stop bit
                     if (urx_sync[2] == 1'b1) begin
                         urx_data_r  <= urx_sh;
                         urx_valid_r <= 1'b1;

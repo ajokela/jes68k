@@ -34,6 +34,12 @@ typedef struct {
     uint32_t sector_in_cluster;
 } jes16_fat32_file_t;
 
+typedef struct {
+    char     name[13];     /* Null-terminated 8.3 name, e.g. "VIRT68K.BIT" */
+    uint32_t size_bytes;
+    bool     is_dir;
+} jes16_fat32_dirent_t;
+
 /* Mount MBR/FAT32 volume from block device. Returns 0 on success, <0 on error. */
 int jes16_fat32_mount(jes16_fat32_t *fs, jes16_block_read_fn read_sector, void *ctx);
 
@@ -42,5 +48,14 @@ int jes16_fat32_open(const jes16_fat32_t *fs, const char *path, jes16_fat32_file
 
 /* Read up to `len` sequential bytes from an open FAT32 file. Returns bytes read or <0 on error. */
 int32_t jes16_fat32_read(const jes16_fat32_t *fs, jes16_fat32_file_t *file, uint8_t *dst, uint32_t len);
+
+/* Enumerate files/subdirs inside a FAT32 directory path (e.g. "/NETBSD" or "/"). */
+int jes16_fat32_listdir(
+    const jes16_fat32_t  *fs,
+    const char           *dir_path,
+    jes16_fat32_dirent_t *out_entries,
+    uint32_t              max_entries,
+    uint32_t             *out_count
+);
 
 #endif /* JES16_FAT32_H */

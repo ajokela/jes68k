@@ -10,12 +10,14 @@
 `timescale 1ns/1ps
 
 module tb_jes16_hdmi_audio;
-    reg clk_50m      = 1'b0;
-    reg clk_tmds_10x = 1'b0;
-    reg rst_n        = 1'b0;
+    reg clk_50m       = 1'b0;
+    reg clk_pix_25m   = 1'b0;
+    reg clk_tmds_125m = 1'b0;
+    reg rst_n         = 1'b0;
 
-    always #10 clk_50m      = ~clk_50m;      // 50 MHz (20 ns)
-    always #2  clk_tmds_10x = ~clk_tmds_10x; // 250 MHz (4 ns = 10x of 25 MHz pixel clock)
+    always #10 clk_50m       = ~clk_50m;       // 50 MHz (20 ns)
+    always #20 clk_pix_25m   = ~clk_pix_25m;   // 25 MHz (40 ns, 1x pixel clock)
+    always #4  clk_tmds_125m = ~clk_tmds_125m; // 125 MHz (8 ns, 5x DDR -> 250 Mbps)
 
     wire [9:0] pix_x, pix_y;
     wire       pix_de, pix_hsync, pix_vsync;
@@ -29,7 +31,7 @@ module tb_jes16_hdmi_audio;
     wire       pcm_req, i2s_bck, i2s_lrck, i2s_data, audio_mute_n;
 
     jes16_hdmi_audio dut (
-        .clk_50m(clk_50m), .clk_tmds_10x(clk_tmds_10x), .rst_n(rst_n),
+        .clk_50m(clk_50m), .clk_pix_25m(clk_pix_25m), .clk_tmds_125m(clk_tmds_125m), .rst_n(rst_n),
         .test_pattern_en(1'b1), .ext_r(8'h0), .ext_g(8'h0), .ext_b(8'h0),
         .pix_x(pix_x), .pix_y(pix_y), .pix_de(pix_de), .pix_hsync(pix_hsync), .pix_vsync(pix_vsync),
         .tmds_ch0(tmds_ch0), .tmds_ch1(tmds_ch1), .tmds_ch2(tmds_ch2),

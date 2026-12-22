@@ -133,6 +133,47 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
             "bitstream_ti68k=/JES16/BIT/TI68K.BIT\n"
         )
 
+    with open(os.path.join(out_dir, "JES16", "MENU.CFG"), "w") as f:
+        f.write(
+            "# JES-16 (jes68k) MicroSD On-Screen Boot Menu Configuration\n"
+            "# Read automatically by RP2350B (jes16_menu.c) on power-up & SW_RST!\n"
+            "default=0\n"
+            "timeout=5\n"
+            "\n"
+            "[NetBSD/virt68k 11.1 (MC68030 + FPU)]\n"
+            "mode=virt68k\n"
+            "bitstream=/JES16/BIT/VIRT68K.BIT\n"
+            "kernel=/NETBSD/BRINGUP.BIN\n"
+            "bootinfo=/NETBSD/BOOTINFO.BIN\n"
+            "load_addr=0x00000000\n"
+            "overlay=false\n"
+            "unmap_bootrom=true\n"
+            f"args={cmdline}\n"
+            "\n"
+            "[Classic Mac II / System 7 (MC68030)]\n"
+            "mode=mac\n"
+            "bitstream=/JES16/BIT/MAC68K.BIT\n"
+            "rom=/MAC/MACROM.BIN\n"
+            "load_addr=0x00400000\n"
+            "overlay=false\n"
+            "unmap_bootrom=false\n"
+            "\n"
+            "[Sega Genesis / Mega Drive Mode]\n"
+            "mode=genesis\n"
+            "bitstream=/JES16/BIT/GENESIS.BIT\n"
+            "overlay=false\n"
+            "\n"
+            "[TI-89 / TI-92 Plus CAS Mode]\n"
+            "mode=ti68k\n"
+            "bitstream=/JES16/BIT/TI68K.BIT\n"
+            "overlay=false\n"
+            "\n"
+            "[JES-16 Stage-1 Interactive Monitor]\n"
+            "mode=virt68k\n"
+            "overlay=true\n"
+            "unmap_bootrom=false\n"
+        )
+
     with open(os.path.join(out_dir, "NETBSD", "BOOTINFO.BIN"), "wb") as f:
         f.write(build_virt68k_bootinfo(cmdline=cmdline))
 
@@ -243,6 +284,7 @@ def run_selftest():
     with tempfile.TemporaryDirectory() as td:
         create_sd_tree(td)
         assert os.path.exists(os.path.join(td, "JES16", "JES16.CFG"))
+        assert os.path.exists(os.path.join(td, "JES16", "MENU.CFG"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BOOTINFO.BIN"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BRINGUP.BIN"))
 

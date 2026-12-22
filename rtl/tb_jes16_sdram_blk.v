@@ -57,7 +57,9 @@ module tb_jes16_sdram_blk;
         .refresh_cnt(refresh_cnt)
     );
 
-    // Behavioral 2x W9825G6KH-6 (tracks open row per bank, CAS=2 read pipeline, DQM masks)
+    // Behavioral 2x W9825G6KH-6 clocked on REAL 180-deg board clock (sdram_clk = ~clk)
+    // with realistic tAC = 5.4 ns DQ output delay (Red-Team RTL-C1 real-silicon verification!)
+    wire sdram_clk = ~clk;
     reg [12:0] open_row [0:3];
     reg        bank_open [0:3];
     reg [31:0] dram_mem [0:4095]; // Keyed by {bank[1:0], row[3:0], col[5:0]}
@@ -69,9 +71,11 @@ module tb_jes16_sdram_blk;
     wire [11:0] dram_idx = {sdram_ba, open_row[sdram_ba][3:0], sdram_a[5:0]};
 
     integer di;
-    always @(posedge clk) begin
-        // Exact JEDEC CAS=2 pipeline: READ sampled on clk N -> DQ valid on clk N+2
-        sdram_dq_i <= cas_pipe1;
+    always @(posedge sdram_clk) begin
+        // Exact JEDEC CAS=2 pipeline on inverted sdram_clk:
+        // READ sampled at T=10ns -> cas_pipe1 updated at T=10ns -> DQ driven at T=30ns + 5.4ns tAC = 35.4ns!
+        // Controller samples at T=40ns (4.6ns setup margin, 13.0ns hold margin!)
+        sdram_dq_i <= #5.4 cas_pipe1;
         cas_pipe1  <= 32'h0;
 
         if (sdram_cke) begin
@@ -165,7 +169,8 @@ module tb_jes16_sdram_blk;
         .MMIO_LE_SWAP(1'b1),
         .CAPACITY_SECS(64'd62914560),
         .SD_CLK_DIV_INIT(8'd1),
-        .SD_CLK_DIV_FAST(8'd1)
+        .SD_CLK_DIV_FAST(8'd1),
+        .SD_CD_DEBOUNCE(4)
     ) dut_blk (
         .clk_50m(clk), .rst_n(rst_n),
         .reg_cs(b_cs), .reg_we(b_we), .reg_addr(b_addr), .reg_be(4'hF),
@@ -206,6 +211,7 @@ module tb_jes16_sdram_blk;
     reg [7:0]  card_resp_q [0:7];
     reg [2:0]  card_resp_n = 3'd0;
     reg [2:0]  card_resp_i = 3'd0;
+    reg [4:0]  card_lat_cnt = 5'd0; // Realistic multi-byte flash read latency & write busy wait!
 
     localparam [3:0]
         CS_CMD     = 4'd0,
@@ -259,8 +265,14 @@ module tb_jes16_sdram_blk;
                                         card_resp_q[0] <= 8'h00; card_resp_n <= 3'd1; card_resp_i <= 3'd0;
                                         card_tx_sh <= 8'h00; card_st <= CS_RESP;
                                     end
-                                    8'h51: begin // CMD17 Read Single Block
-                                        card_tx_sh <= 8'h00; card_st <= CS_RD_TOK;
+                                    8'h7A: begin // CMD58 READ_OCR -> R1=0x00 + OCR=0xC0FF8000 (CCS=1 SDHC!)
+                                        card_resp_q[0] <= 8'h00; card_resp_q[1] <= 8'hC0;
+                                        card_resp_q[2] <= 8'hFF; card_resp_q[3] <= 8'h80;
+                                        card_resp_q[4] <= 8'h00; card_resp_n <= 3'd5; card_resp_i <= 3'd0;
+                                        card_tx_sh <= 8'h00; card_st <= CS_RESP;
+                                    end
+                                    8'h51: begin // CMD17 Read Single Block (+ realistic 10-byte flash access delay!)
+                                        card_tx_sh <= 8'h00; card_lat_cnt <= 5'd10; card_st <= CS_RD_TOK;
                                     end
                                     8'h58: begin // CMD24 Write Single Block
                                         card_tx_sh <= 8'h00; card_st <= CS_WR_TOK;
@@ -285,9 +297,14 @@ module tb_jes16_sdram_blk;
                     end
 
                     CS_RD_TOK: begin
-                        card_tx_sh <= 8'hFE; // Data Start Token
-                        card_bcnt  <= 10'd0;
-                        card_st    <= CS_RD_DATA;
+                        if (card_lat_cnt > 5'd0) begin
+                            card_lat_cnt <= card_lat_cnt - 5'd1;
+                            card_tx_sh   <= 8'hFF; // Realistic SD card read latency wait bytes
+                        end else begin
+                            card_tx_sh <= 8'hFE; // Data Start Token
+                            card_bcnt  <= 10'd0;
+                            card_st    <= CS_RD_DATA;
+                        end
                     end
 
                     CS_RD_DATA: begin
@@ -329,8 +346,9 @@ module tb_jes16_sdram_blk;
 
                     CS_WR_CRC: begin
                         if (card_bcnt == 10'd1) begin
-                            card_tx_sh <= 8'h05; // Data Accepted Token
-                            card_st    <= CS_WR_ACK;
+                            card_tx_sh   <= 8'h05; // Data Accepted Token
+                            card_lat_cnt <= 5'd10; // Realistic 10-byte flash programming busy (0x00)
+                            card_st      <= CS_WR_ACK;
                         end else begin
                             card_bcnt  <= card_bcnt + 10'd1;
                             card_tx_sh <= 8'hFF;
@@ -338,8 +356,13 @@ module tb_jes16_sdram_blk;
                     end
 
                     CS_WR_ACK: begin
-                        card_tx_sh <= 8'hFF; // Not busy
-                        card_st    <= CS_CMD;
+                        if (card_lat_cnt > 5'd0) begin
+                            card_lat_cnt <= card_lat_cnt - 5'd1;
+                            card_tx_sh   <= 8'h00; // Busy programming flash
+                        end else begin
+                            card_tx_sh <= 8'hFF; // Programming complete!
+                            card_st    <= CS_CMD;
+                        end
                     end
                 endcase
             end else begin
@@ -561,6 +584,67 @@ module tb_jes16_sdram_blk;
                 fail("virtio-blk 1024B readback byte mismatch");
         if (errors == 0)
             $display("  [PASS] NetBSD ld(4) 2-sector (1024B) CMD24 write -> CMD17 read byte-exact verified");
+
+        // --------------------------------------------------------------------
+        // TEST 4: Mid-Sector Scatter-Gather (256B + 256B split across 2 descs!)
+        //         + VIRTIO_BLK_T_GET_ID ("JES16-SD0")
+        // --------------------------------------------------------------------
+        blk_wr_le32(9'h064, 32'd1); // ACK previous IRQ
+        for (i = 0; i < 512; i = i + 1) begin
+            ram_put_b(DATA_WR + i, (i[7:0] + 8'h55) ^ 8'hA3);
+            ram_put_b(DATA_RD + i, 8'hCC);
+        end
+        ram_put_b(REQ_ST, 8'hFF);
+        ram_put_le32(REQ_HDR + 0, 32'd1); // T_OUT
+        ram_put_le32(REQ_HDR + 8, 32'd3); // LBA = 3
+        put_desc(Q_DESC, 16'd0, REQ_HDR,       32'd16,  16'h0001, 16'd1);
+        put_desc(Q_DESC, 16'd1, DATA_WR,       32'd256, 16'h0001, 16'd2); // First half of sector
+        put_desc(Q_DESC, 16'd2, DATA_WR + 256, 32'd256, 16'h0001, 16'd3); // Second half of sector!
+        put_desc(Q_DESC, 16'd3, REQ_ST,        32'd1,   16'h0002, 16'd0);
+        ram_put_le16(Q_AVAIL + 8, 16'd0);
+        ram_put_le16(Q_AVAIL + 2, 16'd3);
+        blk_wr_le32(9'h050, 32'd0);
+        t = 0;
+        while (ram_get_le16(Q_USED + 2) != 16'd3 && t < 60000) begin @(posedge clk); t = t + 1; end
+        if (ram_get_le16(Q_USED + 2) !== 16'd3 || ram_get_b(REQ_ST) !== 8'h00)
+            fail("Mid-sector 256B+256B scatter-gather WRITE failed");
+        blk_wr_le32(9'h064, 32'd1);
+
+        // Read LBA 3 back across TWO 256B descriptors!
+        ram_put_b(REQ_ST, 8'hFF);
+        ram_put_le32(REQ_HDR + 0, 32'd0); // T_IN
+        ram_put_le32(REQ_HDR + 8, 32'd3); // LBA = 3
+        put_desc(Q_DESC, 16'd0, REQ_HDR,       32'd16,  16'h0001, 16'd1);
+        put_desc(Q_DESC, 16'd1, DATA_RD,       32'd256, 16'h0003, 16'd2);
+        put_desc(Q_DESC, 16'd2, DATA_RD + 256, 32'd256, 16'h0003, 16'd3);
+        put_desc(Q_DESC, 16'd3, REQ_ST,        32'd1,   16'h0002, 16'd0);
+        ram_put_le16(Q_AVAIL + 10, 16'd0);
+        ram_put_le16(Q_AVAIL + 2,  16'd4);
+        blk_wr_le32(9'h050, 32'd0);
+        t = 0;
+        while (ram_get_le16(Q_USED + 2) != 16'd4 && t < 60000) begin @(posedge clk); t = t + 1; end
+        if (ram_get_le16(Q_USED + 2) !== 16'd4 || ram_get_b(REQ_ST) !== 8'h00)
+            fail("Mid-sector 256B+256B scatter-gather READ failed");
+        for (i = 0; i < 512; i = i + 1)
+            if (ram_get_b(DATA_RD + i) !== ((i[7:0] + 8'h55) ^ 8'hA3))
+                fail("Mid-sector 256B+256B scatter-gather payload mismatch");
+        blk_wr_le32(9'h064, 32'd1);
+
+        // VIRTIO_BLK_T_GET_ID (type = 8) -> returns "JES16-SD0"
+        ram_put_b(REQ_ST, 8'hFF);
+        ram_put_le32(REQ_HDR + 0, 32'd8); // T_GET_ID
+        put_desc(Q_DESC, 16'd0, REQ_HDR, 32'd16, 16'h0001, 16'd1);
+        put_desc(Q_DESC, 16'd1, DATA_RD, 32'd20, 16'h0003, 16'd2);
+        put_desc(Q_DESC, 16'd2, REQ_ST,  32'd1,  16'h0002, 16'd0);
+        ram_put_le16(Q_AVAIL + 12, 16'd0);
+        ram_put_le16(Q_AVAIL + 2,  16'd5);
+        blk_wr_le32(9'h050, 32'd0);
+        t = 0;
+        while (ram_get_le16(Q_USED + 2) != 16'd5 && t < 20000) begin @(posedge clk); t = t + 1; end
+        if (ram_get_b(REQ_ST) !== 8'h00 || ram_get_b(DATA_RD + 0) !== "J" || ram_get_b(DATA_RD + 8) !== "0")
+            fail("VIRTIO_BLK_T_GET_ID failed");
+        else if (errors == 0)
+            $display("  [PASS] Mid-sector 256B+256B scatter-gather + CMD58 OCR + flash latency + GET_ID verified");
 
         if (errors == 0) begin
             $display("ALL JES-16 64MB SDRAM & VIRTIO-BLK MICROSD TESTS PASSED!");

@@ -18,7 +18,10 @@ module jes16_virtio_blk_sd #(
     parameter        MMIO_LE_SWAP    = 1'b1,
     parameter [63:0] CAPACITY_SECS   = 64'd62914560, // Default 32 GB SDHC (512B sectors)
     parameter [7:0]  SD_CLK_DIV_INIT = 8'd62,       // ~400 kHz @ 50 MHz (override small in sim)
-    parameter [7:0]  SD_CLK_DIV_FAST = 8'd1         // 12.5 MHz @ 50 MHz
+    parameter [7:0]  SD_CLK_DIV_FAST = 8'd1,        // 12.5 MHz @ 50 MHz
+    parameter integer SD_RD_TIMEOUT  = 200000,      // ~128 ms @ 12.5 MHz SPI (SD spec >= 100 ms!)
+    parameter integer SD_WR_TIMEOUT  = 500000,      // ~320 ms @ 12.5 MHz SPI (SD write busy spec >= 250 ms!)
+    parameter integer SD_CD_DEBOUNCE = 4096         // ~82 us card-detect debounce (override small in sim)
 ) (
     input  wire        clk_50m,
     input  wire        rst_n,
@@ -68,6 +71,7 @@ module jes16_virtio_blk_sd #(
     localparam [31:0] VBLK_T_IN       = 32'd0;
     localparam [31:0] VBLK_T_OUT      = 32'd1;
     localparam [31:0] VBLK_T_FLUSH    = 32'd4;
+    localparam [31:0] VBLK_T_GET_ID   = 32'd8;
     localparam [7:0]  VBLK_S_OK       = 8'd0;
     localparam [7:0]  VBLK_S_IOERR    = 8'd1;
     localparam [7:0]  VBLK_S_UNSUPP   = 8'd2;
@@ -148,7 +152,8 @@ module jes16_virtio_blk_sd #(
     reg [31:0] q_used_lo;
     reg [15:0] q_last_avail;
     reg [15:0] q_used_idx;
-    reg        q_kick_pending;
+    // RTL-C6: Race-free generation counter prevents lost QueueNotify kicks on empty-ring check!
+    reg [1:0]  q_kick_gen, q_checked_gen, q_poll_gen;
 
     wire       sel_valid = (queue_sel == 32'd0);
     wire       driver_ok = dev_status[2];
@@ -250,8 +255,32 @@ module jes16_virtio_blk_sd #(
     end
 
     // ------------------------------------------------------------------------
-    // microSD SPI Block Engine (Init: CMD0/CMD8/ACMD41 + CMD17 Read + CMD24 Write)
+    // microSD SPI Block Engine (Init: CMD0/CMD8/ACMD41/CMD58 + CMD17 + CMD24)
+    // Hardened for real silicon (RTL-C5): 2-FF/debounced sd_cd_n, N_RC & N_WR
+    // 0xFF gaps, strict CMD0 R1==0x01, CMD58 SDSC/SDHC CCS detection, 128ms
+    // read timeout & 320ms write-busy timeout!
     // ------------------------------------------------------------------------
+    reg [1:0]  cd_sync;
+    reg        sd_cd_debounced;
+    reg [12:0] cd_db_cnt;
+    always @(posedge clk_50m or negedge rst_n) begin
+        if (!rst_n) begin
+            cd_sync         <= 2'b11;
+            sd_cd_debounced <= 1'b1;
+            cd_db_cnt       <= 13'd0;
+        end else begin
+            cd_sync <= {cd_sync[0], sd_cd_n};
+            if (cd_sync[1] == sd_cd_debounced) begin
+                cd_db_cnt <= 13'd0;
+            end else if (cd_db_cnt >= SD_CD_DEBOUNCE[12:0]) begin
+                sd_cd_debounced <= cd_sync[1];
+                cd_db_cnt       <= 13'd0;
+            end else begin
+                cd_db_cnt <= cd_db_cnt + 13'd1;
+            end
+        end
+    end
+
     localparam [4:0]
         SD_RESET       = 5'd0,
         SD_INIT_DUMMY  = 5'd1,
@@ -262,13 +291,16 @@ module jes16_virtio_blk_sd #(
         SD_RD_TOKEN    = 5'd6,
         SD_RD_DATA     = 5'd7,
         SD_RD_CRC      = 5'd8,
-        SD_WR_TOKEN    = 5'd9,
-        SD_WR_PREP     = 5'd10,
-        SD_WR_DATA     = 5'd11,
-        SD_WR_CRC      = 5'd12,
-        SD_WR_RESP     = 5'd13,
-        SD_WR_BUSY     = 5'd14,
-        SD_FINISH_CS   = 5'd15;
+        SD_WR_GAP      = 5'd9,
+        SD_WR_TOKEN    = 5'd10,
+        SD_WR_PREP     = 5'd11,
+        SD_WR_DATA     = 5'd12,
+        SD_WR_CRC      = 5'd13,
+        SD_WR_RESP     = 5'd14,
+        SD_WR_BUSY     = 5'd15,
+        SD_FINISH_CS   = 5'd16,
+        SD_CMD_GAP     = 5'd17,
+        SD_WAIT_R3     = 5'd18;
 
     // Sub-step of init sequence
     localparam [2:0]
@@ -276,20 +308,24 @@ module jes16_virtio_blk_sd #(
         INIT_CMD8   = 3'd1,
         INIT_CMD55  = 3'd2,
         INIT_ACMD41 = 3'd3,
-        INIT_DONE   = 3'd4;
+        INIT_CMD58  = 3'd4,
+        INIT_DONE   = 3'd5;
 
     reg [4:0]  sd_state;
     reg [2:0]  sd_init_step;
     reg [47:0] sd_cmd_buf;
     reg [3:0]  sd_cmd_idx;
-    reg [9:0]  sd_byte_cnt;
+    reg [18:0] sd_byte_cnt; // Up to 524,287 bytes (> 320 ms @ 12.5 MHz!)
     reg [7:0]  sd_r1;
+    reg        sd_is_sdhc;  // Latched from CMD58 OCR[30] CCS bit
     reg        sd_wr_ram_wait;
     reg        sd_op_req;
     reg        sd_op_write;
     reg [31:0] sd_op_lba;
     reg        sd_op_done;
     reg        sd_op_err;
+
+    wire [31:0] sd_cmd_arg = sd_is_sdhc ? sd_op_lba : {sd_op_lba[22:0], 9'd0};
 
     // Dedicated sector RAM interface ports from SD engine vs DMA engine
     reg        sd_sec_we;
@@ -327,8 +363,9 @@ module jes16_virtio_blk_sd #(
             spi_clk_div         <= SD_CLK_DIV_INIT;
             sd_cmd_buf          <= 48'h0;
             sd_cmd_idx          <= 4'd0;
-            sd_byte_cnt         <= 10'd0;
+            sd_byte_cnt         <= 19'd0;
             sd_r1               <= 8'hFF;
+            sd_is_sdhc          <= 1'b1;
             sd_wr_ram_wait      <= 1'b0;
             sd_op_done          <= 1'b0;
             sd_op_err           <= 1'b0;
@@ -343,7 +380,7 @@ module jes16_virtio_blk_sd #(
             sd_op_done <= 1'b0;
             sd_sec_we  <= 1'b0;
 
-            if (sd_cd_n) begin
+            if (sd_cd_debounced) begin
                 // Card removed -> cleanly drop ready and re-init when reinserted
                 sd_ready     <= 1'b0;
                 sd_cs_n      <= 1'b1;
@@ -358,16 +395,17 @@ module jes16_virtio_blk_sd #(
                     SD_RESET: begin
                         sd_cs_n      <= 1'b1;
                         sd_ready     <= 1'b0;
+                        sd_is_sdhc   <= 1'b1;
                         spi_clk_div  <= SD_CLK_DIV_INIT;
                         sd_init_step <= INIT_CMD0;
-                        sd_byte_cnt  <= 10'd0;
+                        sd_byte_cnt  <= 19'd0;
                         sd_state     <= SD_INIT_DUMMY;
                     end
 
                     SD_INIT_DUMMY: begin
                         // 10 bytes (80 clocks) with CS_N = 1 to enter SPI mode
                         if (!spi_busy && !spi_go) begin
-                            if (sd_byte_cnt == 10'd10) begin
+                            if (sd_byte_cnt == 19'd10) begin
                                 sd_cs_n    <= 1'b0;
                                 sd_cmd_buf <= 48'h40_00000000_95; // CMD0
                                 sd_cmd_idx <= 4'd0;
@@ -375,15 +413,26 @@ module jes16_virtio_blk_sd #(
                             end else begin
                                 spi_tx_byte <= 8'hFF;
                                 spi_go      <= 1'b1;
-                                sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                                sd_byte_cnt <= sd_byte_cnt + 19'd1;
                             end
+                        end
+                    end
+
+                    SD_CMD_GAP: begin
+                        // Mandatory >= 1 byte (8 clocks) N_RC dummy 0xFF between SPI commands!
+                        if (spi_done) begin
+                            sd_cmd_idx <= 4'd0;
+                            sd_state   <= SD_SEND_CMD;
+                        end else if (!spi_busy && !spi_go) begin
+                            spi_tx_byte <= 8'hFF;
+                            spi_go      <= 1'b1;
                         end
                     end
 
                     SD_SEND_CMD: begin
                         if (!spi_busy && !spi_go) begin
                             if (sd_cmd_idx == 4'd6) begin
-                                sd_byte_cnt <= 10'd0;
+                                sd_byte_cnt <= 19'd0;
                                 sd_state    <= SD_WAIT_R1;
                             end else begin
                                 case (sd_cmd_idx)
@@ -407,34 +456,46 @@ module jes16_virtio_blk_sd #(
                                 if (sd_init_step != INIT_DONE) begin
                                     case (sd_init_step)
                                         INIT_CMD0: begin
-                                            sd_init_step <= INIT_CMD8;
-                                            sd_cmd_buf   <= 48'h48_000001AA_87; // CMD8
-                                            sd_cmd_idx   <= 4'd0;
-                                            sd_state     <= SD_SEND_CMD;
+                                            if (spi_rx_byte == 8'h01) begin
+                                                sd_init_step <= INIT_CMD8;
+                                                sd_cmd_buf   <= 48'h48_000001AA_87; // CMD8
+                                                sd_state     <= SD_CMD_GAP;
+                                            end else begin
+                                                sd_state <= SD_RESET;
+                                            end
                                         end
                                         INIT_CMD8: begin
-                                            sd_byte_cnt <= 10'd0;
-                                            sd_state    <= SD_WAIT_R7;
+                                            sd_byte_cnt <= 19'd0;
+                                            if (spi_rx_byte[2]) begin
+                                                // Illegal CMD8 -> SD v1.x card: skip R7, jump to CMD55/ACMD41
+                                                sd_is_sdhc   <= 1'b0;
+                                                sd_init_step <= INIT_CMD55;
+                                                sd_cmd_buf   <= 48'h77_00000000_65;
+                                                sd_state     <= SD_CMD_GAP;
+                                            end else begin
+                                                sd_state <= SD_WAIT_R7;
+                                            end
                                         end
                                         INIT_CMD55: begin
                                             sd_init_step <= INIT_ACMD41;
                                             sd_cmd_buf   <= 48'h69_40000000_77; // ACMD41 (HCS=1)
-                                            sd_cmd_idx   <= 4'd0;
-                                            sd_state     <= SD_SEND_CMD;
+                                            sd_state     <= SD_CMD_GAP;
                                         end
                                         INIT_ACMD41: begin
                                             if (spi_rx_byte == 8'h00) begin
-                                                sd_init_step <= INIT_DONE;
-                                                sd_ready     <= 1'b1;
-                                                spi_clk_div  <= SD_CLK_DIV_FAST;
-                                                sd_cs_n      <= 1'b1;
-                                                sd_state     <= SD_IDLE;
+                                                // Query OCR via CMD58 to check CCS bit (SDSC vs SDHC/SDXC)
+                                                sd_init_step <= INIT_CMD58;
+                                                sd_cmd_buf   <= 48'h7A_00000000_FD; // CMD58 READ_OCR
+                                                sd_state     <= SD_CMD_GAP;
                                             end else begin
                                                 sd_init_step <= INIT_CMD55;
                                                 sd_cmd_buf   <= 48'h77_00000000_65; // CMD55
-                                                sd_cmd_idx   <= 4'd0;
-                                                sd_state     <= SD_SEND_CMD;
+                                                sd_state     <= SD_CMD_GAP;
                                             end
+                                        end
+                                        INIT_CMD58: begin
+                                            sd_byte_cnt <= 19'd0;
+                                            sd_state    <= SD_WAIT_R3;
                                         end
                                         default: sd_state <= SD_IDLE;
                                     endcase
@@ -444,14 +505,14 @@ module jes16_virtio_blk_sd #(
                                         sd_op_err <= 1'b1;
                                         sd_state  <= SD_FINISH_CS;
                                     end else if (!sd_op_write) begin
-                                        sd_byte_cnt <= 10'd0;
+                                        sd_byte_cnt <= 19'd0;
                                         sd_state    <= SD_RD_TOKEN;
                                     end else begin
-                                        sd_byte_cnt <= 10'd0;
-                                        sd_state    <= SD_WR_TOKEN;
+                                        sd_byte_cnt <= 19'd0;
+                                        sd_state    <= SD_WR_GAP; // Mandatory N_WR >= 1 byte 0xFF before 0xFE!
                                     end
                                 end
-                            end else if (sd_byte_cnt >= 10'd64) begin
+                            end else if (sd_byte_cnt >= 19'd64) begin
                                 // Timeout waiting for R1
                                 if (sd_init_step != INIT_DONE) begin
                                     sd_state <= SD_RESET;
@@ -462,28 +523,46 @@ module jes16_virtio_blk_sd #(
                             end else begin
                                 spi_tx_byte <= 8'hFF;
                                 spi_go      <= 1'b1;
-                                sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                                sd_byte_cnt <= sd_byte_cnt + 19'd1;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
-                            sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
                     SD_WAIT_R7: begin
                         // Drain 4 trailing R7 bytes after CMD8
                         if (spi_done) begin
-                            if (sd_byte_cnt == 10'd4) begin
+                            if (sd_byte_cnt == 19'd4) begin
                                 sd_init_step <= INIT_CMD55;
                                 sd_cmd_buf   <= 48'h77_00000000_65; // CMD55
-                                sd_cmd_idx   <= 4'd0;
-                                sd_state     <= SD_SEND_CMD;
+                                sd_state     <= SD_CMD_GAP;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
-                            sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
+                        end
+                    end
+
+                    SD_WAIT_R3: begin
+                        // Drain 4 trailing OCR bytes after CMD58; byte 1 bit 6 = OCR[30] CCS (1=SDHC/SDXC)
+                        if (spi_done) begin
+                            if (sd_byte_cnt == 19'd1)
+                                sd_is_sdhc <= spi_rx_byte[6];
+                            if (sd_byte_cnt == 19'd4) begin
+                                sd_init_step <= INIT_DONE;
+                                sd_ready     <= 1'b1;
+                                spi_clk_div  <= SD_CLK_DIV_FAST;
+                                sd_cs_n      <= 1'b1;
+                                sd_state     <= SD_IDLE;
+                            end
+                        end else if (!spi_busy && !spi_go) begin
+                            spi_tx_byte <= 8'hFF;
+                            spi_go      <= 1'b1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
@@ -494,9 +573,9 @@ module jes16_virtio_blk_sd #(
                             sd_cs_n    <= 1'b0;
                             sd_cmd_idx <= 4'd0;
                             if (!sd_op_write)
-                                sd_cmd_buf <= {8'h51, sd_op_lba, 8'hFF}; // CMD17 Read Single Block
+                                sd_cmd_buf <= {8'h51, sd_cmd_arg, 8'hFF}; // CMD17 Read Single Block
                             else
-                                sd_cmd_buf <= {8'h58, sd_op_lba, 8'hFF}; // CMD24 Write Single Block
+                                sd_cmd_buf <= {8'h58, sd_cmd_arg, 8'hFF}; // CMD24 Write Single Block
                             sd_state <= SD_SEND_CMD;
                         end
                     end
@@ -505,16 +584,16 @@ module jes16_virtio_blk_sd #(
                     SD_RD_TOKEN: begin
                         if (spi_done) begin
                             if (spi_rx_byte == 8'hFE) begin
-                                sd_byte_cnt <= 10'd0;
+                                sd_byte_cnt <= 19'd0;
                                 sd_state    <= SD_RD_DATA;
-                            end else if (sd_byte_cnt >= 10'd255) begin
+                            end else if (sd_byte_cnt >= SD_RD_TIMEOUT[18:0]) begin
                                 sd_op_err <= 1'b1;
                                 sd_state  <= SD_FINISH_CS;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
-                            sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
@@ -523,11 +602,11 @@ module jes16_virtio_blk_sd #(
                             sd_sec_we    <= 1'b1;
                             sd_sec_waddr <= sd_byte_cnt[8:0];
                             sd_sec_wdata <= spi_rx_byte;
-                            if (sd_byte_cnt == 10'd511) begin
-                                sd_byte_cnt <= 10'd0;
+                            if (sd_byte_cnt == 19'd511) begin
+                                sd_byte_cnt <= 19'd0;
                                 sd_state    <= SD_RD_CRC;
                             end else begin
-                                sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                                sd_byte_cnt <= sd_byte_cnt + 19'd1;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
@@ -537,21 +616,31 @@ module jes16_virtio_blk_sd #(
 
                     SD_RD_CRC: begin
                         if (spi_done) begin
-                            if (sd_byte_cnt == 10'd2) begin
+                            if (sd_byte_cnt == 19'd2) begin
                                 sectors_read_cnt <= sectors_read_cnt + 16'd1;
                                 sd_state         <= SD_FINISH_CS;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
-                            sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
                     // --- CMD24 Write 512 Bytes from sec_ram ---
+                    SD_WR_GAP: begin
+                        // Mandatory >= 1 dummy 0xFF byte (N_WR) between CMD24 R1 and 0xFE Data Token!
+                        if (spi_done) begin
+                            sd_state <= SD_WR_TOKEN;
+                        end else if (!spi_busy && !spi_go) begin
+                            spi_tx_byte <= 8'hFF;
+                            spi_go      <= 1'b1;
+                        end
+                    end
+
                     SD_WR_TOKEN: begin
                         if (spi_done) begin
-                            sd_byte_cnt    <= 10'd0;
+                            sd_byte_cnt    <= 19'd0;
                             sd_sec_raddr   <= 9'd0;
                             sd_wr_ram_wait <= 1'b1;
                             sd_state       <= SD_WR_PREP;
@@ -574,11 +663,11 @@ module jes16_virtio_blk_sd #(
 
                     SD_WR_DATA: begin
                         if (spi_done) begin
-                            if (sd_byte_cnt == 10'd511) begin
-                                sd_byte_cnt <= 10'd0;
+                            if (sd_byte_cnt == 19'd511) begin
+                                sd_byte_cnt <= 19'd0;
                                 sd_state    <= SD_WR_CRC;
                             end else begin
-                                sd_byte_cnt    <= sd_byte_cnt + 10'd1;
+                                sd_byte_cnt    <= sd_byte_cnt + 19'd1;
                                 sd_sec_raddr   <= sd_byte_cnt[8:0] + 9'd1;
                                 sd_wr_ram_wait <= 1'b1;
                                 sd_state       <= SD_WR_PREP;
@@ -588,13 +677,13 @@ module jes16_virtio_blk_sd #(
 
                     SD_WR_CRC: begin
                         if (spi_done) begin
-                            if (sd_byte_cnt == 10'd2) begin
+                            if (sd_byte_cnt == 19'd2) begin
                                 sd_state <= SD_WR_RESP;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
-                            sd_byte_cnt <= sd_byte_cnt + 10'd1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
@@ -602,7 +691,8 @@ module jes16_virtio_blk_sd #(
                         if (spi_done) begin
                             if ((spi_rx_byte & 8'h1F) != 8'h05)
                                 sd_op_err <= 1'b1;
-                            sd_state <= SD_WR_BUSY;
+                            sd_byte_cnt <= 19'd0;
+                            sd_state    <= SD_WR_BUSY;
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
@@ -615,10 +705,14 @@ module jes16_virtio_blk_sd #(
                                 if (!sd_op_err)
                                     sectors_written_cnt <= sectors_written_cnt + 16'd1;
                                 sd_state <= SD_FINISH_CS;
+                            end else if (sd_byte_cnt >= SD_WR_TIMEOUT[18:0]) begin
+                                sd_op_err <= 1'b1;
+                                sd_state  <= SD_FINISH_CS;
                             end
                         end else if (!spi_busy && !spi_go) begin
                             spi_tx_byte <= 8'hFF;
                             spi_go      <= 1'b1;
+                            sd_byte_cnt <= sd_byte_cnt + 19'd1;
                         end
                     end
 
@@ -664,16 +758,34 @@ module jes16_virtio_blk_sd #(
         // Update used.ring & used.idx
         BDMA_USED_ID    = 5'd14,
         BDMA_USED_LEN   = 5'd15,
-        BDMA_USED_IDX   = 5'd16;
+        BDMA_USED_IDX   = 5'd16,
+        BDMA_GET_ID_WR  = 5'd17;
 
     // Track which part of a virtio_blk chain we are fetching a descriptor for
     localparam [1:0]
         PHASE_HDR    = 2'd0,
         PHASE_DATA   = 2'd1,
-        PHASE_STATUS = 2'd2;
+        PHASE_STATUS = 2'd2; // Walks NEXT until NEXT==0 so multi-desc errors ALWAYS hit final status desc!
 
     reg [4:0]  bdma_state;
     reg [1:0]  chain_phase;
+    reg        sec_loaded;      // 1 = sec_ram holds current req_lba (supports mid-sector scatter-gather!)
+    reg [9:0]  sec_off;         // 0..511 byte offset inside current 512B sector
+    reg [7:0]  id_byte;
+    always @(*) begin
+        case (sec_off[4:0])
+            5'd0:  id_byte = 8'h4A; // 'J'
+            5'd1:  id_byte = 8'h45; // 'E'
+            5'd2:  id_byte = 8'h53; // 'S'
+            5'd3:  id_byte = 8'h31; // '1'
+            5'd4:  id_byte = 8'h36; // '6'
+            5'd5:  id_byte = 8'h2D; // '-'
+            5'd6:  id_byte = 8'h53; // 'S'
+            5'd7:  id_byte = 8'h44; // 'D'
+            5'd8:  id_byte = 8'h30; // '0'
+            default: id_byte = 8'h00;
+        endcase
+    end
     reg [15:0] head_idx;
     reg [15:0] desc_idx;
     reg [31:0] buf_addr;
@@ -685,7 +797,6 @@ module jes16_virtio_blk_sd #(
     reg [31:0] req_type;
     reg [31:0] req_lba;
     reg [7:0]  req_status;
-    reg [9:0]  sec_off;         // 0..511 byte offset inside current 512B sector
     reg [31:0] used_written_len;
     reg        sec_ram_wait;
 
@@ -724,9 +835,12 @@ module jes16_virtio_blk_sd #(
             q_used_lo        <= 32'h0;
             q_last_avail     <= 16'd0;
             q_used_idx       <= 16'd0;
-            q_kick_pending   <= 1'b0;
+            q_kick_gen       <= 2'd0;
+            q_checked_gen    <= 2'd0;
+            q_poll_gen       <= 2'd0;
             bdma_state       <= BDMA_IDLE;
             chain_phase      <= PHASE_HDR;
+            sec_loaded       <= 1'b0;
             dma_req          <= 1'b0;
             dma_we           <= 1'b0;
             dma_word_addr    <= 24'd0;
@@ -763,7 +877,10 @@ module jes16_virtio_blk_sd #(
                 q_ready        <= 1'b0;
                 q_last_avail   <= 16'd0;
                 q_used_idx     <= 16'd0;
-                q_kick_pending <= 1'b0;
+                q_kick_gen     <= 2'd0;
+                q_checked_gen  <= 2'd0;
+                q_poll_gen     <= 2'd0;
+                sec_loaded     <= 1'b0;
                 bdma_state     <= BDMA_IDLE;
                 dma_req        <= 1'b0;
             end else begin
@@ -776,7 +893,7 @@ module jes16_virtio_blk_sd #(
                         6'h0C: queue_sel    <= wval;
                         6'h0E: if (sel_valid) q_num      <= wval[15:0];
                         6'h11: if (sel_valid) q_ready    <= wval[0];
-                        6'h14: if (wval[15:0] == 16'd0) q_kick_pending <= 1'b1;
+                        6'h14: if (wval[15:0] == 16'd0) q_kick_gen <= q_kick_gen + 2'd1;
                         6'h19: irq_status   <= irq_status & ~wval[1:0];
                         6'h1C: dev_status   <= wval[7:0];
                         6'h20: if (sel_valid) q_desc_lo  <= wval;
@@ -789,7 +906,8 @@ module jes16_virtio_blk_sd #(
                 case (bdma_state)
                     BDMA_IDLE: begin
                         dma_req <= 1'b0;
-                        if (driver_ok && q_ready && (q_num != 16'd0) && q_kick_pending && sd_ready) begin
+                        if (driver_ok && q_ready && (q_num != 16'd0) && (q_kick_gen != q_checked_gen) && sd_ready) begin
+                            q_poll_gen    <= q_kick_gen;
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
                             dma_word_addr <= avail_idx_a[25:2];
@@ -810,8 +928,8 @@ module jes16_virtio_blk_sd #(
                                 pending_half  <= avail_ent_a[1:0];
                                 bdma_state    <= BDMA_AVAIL_RING;
                             end else begin
-                                q_kick_pending <= 1'b0;
-                                bdma_state     <= BDMA_IDLE;
+                                q_checked_gen <= q_poll_gen;
+                                bdma_state    <= BDMA_IDLE;
                             end
                         end
                     end
@@ -823,6 +941,8 @@ module jes16_virtio_blk_sd #(
                             q_last_avail     <= q_last_avail + 16'd1;
                             chain_phase      <= PHASE_HDR;
                             req_status       <= VBLK_S_OK;
+                            sec_off          <= 10'd0;
+                            sec_loaded       <= 1'b0;
                             used_written_len <= 32'd0;
                             dma_req          <= 1'b1;
                             dma_we           <= 1'b0;
@@ -867,7 +987,7 @@ module jes16_virtio_blk_sd #(
                                 dma_word_addr <= buf_addr[25:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_HDR_TYPE;
-                            end else if (chain_phase == PHASE_STATUS || !dma_rdata[24]) begin
+                            end else if (!dma_rdata[24]) begin
                                 // Final descriptor (NEXT=0) is ALWAYS the 1-byte status byte!
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b1;
@@ -880,24 +1000,39 @@ module jes16_virtio_blk_sd #(
                                 endcase
                                 used_written_len <= used_written_len + 32'd1;
                                 bdma_state       <= BDMA_STATUS_WR;
+                            end else if (chain_phase == PHASE_STATUS) begin
+                                // Error/FLUSH skip-walk: keep following NEXT until final status descriptor!
+                                desc_idx      <= le16_from_be_word(dma_rdata, 1'b1);
+                                dma_req       <= 1'b1;
+                                dma_we        <= 1'b0;
+                                dma_word_addr <= q_desc_lo[25:2] + {6'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
+                                dma_be        <= 4'b1111;
+                                bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
-                                // Data descriptor (NEXT=1)
-                                sec_off <= 10'd0;
+                                // Data descriptor (NEXT=1): preserve sec_off across scatter-gather chunks!
                                 if (req_type == VBLK_T_IN) begin
-                                    // Read first 512-byte sector from microSD card
-                                    sd_op_req   <= 1'b1;
-                                    sd_op_write <= 1'b0;
-                                    sd_op_lba   <= req_lba;
-                                    bdma_state  <= BDMA_SD_READ;
+                                    if (!sec_loaded) begin
+                                        sd_op_req   <= 1'b1;
+                                        sd_op_write <= 1'b0;
+                                        sd_op_lba   <= req_lba;
+                                        bdma_state  <= BDMA_SD_READ;
+                                    end else begin
+                                        // Continue mid-sector scatter-gather read from sec_ram[sec_off]!
+                                        dma_sec_raddr <= sec_off[8:0];
+                                        sec_ram_wait  <= 1'b1;
+                                        bdma_state    <= BDMA_RD_PREP;
+                                    end
                                 end else if (req_type == VBLK_T_OUT) begin
-                                    // Read first byte from SDRAM into sec_ram
                                     dma_req       <= 1'b1;
                                     dma_we        <= 1'b0;
                                     dma_word_addr <= buf_addr[25:2];
                                     dma_be        <= 4'b1111;
                                     bdma_state    <= BDMA_WR_READ_B;
+                                end else if (req_type == VBLK_T_GET_ID) begin
+                                    sec_off    <= 10'd0;
+                                    bdma_state <= BDMA_GET_ID_WR;
                                 end else begin
-                                    // Flush or unsupported -> jump to status descriptor
+                                    // Flush or unsupported -> walk NEXT to final status descriptor
                                     if (req_type != VBLK_T_FLUSH)
                                         req_status <= VBLK_S_UNSUPP;
                                     desc_idx      <= le16_from_be_word(dma_rdata, 1'b1);
@@ -960,6 +1095,7 @@ module jes16_virtio_blk_sd #(
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
+                                sec_loaded    <= 1'b1;
                                 sec_off       <= 10'd0;
                                 dma_sec_raddr <= 9'd0;
                                 sec_ram_wait  <= 1'b1;
@@ -990,8 +1126,14 @@ module jes16_virtio_blk_sd #(
                             dma_req          <= 1'b0;
                             used_written_len <= used_written_len + 32'd1;
                             if (buf_rem == 32'd1) begin
-                                // Current data descriptor finished -> follow NEXT (more data or status)
-                                req_lba       <= req_lba + 32'd1;
+                                // Current data descriptor finished -> advance sector ONLY if we finished byte 511!
+                                if (sec_off == 10'd511) begin
+                                    req_lba    <= req_lba + 32'd1;
+                                    sec_off    <= 10'd0;
+                                    sec_loaded <= 1'b0;
+                                end else begin
+                                    sec_off    <= sec_off + 10'd1;
+                                end
                                 desc_idx      <= desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
@@ -1003,6 +1145,8 @@ module jes16_virtio_blk_sd #(
                                 buf_addr    <= next_buf_a;
                                 buf_rem     <= buf_rem - 32'd1;
                                 req_lba     <= req_lba + 32'd1;
+                                sec_off     <= 10'd0;
+                                sec_loaded  <= 1'b0;
                                 sd_op_req   <= 1'b1;
                                 sd_op_write <= 1'b0;
                                 sd_op_lba   <= req_lba + 32'd1;
@@ -1018,19 +1162,28 @@ module jes16_virtio_blk_sd #(
                         end
                     end
 
-                    // --- VIRTIO_BLK_T_OUT: SDRAM -> sec_ram -> microSD ---
+                    // --- VIRTIO_BLK_T_OUT: SDRAM -> sec_ram -> microSD (supports mid-sector scatter-gather!) ---
                     BDMA_WR_READ_B: begin
                         if (dma_ack) begin
                             dma_req       <= 1'b0;
                             dma_sec_we    <= 1'b1;
                             dma_sec_waddr <= sec_off[8:0];
                             dma_sec_wdata <= byte_from_be_word(dma_rdata, buf_addr[1:0]);
-                            if (sec_off == 10'd511 || buf_rem == 32'd1) begin
-                                // Sector buffer filled -> commit 512B block to microSD!
+                            if (sec_off == 10'd511) begin
+                                // Full 512B sector assembled -> commit block to microSD!
                                 sd_op_req   <= 1'b1;
                                 sd_op_write <= 1'b1;
                                 sd_op_lba   <= req_lba;
                                 bdma_state  <= BDMA_SD_WRITE;
+                            end else if (buf_rem == 32'd1) begin
+                                // Mid-sector scatter-gather chunk done -> keep sec_off & fetch next data descriptor!
+                                sec_off       <= sec_off + 10'd1;
+                                desc_idx      <= desc_next;
+                                dma_req       <= 1'b1;
+                                dma_we        <= 1'b0;
+                                dma_word_addr <= next_desc_a[25:2];
+                                dma_be        <= 4'b1111;
+                                bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
                                 buf_addr      <= next_buf_a;
                                 buf_rem       <= buf_rem - 32'd1;
@@ -1045,6 +1198,7 @@ module jes16_virtio_blk_sd #(
 
                     BDMA_SD_WRITE: begin
                         if (sd_op_done) begin
+                            sec_off <= 10'd0;
                             if (sd_op_err) begin
                                 req_status    <= VBLK_S_IOERR;
                                 desc_idx      <= desc_next;
@@ -1059,7 +1213,6 @@ module jes16_virtio_blk_sd #(
                                 buf_addr      <= next_buf_a;
                                 buf_rem       <= buf_rem - 32'd1;
                                 req_lba       <= req_lba + 32'd1;
-                                sec_off       <= 10'd0;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
                                 dma_word_addr <= next_buf_a[25:2];
@@ -1074,6 +1227,37 @@ module jes16_virtio_blk_sd #(
                                 dma_word_addr <= next_desc_a[25:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
+                            end
+                        end
+                    end
+
+                    // --- VIRTIO_BLK_T_GET_ID: Write "JES16-SD0" serial string ---
+                    BDMA_GET_ID_WR: begin
+                        if (!dma_req) begin
+                            dma_req       <= 1'b1;
+                            dma_we        <= 1'b1;
+                            dma_word_addr <= buf_addr[25:2];
+                            case (buf_addr[1:0])
+                                2'd0: begin dma_be <= 4'b1000; dma_wdata <= {id_byte, 24'h0}; end
+                                2'd1: begin dma_be <= 4'b0100; dma_wdata <= {8'h0, id_byte, 16'h0}; end
+                                2'd2: begin dma_be <= 4'b0010; dma_wdata <= {16'h0, id_byte, 8'h0}; end
+                                2'd3: begin dma_be <= 4'b0001; dma_wdata <= {24'h0, id_byte}; end
+                            endcase
+                        end else if (dma_ack) begin
+                            dma_req          <= 1'b0;
+                            used_written_len <= used_written_len + 32'd1;
+                            if (buf_rem == 32'd1) begin
+                                desc_idx      <= desc_next;
+                                chain_phase   <= PHASE_STATUS;
+                                dma_req       <= 1'b1;
+                                dma_we        <= 1'b0;
+                                dma_word_addr <= next_desc_a[25:2];
+                                dma_be        <= 4'b1111;
+                                bdma_state    <= BDMA_DESC_ADDR;
+                            end else begin
+                                buf_addr <= next_buf_a;
+                                buf_rem  <= buf_rem - 32'd1;
+                                sec_off  <= sec_off + 10'd1;
                             end
                         end
                     end

@@ -26,7 +26,7 @@ module tb_jes16_bootrom;
     reg         fpga_rw   = 1'b1;
     reg         fpga_as_n = 1'b1;
     reg         fpga_ds_n = 1'b1;
-    wire        fpga_dsack0_n, fpga_dsack1_n, fpga_berr_n, fpga_cpu_halt_n;
+    wire        fpga_dsack0_n, fpga_dsack1_n, fpga_berr_n, fpga_cpu_halt_n, cpu_sw_rst_n;
 
     wire        mem_req, mem_we;
     wire [23:0] mem_word_addr;
@@ -52,17 +52,19 @@ module tb_jes16_bootrom;
     end
 
     jes16_m68030_virt68k_bridge dut (
-        .clk_50m(clk_50m), .rst_n(rst_n), .cpu_isolate(1'b0),
+        .clk_50m(clk_50m), .clk_periph_tick(1'b1), .rst_n(rst_n), .cpu_isolate(1'b0),
         .fpga_a(fpga_a), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
         .fpga_siz(2'b00), .fpga_fc(3'b101),
         .fpga_data_dir(), .fpga_data_oe_n(),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
-        .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(fpga_cpu_halt_n), .fpga_avec_n(),
+        .fpga_ciin_n(), .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(fpga_cpu_halt_n), .fpga_avec_n(),
+        .cpu_sw_rst_n(cpu_sw_rst_n), .fpga_cpu_rst_in_n(1'b1),
+        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0),
         .mem_req(mem_req), .mem_we(mem_we), .mem_word_addr(mem_word_addr),
         .mem_be(mem_be), .mem_wdata(mem_wdata), .mem_rdata(mem_rdata), .mem_ack(mem_ack),
         .ext_irq_in(8'h0),
-        .tty_tx_valid(), .tty_tx_data(), .tty_rx_valid(1'b0), .tty_rx_data(8'h0), .tty_irq(),
+        .tty_tx_valid(), .tty_tx_data(), .tty_tx_busy(1'b0), .tty_rx_valid(1'b0), .tty_rx_data(8'h0), .tty_irq(),
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
         .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
@@ -143,8 +145,9 @@ module tb_jes16_bootrom;
         end else
             $display("  [PASS] Write-through SDRAM vector staging + CTRL_CLEAR_OVERLAY (0xFF009000) verified");
 
-        // 4. CTRL_RESET re-arms overlay; CTRL_HALT asserts /HALT
+        // 4. CTRL_RESET re-arms overlay AND pulses cpu_sw_rst_n LOW; CTRL_HALT asserts /HALT
         cpu_write32(32'hFF00_9000, 32'd2); // CTRL_RESET
+        if (cpu_sw_rst_n !== 1'b0) begin $display("  [FAIL] CTRL_RESET did not pulse cpu_sw_rst_n LOW"); errors = errors + 1; end
         cpu_read32(32'h0000_0000, v0);
         if (v0 !== 32'h03FF_FFF0) begin $display("  [FAIL] CTRL_RESET did not re-arm overlay"); errors = errors + 1; end
         cpu_write32(32'hFF00_9000, 32'd3); // CTRL_HALT

@@ -17,7 +17,7 @@
 
 module jes16_sdram_ctrl #(
     parameter integer INIT_WAIT_CYCLES = 10000, // 200 us @ 50 MHz (override small in sim)
-    parameter integer REFRESH_CYCLES   = 390,   // 7.8 us @ 50 MHz
+    parameter integer REFRESH_CYCLES   = 385,   // 7.70 us @ 50 MHz (< 7.8125 us w/ margin)
     parameter integer TRP_CYCLES       = 2,     // Precharge command period
     parameter integer TRCD_CYCLES      = 2,     // Active to Read/Write delay
     parameter integer TRFC_CYCLES      = 4,     // Auto-refresh cycle time
@@ -240,12 +240,17 @@ module jes16_sdram_ctrl #(
                 end
 
                 ST_READ_CMD: begin
-                    // READ with Auto-Precharge (A10 = 1), all 4 bytes unmasked
+                    // READ with Auto-Precharge (A10 = 1), all 4 bytes unmasked.
+                    // With sdram_clk = ~clk (180 deg phase shift via ODDRX1F):
+                    //   T=0ns  (posedge clk #0): launch CMD_READ, timer = CL-1 (1 for CL=2)
+                    //   T=10ns (posedge sdram_clk #0): W9825G6KH latches CMD_READ
+                    //   T=30ns (posedge sdram_clk #1): W9825G6KH drives DQ valid by T=35.4ns (tAC)
+                    //   T=40ns (posedge clk #2): timer==0 -> FPGA samples DQ dead-center in [35.4..53.0ns]!
                     issue_cmd(CMD_READ);
                     sdram_ba  <= lat_bank;
                     sdram_a   <= {4'b0010, lat_col};
                     sdram_dqm <= 4'b0000;
-                    timer     <= CAS_LATENCY[15:0];
+                    timer     <= (CAS_LATENCY > 0) ? (CAS_LATENCY[15:0] - 16'd1) : 16'd0;
                     state     <= ST_READ_WAIT;
                 end
 

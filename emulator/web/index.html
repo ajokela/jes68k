@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="robots" content="noindex, nofollow" />
 <title>JES-16 (jes68k) — MC68030 + Lattice ECP5 WebAssembly Console</title>
 <style>
   :root {
@@ -73,22 +74,19 @@
   .badge-block {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 4px 12px;
+    gap: 11px;
+    padding: 5px 14px 5px 8px;
     background: #dcd8cd;
-    border-radius: 6px;
+    border-radius: 7px;
     box-shadow: inset 0 1px 2px rgba(0,0,0,0.18);
   }
-  .rainbow {
-    display: flex;
-    flex-direction: column;
-    width: 10px;
-    height: 28px;
-    border-radius: 2px;
-    overflow: hidden;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  .jes-mark {
+    width: 42px;
+    height: 42px;
+    flex-shrink: 0;
+    display: block;
+    filter: drop-shadow(0 1px 1.5px rgba(24, 22, 34, 0.28));
   }
-  .rainbow span { flex: 1; }
   .badge-title {
     font-weight: 800;
     letter-spacing: 0.08em;
@@ -448,14 +446,61 @@
       <div class="rib"></div>
     </div>
     <div class="badge-block">
-      <div class="rainbow" aria-hidden="true">
-        <span style="background:#61bb46"></span>
-        <span style="background:#fdb827"></span>
-        <span style="background:#f5821f"></span>
-        <span style="background:#e03a3e"></span>
-        <span style="background:#963d97"></span>
-        <span style="background:#009ddc"></span>
-      </div>
+      <!-- JES-16 Heritage Mark: Sun 1982 4-fold Diamond Ambigram + Apple 6-Stripe Rainbow + Sega Genesis Inline & Gold 16 -->
+      <svg class="jes-mark" viewBox="0 0 64 64" role="img" aria-label="JES-16 Heritage Emblem">
+        <defs>
+          <!-- Mask of the 4-fold rotated Sun-style U-ribbon ambigram with Sega hollow inline channels -->
+          <mask id="jesSunSegaMask">
+            <rect width="64" height="64" fill="black"/>
+            <g transform="rotate(45 32 32)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <!-- Outer bold geometric U-arches (Vaughan Pratt 4-fold diamond cadence) -->
+              <g stroke="white" stroke-width="6.4">
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(90 32 32)"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(180 32 32)"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(270 32 32)"/>
+              </g>
+              <!-- Sega-era hollow double-rail centerline split carved through every arm -->
+              <g stroke="black" stroke-width="1.55">
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(90 32 32)"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(180 32 32)"/>
+                <path d="M 13.5,29.5 L 13.5,13.5 L 26.5,13.5 L 26.5,22.5" transform="rotate(270 32 32)"/>
+              </g>
+            </g>
+          </mask>
+          <linearGradient id="jesGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#f7d674"/>
+            <stop offset="55%" stop-color="#d89f2c"/>
+            <stop offset="100%" stop-color="#a87214"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Subtle recessed Sun-indigo + Sega-cobalt backplate diamond -->
+        <rect x="11.5" y="11.5" width="41" height="41" rx="5.5" transform="rotate(45 32 32)"
+              fill="#2b274d" stroke="#0068b7" stroke-width="1.4"/>
+
+        <!-- Apple 1977 6-stripe horizontal rainbow clipped through the Sun/Sega double-rail ambigram -->
+        <g mask="url(#jesSunSegaMask)">
+          <rect x="0" y="3"  width="64" height="9.8" fill="#61bb46"/>
+          <rect x="0" y="12.8" width="64" height="9.6" fill="#fdb827"/>
+          <rect x="0" y="22.4" width="64" height="9.6" fill="#f5821f"/>
+          <rect x="0" y="32.0" width="64" height="9.6" fill="#e03a3e"/>
+          <rect x="0" y="41.6" width="64" height="9.6" fill="#963d97"/>
+          <rect x="0" y="51.2" width="64" height="10.8" fill="#009ddc"/>
+        </g>
+
+        <!-- Classic Apple-inspired angled green leaf spark perched above top-right bevel -->
+        <path d="M 41.5,10.5 C 44.5,6.2 49.5,5.2 51.8,5.8 C 51.2,9.2 48.0,12.2 42.8,12.2 Z"
+              fill="#61bb46" stroke="#2b274d" stroke-width="0.9"/>
+
+        <!-- Sega Genesis Model-1 dark obsidian + metallic gold "16" core lozenge -->
+        <rect x="23.2" y="23.2" width="17.6" height="17.6" rx="2.8" transform="rotate(45 32 32)"
+              fill="#191c26" stroke="url(#jesGold)" stroke-width="1.35"/>
+        <text x="32" y="35.3" text-anchor="middle" fill="url(#jesGold)"
+              font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif"
+              font-weight="900" font-size="10.2" letter-spacing="-0.4">16</text>
+      </svg>
       <div>
         <div class="badge-title">MODEL JES-16</div>
         <div class="badge-sub">MC68030RC + MC68882 + ECP5-85F · WASM REV 0.1</div>
@@ -1304,6 +1349,7 @@
   let netPatchMode = false;
   let netWs = null;
   let netBridgeConnected = false;
+  let netBridgeEverOpened = false;
 
   function updateLanBadge() {
     if (netPatchMode) {
@@ -1351,6 +1397,7 @@
     netWs = ws;
     ws.onopen = () => {
       netBridgeConnected = true;
+      netBridgeEverOpened = true;
       Mod._jes16_wasm_net_set_bridge(1);
       updateLanBadge();
     };
@@ -1367,7 +1414,8 @@
       netBridgeConnected = false;
       Mod._jes16_wasm_net_set_bridge(0);
       updateLanBadge();
-      setTimeout(connectNetBridge, 4000);
+      const isLocal = (location.hostname === "127.0.0.1" || location.hostname === "localhost");
+      if (isLocal || netBridgeEverOpened) setTimeout(connectNetBridge, 4000);
     };
     ws.onerror = () => {
       try { ws.close(); } catch (_) {}

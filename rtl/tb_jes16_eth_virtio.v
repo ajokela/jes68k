@@ -61,10 +61,16 @@ module tb_jes16_eth_virtio;
     reg  [15:0] txen_dibit_seen    = 16'd0;
     reg         txen_d1            = 1'b0;
 
-    // Loopback TX -> RX with optional 1-bit wire corruption & realistic RMII wire
+    // Loopback TX -> RX with optional 1-bit wire corruption & REAL IEEE 802.3u RMII 1.2 toggling CRS_DV EOF!
+    reg  [2:0]  eof_toggle_cnt = 3'd0;
+    always @(posedge clk_50m) begin
+        if (!rst_n) eof_toggle_cnt <= 3'd0;
+        else if (txen_d1 && !eth_txen) eof_toggle_cnt <= 3'd4; // 4 dibits of 25 MHz 0,1,0,1 CRS_DV toggle!
+        else if (eof_toggle_cnt > 3'd0) eof_toggle_cnt <= eof_toggle_cnt - 3'd1;
+    end
     wire        corrupt_now = inject_crc_corrupt && eth_txen && (txen_dibit_seen == 16'd60);
-    wire [1:0]  eth_rxd     = eth_txd ^ (corrupt_now ? 2'b01 : 2'b00);
-    wire        eth_crs_dv  = eth_txen;
+    wire [1:0]  eth_rxd     = eth_txen ? (eth_txd ^ (corrupt_now ? 2'b01 : 2'b00)) : 2'b00;
+    wire        eth_crs_dv  = eth_txen ? 1'b1 : (eof_toggle_cnt > 3'd0 ? eof_toggle_cnt[0] : 1'b0);
     wire        eth_rxer    = inject_rxer;
 
     wire        eth_mdc;

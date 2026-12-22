@@ -16,8 +16,8 @@ Print both files with printer scaling set strictly to **100% / Actual Size** (di
 - [ ] **`MC68030RC` & PGA-128 socket (`U1`):** Set your physical `MC68030RC50C` (and 128-pin PGA socket) onto `U1` with the gold beveled **`A1`** index corner at **Top-Left** (matching the square gold pad). Confirm every outer/inner pin aligns cleanly on the `2.54 mm` grid (`30.48 × 30.48 mm` pin span).
 - [ ] **`MC68881RC`/`MC68882RC` FPU & PGA-68 socket (`U_FPU`):** Set your physical `MC68881RC` / `MC68882RC` (and 68-pin 10×10 PGA socket) onto `U_FPU` with the gold beveled **`A1`** index corner at **Top-Left** (matching the square pad). Confirm all 68 pins align cleanly on the `2.54 mm` grid (`22.86 × 22.86 mm` pin span). Note: leaving `U_FPU` empty is 100% supported via `~SENSE` auto-`~BERR`!
 - [ ] **Rear panel connectors (`JES-16`):** Check physical clearance/spacing across `J_PWR` (USB-C), `J_ACC` (USB-C), `J_USBA` (dual stacked USB-A), `J_ETH` (`HR911105A`), `J_ETH1` (`HR911105A`), `J_CON` (`54602-908LF`), `J_AUDIO` (`SJ-3523-SMT`), and `J_HDMI` (`208658-1001`).
-- [ ] **Genesis card-edge slot (`J_CART` on `JES-DG64`):** Set the **EDAC `345-064-520-201`** connector (and a real Sega Genesis cartridge) over `J_CART` and confirm the 64 pins (`2×32`, `2.54 mm` pitch × `5.08 mm` row spacing, `78.74 mm` pin span) align with zero lug interference.
-- [ ] **Mounting holes (`H1–H4`):** Confirm M3 mounting holes match your 3D-printed Snow White bottom trays (`enclosures/stl/`).
+- [ ] **Genesis card-edge slot (`J_CART` on `JES-DG64`):** Set the **EDAC `345-064-520-201`** connector (and a real Sega Genesis cartridge) over `J_CART` and confirm the 64 pins (`2×32`, `2.54 mm` pitch × `5.08 mm` row spacing, `78.74 mm` pin span, **`1.10 mm` drill / `1.80 mm` pad**) align with zero lug interference.
+- [ ] **Mounting holes (`H1–H4`) & Snow White Enclosures:** Confirm M3 mounting holes match your 3D-printed Snow White bottom trays (`enclosures/stl/`), press 4× M3 brass heat-set inserts (`OD 4.6–5.0 mm × L 4–5 mm`) into each top-shell boss, and install the printable Snow White button plungers (`jes16_console_buttons.stl` / `jes_dg64_dock_buttons.stl`) before closing the shells with 4× M3 screws.
 
 ---
 
@@ -29,11 +29,12 @@ Before approving PCBWay SMT assembly, inspect the component overlay proof they s
   - `JES-16`: `U2` (`LFE5U-85F-6BG381C` `caBGA-381`), `U_RP` (`SC1510-A4` `RP2350B` `QFN-80`), `U_ETH` & `U_ETH1` (`LAN8720A` `QFN-24`), `U_AMP` (`TPA6132A2RTE` `WQFN-16`).
   - `JES-DG64`: `U4` (`SC1510-A4` `RP2350B` `QFN-80`).
 - [ ] **Pin-1 orientation on leaded ICs:**
-  - `U_LS1`–`U_LS6` & `U_LS_A`/`U_LS_AUX`/`U_LS_D` (`SN74LVCH16T245DGG`), `U_FPU_DEC1`–`U_FPU_DEC3` (`SN74AHCT138PWR`), `U_FPU_COMB` (`SN74AHCT08PWR`), `U_SDRAM0`/`U_SDRAM1` (`W9825G6KH-6`), `U_HUB` (`FE1.1S-BSOP28BCN`), `U_DAC` (`PCM5102A`), `U_RS232` (`MAX3232CSE+T`), `U_FL_FPGA`/`U_FL_RP`/`U5` (`W25Q128JVSIQ`), `U_LATCH_M`/`U_LATCH_H` (`SN74AHCT574PW`).
-- [ ] **Polarized diodes, TVS & LEDs:**
-  - `D_HDMI_5V` (`MBR0520LT1G` cathode bar toward `J_HDMI`), `D_UART_OR` (`BAT54A,215` common anode), `D_ESD_H0`/`D_ESD_H1` (`PRTR5V0U4D`), `D_ESD_PWR`/`ACC`/`UA1`/`UA2` & `U3` (`USBLC6-2SC6`), and front/dock LEDs (`D_PWR`, `D_68K`, `D_Z80`, `D_ETH`, `D1–D3`).
+  - `U_LS1`–`U_LS6` & `U_LS_A`/`U_LS_AUX`/`U_LS_D` (`SN74LVC16T245DGGR` non-bus-hold T&R), `U_FPU_DEC1`–`U_FPU_DEC3` (`MC74ACT138DTR2G`), `U_FPU_COMB` (`MC74ACT08DTR2G`), `U_FPU_CS_GATE` (`SN74LVC1G32DBVR`), `U_SDRAM0`/`U_SDRAM1` (`W9825G6KH-6`), `U_HUB` (`FE1.1S-BSOP28BCN`), `U_DAC` (`PCM5102APWR`), `U_RS232` (`MAX3232CSE+T`), `U_FL_FPGA`/`U_FL_RP` (`W25Q128JVSIQ`), `U5` (`W25Q32JVSSIQ`), `U_LATCH_M`/`U_LATCH_H` (`SN74AHCT574PWR` T&R).
+- [ ] **Polarized diodes, MOSFETs, TVS & LEDs:**
+  - `D_HDMI_5V` & `D_CEC_ISO` (`MBR0520LT1G` cathode bar toward `J_HDMI`/`HDMI_CEC_V`), `D_UART_OR` (`BAT54A,215` common anode), `Q_DDC_SCL`/`Q_DDC_SDA`/`Q_HDMI_CEC` (`BSS138LT1G` HDMI DDC/CEC isolation), `D_ESD_H0`/`D_ESD_H1`/`D_ESD_H2` (`PRTR5V0U4D,125`), `D_ESD_PWR`/`ACC`/`UA1`/`UA2` & `U3` (`USBLC6-2SC6`), and front/dock LEDs (`D_PWR`, `D_68K`, `D_Z80`, `D_ETH`, `D1–D3`).
 - [ ] **Side-push tactile buttons (`EVQ-P7A01P`):** Confirm plunger faces **outward** over the board edge on `SW_RST`/`SW_MODE` (`JES-16` front edge) and `SW1`/`SW2` (`JES-DG64` rear edge).
-- [ ] **DNP verification:** Confirm `C_Y3A`, `C_Y3B` (FE1.1s internal load caps), `U1` (PGA-128 socket, hand-solder), and `U_FPU` (PGA-68 socket, hand-solder) are marked **DNP / Do Not Place** in PCBWay's SMT BOM confirmation.
+- [ ] **PCBWay Fab Options & Tented Vias:** Select **Tenting Vias** (default PCBWay solder-mask tented vias — zero VIPPO resin-fill surcharge required! All QFN EP GND vias sit strictly in solder-paste-free cross channels, and `U2` caBGA-381 uses `0.025 mm` solder-mask expansion for `>= 0.095 mm` diff-net mask dams).
+- [ ] **DNP / THT verification:** Confirm `C_Y3A`, `C_Y3B` (FE1.1s internal load caps), `U1` (PGA-128 socket, hand-solder), `U_FPU` (PGA-68 socket, hand-solder), and `J_CART` (`345-064-520-201`, hand-solder) are excluded from the SMT CPL (`Mount=THT` or `Populate=DNP` in BOM).
 
 ---
 

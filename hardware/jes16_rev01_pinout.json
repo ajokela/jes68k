@@ -5,8 +5,8 @@
     128.0
   ],
   "layers": 6,
-  "component_count": 293,
-  "net_count": 459,
+  "component_count": 307,
+  "net_count": 465,
   "fpga_io_used": 205,
   "fpga_lpf": [
     {
@@ -1043,6 +1043,7 @@
       "mpn": "M3_NPTH_PAD",
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 30.5,
       "y": 45.5,
       "rot": 0.0
@@ -1054,6 +1055,7 @@
       "mpn": "M3_NPTH_PAD",
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 169.5,
       "y": 45.5,
       "rot": 0.0
@@ -1065,6 +1067,7 @@
       "mpn": "M3_NPTH_PAD",
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 30.5,
       "y": 162.5,
       "rot": 0.0
@@ -1076,6 +1079,7 @@
       "mpn": "M3_NPTH_PAD",
       "description": "M3 Mounting Hole (3.2mm drill, GND stitched)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 169.5,
       "y": 162.5,
       "rot": 0.0
@@ -1087,6 +1091,7 @@
       "mpn": "PGA-128-13X13-MC68030",
       "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, DNP for SMT)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 46.0,
       "y": 96.0,
       "rot": 0.0
@@ -1098,6 +1103,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 31.0,
       "y": 76.0,
       "rot": 0.0
@@ -1109,6 +1115,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 40.0,
       "y": 76.0,
       "rot": 0.0
@@ -1120,6 +1127,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 52.0,
       "y": 76.0,
       "rot": 0.0
@@ -1131,6 +1139,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 61.0,
       "y": 76.0,
       "rot": 0.0
@@ -1142,6 +1151,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 31.0,
       "y": 116.0,
       "rot": 0.0
@@ -1153,6 +1163,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 46.0,
       "y": 116.0,
       "rot": 0.0
@@ -1164,6 +1175,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 61.0,
       "y": 116.0,
       "rot": 0.0
@@ -1175,6 +1187,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 116.0,
       "rot": 0.0
@@ -1186,6 +1199,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 57.0,
       "y": 118.5,
       "rot": 0.0
@@ -1197,17 +1211,19 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.0,
       "y": 118.5,
       "rot": 0.0
     },
     {
       "ref": "U_LS4",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 A[31:16] 5V->3.3V",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 72.0,
       "y": 79.0,
       "rot": 0.0
@@ -1219,6 +1235,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 78.1,
       "y": 76.0,
       "rot": 90.0
@@ -1230,17 +1247,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 78.1,
       "y": 82.0,
       "rot": 90.0
     },
     {
       "ref": "U_LS3",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 A[15:0] 5V->3.3V",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 72.0,
       "y": 95.5,
       "rot": 0.0
@@ -1252,6 +1271,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 75.0,
       "y": 87.7,
       "rot": 0.0
@@ -1263,17 +1283,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 69.0,
       "y": 87.7,
       "rot": 0.0
     },
     {
       "ref": "U_LS2",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 D[31:16] Bidirectional 5V<->3.3V",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 72.0,
       "y": 112.0,
       "rot": 0.0
@@ -1285,6 +1307,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 75.0,
       "y": 104.2,
       "rot": 0.0
@@ -1296,17 +1319,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 69.0,
       "y": 104.2,
       "rot": 0.0
     },
     {
       "ref": "U_LS1",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 D[15:0] Bidirectional 5V<->3.3V",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 72.0,
       "y": 128.5,
       "rot": 0.0
@@ -1318,6 +1343,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 75.0,
       "y": 120.7,
       "rot": 0.0
@@ -1329,17 +1355,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 69.0,
       "y": 120.7,
       "rot": 0.0
     },
     {
       "ref": "U_LS5",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 CPU->FPGA Ctrl 5V->3.3V",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.5,
       "y": 82.0,
       "rot": 0.0
@@ -1351,6 +1379,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 87.5,
       "y": 74.2,
       "rot": 0.0
@@ -1362,17 +1391,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 81.5,
       "y": 74.2,
       "rot": 0.0
     },
     {
       "ref": "U_LS6",
-      "value": "SN74LVCH16T245DGG",
+      "value": "SN74LVC16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVCH16T245DGG",
+      "mpn": "SN74LVC16T245DGGR",
       "description": "MC68030 FPGA->CPU Ctrl 3.3V->5V (DSACK0/1 & BERR combine cleanly with FPU via U_FPU_COMB)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.5,
       "y": 98.5,
       "rot": 0.0
@@ -1384,6 +1415,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 87.5,
       "y": 90.7,
       "rot": 0.0
@@ -1395,6 +1427,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 81.5,
       "y": 90.7,
       "rot": 0.0
@@ -1406,6 +1439,7 @@
       "mpn": "SN74AHCT1G125DBVR",
       "description": "5V TTL-Input Clock Buffer for MC68030 CLK",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.5,
       "y": 109.5,
       "rot": 0.0
@@ -1417,6 +1451,7 @@
       "mpn": "RC0603FR-0733RL",
       "description": "Resistor 33R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 80.0,
       "y": 109.5,
       "rot": 0.0
@@ -1428,6 +1463,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.5,
       "y": 106.5,
       "rot": 0.0
@@ -1439,6 +1475,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.5,
       "y": 109.5,
       "rot": 0.0
@@ -1450,6 +1487,7 @@
       "mpn": "BSS138LT1G",
       "description": "Bidirectional Open-Drain Level Shifter (CPU_RESET_5V_N)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 82.0,
       "y": 115.5,
       "rot": 0.0
@@ -1461,17 +1499,19 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 80.5,
       "y": 118.7,
       "rot": 0.0
     },
     {
       "ref": "R_OD1B",
-      "value": "4.7K",
+      "value": "1.5K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-074K7L",
-      "description": "Resistor 4.7K 1% 0603",
+      "mpn": "RC0603FR-071K5L",
+      "description": "Resistor 1.5K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 83.5,
       "y": 118.7,
       "rot": 0.0
@@ -1483,6 +1523,7 @@
       "mpn": "BSS138LT1G",
       "description": "Bidirectional Open-Drain Level Shifter (CPU_HALT_5V_N)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.5,
       "y": 115.5,
       "rot": 0.0
@@ -1494,6 +1535,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 87.0,
       "y": 118.7,
       "rot": 0.0
@@ -1505,6 +1547,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 90.0,
       "y": 118.7,
       "rot": 0.0
@@ -1516,6 +1559,7 @@
       "mpn": "BSS138LT1G",
       "description": "Invert FPGA_DONE -> FPGA_NOT_DONE",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 94.5,
       "y": 122.0,
       "rot": 0.0
@@ -1527,6 +1571,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.0,
       "y": 117.5,
       "rot": 0.0
@@ -1538,6 +1583,7 @@
       "mpn": "BSS138LT1G",
       "description": "Auto-Hold MC68030 /RESET LOW While FPGA_DONE=0",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.5,
       "y": 122.0,
       "rot": 0.0
@@ -1549,6 +1595,7 @@
       "mpn": "BSS138LT1G",
       "description": "Auto-Hold MC68030 /HALT LOW While FPGA_DONE=0",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 89.5,
       "y": 122.0,
       "rot": 0.0
@@ -1560,6 +1607,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 79.0,
       "y": 122.0,
       "rot": 0.0
@@ -1571,6 +1619,7 @@
       "mpn": "PGA-68-10X10-MC68882",
       "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, DNP for SMT)",
       "dnp": "DNP",
+      "mount": "THT",
       "x": 46.0,
       "y": 136.5,
       "rot": 0.0
@@ -1582,6 +1631,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 41.0,
       "y": 118.5,
       "rot": 0.0
@@ -1593,6 +1643,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 30.0,
       "y": 126.0,
       "rot": 0.0
@@ -1604,6 +1655,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 30.0,
       "y": 147.0,
       "rot": 0.0
@@ -1615,6 +1667,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.2,
       "y": 126.0,
       "rot": 0.0
@@ -1626,17 +1679,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.2,
       "y": 147.0,
       "rot": 0.0
     },
     {
       "ref": "U_FPU_DEC1",
-      "value": "SN74AHCT138",
+      "value": "MC74ACT138",
       "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
-      "mpn": "SN74AHCT138PWR",
-      "description": "5V FPU CpID/Space Decoder Stage 1 (A[18:13])",
+      "mpn": "MC74ACT138DTR2G",
+      "description": "5V Fast FPU CpID/Space Decoder Stage 1 (A[18:13])",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 70.0,
       "y": 143.0,
       "rot": 0.0
@@ -1648,17 +1703,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 70.0,
       "y": 138.0,
       "rot": 0.0
     },
     {
       "ref": "U_FPU_DEC2",
-      "value": "SN74AHCT138",
+      "value": "MC74ACT138",
       "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
-      "mpn": "SN74AHCT138PWR",
-      "description": "5V FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS)",
+      "mpn": "MC74ACT138DTR2G",
+      "description": "5V Fast FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS_RAW)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 79.0,
       "y": 143.0,
       "rot": 0.0
@@ -1670,17 +1727,43 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 79.0,
       "y": 138.0,
       "rot": 0.0
     },
     {
-      "ref": "U_FPU_DEC3",
-      "value": "SN74AHCT138",
-      "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
-      "mpn": "SN74AHCT138PWR",
-      "description": "5V Empty FPU Socket Auto-BERR Detector (~SENSE)",
+      "ref": "U_FPU_CS_GATE",
+      "value": "SN74LVC1G32DBVR",
+      "footprint": "SOT-23-5",
+      "mpn": "SN74LVC1G32DBVR",
+      "description": "5V Single OR Gate Qualifying FPU_CS_N with CPU_AS_N",
       "dnp": "POP",
+      "mount": "SMT",
+      "x": 95.5,
+      "y": 151.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FCSG",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 95.5,
+      "y": 156.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "U_FPU_DEC3",
+      "value": "MC74ACT138",
+      "footprint": "TSSOP-16_4.4x5mm_P0.65mm",
+      "mpn": "MC74ACT138DTR2G",
+      "description": "5V Fast Empty FPU Socket Auto-BERR Detector (~SENSE)",
+      "dnp": "POP",
+      "mount": "SMT",
       "x": 88.0,
       "y": 143.0,
       "rot": 0.0
@@ -1692,17 +1775,19 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.0,
       "y": 138.0,
       "rot": 0.0
     },
     {
       "ref": "U_FPU_COMB",
-      "value": "SN74AHCT08",
+      "value": "MC74ACT08",
       "footprint": "TSSOP-14_4.4x5mm_P0.65mm",
-      "mpn": "SN74AHCT08PWR",
-      "description": "5V Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
+      "mpn": "MC74ACT08DTR2G",
+      "description": "5V Fast Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 70.0,
       "y": 152.5,
       "rot": 0.0
@@ -1714,6 +1799,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 63.0,
       "y": 152.5,
       "rot": 0.0
@@ -1725,6 +1811,7 @@
       "mpn": "SN74AHCT1G125DBVR",
       "description": "5V TTL-Input Clock Buffer for MC68881/MC68882 CLK",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 80.0,
       "y": 152.5,
       "rot": 0.0
@@ -1736,6 +1823,7 @@
       "mpn": "RC0603FR-0733RL",
       "description": "Resistor 33R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 85.0,
       "y": 152.5,
       "rot": 0.0
@@ -1747,6 +1835,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 80.0,
       "y": 156.0,
       "rot": 0.0
@@ -1758,6 +1847,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.2,
       "y": 132.0,
       "rot": 0.0
@@ -1769,6 +1859,7 @@
       "mpn": "RC0603FR-072K7L",
       "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.2,
       "y": 135.5,
       "rot": 0.0
@@ -1780,50 +1871,55 @@
       "mpn": "RC0603FR-072K7L",
       "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 62.2,
       "y": 139.0,
       "rot": 0.0
     },
     {
       "ref": "R_DS0_PU",
-      "value": "10K",
+      "value": "2.7K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0710KL",
-      "description": "Resistor 10K 1% 0603",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 76.0,
       "y": 158.0,
       "rot": 0.0
     },
     {
       "ref": "R_DS1_PU",
-      "value": "10K",
+      "value": "2.7K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0710KL",
-      "description": "Resistor 10K 1% 0603",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 80.0,
       "y": 158.5,
       "rot": 0.0
     },
     {
       "ref": "R_BERR_PU",
-      "value": "10K",
+      "value": "2.7K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0710KL",
-      "description": "Resistor 10K 1% 0603",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.5,
       "y": 158.0,
       "rot": 0.0
     },
     {
       "ref": "R_AS_PU",
-      "value": "10K",
+      "value": "2.7K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0710KL",
-      "description": "Resistor 10K 1% 0603",
+      "mpn": "RC0603FR-072K7L",
+      "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 89.5,
       "y": 152.5,
       "rot": 0.0
@@ -1835,6 +1931,7 @@
       "mpn": "LFE5U-85F-6BG381C",
       "description": "Lattice ECP5-85F FPGA (85K LUT, caBGA-381, 0.8mm pitch)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 110.0,
       "y": 96.0,
       "rot": 0.0
@@ -1846,6 +1943,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 100.5,
       "y": 85.0,
       "rot": 0.0
@@ -1857,6 +1955,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 105.0,
       "y": 85.0,
       "rot": 0.0
@@ -1868,6 +1967,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 110.0,
       "y": 85.0,
       "rot": 0.0
@@ -1879,6 +1979,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 115.0,
       "y": 85.0,
       "rot": 0.0
@@ -1890,6 +1991,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 100.5,
       "y": 107.0,
       "rot": 0.0
@@ -1901,6 +2003,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 105.0,
       "y": 107.0,
       "rot": 0.0
@@ -1912,6 +2015,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 110.0,
       "y": 107.0,
       "rot": 0.0
@@ -1923,6 +2027,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 115.0,
       "y": 107.0,
       "rot": 0.0
@@ -1934,6 +2039,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 88.0,
       "rot": 0.0
@@ -1945,6 +2051,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 93.0,
       "rot": 0.0
@@ -1956,6 +2063,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 99.0,
       "rot": 0.0
@@ -1967,6 +2075,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 104.0,
       "rot": 0.0
@@ -1978,6 +2087,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.5,
       "y": 100.0,
       "rot": 0.0
@@ -1989,6 +2099,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.5,
       "y": 104.0,
       "rot": 0.0
@@ -2000,6 +2111,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 84.5,
       "rot": 0.0
@@ -2011,6 +2123,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 122.0,
       "y": 108.5,
       "rot": 0.0
@@ -2022,6 +2135,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.0,
       "y": 111.0,
       "rot": 0.0
@@ -2033,6 +2147,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.0,
       "y": 113.0,
       "rot": 0.0
@@ -2044,6 +2159,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.0,
       "y": 115.0,
       "rot": 0.0
@@ -2055,6 +2171,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.0,
       "y": 111.0,
       "rot": 0.0
@@ -2066,6 +2183,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.0,
       "y": 113.0,
       "rot": 0.0
@@ -2077,6 +2195,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.0,
       "y": 115.0,
       "rot": 0.0
@@ -2088,6 +2207,7 @@
       "mpn": "ASE-50.000MHZ-LC-T",
       "description": "50MHz CMOS Oscillator (ECP5 PCLK G2 + LAN8720A RMII)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 92.5,
       "rot": 0.0
@@ -2099,6 +2219,7 @@
       "mpn": "RC0603FR-0733RL",
       "description": "Resistor 33R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 89.2,
       "rot": 0.0
@@ -2110,6 +2231,7 @@
       "mpn": "RC0603FR-0733RL",
       "description": "Resistor 33R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 86.8,
       "rot": 0.0
@@ -2121,6 +2243,7 @@
       "mpn": "RC0603FR-0733RL",
       "description": "Resistor 33R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 84.4,
       "rot": 0.0
@@ -2132,6 +2255,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 96.0,
       "rot": 0.0
@@ -2143,6 +2267,7 @@
       "mpn": "W25Q128JVSIQ",
       "description": "16MB QSPI Configuration Flash for ECP5-85F",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 112.5,
       "rot": 0.0
@@ -2154,6 +2279,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 117.5,
       "rot": 0.0
@@ -2165,6 +2291,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 107.2,
       "rot": 0.0
@@ -2176,6 +2303,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.0,
       "y": 117.5,
       "rot": 0.0
@@ -2187,6 +2315,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 112.0,
       "y": 117.5,
       "rot": 0.0
@@ -2198,9 +2327,22 @@
       "mpn": "61301021121",
       "description": "Lattice ECP5 JTAG Header (Wurth WR-PHD 2x5 2.54mm)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 80.5,
       "y": 129.0,
       "rot": 90.0
+    },
+    {
+      "ref": "R_TCK_PD",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 83.5,
+      "y": 133.5,
+      "rot": 0.0
     },
     {
       "ref": "U_SDRAM0",
@@ -2209,6 +2351,7 @@
       "mpn": "W9825G6KH-6",
       "description": "32MB 16Mx16 SDRAM (Bits 0..15)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 137.0,
       "y": 96.0,
       "rot": 0.0
@@ -2220,6 +2363,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 133.0,
       "y": 83.2,
       "rot": 0.0
@@ -2231,6 +2375,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 141.0,
       "y": 83.2,
       "rot": 0.0
@@ -2242,6 +2387,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 133.0,
       "y": 108.8,
       "rot": 0.0
@@ -2253,6 +2399,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 141.0,
       "y": 108.8,
       "rot": 0.0
@@ -2264,6 +2411,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 137.0,
       "y": 111.2,
       "rot": 0.0
@@ -2275,6 +2423,7 @@
       "mpn": "W9825G6KH-6",
       "description": "32MB 16Mx16 SDRAM (Bits 16..31)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 157.0,
       "y": 96.0,
       "rot": 0.0
@@ -2286,6 +2435,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 153.0,
       "y": 83.2,
       "rot": 0.0
@@ -2297,6 +2447,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 161.0,
       "y": 83.2,
       "rot": 0.0
@@ -2308,6 +2459,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 153.0,
       "y": 108.8,
       "rot": 0.0
@@ -2319,6 +2471,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 161.0,
       "y": 108.8,
       "rot": 0.0
@@ -2330,6 +2483,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 157.0,
       "y": 111.2,
       "rot": 0.0
@@ -2341,6 +2495,7 @@
       "mpn": "208658-1001",
       "description": "HDMI Type-A Video + Digital Audio Output",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 156.8,
       "y": 47.03,
       "rot": 90.0
@@ -2352,6 +2507,7 @@
       "mpn": "MBR0520LT1G",
       "description": "HDMI +5V Reverse-Blocking Low-Vf Schottky Diode",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 167.5,
       "y": 55.5,
       "rot": 0.0
@@ -2363,6 +2519,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 167.5,
       "y": 58.5,
       "rot": 0.0
@@ -2374,8 +2531,105 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 167.5,
       "y": 61.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DDC_SCL_3V",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 157.0,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_DDC_SDA_3V",
+      "value": "4.7K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 162.5,
+      "y": 67.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_DDC_SCL",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "HDMI DDC SCL 3.3V<->5V Back-Power-Safe Level Shifter",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 157.0,
+      "y": 71.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_DDC_SDA",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "HDMI DDC SDA 3.3V<->5V Back-Power-Safe Level Shifter",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 162.5,
+      "y": 71.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_HDMI_CEC",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "HDMI CEC Back-Power-Safe Isolation MOSFET",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 157.0,
+      "y": 76.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_CEC_ISO",
+      "value": "MBR0520",
+      "footprint": "D_SOD-123",
+      "mpn": "MBR0520LT1G",
+      "description": "HDMI CEC +3.3V Reverse-Blocking Diode (HDMI 1.4b CEC 4.2.1)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 162.5,
+      "y": 76.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CEC_3V",
+      "value": "27K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727KL",
+      "description": "Resistor 27K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 168.5,
+      "y": 78.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CEC_EXT",
+      "value": "27K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0727KL",
+      "description": "Resistor 27K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 168.5,
+      "y": 81.0,
       "rot": 0.0
     },
     {
@@ -2385,6 +2639,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 167.5,
       "y": 64.5,
       "rot": 0.0
@@ -2396,8 +2651,33 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 167.5,
       "y": 67.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "D_ESD_H2",
+      "value": "PRTR5V0U4D",
+      "footprint": "SOT-23-6",
+      "mpn": "PRTR5V0U4D,125",
+      "description": "HDMI DDC/CEC/HPD 4-Ch Low-Cap ESD Protection",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 168.5,
+      "y": 71.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_ESD_H2",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 168.5,
+      "y": 75.0,
       "rot": 0.0
     },
     {
@@ -2407,6 +2687,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 150.5,
       "y": 63.0,
       "rot": 90.0
@@ -2418,6 +2699,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 152.3,
       "y": 63.0,
       "rot": 90.0
@@ -2429,6 +2711,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 154.1,
       "y": 63.0,
       "rot": 90.0
@@ -2440,6 +2723,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 155.9,
       "y": 63.0,
       "rot": 90.0
@@ -2451,6 +2735,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 157.7,
       "y": 63.0,
       "rot": 90.0
@@ -2462,6 +2747,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 159.5,
       "y": 63.0,
       "rot": 90.0
@@ -2473,6 +2759,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 161.3,
       "y": 63.0,
       "rot": 90.0
@@ -2484,6 +2771,7 @@
       "mpn": "RC0402FR-07270RL",
       "description": "Resistor 270R 1% 0402",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 163.1,
       "y": 63.0,
       "rot": 90.0
@@ -2495,6 +2783,7 @@
       "mpn": "PRTR5V0U4D,125",
       "description": "HDMI D2/D1 4-Ch 1pF ESD Protection",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 152.5,
       "y": 56.5,
       "rot": 0.0
@@ -2506,6 +2795,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 152.5,
       "y": 59.8,
       "rot": 0.0
@@ -2517,6 +2807,7 @@
       "mpn": "PRTR5V0U4D,125",
       "description": "HDMI D0/CLK 4-Ch 1pF ESD Protection",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 160.5,
       "y": 56.5,
       "rot": 0.0
@@ -2528,6 +2819,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 160.5,
       "y": 59.8,
       "rot": 0.0
@@ -2539,6 +2831,7 @@
       "mpn": "SJ-3523-SMT",
       "description": "3.5mm Stereo Headphone/Line Audio Jack",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 141.6,
       "y": 48.5,
       "rot": 0.0
@@ -2550,6 +2843,7 @@
       "mpn": "TPA6132A2RTER",
       "description": "DirectPath Stereo Headphone/Line Amplifier",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 141.6,
       "y": 62.5,
       "rot": 0.0
@@ -2561,6 +2855,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 137.0,
       "y": 62.5,
       "rot": 0.0
@@ -2572,6 +2867,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 137.0,
       "y": 65.0,
       "rot": 0.0
@@ -2583,6 +2879,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 146.2,
       "y": 62.5,
       "rot": 0.0
@@ -2594,6 +2891,7 @@
       "mpn": "GRM188R61C225KE15D",
       "description": "Capacitor 2.2uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 146.2,
       "y": 65.0,
       "rot": 0.0
@@ -2605,6 +2903,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 139.2,
       "y": 67.2,
       "rot": 0.0
@@ -2616,6 +2915,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 144.0,
       "y": 67.2,
       "rot": 0.0
@@ -2627,6 +2927,7 @@
       "mpn": "PCM5102APWR",
       "description": "32-Bit 384kHz Stereo I2S DAC (Internal PLL SCK=GND)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 144.5,
       "y": 73.5,
       "rot": 0.0
@@ -2638,6 +2939,7 @@
       "mpn": "GRM188R61C225KE15D",
       "description": "Capacitor 2.2uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 138.2,
       "y": 72.0,
       "rot": 0.0
@@ -2649,6 +2951,7 @@
       "mpn": "GRM188R61C225KE15D",
       "description": "Capacitor 2.2uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 138.2,
       "y": 74.5,
       "rot": 0.0
@@ -2660,6 +2963,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 150.8,
       "y": 72.0,
       "rot": 0.0
@@ -2671,6 +2975,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 150.8,
       "y": 74.5,
       "rot": 0.0
@@ -2682,8 +2987,21 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 150.8,
       "y": 77.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_MUTE_PD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 138.2,
+      "y": 77.5,
       "rot": 0.0
     },
     {
@@ -2693,6 +3011,7 @@
       "mpn": "54602-908LF",
       "description": "Cisco-Pinout RJ45 RS-232 Dedicated TTY Console",
       "dnp": "POP",
+      "mount": "THT",
       "x": 130.9,
       "y": 54.0,
       "rot": 180.0
@@ -2704,6 +3023,7 @@
       "mpn": "MAX3232CSE+T",
       "description": "3.3V True RS-232 Transceiver for Cisco RJ45 Console",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 126.5,
       "y": 68.5,
       "rot": 0.0
@@ -2715,6 +3035,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 65.0,
       "rot": 0.0
@@ -2726,6 +3047,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 67.5,
       "rot": 0.0
@@ -2737,6 +3059,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 70.0,
       "rot": 0.0
@@ -2748,6 +3071,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 72.5,
       "rot": 0.0
@@ -2759,6 +3083,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 132.0,
       "y": 65.0,
       "rot": 0.0
@@ -2770,6 +3095,7 @@
       "mpn": "BAT54A,215",
       "description": "Common-Anode Dual Schottky Wired-AND (RS-232 + RP2350B -> TTY RX)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 133.2,
       "y": 72.5,
       "rot": 0.0
@@ -2781,6 +3107,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 132.0,
       "y": 68.2,
       "rot": 0.0
@@ -2792,6 +3119,7 @@
       "mpn": "BLM18PG121SN1D",
       "description": "Ferrite Bead 120R@100MHz 2A (+3V3 -> +3V3_ETH)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 78.8,
       "y": 67.8,
       "rot": 0.0
@@ -2803,6 +3131,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 78.8,
       "y": 70.8,
       "rot": 0.0
@@ -2814,6 +3143,7 @@
       "mpn": "HR911105A",
       "description": "RJ45 #1 10/100 Ethernet MagJack (vioif0, PHYAD=0)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 91.6,
       "y": 57.3,
       "rot": 180.0
@@ -2825,6 +3155,7 @@
       "mpn": "C0805C102KDRACTU",
       "description": "Capacitor 1nF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 78.8,
       "y": 64.5,
       "rot": 0.0
@@ -2836,6 +3167,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 82.2,
       "y": 64.2,
       "rot": 0.0
@@ -2843,10 +3175,11 @@
     {
       "ref": "U_ETH",
       "value": "LAN8720A",
-      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias",
+      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm",
       "mpn": "LAN8720A-CP-TR",
       "description": "10/100 Ethernet RMII PHY #0 (PHYAD=0, vioif0)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.2,
       "y": 69.5,
       "rot": 0.0
@@ -2858,6 +3191,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 85.4,
       "y": 63.8,
       "rot": 0.0
@@ -2869,6 +3203,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 88.8,
       "y": 63.8,
       "rot": 0.0
@@ -2880,6 +3215,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 92.2,
       "y": 63.8,
       "rot": 0.0
@@ -2891,6 +3227,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 95.6,
       "y": 63.8,
       "rot": 0.0
@@ -2902,6 +3239,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 82.2,
       "y": 67.2,
       "rot": 0.0
@@ -2913,6 +3251,7 @@
       "mpn": "RC0603FR-0712K1L",
       "description": "Resistor 12.1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 82.2,
       "y": 69.8,
       "rot": 0.0
@@ -2924,6 +3263,7 @@
       "mpn": "RC0603FR-07330RL",
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 82.2,
       "y": 72.3,
       "rot": 0.0
@@ -2935,6 +3275,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.2,
       "y": 72.3,
       "rot": 0.0
@@ -2946,6 +3287,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 94.2,
       "y": 67.2,
       "rot": 0.0
@@ -2957,6 +3299,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 94.2,
       "y": 69.8,
       "rot": 0.0
@@ -2968,6 +3311,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.2,
       "y": 69.8,
       "rot": 0.0
@@ -2979,6 +3323,7 @@
       "mpn": "RC0603FR-07330RL",
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 94.2,
       "y": 72.3,
       "rot": 0.0
@@ -2990,6 +3335,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 94.2,
       "y": 74.8,
       "rot": 0.0
@@ -3001,6 +3347,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.2,
       "y": 74.8,
       "rot": 0.0
@@ -3012,6 +3359,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 98.2,
       "y": 77.4,
       "rot": 0.0
@@ -3023,6 +3371,7 @@
       "mpn": "RC0603FR-074K7L",
       "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 101.8,
       "y": 77.4,
       "rot": 0.0
@@ -3034,6 +3383,7 @@
       "mpn": "HR911105A",
       "description": "RJ45 #2 10/100 Ethernet MagJack (vioif1, PHYAD=1)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 111.9,
       "y": 57.3,
       "rot": 180.0
@@ -3045,6 +3395,7 @@
       "mpn": "C0805C102KDRACTU",
       "description": "Capacitor 1nF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 99.2,
       "y": 63.5,
       "rot": 0.0
@@ -3056,6 +3407,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 103.0,
       "y": 63.5,
       "rot": 0.0
@@ -3063,10 +3415,11 @@
     {
       "ref": "U_ETH1",
       "value": "LAN8720A",
-      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias",
+      "footprint": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm",
       "mpn": "LAN8720A-CP-TR",
       "description": "10/100 Ethernet RMII PHY #1 (PHYAD=1, vioif1)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.5,
       "y": 70.5,
       "rot": 0.0
@@ -3078,6 +3431,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 106.2,
       "y": 64.2,
       "rot": 0.0
@@ -3089,6 +3443,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 109.6,
       "y": 64.2,
       "rot": 0.0
@@ -3100,6 +3455,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 113.0,
       "y": 64.2,
       "rot": 0.0
@@ -3111,6 +3467,7 @@
       "mpn": "RC0603FR-0749R9L",
       "description": "Resistor 49.9R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 116.4,
       "y": 64.2,
       "rot": 0.0
@@ -3122,6 +3479,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 102.5,
       "y": 67.8,
       "rot": 0.0
@@ -3133,6 +3491,7 @@
       "mpn": "RC0603FR-0712K1L",
       "description": "Resistor 12.1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 102.5,
       "y": 70.5,
       "rot": 0.0
@@ -3144,6 +3503,7 @@
       "mpn": "RC0603FR-07330RL",
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 102.5,
       "y": 73.2,
       "rot": 0.0
@@ -3155,6 +3515,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 105.0,
       "y": 76.2,
       "rot": 0.0
@@ -3166,6 +3527,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 114.5,
       "y": 67.8,
       "rot": 0.0
@@ -3177,6 +3539,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 114.5,
       "y": 70.5,
       "rot": 0.0
@@ -3188,6 +3551,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 117.6,
       "y": 70.5,
       "rot": 90.0
@@ -3199,6 +3563,7 @@
       "mpn": "RC0603FR-07330RL",
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 114.5,
       "y": 73.2,
       "rot": 0.0
@@ -3210,6 +3575,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 114.5,
       "y": 76.2,
       "rot": 0.0
@@ -3221,6 +3587,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 109.5,
       "y": 76.2,
       "rot": 0.0
@@ -3232,6 +3599,7 @@
       "mpn": "USB4105-GF-A",
       "description": "Rear USB-C 5V/3A Power + RP2350B Debug/Console",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 40.2,
       "y": 43.68,
       "rot": 180.0
@@ -3243,6 +3611,7 @@
       "mpn": "RC0603FR-075K1L",
       "description": "Resistor 5.1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 36.2,
       "y": 49.8,
       "rot": 0.0
@@ -3254,6 +3623,7 @@
       "mpn": "RC0603FR-075K1L",
       "description": "Resistor 5.1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 45.2,
       "y": 49.8,
       "rot": 0.0
@@ -3265,6 +3635,7 @@
       "mpn": "USBLC6-2SC6",
       "description": "USB-C Power/Debug ESD",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 40.8,
       "y": 51.2,
       "rot": 0.0
@@ -3276,6 +3647,7 @@
       "mpn": "USB4105-GF-A",
       "description": "Rear USB-C J_ACC Host (JES-DG64 Genesis Cart Dock)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 52.1,
       "y": 43.68,
       "rot": 180.0
@@ -3287,6 +3659,7 @@
       "mpn": "RC0603FR-0756KL",
       "description": "Resistor 56K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 48.8,
       "y": 50.5,
       "rot": 0.0
@@ -3298,6 +3671,7 @@
       "mpn": "RC0603FR-0756KL",
       "description": "Resistor 56K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 56.5,
       "y": 50.5,
       "rot": 0.0
@@ -3309,6 +3683,7 @@
       "mpn": "USBLC6-2SC6",
       "description": "USB-C J_ACC ESD",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 52.6,
       "y": 51.5,
       "rot": 0.0
@@ -3320,6 +3695,7 @@
       "mpn": "AP2171WG-7",
       "description": "J_ACC 5V 1A Power Switch",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 56.5,
       "y": 55.2,
       "rot": 0.0
@@ -3331,6 +3707,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 51.8,
       "y": 54.4,
       "rot": 0.0
@@ -3342,6 +3719,7 @@
       "mpn": "UJ2-ADH-1-TH",
       "description": "Dual Stacked Rear USB-A Host Ports",
       "dnp": "POP",
+      "mount": "THT",
       "x": 71.0,
       "y": 53.0,
       "rot": 270.0
@@ -3353,6 +3731,7 @@
       "mpn": "USBLC6-2SC6",
       "description": "USB-A Port 1 ESD",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 64.0,
       "y": 60.5,
       "rot": 0.0
@@ -3364,6 +3743,7 @@
       "mpn": "USBLC6-2SC6",
       "description": "USB-A Port 2 ESD",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 69.5,
       "y": 60.5,
       "rot": 0.0
@@ -3375,6 +3755,7 @@
       "mpn": "AP2171WG-7",
       "description": "USB-A1 5V 1A Power Switch",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 58.5,
       "y": 60.5,
       "rot": 0.0
@@ -3386,6 +3767,7 @@
       "mpn": "AP2171WG-7",
       "description": "USB-A2 5V 1A Power Switch",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.5,
       "y": 60.5,
       "rot": 0.0
@@ -3397,6 +3779,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 58.5,
       "y": 65.2,
       "rot": 0.0
@@ -3408,6 +3791,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.5,
       "y": 65.2,
       "rot": 0.0
@@ -3419,6 +3803,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 99.5,
       "y": 124.5,
       "rot": 0.0
@@ -3430,6 +3815,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 103.5,
       "y": 124.5,
       "rot": 0.0
@@ -3441,6 +3827,7 @@
       "mpn": "FE1.1S-BSOP28BCN",
       "description": "4-Port USB 2.0 Hub Controller (SSOP-28)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 66.0,
       "y": 67.2,
       "rot": 90.0
@@ -3452,6 +3839,7 @@
       "mpn": "RC0603FR-072K7L",
       "description": "Resistor 2.7K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.0,
       "y": 68.8,
       "rot": 0.0
@@ -3463,6 +3851,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.0,
       "y": 71.2,
       "rot": 0.0
@@ -3474,6 +3863,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 63.0,
       "y": 71.8,
       "rot": 0.0
@@ -3485,6 +3875,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 58.2,
       "y": 72.5,
       "rot": 0.0
@@ -3496,6 +3887,7 @@
       "mpn": "ABM8-272-T3",
       "description": "12MHz Crystal for FE1.1s Hub",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 45.0,
       "y": 72.2,
       "rot": 0.0
@@ -3507,6 +3899,7 @@
       "mpn": "GRM1885C1H150JA01D",
       "description": "Capacitor 15pF 0603",
       "dnp": "DNP",
+      "mount": "SMT",
       "x": 49.2,
       "y": 71.0,
       "rot": 0.0
@@ -3518,6 +3911,7 @@
       "mpn": "GRM1885C1H150JA01D",
       "description": "Capacitor 15pF 0603",
       "dnp": "DNP",
+      "mount": "SMT",
       "x": 49.2,
       "y": 73.4,
       "rot": 0.0
@@ -3529,6 +3923,7 @@
       "mpn": "0805L300SLWR",
       "description": "3A 0805 Resettable USB-C VBUS Polyfuse",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.2,
       "y": 52.8,
       "rot": 0.0
@@ -3540,6 +3935,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 30.5,
       "y": 52.8,
       "rot": 0.0
@@ -3551,6 +3947,7 @@
       "mpn": "AP63203WU-7",
       "description": "3.3V 2A Synchronous Buck",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 58.0,
       "rot": 0.0
@@ -3562,6 +3959,7 @@
       "mpn": "SRN4018-3R3M",
       "description": "3.3uH 2.3A Buck Inductor (+3V3)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 43.0,
       "y": 58.0,
       "rot": 0.0
@@ -3573,6 +3971,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 30.5,
       "y": 58.0,
       "rot": 0.0
@@ -3584,6 +3983,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 55.2,
       "rot": 0.0
@@ -3595,6 +3995,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 48.0,
       "y": 56.5,
       "rot": 0.0
@@ -3606,6 +4007,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 48.0,
       "y": 59.5,
       "rot": 0.0
@@ -3617,6 +4019,7 @@
       "mpn": "AP63200WU-7",
       "description": "1.1V 2A Synchronous Buck (ECP5 Core)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 66.5,
       "rot": 0.0
@@ -3628,6 +4031,7 @@
       "mpn": "SRN4018-3R3M",
       "description": "3.3uH 2.3A Buck Inductor (+1V1)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 43.0,
       "y": 66.5,
       "rot": 0.0
@@ -3639,6 +4043,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 30.5,
       "y": 66.5,
       "rot": 0.0
@@ -3650,6 +4055,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 63.5,
       "rot": 0.0
@@ -3661,6 +4067,7 @@
       "mpn": "RC0603FR-073K74L",
       "description": "Resistor 3.74K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 35.5,
       "y": 70.0,
       "rot": 0.0
@@ -3672,6 +4079,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 39.5,
       "y": 70.0,
       "rot": 0.0
@@ -3683,6 +4091,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 48.0,
       "y": 65.0,
       "rot": 0.0
@@ -3694,6 +4103,7 @@
       "mpn": "GRM21BR61C226ME44L",
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 48.0,
       "y": 68.0,
       "rot": 0.0
@@ -3705,6 +4115,7 @@
       "mpn": "AP2112K-2.5TRG1",
       "description": "2.5V 600mA LDO (ECP5 VCCAUX)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.5,
       "y": 60.5,
       "rot": 0.0
@@ -3716,6 +4127,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 52.2,
       "y": 57.5,
       "rot": 0.0
@@ -3727,6 +4139,7 @@
       "mpn": "GRM188R61C475KAAJD",
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.5,
       "y": 64.0,
       "rot": 0.0
@@ -3738,6 +4151,7 @@
       "mpn": "AP2112K-3.3TRG1",
       "description": "3.3V Low-Noise Analog LDO (Audio DAC/Amp Only)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.5,
       "y": 68.5,
       "rot": 0.0
@@ -3749,6 +4163,7 @@
       "mpn": "CL10B105KO8NNNC",
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 58.2,
       "y": 69.5,
       "rot": 0.0
@@ -3760,6 +4175,7 @@
       "mpn": "GRM188R61C475KAAJD",
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.5,
       "y": 72.2,
       "rot": 0.0
@@ -3771,6 +4187,7 @@
       "mpn": "SC1510-A4",
       "description": "RP2350B System Controller, Bitstream Loader & USB Host Coprocessor",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 112.0,
       "y": 132.0,
       "rot": 0.0
@@ -3782,6 +4199,7 @@
       "mpn": "AOTA-B201610S3R3-101-T",
       "description": "RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 128.5,
       "rot": 0.0
@@ -3793,6 +4211,7 @@
       "mpn": "GRM188R61C475KAAJD",
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 131.5,
       "rot": 0.0
@@ -3804,6 +4223,7 @@
       "mpn": "GRM188R61C475KAAJD",
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 121.0,
       "y": 125.0,
       "rot": 0.0
@@ -3815,6 +4235,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.2,
       "y": 128.0,
       "rot": 0.0
@@ -3826,6 +4247,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.2,
       "y": 136.0,
       "rot": 0.0
@@ -3837,6 +4259,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 112.0,
       "y": 140.0,
       "rot": 0.0
@@ -3848,6 +4271,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.5,
       "y": 140.0,
       "rot": 0.0
@@ -3859,6 +4283,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 115.5,
       "y": 140.0,
       "rot": 0.0
@@ -3870,6 +4295,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 116.0,
       "y": 124.5,
       "rot": 0.0
@@ -3881,6 +4307,7 @@
       "mpn": "RC0603FR-0727RL",
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 108.5,
       "y": 124.0,
       "rot": 0.0
@@ -3892,6 +4319,7 @@
       "mpn": "RC0603FR-0727RL",
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 112.0,
       "y": 124.0,
       "rot": 0.0
@@ -3903,6 +4331,7 @@
       "mpn": "RC0603FR-0727RL",
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 103.0,
       "y": 122.0,
       "rot": 0.0
@@ -3914,6 +4343,7 @@
       "mpn": "RC0603FR-0727RL",
       "description": "Resistor 27R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 106.0,
       "y": 122.0,
       "rot": 0.0
@@ -3925,6 +4355,7 @@
       "mpn": "RC0603FR-0715KL",
       "description": "Resistor 15K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 103.0,
       "y": 119.5,
       "rot": 0.0
@@ -3936,6 +4367,7 @@
       "mpn": "RC0603FR-0715KL",
       "description": "Resistor 15K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 106.0,
       "y": 119.5,
       "rot": 0.0
@@ -3947,6 +4379,7 @@
       "mpn": "ABM8-272-T3",
       "description": "12MHz Crystal for RP2350B",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 124.5,
       "y": 136.5,
       "rot": 0.0
@@ -3958,6 +4391,7 @@
       "mpn": "RC0603FR-071KL",
       "description": "Resistor 1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 120.2,
       "y": 136.5,
       "rot": 90.0
@@ -3969,6 +4403,7 @@
       "mpn": "GRM1885C1H150JA01D",
       "description": "Capacitor 15pF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 124.5,
       "y": 140.2,
       "rot": 0.0
@@ -3980,6 +4415,7 @@
       "mpn": "GRM1885C1H150JA01D",
       "description": "Capacitor 15pF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 124.5,
       "y": 142.8,
       "rot": 0.0
@@ -3991,6 +4427,7 @@
       "mpn": "W25Q128JVSIQ",
       "description": "16MB QSPI Program Flash for RP2350B",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 134.0,
       "rot": 0.0
@@ -4002,6 +4439,7 @@
       "mpn": "GRM188R71H104KA93D",
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 96.5,
       "y": 139.0,
       "rot": 0.0
@@ -4013,6 +4451,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 90.5,
       "y": 134.0,
       "rot": 90.0
@@ -4024,6 +4463,7 @@
       "mpn": "RC0603FR-071KL",
       "description": "Resistor 1K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 104.2,
       "y": 132.0,
       "rot": 0.0
@@ -4035,6 +4475,7 @@
       "mpn": "61300211121",
       "description": "RP2350B USB UF2 BOOTSEL Recovery Jumper (Wurth WR-PHD 1x2 2.54mm)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 103.5,
       "y": 142.5,
       "rot": 90.0
@@ -4046,6 +4487,7 @@
       "mpn": "61300411121",
       "description": "RP2350B SWD Debug Header (Wurth WR-PHD 1x4 2.54mm)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 131.5,
       "y": 123.5,
       "rot": 0.0
@@ -4057,6 +4499,7 @@
       "mpn": "61300411121",
       "description": "Console TTL UART Header (Wurth WR-PHD 1x4 2.54mm)",
       "dnp": "POP",
+      "mount": "THT",
       "x": 131.5,
       "y": 138.0,
       "rot": 0.0
@@ -4068,6 +4511,7 @@
       "mpn": "DM3AT-SF-PEJM5",
       "description": "Front microSD Slot (4-bit SDIO to ECP5)",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 149.0,
       "y": 159.0,
       "rot": 0.0
@@ -4079,6 +4523,7 @@
       "mpn": "CL21A106KAYNNNE",
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 138.0,
       "y": 154.5,
       "rot": 0.0
@@ -4090,6 +4535,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 138.0,
       "y": 158.5,
       "rot": 0.0
@@ -4101,6 +4547,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 142.5,
       "y": 147.5,
       "rot": 90.0
@@ -4112,6 +4559,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 145.7,
       "y": 147.5,
       "rot": 90.0
@@ -4123,6 +4571,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 148.9,
       "y": 147.5,
       "rot": 90.0
@@ -4134,6 +4583,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 152.1,
       "y": 147.5,
       "rot": 90.0
@@ -4145,6 +4595,7 @@
       "mpn": "RC0603FR-0710KL",
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 155.3,
       "y": 147.5,
       "rot": 90.0
@@ -4156,6 +4607,7 @@
       "mpn": "EVQ-P7A01P",
       "description": "Front System Reset Side-Push Tactile Switch",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 42.0,
       "y": 165.9,
       "rot": 0.0
@@ -4167,6 +4619,7 @@
       "mpn": "EVQ-P7A01P",
       "description": "Front Mode / Bitstream Side-Push Tactile Switch",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 84.0,
       "y": 165.9,
       "rot": 0.0
@@ -4178,6 +4631,7 @@
       "mpn": "LTST-C191KGKT",
       "description": "Green Power LED",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.0,
       "y": 164.5,
       "rot": 0.0
@@ -4189,6 +4643,7 @@
       "mpn": "RC0603FR-07470RL",
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 53.0,
       "y": 162.0,
       "rot": 0.0
@@ -4200,6 +4655,7 @@
       "mpn": "LTST-C191KFKT",
       "description": "Amber 68030 Activity LED",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 60.0,
       "y": 164.5,
       "rot": 0.0
@@ -4211,6 +4667,7 @@
       "mpn": "RC0603FR-07470RL",
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 60.0,
       "y": 162.0,
       "rot": 0.0
@@ -4222,6 +4679,7 @@
       "mpn": "LTST-C191TBKT",
       "description": "Blue Genesis/TI Mode LED",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 67.0,
       "y": 164.5,
       "rot": 0.0
@@ -4233,6 +4691,7 @@
       "mpn": "RC0603FR-07470RL",
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 67.0,
       "y": 162.0,
       "rot": 0.0
@@ -4244,6 +4703,7 @@
       "mpn": "LTST-C191KGKT",
       "description": "Green LAN/SD Activity LED",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.0,
       "y": 164.5,
       "rot": 0.0
@@ -4255,6 +4715,7 @@
       "mpn": "RC0603FR-07470RL",
       "description": "Resistor 470R 1% 0603",
       "dnp": "POP",
+      "mount": "SMT",
       "x": 74.0,
       "y": 162.0,
       "rot": 0.0

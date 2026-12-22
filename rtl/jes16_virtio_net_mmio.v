@@ -132,8 +132,9 @@ module jes16_virtio_net_mmio #(
     reg [31:0] q_used_lo    [0:1];
     reg [15:0] q_last_avail [0:1];
     reg [15:0] q_used_idx   [0:1];
-    reg        tx_kick_pending;
-    reg        rx_ring_empty;
+    // RTL-C6: Race-free generation counters prevent lost QueueNotify kicks on empty-ring check!
+    reg [1:0]  tx_kick_gen, tx_checked_gen, tx_poll_gen;
+    reg [1:0]  rx_kick_gen, rx_empty_gen,   rx_poll_gen;
 
     wire       sel_valid   = (queue_sel[31:1] == 31'd0);
     wire       sel_q       = queue_sel[0];
@@ -234,8 +235,8 @@ module jes16_virtio_net_mmio #(
     wire [31:0] cur_used_len_a  = cur_used_ent_a + 32'd4;
     wire [15:0] next_used_idx   = q_used_idx[cur_q] + 16'd1;
 
-    wire rx_can_run = driver_ok && q_ready[0] && (q_num[0] != 16'd0) && mac_rx_frame_ready && !rx_ring_empty;
-    wire tx_can_run = driver_ok && q_ready[1] && (q_num[1] != 16'd0) && tx_kick_pending && !mac_tx_busy;
+    wire rx_can_run = driver_ok && q_ready[0] && (q_num[0] != 16'd0) && mac_rx_frame_ready && (rx_kick_gen != rx_empty_gen);
+    wire tx_can_run = driver_ok && q_ready[1] && (q_num[1] != 16'd0) && (tx_kick_gen != tx_checked_gen) && !mac_tx_busy;
 
     // Soft reset when driver writes 0 to Status (0x070)
     wire do_soft_reset = reg_cs && reg_we && (reg_addr[8] == 1'b0) &&
@@ -259,8 +260,8 @@ module jes16_virtio_net_mmio #(
             q_used_lo[0]     <= 32'h0; q_used_lo[1]     <= 32'h0;
             q_last_avail[0]  <= 16'd0; q_last_avail[1]  <= 16'd0;
             q_used_idx[0]    <= 16'd0; q_used_idx[1]    <= 16'd0;
-            tx_kick_pending  <= 1'b0;
-            rx_ring_empty    <= 1'b0;
+            tx_kick_gen      <= 2'd0;  tx_checked_gen   <= 2'd0; tx_poll_gen <= 2'd0;
+            rx_kick_gen      <= 2'd1;  rx_empty_gen     <= 2'd0; rx_poll_gen <= 2'd0;
             dma_state        <= DMA_IDLE;
             dma_req          <= 1'b0;
             dma_we           <= 1'b0;
@@ -310,8 +311,8 @@ module jes16_virtio_net_mmio #(
                 q_ready[0]      <= 1'b0;  q_ready[1]      <= 1'b0;
                 q_last_avail[0] <= 16'd0; q_last_avail[1] <= 16'd0;
                 q_used_idx[0]   <= 16'd0; q_used_idx[1]   <= 16'd0;
-                tx_kick_pending <= 1'b0;
-                rx_ring_empty   <= 1'b0;
+                tx_kick_gen     <= 2'd0;  tx_checked_gen  <= 2'd0; tx_poll_gen <= 2'd0;
+                rx_kick_gen     <= 2'd1;  rx_empty_gen    <= 2'd0; rx_poll_gen <= 2'd0;
                 dma_state       <= DMA_IDLE;
                 dma_req         <= 1'b0;
             end else begin
@@ -325,11 +326,11 @@ module jes16_virtio_net_mmio #(
                         6'h0E: if (sel_valid) q_num[sel_q]      <= wval[15:0];       // 0x038 QueueNum
                         6'h11: if (sel_valid) begin
                                    q_ready[sel_q] <= wval[0];                        // 0x044 QueueReady
-                                   if (sel_q == 1'b0) rx_ring_empty <= 1'b0;
+                                   if (sel_q == 1'b0) rx_kick_gen <= rx_kick_gen + 2'd1;
                                end
                         6'h14: begin                                                 // 0x050 QueueNotify
-                                   if (wval[15:0] == 16'd0) rx_ring_empty   <= 1'b0;
-                                   if (wval[15:0] == 16'd1) tx_kick_pending <= 1'b1;
+                                   if (wval[15:0] == 16'd0) rx_kick_gen <= rx_kick_gen + 2'd1;
+                                   if (wval[15:0] == 16'd1) tx_kick_gen <= tx_kick_gen + 2'd1;
                                end
                         6'h19: irq_status   <= irq_status & ~wval[1:0];              // 0x064 InterruptACK
                         6'h1C: dev_status   <= wval[7:0];                            // 0x070 Status
@@ -349,6 +350,7 @@ module jes16_virtio_net_mmio #(
                         // Prioritize draining validated RX frame before starting next TX
                         if (rx_can_run) begin
                             cur_q           <= 1'b0;
+                            rx_poll_gen     <= rx_kick_gen;
                             rx_target_total <= VNET_HDR_LEN + {5'd0, mac_rx_frame_len};
                             dma_req         <= 1'b1;
                             dma_we          <= 1'b0;
@@ -358,6 +360,7 @@ module jes16_virtio_net_mmio #(
                             dma_state       <= DMA_AVAIL_IDX;
                         end else if (tx_can_run) begin
                             cur_q           <= 1'b1;
+                            tx_poll_gen     <= tx_kick_gen;
                             dma_req         <= 1'b1;
                             dma_we          <= 1'b0;
                             dma_word_addr   <= tx_avail_idx_a[25:2];
@@ -379,11 +382,11 @@ module jes16_virtio_net_mmio #(
                                 pending_half  <= cur_avail_ent_a[1:0];
                                 dma_state     <= DMA_AVAIL_RING;
                             end else begin
-                                // Ring empty
+                                // Ring empty -> record snapshot gen so concurrent QueueNotify is NEVER lost!
                                 if (cur_q == 1'b1)
-                                    tx_kick_pending <= 1'b0;
+                                    tx_checked_gen <= tx_poll_gen;
                                 else
-                                    rx_ring_empty   <= 1'b1;
+                                    rx_empty_gen   <= rx_poll_gen;
                                 dma_state <= DMA_IDLE;
                             end
                         end

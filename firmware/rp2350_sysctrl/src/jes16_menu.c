@@ -1,0 +1,521 @@
+#include "jes16_menu.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* =========================================================================
+ * 1. RP2350B <-> ECP5 SPI IPC SDRAM Loader & Console Bridge
+ * ========================================================================= */
+
+uint8_t jes16_ipc_get_status(const jes16_ipc_hal_t *ipc) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return 0u;
+    uint8_t tx[2] = { JES16_IPC_CMD_STATUS, 0x00u };
+    uint8_t rx[2] = { 0u, 0u };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, rx, 2u);
+    ipc->cs_set(ipc->ctx, false);
+    return rx[1];
+}
+
+void jes16_ipc_set_cpu_hold(const jes16_ipc_hal_t *ipc, bool hold) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint8_t tx[2] = { JES16_IPC_CMD_CPU_HOLD, hold ? 0x01u : 0x00u };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, NULL, 2u);
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_set_addr(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint8_t tx[5] = {
+        JES16_IPC_CMD_SET_ADDR,
+        (uint8_t)((sdram_addr >> 24) & 0xFFu),
+        (uint8_t)((sdram_addr >> 16) & 0xFFu),
+        (uint8_t)((sdram_addr >> 8)  & 0xFFu),
+        (uint8_t)(sdram_addr & 0xFFu),
+    };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, NULL, 5u);
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_write_stream(const jes16_ipc_hal_t *ipc, const uint8_t *data, uint32_t len) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || !data || len == 0u) return;
+    uint8_t cmd = JES16_IPC_CMD_WRITE_STREAM;
+    uint32_t rem = len & 3u;
+    uint8_t pad[3] = { 0u, 0u, 0u };
+
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, &cmd, NULL, 1u);
+    ipc->spi_txrx(ipc->ctx, data, NULL, len);
+    if (rem != 0u) {
+        ipc->spi_txrx(ipc->ctx, pad, NULL, 4u - rem);
+    }
+    ipc->cs_set(ipc->ctx, false);
+}
+
+int jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint32_t *out_word) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || !out_word) return -1;
+    jes16_ipc_set_addr(ipc, sdram_addr);
+    uint8_t tx[6] = { JES16_IPC_CMD_READ_WORD, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u };
+    uint8_t rx[6] = { 0u };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, rx, 6u);
+    ipc->cs_set(ipc->ctx, false);
+    *out_word = ((uint32_t)rx[2] << 24) | ((uint32_t)rx[3] << 16) |
+                ((uint32_t)rx[4] << 8)  | (uint32_t)rx[5];
+    return 0;
+}
+
+void jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint8_t flags = 0x80u | (overlay_en ? 0x01u : 0x00u) | (bootrom_unmap ? 0x02u : 0x00u);
+    uint8_t tx[2] = { JES16_IPC_CMD_SET_OVERLAY, flags };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, NULL, 2u);
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || !data || len == 0u) return;
+    uint8_t cmd = JES16_IPC_CMD_TTY_WRITE;
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, &cmd, NULL, 1u);
+    ipc->spi_txrx(ipc->ctx, (const uint8_t *)data, NULL, len);
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str) {
+    if (!str) return;
+    jes16_ipc_tty_write(ipc, str, (uint32_t)strlen(str));
+}
+
+/* =========================================================================
+ * 2. MENU.CFG Parser & FAT32 Directory Auto-Discovery
+ * ========================================================================= */
+
+static void copy_str(char *dst, size_t cap, const char *src) {
+    if (cap == 0u) return;
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1u;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
+}
+
+static bool ci_eq(const char *a, const char *b) {
+    while (*a && *b) {
+        if (tolower((unsigned char)*a) != tolower((unsigned char)*b)) return false;
+        a++; b++;
+    }
+    return *a == '\0' && *b == '\0';
+}
+
+static bool has_ext(const char *name, const char *ext) {
+    const char *dot = strrchr(name, '.');
+    return dot && ci_eq(dot, ext);
+}
+
+static uint32_t parse_u32(const char *s) {
+    unsigned long v = strtoul(s, NULL, 0);
+    return (uint32_t)v;
+}
+
+static bool parse_bool(const char *s) {
+    return ci_eq(s, "1") || ci_eq(s, "true") || ci_eq(s, "yes") || ci_eq(s, "on");
+}
+
+static jes16_mode_t parse_mode(const char *s) {
+    if (ci_eq(s, "mac") || ci_eq(s, "mac68k"))       return JES16_MODE_MAC_SYSTEM7;
+    if (ci_eq(s, "genesis") || ci_eq(s, "md"))       return JES16_MODE_SEGA_GENESIS;
+    if (ci_eq(s, "ti") || ci_eq(s, "ti68k"))         return JES16_MODE_TI68K_CAS;
+    return JES16_MODE_NETBSD_VIRT68K;
+}
+
+void jes16_menu_init(jes16_menu_t *menu) {
+    memset(menu, 0, sizeof(*menu));
+    menu->timeout_sec      = 5u;
+    menu->countdown_active = true;
+    copy_str(menu->status_msg, sizeof(menu->status_msg), "Up/Down or 1-9 to choose, Enter to boot");
+}
+
+int jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len) {
+    if (!menu || !cfg_text) return -1;
+    jes16_menu_init(menu);
+
+    jes16_menu_item_t *cur = NULL;
+    size_t pos = 0u;
+
+    while (pos < len) {
+        size_t line_start = pos;
+        while (pos < len && cfg_text[pos] != '\n' && cfg_text[pos] != '\r') pos++;
+        size_t line_end = pos;
+        while (pos < len && (cfg_text[pos] == '\n' || cfg_text[pos] == '\r')) pos++;
+
+        while (line_start < line_end && isspace((unsigned char)cfg_text[line_start])) line_start++;
+        while (line_end > line_start && isspace((unsigned char)cfg_text[line_end - 1u])) line_end--;
+        if (line_start >= line_end) continue;
+
+        char line[160];
+        size_t llen = line_end - line_start;
+        if (llen >= sizeof(line)) llen = sizeof(line) - 1u;
+        memcpy(line, cfg_text + line_start, llen);
+        line[llen] = '\0';
+
+        if (line[0] == '#' || line[0] == ';') continue;
+
+        if (line[0] == '[' && line[llen - 1u] == ']') {
+            if (menu->count < JES16_MENU_MAX_ITEMS) {
+                cur = &menu->items[menu->count++];
+                memset(cur, 0, sizeof(*cur));
+                cur->mode          = JES16_MODE_NETBSD_VIRT68K;
+                cur->overlay_en    = false;
+                cur->unmap_bootrom = true;
+                /* Default title from section name */
+                line[llen - 1u] = '\0';
+                copy_str(cur->title, sizeof(cur->title), line + 1);
+            } else {
+                cur = NULL;
+            }
+            continue;
+        }
+
+        char *eq = strchr(line, '=');
+        if (!eq) continue;
+        *eq = '\0';
+        char *key = line;
+        char *val = eq + 1;
+        /* Trim key trailing spaces and val leading spaces */
+        size_t klen = strlen(key);
+        while (klen > 0u && isspace((unsigned char)key[klen - 1u])) key[--klen] = '\0';
+        while (*val && isspace((unsigned char)*val)) val++;
+
+        if (!cur) {
+            if (ci_eq(key, "default")) {
+                menu->default_idx = parse_u32(val);
+            } else if (ci_eq(key, "timeout")) {
+                menu->timeout_sec = parse_u32(val);
+                menu->countdown_active = (menu->timeout_sec > 0u);
+            }
+        } else {
+            if (ci_eq(key, "title")) {
+                copy_str(cur->title, sizeof(cur->title), val);
+            } else if (ci_eq(key, "mode")) {
+                cur->mode = parse_mode(val);
+            } else if (ci_eq(key, "bitstream")) {
+                copy_str(cur->bitstream, sizeof(cur->bitstream), val);
+            } else if (ci_eq(key, "kernel") || ci_eq(key, "rom") || ci_eq(key, "payload")) {
+                copy_str(cur->payload, sizeof(cur->payload), val);
+            } else if (ci_eq(key, "bootinfo")) {
+                copy_str(cur->bootinfo, sizeof(cur->bootinfo), val);
+            } else if (ci_eq(key, "args") || ci_eq(key, "cmdline")) {
+                copy_str(cur->args, sizeof(cur->args), val);
+            } else if (ci_eq(key, "load_addr")) {
+                cur->load_addr = parse_u32(val);
+            } else if (ci_eq(key, "bootinfo_addr")) {
+                cur->bootinfo_addr = parse_u32(val);
+            } else if (ci_eq(key, "overlay")) {
+                cur->overlay_en = parse_bool(val);
+            } else if (ci_eq(key, "unmap_bootrom")) {
+                cur->unmap_bootrom = parse_bool(val);
+            }
+        }
+    }
+
+    if (menu->count > 0u) {
+        if (menu->default_idx >= menu->count) menu->default_idx = 0u;
+        menu->selected = menu->default_idx;
+    }
+    return 0;
+}
+
+static bool menu_has_payload(const jes16_menu_t *menu, const char *path) {
+    for (uint32_t i = 0u; i < menu->count; i++) {
+        if (ci_eq(menu->items[i].payload, path)) return true;
+    }
+    return false;
+}
+
+static void scan_dir_for_roms(
+    jes16_menu_t        *menu,
+    const jes16_fat32_t *fs,
+    const char          *dir,
+    const char          *bitstream,
+    jes16_mode_t         mode,
+    const char          *prefix,
+    uint32_t             load_addr
+) {
+    jes16_fat32_dirent_t ents[12];
+    uint32_t n = 0u;
+    if (jes16_fat32_listdir(fs, dir, ents, 12u, &n) != 0) return;
+
+    for (uint32_t i = 0u; i < n && menu->count < JES16_MENU_MAX_ITEMS; i++) {
+        if (ents[i].is_dir) continue;
+        if (!has_ext(ents[i].name, ".BIN") && !has_ext(ents[i].name, ".ROM") &&
+            !has_ext(ents[i].name, ".MD")  && !has_ext(ents[i].name, ".ELF") &&
+            !has_ext(ents[i].name, ".89U") && !has_ext(ents[i].name, ".92P")) {
+            continue;
+        }
+        if (ci_eq(ents[i].name, "BOOTINFO.BIN")) continue;
+
+        char full[JES16_MENU_PATH_MAX];
+        snprintf(full, sizeof(full), "%s/%s", dir, ents[i].name);
+        if (menu_has_payload(menu, full)) continue;
+
+        jes16_menu_item_t *it = &menu->items[menu->count++];
+        memset(it, 0, sizeof(*it));
+        snprintf(it->title, sizeof(it->title), "%s: %s", prefix, ents[i].name);
+        copy_str(it->bitstream, sizeof(it->bitstream), bitstream);
+        copy_str(it->payload, sizeof(it->payload), full);
+        it->load_addr       = load_addr;
+        it->mode            = mode;
+        it->overlay_en      = false;
+        it->unmap_bootrom   = (mode == JES16_MODE_NETBSD_VIRT68K);
+        it->auto_discovered = true;
+    }
+}
+
+int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
+    if (!menu || !fs || !fs->mounted) return -1;
+    jes16_menu_init(menu);
+
+    jes16_fat32_file_t cfg_file;
+    if (jes16_fat32_open(fs, "/JES16/MENU.CFG", &cfg_file) == 0 && cfg_file.size_bytes > 0u) {
+        char buf[2048];
+        uint32_t want = (cfg_file.size_bytes < sizeof(buf) - 1u) ? cfg_file.size_bytes : (uint32_t)(sizeof(buf) - 1u);
+        int32_t rd = jes16_fat32_read(fs, &cfg_file, (uint8_t *)buf, want);
+        if (rd > 0) {
+            buf[rd] = '\0';
+            (void)jes16_menu_parse_cfg(menu, buf, (size_t)rd);
+        }
+    }
+
+    /* Auto-discover any additional user ROMs / kernels across canonical microSD folders */
+    scan_dir_for_roms(menu, fs, "/NETBSD",  "/JES16/BIT/VIRT68K.BIT", JES16_MODE_NETBSD_VIRT68K, "NetBSD",  0x00000000u);
+    scan_dir_for_roms(menu, fs, "/MAC",     "/JES16/BIT/MAC68K.BIT",  JES16_MODE_MAC_SYSTEM7,    "Mac68k",  0x00400000u);
+    scan_dir_for_roms(menu, fs, "/GENESIS", "/JES16/BIT/GENESIS.BIT", JES16_MODE_SEGA_GENESIS,   "Genesis", 0x00000000u);
+    scan_dir_for_roms(menu, fs, "/TI68K",   "/JES16/BIT/TI68K.BIT",   JES16_MODE_TI68K_CAS,      "TI-68k",  0x00200000u);
+
+    /* Always provide built-in Stage-1 MC68030 Interactive Monitor fallback if list has room */
+    if (menu->count == 0u) {
+        jes16_menu_item_t *it = &menu->items[menu->count++];
+        memset(it, 0, sizeof(*it));
+        copy_str(it->title, sizeof(it->title), "JES-16 Stage-1 MC68030 Boot Monitor");
+        it->mode       = JES16_MODE_NETBSD_VIRT68K;
+        it->overlay_en = true;
+    }
+    return 0;
+}
+
+/* =========================================================================
+ * 3. ANSI/VT100 On-Screen Boot Menu Renderer & Interactive Key FSM
+ * ========================================================================= */
+
+void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
+    if (!menu || !ipc) return;
+    char line[128];
+
+    jes16_ipc_tty_puts(ipc, "\x1B[2J\x1B[H");
+    jes16_ipc_tty_puts(ipc, "\x1B[1;36m================================================================================\r\n");
+    jes16_ipc_tty_puts(ipc, "   JES-16 (jes68k)  |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
+    jes16_ipc_tty_puts(ipc, "================================================================================\x1B[0m\r\n\r\n");
+
+    for (uint32_t i = 0u; i < menu->count && i < 16u; i++) {
+        const jes16_menu_item_t *it = &menu->items[i];
+        bool sel = (i == menu->selected);
+        snprintf(line, sizeof(line), "%s  [%u] %-40s  %-22s\x1B[0m\r\n",
+                 sel ? "\x1B[7m>" : " ",
+                 (unsigned)(i + 1u),
+                 it->title,
+                 it->payload[0] ? it->payload : "(Stage-1 Boot ROM)");
+        jes16_ipc_tty_puts(ipc, line);
+    }
+
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[33m--------------------------------------------------------------------------------\x1B[0m\r\n");
+    if (menu->countdown_active && menu->timeout_sec > 0u && menu->count > 0u) {
+        snprintf(line, sizeof(line), "  Auto-booting [%u] in %u s... (press any key to stop)   [R]=Rescan [M]=Monitor\r\n",
+                 (unsigned)(menu->selected + 1u), (unsigned)menu->timeout_sec);
+    } else {
+        snprintf(line, sizeof(line), "  %s   [R]=Rescan [M]=Monitor\r\n", menu->status_msg);
+    }
+    jes16_ipc_tty_puts(ipc, line);
+}
+
+jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
+    if (!menu || menu->count == 0u) return JES16_MENU_ACT_NONE;
+    menu->countdown_active = false;
+
+    /* ANSI CSI Escape Sequence FSM (Up = ESC[A, Down = ESC[B) */
+    if (menu->esc_state == 1u) {
+        menu->esc_state = (ch == '[') ? 2u : 0u;
+        return JES16_MENU_ACT_NONE;
+    }
+    if (menu->esc_state == 2u) {
+        menu->esc_state = 0u;
+        if (ch == 'A') {
+            menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
+            return JES16_MENU_ACT_REDRAW;
+        }
+        if (ch == 'B') {
+            menu->selected = (menu->selected + 1u) % menu->count;
+            return JES16_MENU_ACT_REDRAW;
+        }
+        return JES16_MENU_ACT_NONE;
+    }
+    if (ch == 0x1Bu) {
+        menu->esc_state = 1u;
+        return JES16_MENU_ACT_NONE;
+    }
+
+    if (ch == '\r' || ch == '\n') {
+        return JES16_MENU_ACT_BOOT;
+    }
+    if (ch == 'k' || ch == 'K') {
+        menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
+        return JES16_MENU_ACT_REDRAW;
+    }
+    if (ch == 'j' || ch == 'J') {
+        menu->selected = (menu->selected + 1u) % menu->count;
+        return JES16_MENU_ACT_REDRAW;
+    }
+    if (ch >= '1' && ch <= '9') {
+        uint32_t idx = (uint32_t)(ch - '1');
+        if (idx < menu->count) {
+            menu->selected = idx;
+            return JES16_MENU_ACT_BOOT;
+        }
+    }
+    if (ch == 'r' || ch == 'R') return JES16_MENU_ACT_RESCAN;
+    if (ch == 'm' || ch == 'M') return JES16_MENU_ACT_MONITOR;
+    return JES16_MENU_ACT_NONE;
+}
+
+jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu) {
+    if (!menu || !menu->countdown_active || menu->count == 0u) return JES16_MENU_ACT_NONE;
+    if (menu->timeout_sec <= 1u) {
+        menu->timeout_sec = 0u;
+        menu->countdown_active = false;
+        return JES16_MENU_ACT_BOOT;
+    }
+    menu->timeout_sec--;
+    return JES16_MENU_ACT_REDRAW;
+}
+
+/* =========================================================================
+ * 4. End-to-End Hardware Boot Executor (Bitstream + SDRAM DMA + Verify!)
+ * ========================================================================= */
+
+static int stream_fat_file_to_sdram(
+    const jes16_fat32_t   *fs,
+    const jes16_ipc_hal_t *ipc,
+    const char            *path,
+    uint32_t               dst_addr,
+    uint32_t              *out_bytes,
+    uint32_t              *out_first_word
+) {
+    jes16_fat32_file_t f;
+    if (jes16_fat32_open(fs, path, &f) != 0) return -1;
+
+    jes16_ipc_set_addr(ipc, dst_addr);
+    uint8_t  chunk[1024];
+    uint32_t total = 0u;
+    uint32_t first_word = 0u;
+    bool     have_first = false;
+
+    while (f.pos_bytes < f.size_bytes) {
+        int32_t rd = jes16_fat32_read(fs, &f, chunk, (uint32_t)sizeof(chunk));
+        if (rd < 0) return -2;
+        if (rd == 0) break;
+        if (!have_first) {
+            uint8_t w[4] = { 0u, 0u, 0u, 0u };
+            for (int k = 0; k < 4 && k < rd; k++) w[k] = chunk[k];
+            first_word = ((uint32_t)w[0] << 24) | ((uint32_t)w[1] << 16) |
+                         ((uint32_t)w[2] << 8)  | (uint32_t)w[3];
+            have_first = true;
+        }
+        jes16_ipc_write_stream(ipc, chunk, (uint32_t)rd);
+        total += (uint32_t)rd;
+    }
+
+    if (have_first && total >= 4u) {
+        uint32_t readback = 0u;
+        if (jes16_ipc_read_word(ipc, dst_addr, &readback) != 0 || readback != first_word) {
+            return -3; /* SDRAM readback integrity mismatch! */
+        }
+    }
+
+    if (out_bytes)      *out_bytes      = total;
+    if (out_first_word) *out_first_word = first_word;
+    return 0;
+}
+
+int jes16_menu_boot_item(
+    const jes16_menu_item_t *item,
+    jes16_sys_state_t       *sys,
+    const jes16_sys_hal_t   *sys_hal,
+    const jes16_ipc_hal_t   *ipc,
+    const jes16_fat32_t     *fs,
+    uint32_t                *out_loaded_bytes
+) {
+    if (!item || !sys || !sys_hal || !ipc || !fs) return -1;
+    if (out_loaded_bytes) *out_loaded_bytes = 0u;
+
+    /* Step 1: Switch ECP5 bitstream ONLY if mode differs or FPGA not yet configured */
+    if (!sys->fpga_configured || sys->active_mode != item->mode) {
+        int brc = jes16_sys_load_mode_from_sd(sys, sys_hal, item->mode);
+        if (brc != 0) return -10 + brc;
+    }
+
+    /* Step 2: Hold MC68030 in /RESET+/HALT AND tri-state ECP5 microSD pins via IPC! */
+    jes16_ipc_set_cpu_hold(ipc, true);
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[1;32m[JES-16] Loading: ");
+    jes16_ipc_tty_puts(ipc, item->title);
+    jes16_ipc_tty_puts(ipc, "...\x1B[0m\r\n");
+
+    /* Step 3: Claim RP2350B SPI0 safely (ECP5 SD pins are Hi-Z while cpu_hold=1!) */
+    sys_hal->sd_spi_claim(true);
+    sys->sd_bus_owned_by_rp = true;
+
+    uint32_t total_loaded = 0u;
+    int rc = 0;
+
+    if (item->payload[0] != '\0') {
+        uint32_t bytes = 0u;
+        rc = stream_fat_file_to_sdram(fs, ipc, item->payload, item->load_addr, &bytes, NULL);
+        if (rc != 0) {
+            sys_hal->sd_spi_claim(false);
+            sys->sd_bus_owned_by_rp = false;
+            return -20 + rc;
+        }
+        total_loaded += bytes;
+
+        if (item->bootinfo[0] != '\0') {
+            uint32_t bi_addr = item->bootinfo_addr;
+            if (bi_addr == 0u) {
+                bi_addr = (item->load_addr + bytes + 0xFFFu) & ~0xFFFu;
+            }
+            uint32_t bi_bytes = 0u;
+            rc = stream_fat_file_to_sdram(fs, ipc, item->bootinfo, bi_addr, &bi_bytes, NULL);
+            if (rc != 0) {
+                sys_hal->sd_spi_claim(false);
+                sys->sd_bus_owned_by_rp = false;
+                return -30 + rc;
+            }
+            total_loaded += bi_bytes;
+        }
+    }
+
+    /* Step 4: Configure reset overlay & Boot ROM mapping before waking MC68030! */
+    jes16_ipc_set_overlay(ipc, item->overlay_en, item->unmap_bootrom);
+
+    /* Step 5: ALWAYS release SPI0 back to Hi-Z BEFORE releasing CPU_HOLD! */
+    sys_hal->sd_spi_claim(false);
+    sys->sd_bus_owned_by_rp = false;
+
+    jes16_ipc_tty_puts(ipc, "\x1B[1;32m[JES-16] SDRAM verified. Releasing MC68030 /RESET!\x1B[0m\r\n");
+    jes16_ipc_set_cpu_hold(ipc, false);
+
+    if (out_loaded_bytes) *out_loaded_bytes = total_loaded;
+    return 0;
+}

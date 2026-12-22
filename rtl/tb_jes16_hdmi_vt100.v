@@ -14,12 +14,14 @@
 `timescale 1ns/1ps
 
 module tb_jes16_hdmi_vt100;
-    reg clk_50m      = 1'b0;
-    reg clk_tmds_10x = 1'b0;
-    reg rst_n        = 1'b0;
+    reg clk_50m       = 1'b0;
+    reg clk_pix_25m   = 1'b0;
+    reg clk_tmds_125m = 1'b0;
+    reg rst_n         = 1'b0;
 
-    always #10 clk_50m      = ~clk_50m;      // 50 MHz
-    always #2  clk_tmds_10x = ~clk_tmds_10x; // 250 MHz
+    always #10 clk_50m       = ~clk_50m;       // 50 MHz
+    always #20 clk_pix_25m   = ~clk_pix_25m;   // 25 MHz
+    always #4  clk_tmds_125m = ~clk_tmds_125m; // 125 MHz 5x DDR
 
     // MC68030 bus signals
     reg  [31:0] fpga_a    = 32'h0;
@@ -65,17 +67,19 @@ module tb_jes16_hdmi_vt100;
     reg  [7:0] tty_rx_data  = 8'h00;
 
     jes16_m68030_virt68k_bridge u_bridge (
-        .clk_50m(clk_50m), .rst_n(rst_n), .cpu_isolate(1'b0),
+        .clk_50m(clk_50m), .clk_periph_tick(1'b1), .rst_n(rst_n), .cpu_isolate(1'b0),
         .fpga_a(fpga_a), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
         .fpga_siz(fpga_siz), .fpga_fc(fpga_fc),
         .fpga_data_dir(), .fpga_data_oe_n(),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
-        .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
+        .fpga_ciin_n(), .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
+        .cpu_sw_rst_n(), .fpga_cpu_rst_in_n(1'b1),
+        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0),
         .mem_req(mem_req), .mem_we(mem_we), .mem_word_addr(mem_word_addr),
         .mem_be(mem_be), .mem_wdata(mem_wdata), .mem_rdata(mem_rdata), .mem_ack(mem_ack),
         .ext_irq_in({7'd0, tty_irq}),
-        .tty_tx_valid(tty_tx_valid), .tty_tx_data(tty_tx_data),
+        .tty_tx_valid(tty_tx_valid), .tty_tx_data(tty_tx_data), .tty_tx_busy(1'b0),
         .tty_rx_valid(tty_rx_valid), .tty_rx_data(tty_rx_data), .tty_irq(tty_irq),
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
@@ -102,7 +106,7 @@ module tb_jes16_hdmi_vt100;
     );
 
     jes16_hdmi_audio u_hdmi (
-        .clk_50m(clk_50m), .clk_tmds_10x(clk_tmds_10x), .rst_n(rst_n),
+        .clk_50m(clk_50m), .clk_pix_25m(clk_pix_25m), .clk_tmds_125m(clk_tmds_125m), .rst_n(rst_n),
         .test_pattern_en(1'b0), .ext_r(vt_r), .ext_g(vt_g), .ext_b(vt_b),
         .pix_x(pix_x), .pix_y(pix_y), .pix_de(pix_de), .pix_hsync(), .pix_vsync(),
         .tmds_ch0(tmds_ch0), .tmds_ch1(tmds_ch1), .tmds_ch2(tmds_ch2),

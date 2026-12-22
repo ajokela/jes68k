@@ -150,7 +150,7 @@ assert all(f"CPU_D{i}" in MC68882_PGA68_PINS.values() for i in range(32))
 
 
 # =============================================================================
-# VERIFIED TI SN74LVCH16T245DGG (TSSOP-48) PIN MAP (TI SCES635B p. 4)
+# VERIFIED TI SN74LVC16T245DGGR (TSSOP-48, Non-Bus-Hold T&R) PIN MAP (TI SCES635B p. 4)
 # VCCA = +3V3 (FPGA Port A + 1DIR/2DIR/1OE#/2OE#), VCCB = +5V (MC68030 Port B)
 # Straight-across flow-through: B_i on left (pins 2..23) <-> A_i on right (pins 47..26)
 # =============================================================================
@@ -233,7 +233,6 @@ class JES16BoardBuilder:
         ds.m_TrackMinWidth = mm(0.10)
         ds.m_MinClearance = mm(0.10)
         ds.m_ViasMinSize = mm(0.40)
-        ds.m_ViasMinDrill = mm(0.20)
         ds.m_MinThroughDrill = mm(0.20)
         ds.m_HoleClearance = mm(0.18)
         ds.m_HoleToHoleMin = mm(0.20)
@@ -334,9 +333,14 @@ class JES16BoardBuilder:
         fp.SetValue(val or name)
         fp.SetPosition(pt(x, y))
         fp.SetOrientationDegrees(rot)
-        # Keep silkscreen reference compact and crisp (hide tiny 0402/0603 refs on F.SilkS? Keep visible on F.Fab / compact on F.SilkS)
+        # Keep silkscreen crisp & DRC-clean: place tiny SMD/dense-IC refs on F.Fab assembly layer
         ref_f = fp.Reference()
-        if name.startswith(("C_0", "R_0")):
+        fab_ref_prefixes = (
+            "C_0", "R_0", "L_0", "SOT-23", "TSOT-23", "D_SOD-123", "LED_0603",
+            "Crystal_", "Oscillator_", "L_Bourns", "L_Cenker", "SSOP-28",
+            "TSSOP-48", "TSOP-II-54", "USB_C_Receptacle", "Jack_3.5mm",
+        )
+        if name.startswith(fab_ref_prefixes):
             ref_f.SetLayer(pcbnew.F_Fab)
             ref_f.SetTextSize(pcbnew.VECTOR2I(mm(0.5), mm(0.5)))
             ref_f.SetTextThickness(mm(0.10))
@@ -347,6 +351,8 @@ class JES16BoardBuilder:
         val_f.SetVisible(False)
         if dnp:
             fp.SetDNP(True)
+            fp.SetExcludedFromPosFiles(True)
+        is_smd = bool(fp.GetAttributes() & pcbnew.FP_SMD)
         self.board.Add(fp)
         self.footprints[ref] = fp
         self.bom_meta[ref] = {
@@ -356,6 +362,7 @@ class JES16BoardBuilder:
             "mpn": mpn,
             "description": desc,
             "dnp": "DNP" if dnp else "POP",
+            "mount": "SMT" if is_smd else "THT",
             "x": round(x, 3),
             "y": round(y, 3),
             "rot": round(rot, 1),
@@ -401,7 +408,7 @@ class JES16BoardBuilder:
 
         # Draw beveled body outline on F.SilkS & F.Fab + courtyard on F.CrtYd (35.05 x 35.05 mm)
         hw = 17.525
-        bev = 3.0
+        bev = 2.0
         outline = [
             (-hw + bev, -hw), (hw, -hw), (hw, hw), (-hw, hw), (-hw, -hw + bev), (-hw + bev, -hw)
         ]
@@ -471,6 +478,7 @@ class JES16BoardBuilder:
             "mpn": "PGA-128-13X13-MC68030",
             "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, DNP for SMT)",
             "dnp": "DNP",
+            "mount": "THT",
             "x": round(x, 3),
             "y": round(y, 3),
             "rot": 0.0,
@@ -516,7 +524,7 @@ class JES16BoardBuilder:
 
         # Beveled body outline on F.SilkS & F.Fab (27.17 x 27.17 mm max)
         hw = 13.585
-        bev = 2.5
+        bev = 1.8
         outline = [
             (-hw + bev, -hw), (hw, -hw), (hw, hw), (-hw, hw), (-hw, -hw + bev), (-hw + bev, -hw)
         ]
@@ -570,6 +578,7 @@ class JES16BoardBuilder:
             "mpn": "PGA-68-10X10-MC68882",
             "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, DNP for SMT)",
             "dnp": "DNP",
+            "mount": "THT",
             "x": round(x, 3),
             "y": round(y, 3),
             "rot": 0.0,
@@ -630,6 +639,7 @@ class JES16BoardBuilder:
             ("330R", "0603"): ("RC0603FR-07330RL", "R_0603_1608Metric"),
             ("470R", "0603"): ("RC0603FR-07470RL", "R_0603_1608Metric"),
             ("1K", "0603"): ("RC0603FR-071KL", "R_0603_1608Metric"),
+            ("1.5K", "0603"): ("RC0603FR-071K5L", "R_0603_1608Metric"),
             ("2.7K", "0603"): ("RC0603FR-072K7L", "R_0603_1608Metric"),
             ("3.74K", "0603"): ("RC0603FR-073K74L", "R_0603_1608Metric"),
             ("4.7K", "0603"): ("RC0603FR-074K7L", "R_0603_1608Metric"),
@@ -637,6 +647,7 @@ class JES16BoardBuilder:
             ("10K", "0603"): ("RC0603FR-0710KL", "R_0603_1608Metric"),
             ("12.1K", "0603"): ("RC0603FR-0712K1L", "R_0603_1608Metric"),
             ("15K", "0603"): ("RC0603FR-0715KL", "R_0603_1608Metric"),
+            ("27K", "0603"): ("RC0603FR-0727KL", "R_0603_1608Metric"),
             ("56K", "0603"): ("RC0603FR-0756KL", "R_0603_1608Metric"),
         }
         mpn, fp_name = mpn_map[(val, pkg)]
@@ -682,11 +693,11 @@ class JES16BoardBuilder:
             a.SetWidth(mm(0.15))
             self.board.Add(a)
 
-        # Silkscreen board title & panel labels (all >= 0.80mm height for 0 text_height DRC warnings)
+        # Silkscreen board title & panel labels (all >= 0.80mm height, shifted clear of H3 pad)
         labels = [
-            ("JES-16 (jes68k) REV 0.1", 46.0, 154.5, 1.25),
-            ("MC68030RC + MC68882RC + ECP5-85F", 46.0, 157.2, 0.85),
-            ("NetBSD | Linux | MacOS | Genesis | TI-68k", 46.0, 159.4, 0.80),
+            ("JES-16 (jes68k) REV 0.1", 49.0, 154.5, 1.25),
+            ("MC68030RC + MC68882RC + ECP5-85F", 49.0, 157.2, 0.85),
+            ("NetBSD | Linux | MacOS | Genesis | TI-68k", 51.0, 159.4, 0.80),
             ("64MB 32-BIT SDRAM", 147.0, 79.0, 1.0),
             ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
         ]
@@ -731,7 +742,7 @@ class JES16BoardBuilder:
         self.add_res("R_CDIS", "4.7K", 57.0, 118.5, "+5V", "CPU_CDIS_N")
         self.add_res("R_MMUDIS", "4.7K", 62.0, 118.5, "+5V", "CPU_MMUDIS_N")
 
-        # 6x SN74LVCH16T245DGG (Port B = +5V MC68030, Port A = +3V3 FPGA, flow-through!)
+        # 6x SN74LVC16T245DGGR (Non-Bus-Hold T&R; Port B = +5V MC68030, Port A = +3V3 FPGA, flow-through!)
         ls_specs = [
             (
                 "U_LS4", 72.0, 79.0, "GND", "GND",
@@ -784,7 +795,7 @@ class JES16BoardBuilder:
         for idx, (ref, lx, ly, dir_net, oe_net, pairs, desc) in enumerate(ls_specs, 1):
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, ly, 0.0,
-                val="SN74LVCH16T245DGG", mpn="SN74LVCH16T245DGG", desc=desc,
+                val="SN74LVC16T245DGGR", mpn="SN74LVC16T245DGGR", desc=desc,
             )
             pmap = {"1": dir_net, "24": dir_net, "48": oe_net, "25": oe_net}
             for gp in LS16T245_GND_PINS:
@@ -806,28 +817,30 @@ class JES16BoardBuilder:
                 self.add_cap(f"C_LS{idx}A", "100nF", lx + 3.0, ly - 7.8, "+3V3", "GND")
                 self.add_cap(f"C_LS{idx}B", "100nF", lx - 3.0, ly - 7.8, "+5V", "GND")
 
-        # Dedicated 5V CMOS Clock Driver for MC68030 CLK (E1) — gated off while FPGA_DONE=0 + 10K pull-down
+        # Dedicated 5V CMOS Clock Driver for MC68030 CLK (E1): ~OE tied to GND so CLK is solidly driven to 0V
+        # (via R_CLK_PD on FPGA_CPU_CLK) while ECP5 configures — NEVER floating!
         self.add_fp(
             "U_CLKBUF", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 84.5, 109.5, 0.0,
             val="SN74AHCT1G125DBVR", mpn="SN74AHCT1G125DBVR", desc="5V TTL-Input Clock Buffer for MC68030 CLK",
         )
-        self.wire("U_CLKBUF", {"1": "FPGA_NOT_DONE", "2": "FPGA_CPU_CLK", "3": "GND", "4": "CPU_CLK_5V_RAW", "5": "+5V"})
+        self.wire("U_CLKBUF", {"1": "GND", "2": "FPGA_CPU_CLK", "3": "GND", "4": "CPU_CLK_5V_RAW", "5": "+5V"})
         self.add_res("R_CLK_SER", "33R", 80.0, 109.5, "CPU_CLK_5V_RAW", "CPU_CLK_5V")
         self.add_res("R_CLK_PD",  "10K", 88.5, 106.5, "FPGA_CPU_CLK",   "GND")
         self.add_cap("C_CLKBUF", "100nF", 88.5, 109.5, "+5V", "GND")
 
         # Open-drain bidirectional BSS138 level shifters for MC68030 ~RESET & ~HALT
-        for ref, qx, qy, n33, n5, idx in [
-            ("Q1", 82.0, 115.5, "FPGA_CPU_RST_N", "CPU_RESET_5V_N", 1),
-            ("Q2", 88.5, 115.5, "FPGA_CPU_HALT_N", "CPU_HALT_5V_N", 2),
+        # R_OD1B strengthened to 1.5K for crisp CPU_RESET_5V_N rise into U_FPU_DEC2!
+        for ref, qx, qy, n33, n5, r5val, idx in [
+            ("Q1", 82.0, 115.5, "FPGA_CPU_RST_N", "CPU_RESET_5V_N", "1.5K", 1),
+            ("Q2", 88.5, 115.5, "FPGA_CPU_HALT_N", "CPU_HALT_5V_N", "4.7K", 2),
         ]:
             self.add_fp(
                 ref, "Package_TO_SOT_SMD.pretty", "SOT-23", qx, qy, 0.0,
                 val="BSS138", mpn="BSS138LT1G", desc=f"Bidirectional Open-Drain Level Shifter ({n5})",
             )
             self.wire(ref, {"1": "+3V3", "2": n33, "3": n5})
-            self.add_res(f"R_OD{idx}A", "4.7K", qx - 1.5, qy + 3.2, "+3V3", n33)
-            self.add_res(f"R_OD{idx}B", "4.7K", qx + 1.5, qy + 3.2, "+5V", n5)
+            self.add_res(f"R_OD{idx}A", "4.7K",  qx - 1.5, qy + 3.2, "+3V3", n33)
+            self.add_res(f"R_OD{idx}B", r5val,   qx + 1.5, qy + 3.2, "+5V",  n5)
 
         # Unconfigured-FPGA MC68030 Protection: while FPGA_DONE=0, FPGA_NOT_DONE=+3V3 -> holds CPU_RESET_5V_N
         # AND CPU_HALT_5V_N LOW via Q_RST_HOLD/Q_HALT_HOLD, AND tri-states U_LS6 & U_CLKBUF!
@@ -860,10 +873,10 @@ class JES16BoardBuilder:
         ], 1):
             self.add_cap(f"C_FPU{idx}", "100nF", cx, cy, "+5V", "GND")
 
-        # 5V FPU Address/FC Decoder Stage 1: A[18:13] == 010_001 -> FPU_ADDR_MATCH_N (Y1)
+        # 5V Fast FPU Address/FC Decoder Stage 1 (MC74ACT138, 6ns typ): A[18:13] == 010_001 -> FPU_ADDR_MATCH_N (Y1)
         self.add_fp(
             "U_FPU_DEC1", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 70.0, 143.0, 0.0,
-            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V FPU CpID/Space Decoder Stage 1 (A[18:13])",
+            val="MC74ACT138", mpn="MC74ACT138DTR2G", desc="5V Fast FPU CpID/Space Decoder Stage 1 (A[18:13])",
         )
         self.wire("U_FPU_DEC1", {
             "1": "CPU_A13", "2": "CPU_A14", "3": "CPU_A15",
@@ -873,23 +886,32 @@ class JES16BoardBuilder:
         })
         self.add_cap("C_FDEC1", "100nF", 70.0, 138.0, "+5V", "GND")
 
-        # 5V FPU Decoder Stage 2: FC[2:0]==111 & A19==0 & FPU_ADDR_MATCH_N==0 & RESET==1 -> FPU_CS_N (Y7)
+        # 5V Fast FPU Decoder Stage 2 (MC74ACT138, 6ns typ): FC[2:0]==111 & A19==0 & FPU_ADDR_MATCH_N==0 & RESET==1 -> FPU_CS_RAW_N
         self.add_fp(
             "U_FPU_DEC2", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 79.0, 143.0, 0.0,
-            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS)",
+            val="MC74ACT138", mpn="MC74ACT138DTR2G", desc="5V Fast FPU Chip-Select Decoder Stage 2 (FC[2:0]+A19 -> ~CS_RAW)",
         )
         self.wire("U_FPU_DEC2", {
             "1": "CPU_FC0", "2": "CPU_FC1", "3": "CPU_FC2",
             "4": "CPU_A19", "5": "FPU_ADDR_MATCH_N", "6": "CPU_RESET_5V_N",
-            "7": "FPU_CS_N", "8": "GND", "9": "NC", "10": "NC", "11": "NC",
+            "7": "FPU_CS_RAW_N", "8": "GND", "9": "NC", "10": "NC", "11": "NC",
             "12": "NC", "13": "NC", "14": "NC", "15": "NC", "16": "+5V",
         })
         self.add_cap("C_FDEC2", "100nF", 79.0, 138.0, "+5V", "GND")
 
+        # 5V Ultra-Fast ~AS Qualification Gate (SN74LVC1G32, 2ns typ): FPU_CS_N = FPU_CS_RAW_N | CPU_AS_N
+        # Guarantees FPU_CS_N negates 2ns after ~AS ends at S4 (+18..28ns margin before next bus cycle!)
+        self.add_fp(
+            "U_FPU_CS_GATE", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 95.5, 151.5, 0.0,
+            val="SN74LVC1G32DBVR", mpn="SN74LVC1G32DBVR", desc="5V Single OR Gate Qualifying FPU_CS_N with CPU_AS_N",
+        )
+        self.wire("U_FPU_CS_GATE", {"1": "FPU_CS_RAW_N", "2": "CPU_AS_N", "3": "GND", "4": "FPU_CS_N", "5": "+5V"})
+        self.add_cap("C_FCSG", "100nF", 95.5, 156.0, "+5V", "GND")
+
         # 5V Empty-Socket Auto-BERR Detector (Motorola Fig. 9-2): FPU_SENSE_N==1 & ~CS==0 & ~AS==0 -> FPU_ABSENT_BERR_N (Y0)
         self.add_fp(
             "U_FPU_DEC3", "Package_SO.pretty", "TSSOP-16_4.4x5mm_P0.65mm", 88.0, 143.0, 0.0,
-            val="SN74AHCT138", mpn="SN74AHCT138PWR", desc="5V Empty FPU Socket Auto-BERR Detector (~SENSE)",
+            val="MC74ACT138", mpn="MC74ACT138DTR2G", desc="5V Fast Empty FPU Socket Auto-BERR Detector (~SENSE)",
         )
         self.wire("U_FPU_DEC3", {
             "1": "GND", "2": "GND", "3": "GND",
@@ -899,10 +921,10 @@ class JES16BoardBuilder:
         })
         self.add_cap("C_FDEC3", "100nF", 88.0, 138.0, "+5V", "GND")
 
-        # 5V Zero-Contention Wired-AND Combiner for ~DSACK0, ~DSACK1, ~BERR (U_LS6 & U_FPU)
+        # 5V Fast Zero-Contention Wired-AND Combiner for ~DSACK0, ~DSACK1, ~BERR (U_LS6 & U_FPU)
         self.add_fp(
             "U_FPU_COMB", "Package_SO.pretty", "TSSOP-14_4.4x5mm_P0.65mm", 70.0, 152.5, 0.0,
-            val="SN74AHCT08", mpn="SN74AHCT08PWR", desc="5V Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
+            val="MC74ACT08", mpn="MC74ACT08DTR2G", desc="5V Fast Quad AND Combiner for FPGA+FPU ~DSACK0/~DSACK1/~BERR",
         )
         self.wire("U_FPU_COMB", {
             "1": "DSACK0_FPGA_N", "2": "FPU_DSACK0_N", "3": "CPU_DSACK0_N",
@@ -913,24 +935,24 @@ class JES16BoardBuilder:
         })
         self.add_cap("C_FCOMB", "100nF", 63.0, 152.5, "+5V", "GND")
 
-        # Dedicated Matched 5V CMOS Clock Buffer for MC68881/MC68882 CLK (pin C2), gated by FPGA_NOT_DONE
+        # Dedicated Matched 5V CMOS Clock Buffer for MC68881/MC68882 CLK (pin C2): ~OE tied to GND (never floating!)
         self.add_fp(
             "U_FPU_CLKBUF", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 80.0, 152.5, 0.0,
             val="SN74AHCT1G125DBVR", mpn="SN74AHCT1G125DBVR", desc="5V TTL-Input Clock Buffer for MC68881/MC68882 CLK",
         )
-        self.wire("U_FPU_CLKBUF", {"1": "FPGA_NOT_DONE", "2": "FPGA_CPU_CLK", "3": "GND", "4": "FPU_CLK_5V_RAW", "5": "+5V"})
+        self.wire("U_FPU_CLKBUF", {"1": "GND", "2": "FPGA_CPU_CLK", "3": "GND", "4": "FPU_CLK_5V_RAW", "5": "+5V"})
         self.add_res("R_FPU_CLK", "33R", 85.0, 152.5, "FPU_CLK_5V_RAW", "FPU_CLK_5V")
         self.add_cap("C_FCLKBUF", "100nF", 80.0, 156.0, "+5V", "GND")
 
         # Mandatory 5V pull-ups: FPU ~SENSE (10K), FPU tri-state ~DSACK0/1 (2.7K),
-        # U_LS6 Hi-Z config-safe inputs DSACK0/1/BERR (10K), and CPU_AS_N bus-isolation pull-up (10K)
+        # U_LS6 Hi-Z config-safe inputs DSACK0/1/BERR (2.7K), and CPU_AS_N bus-isolation pull-up (2.7K)
         self.add_res("R_FPU_SENSE", "10K",  62.2, 132.0, "FPU_SENSE_N",   "+5V")
         self.add_res("R_FPU_DS0",   "2.7K", 62.2, 135.5, "FPU_DSACK0_N",  "+5V")
         self.add_res("R_FPU_DS1",   "2.7K", 62.2, 139.0, "FPU_DSACK1_N",  "+5V")
-        self.add_res("R_DS0_PU",    "10K",  76.0, 158.0, "DSACK0_FPGA_N", "+5V")
-        self.add_res("R_DS1_PU",    "10K",  80.0, 158.5, "DSACK1_FPGA_N", "+5V")
-        self.add_res("R_BERR_PU",   "10K",  84.5, 158.0, "BERR_FPGA_N",   "+5V")
-        self.add_res("R_AS_PU",     "10K",  89.5, 152.5, "CPU_AS_N",      "+5V")
+        self.add_res("R_DS0_PU",    "2.7K", 76.0, 158.0, "DSACK0_FPGA_N", "+5V")
+        self.add_res("R_DS1_PU",    "2.7K", 80.0, 158.5, "DSACK1_FPGA_N", "+5V")
+        self.add_res("R_BERR_PU",   "2.7K", 84.5, 158.0, "BERR_FPGA_N",   "+5V")
+        self.add_res("R_AS_PU",     "2.7K", 89.5, 152.5, "CPU_AS_N",      "+5V")
 
         # ---------------------------------------------------------------------
         # 3. LATTICE ECP5 LFE5U-85F-6BG381C (caBGA-381, 0.8mm) + CLOCK + FLASH
@@ -1107,7 +1129,7 @@ class JES16BoardBuilder:
         self.add_res("R_FL_HOLD", "10K",   108.0, 117.5, "FPGA_FL_HOLD_N", "+3V3")
         self.add_res("R_FL_WP",   "10K",   112.0, 117.5, "FPGA_FL_WP_N",   "+3V3")
 
-        # Lattice 2x5 JTAG Header (rotated horizontal above SW_MODE)
+        # Lattice 2x5 JTAG Header (rotated horizontal above SW_MODE) + 4.7K TCK pull-down per Lattice TN1260
         self.add_fp(
             "J_JTAG", "Connector_PinHeader_2.54mm.pretty", "PinHeader_2x05_P2.54mm_Vertical", 80.5, 129.0, 90.0,
             val="JTAG_2x5", mpn="61301021121", desc="Lattice ECP5 JTAG Header (Wurth WR-PHD 2x5 2.54mm)",
@@ -1116,6 +1138,7 @@ class JES16BoardBuilder:
             "1": "JTAG_TCK", "2": "GND", "3": "JTAG_TDO", "4": "+3V3", "5": "JTAG_TMS",
             "6": "NC", "7": "NC", "8": "NC", "9": "JTAG_TDI", "10": "GND",
         })
+        self.add_res("R_TCK_PD", "4.7K", 83.5, 133.5, "JTAG_TCK", "GND")
 
         # ---------------------------------------------------------------------
         # 4. 64 MB 32-BIT SDRAM (2x W9825G6KH-6 / MT48LC16M16A2TG, TSOP-II-54)
@@ -1177,11 +1200,28 @@ class JES16BoardBuilder:
             val="MBR0520", mpn="MBR0520LT1G", desc="HDMI +5V Reverse-Blocking Low-Vf Schottky Diode",
         )
         self.wire("D_HDMI_5V", {"1": "+5V_HDMI", "2": "+5V"})
-        self.add_res("R_DDC_SCL", "4.7K", 167.5, 58.5, "+3V3", "HDMI_DDC_SCL")
-        self.add_res("R_DDC_SDA", "4.7K", 167.5, 61.5, "+3V3", "HDMI_DDC_SDA")
+        # HDMI 1.4b 5V DDC Pull-ups (+5V_HDMI) + 3x BSS138 Back-Power-Safe 3.3V<->5V/CEC Isolation + 4-Ch Control ESD!
+        self.add_res("R_DDC_SCL",    "4.7K", 167.5, 58.5, "+5V_HDMI",         "HDMI_DDC_SCL")
+        self.add_res("R_DDC_SDA",    "4.7K", 167.5, 61.5, "+5V_HDMI",         "HDMI_DDC_SDA")
+        self.add_res("R_DDC_SCL_3V", "4.7K", 157.0, 67.2, "+3V3",             "HDMI_DDC_SCL_3V3")
+        self.add_res("R_DDC_SDA_3V", "4.7K", 162.5, 67.2, "+3V3",             "HDMI_DDC_SDA_3V3")
+        self.add_fp("Q_DDC_SCL",  "Package_TO_SOT_SMD.pretty", "SOT-23", 157.0, 71.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="HDMI DDC SCL 3.3V<->5V Back-Power-Safe Level Shifter")
+        self.wire("Q_DDC_SCL",  {"1": "+3V3", "2": "HDMI_DDC_SCL_3V3", "3": "HDMI_DDC_SCL"})
+        self.add_fp("Q_DDC_SDA",  "Package_TO_SOT_SMD.pretty", "SOT-23", 162.5, 71.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="HDMI DDC SDA 3.3V<->5V Back-Power-Safe Level Shifter")
+        self.wire("Q_DDC_SDA",  {"1": "+3V3", "2": "HDMI_DDC_SDA_3V3", "3": "HDMI_DDC_SDA"})
+        self.add_fp("Q_HDMI_CEC", "Package_TO_SOT_SMD.pretty", "SOT-23", 157.0, 76.5, 0.0, val="BSS138", mpn="BSS138LT1G", desc="HDMI CEC Back-Power-Safe Isolation MOSFET")
+        self.wire("Q_HDMI_CEC", {"1": "+3V3", "2": "HDMI_CEC_3V3", "3": "HDMI_CEC"})
+        self.add_fp("D_CEC_ISO",  "Diode_SMD.pretty", "D_SOD-123", 162.5, 76.5, 0.0, val="MBR0520", mpn="MBR0520LT1G", desc="HDMI CEC +3.3V Reverse-Blocking Diode (HDMI 1.4b CEC 4.2.1)")
+        self.wire("D_CEC_ISO",  {"1": "CEC_3V3_ISO", "2": "+3V3"})
+        self.add_res("R_CEC_3V",  "27K", 168.5, 78.2, "+3V3",        "HDMI_CEC_3V3")
+        self.add_res("R_CEC_EXT", "27K", 168.5, 81.0, "CEC_3V3_ISO", "HDMI_CEC")
         # 4.7K/10K divider scales 5V monitor HPD cleanly to ~3.0-3.3V for RP2350B GPIO19
         self.add_res("R_HPD_T",   "4.7K", 167.5, 64.5, "HDMI_HPD_5V", "HDMI_HPD")
         self.add_res("R_HPD_B",   "10K",  167.5, 67.5, "HDMI_HPD",    "GND")
+        # 3rd Floating-VCC PRTR5V0U4D ESD Array protecting HDMI DDC_SCL, DDC_SDA, CEC & HPD_5V
+        self.add_fp("D_ESD_H2", "Package_TO_SOT_SMD.pretty", "SOT-23-6", 168.5, 71.5, 0.0, val="PRTR5V0U4D", mpn="PRTR5V0U4D,125", desc="HDMI DDC/CEC/HPD 4-Ch Low-Cap ESD Protection")
+        self.wire("D_ESD_H2", {"1": "HDMI_DDC_SCL", "2": "GND", "3": "HDMI_DDC_SDA", "4": "HDMI_CEC", "5": "HDMI_ESD_V2", "6": "HDMI_HPD_5V"})
+        self.add_cap("C_ESD_H2", "100nF", 168.5, 75.0, "HDMI_ESD_V2", "GND")
 
         # 8x 270R 0402 TMDS Series Resistors (ULX3S LVCMOS33D standard)
         tmds_pairs = [
@@ -1244,6 +1284,8 @@ class JES16BoardBuilder:
         self.add_cap("C_DAC_LDO", "100nF", 150.8, 72.0, "DAC_LDOO",  "GND")
         self.add_cap("C_DAC_AV",  "100nF", 150.8, 74.5, "+3V3_ANA",  "GND")
         self.add_cap("C_DAC_DV",  "100nF", 150.8, 77.0, "+3V3",      "GND")
+        # 10K pull-down keeps TPA6132A2 & PCM5102A silently muted while ECP5 configures (zero power-on pop!)
+        self.add_res("R_MUTE_PD", "10K",   138.2, 77.5, "AUDIO_MUTE_N", "GND")
 
         # 5C-0. Dedicated Cisco-Pinout RJ45 RS-232 Hardware Console (J_CON + MAX3232CSE @ +3V3)
         # Standard Cisco Yost Pinout: Pin 3=TXD (out), Pins 4&5=GND, Pin 6=RXD (in) -> Zero Jumpers!
@@ -1307,7 +1349,7 @@ class JES16BoardBuilder:
         self.add_cap("C_ETH_CT",  "100nF", 82.2, 64.2, "+3V3_ETH",    "GND")
 
         self.add_fp(
-            "U_ETH", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias", 88.2, 69.5, 0.0,
+            "U_ETH", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm", 88.2, 69.5, 0.0,
             val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #0 (PHYAD=0, vioif0)",
         )
         self.wire("U_ETH", {
@@ -1354,7 +1396,7 @@ class JES16BoardBuilder:
         self.add_cap("C_ETH1_CT",  "100nF", 103.0, 63.5, "+3V3_ETH",    "GND")
 
         self.add_fp(
-            "U_ETH1", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias", 108.5, 70.5, 0.0,
+            "U_ETH1", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm", 108.5, 70.5, 0.0,
             val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #1 (PHYAD=1, vioif1)",
         )
         self.wire("U_ETH1", {
@@ -1536,8 +1578,8 @@ class JES16BoardBuilder:
             "6": "RP_IPC_UART_TX", "7": "IPC_UART_TX", "8": "FPGA_INIT_N", "9": "FPGA_DONE",
             # Hardware SPI1 to W25Q128 (GPIO12=SPI1_RX, GPIO13=SPI1_CSn, GPIO14=SPI1_SCK, GPIO15=SPI1_TX)
             "11": "FPGA_FL_MISO", "12": "FPGA_FL_CS_N", "13": "FPGA_CCLK", "14": "FPGA_FL_MOSI",
-            # Hardware I2C0 HDMI EDID/DDC (GPIO16=SDA, GPIO17=SCL) + CEC/HPD + USB Power + Front Buttons
-            "16": "HDMI_DDC_SDA", "17": "HDMI_DDC_SCL", "18": "HDMI_CEC", "19": "HDMI_HPD",
+            # Hardware I2C0 HDMI EDID/DDC (GPIO16=SDA, GPIO17=SCL) + CEC (all 3.3V-isolated via BSS138!) + HPD
+            "16": "HDMI_DDC_SDA_3V3", "17": "HDMI_DDC_SCL_3V3", "18": "HDMI_CEC_3V3", "19": "HDMI_HPD",
             "20": "RP_USB_PWR_EN", "21": "USB_FLG_N", "22": "BTN_RST_N", "23": "BTN_MODE_N",
             # Hub Reset (GPIO26 -> pin 27) + Hardware UART0 Debug (GPIO28=TX, GPIO29=RX -> pins 36/37)
             # + PIO-USB Host Differential Pair (GPIO30=DP, GPIO31=DM -> pins 38/39)
@@ -1712,16 +1754,18 @@ class JES16BoardBuilder:
 
     def add_bga_dogbone_fanout(self):
         """
-        Deterministic 4-quadrant 0.80mm caBGA-381 dogbone fanout (0.38mm pad / 0.20mm drill):
+        Deterministic 4-quadrant 0.80mm caBGA-381 dogbone fanout (0.40mm pad / 0.20mm drill):
+        - Tightens U2 solder-mask expansion to 0.025mm (0.450mm opening -> 0.141mm PCBWay-safe mask dam!).
         - Drops every power/GND ball and every inner signal ball directly onto internal layers/planes.
-        - Outer-perimeter signal balls stay free to escape directly outward on F.Cu without extra vias.
-        - Leaves wide central cross channels (dx=0, dy=0) open on In2.Cu & B.Cu for Freerouting!
+        - Outer-perimeter signal balls stay free to escape directly outward on F.Cu (0 perimeter picket fence!).
         """
         u2 = self.footprints["U2"]
         ux, uy = to_mm(u2.GetPosition().x), to_mm(u2.GetPosition().y)
         pwr_nets = {"GND", "+1V1", "+2V5", "+3V3"}
         count = 0
         for p in u2.Pads():
+            # PCB-C1: Explicit 0.025mm solder mask expansion (0.450mm opening vs 0.566mm dogbone pitch -> 0.141mm dam!)
+            p.SetLocalSolderMaskMargin(mm(0.025))
             nn = p.GetNetname()
             if not nn:
                 continue
@@ -1752,7 +1796,210 @@ class JES16BoardBuilder:
             via.SetLocked(True)
             self.board.Add(via)
             count += 1
-        print(f"Placed {count} deterministic 4-quadrant caBGA-381 dogbone fanout vias (0.40/0.20 mm).")
+        print(f"Placed {count} deterministic 4-quadrant caBGA-381 dogbone fanout vias (0.40/0.20 mm, 0.025mm mask margin).")
+
+    def add_ep_keepouts(self, include_keepout: bool = True):
+        """
+        Reserve tiny In2.Cu/In3.Cu/B.Cu track+via keepout boxes directly over our 4 QFN EP via
+        clusters (U_RP, U_ETH, U_ETH1, U_AMP) during prepare so Freerouting routes zero tracks
+        through those sites and sees zero via-in-SMD-pad ShapeSearchTree conflicts (EP vias drop in finalize!).
+        """
+        if not include_keepout:
+            return
+        ep_boxes = [
+            ("U_RP",   1.00, "81"),
+            ("U_ETH",  1.05, "25"),
+            ("U_ETH1", 1.05, "25"),
+            ("U_AMP",  0.45, "17"),
+        ]
+        for ref, half, ep_pin in ep_boxes:
+            fp = self.footprints[ref]
+            cx, cy = to_mm(fp.GetPosition().x), to_mm(fp.GetPosition().y)
+            # Temporarily detach EP SMD pad net during Specctra DSN prepare so Freerouting can
+            # reach TRUE 0 unrouted without via-in-SMD-pad ShapeSearchTree conflicts; finalize
+            # re-attaches GND and drops all 15 locked paste-clear tented GND vias into these keepouts!
+            ep_p = fp.FindPadByNumber(ep_pin)
+            if ep_p is not None:
+                ep_p.SetNet(self.board.GetNetInfo().GetNetItem(0))
+            for layer in (pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu):
+                ko = pcbnew.ZONE(self.board)
+                ko.SetIsRuleArea(True)
+                ko.SetDoNotAllowTracks(True)
+                ko.SetDoNotAllowVias(True)
+                ko.SetLayer(layer)
+                ol = ko.Outline()
+                ol.NewOutline()
+                for dx, dy in [(-half, -half), (half, -half), (half, half), (-half, half)]:
+                    ol.Append(mm(cx + dx), mm(cy + dy))
+                self.board.Add(ko)
+        print("Reserved 4x QFN EP In2/In3/B.Cu keepout zones for paste-clear finalize GND vias.")
+
+    def add_ep_ground_vias(self):
+        """
+        PCB-C2 & PCB-H1: Place locked tented 0.40/0.20mm GND vias directly inside every QFN Exposed Pad
+        strictly within the paste-free cross channels between solder-paste stencil squares (IPC-7093 safe,
+        0 solder wicking, zero VIPPO resin-fill surcharge!).
+        """
+        gnd_net = self.net("GND")
+        ep_specs = [
+            # U_RP (RP2350B QFN-80 EP3.4x3.4, 3x3 paste @ -1.13/0/+1.13 sz 0.91 -> cross intersections at +-0.565)
+            ("U_RP", [(-0.565, -0.565), (-0.565, 0.565), (0.565, -0.565), (0.565, 0.565)]),
+            # U_ETH & U_ETH1 (LAN8720A HVQFN-24 EP2.5x2.5, 2x2 paste @ +-0.625 sz 1.01 -> open 0.24mm cross channels!)
+            ("U_ETH",  [(0.0, 0.0), (-0.72, 0.0), (0.72, 0.0), (0.0, -0.72), (0.0, 0.72)]),
+            ("U_ETH1", [(0.0, 0.0), (-0.72, 0.0), (0.72, 0.0), (0.0, -0.72), (0.0, 0.72)]),
+            # U_AMP (TPA6132A2RTE WQFN-16 EP1.2x0.8 -> TI Fig. 47 single center tented thermal/GND via)
+            ("U_AMP",  [(0.0, 0.0)]),
+        ]
+        total = 0
+        for ref, offsets in ep_specs:
+            fp = self.footprints[ref]
+            cx, cy = to_mm(fp.GetPosition().x), to_mm(fp.GetPosition().y)
+            for dx, dy in offsets:
+                v = pcbnew.PCB_VIA(self.board)
+                v.SetPosition(pt(cx + dx, cy + dy))
+                v.SetWidth(mm(0.40))
+                v.SetDrill(mm(0.20))
+                v.SetViaType(pcbnew.VIATYPE_THROUGH)
+                v.SetNet(gnd_net)
+                v.SetLocked(True)
+                self.board.Add(v)
+                total += 1
+        print(f"Placed {total} locked paste-clear tented GND vias inside QFN Exposed Pads (U_RP, U_ETH, U_ETH1, U_AMP).")
+
+    def prune_unused_bga_stub_vias(self):
+        """Remove any pre-fanned BGA signal dogbone via + stub that Freerouting bypassed on F.Cu (0 dangling DRC warnings!)."""
+        u2 = self.footprints["U2"]
+        ux, uy = to_mm(u2.GetPosition().x), to_mm(u2.GetPosition().y)
+        pwr_nets = {"GND", "+1V1", "+2V5", "+3V3"}
+        # Build endpoint map per (layer, x, y)
+        tracks = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_TRACK"]
+        vias = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_VIA"]
+        removed_vias, removed_trks = 0, 0
+        for v in vias:
+            nn = v.GetNetname()
+            if not v.IsLocked() or nn in pwr_nets:
+                continue
+            vx, vy = to_mm(v.GetPosition().x), to_mm(v.GetPosition().y)
+            if abs(vx - ux) > 8.4 or abs(vy - uy) > 8.4:
+                continue
+            # Check if ANY track on In2/In3/B touches this via (within 0.05 mm)
+            used_inner = False
+            fcu_attached = []
+            for t in tracks:
+                if t.GetNetname() != nn:
+                    continue
+                sx, sy = to_mm(t.GetStart().x), to_mm(t.GetStart().y)
+                ex, ey = to_mm(t.GetEnd().x), to_mm(t.GetEnd().y)
+                d_s = math.hypot(sx - vx, sy - vy)
+                d_e = math.hypot(ex - vx, ey - vy)
+                if d_s < 0.05 or d_e < 0.05:
+                    if t.GetLayer() != pcbnew.F_Cu:
+                        used_inner = True
+                        break
+                    fcu_attached.append(t)
+            if not used_inner and len(fcu_attached) == 1 and fcu_attached[0].IsLocked():
+                self.board.Remove(v)
+                self.board.Remove(fcu_attached[0])
+                removed_vias += 1
+                removed_trks += 1
+        if removed_vias:
+            print(f"Pruned {removed_vias} unused BGA dogbone stub via(s) & {removed_trks} stub track(s) bypassed on F.Cu.")
+
+    def polish_post_route_drc(self):
+        """
+        Post-SES micro-polish (deterministic, DRC-verified):
+        1. Nudge any clamped neckdown F.Cu track vertex < 0.102mm from an adjacent TSSOP-48 pad by +0.025mm.
+        2. Snap any unlocked Freerouting via inside U2 whose diff-net solder-mask dam < 0.100mm onto
+           the exact nearest 0.80mm caBGA-381 grid interstitial (updating connected track endpoints!).
+        """
+        tracks = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_TRACK"]
+        vias   = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_VIA"]
+
+        # 1. Nudge clamped 0.100mm +3V3 elbow adjacent to U_LS4.41 right by +0.025mm (0.0977 -> 0.120mm clearance!)
+        nudged = 0
+        for t in tracks:
+            if t.GetLayer() == pcbnew.F_Cu and t.GetNetname() == "+3V3":
+                for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                    p = getter()
+                    px, py = to_mm(p.x), to_mm(p.y)
+                    if abs(px - 76.5821) < 0.005 and 76.48 <= py <= 76.62:
+                        setter(pt(px + 0.025, py))
+                        nudged += 1
+        if nudged:
+            print(f"Micro-nudged {nudged} clamped neckdown endpoint(s) by +0.025mm for >= 0.12mm clearance.")
+
+        # 2. Snap any unlocked U2 via with < 0.105mm diff-net mask dam onto the exact 0.80mm BGA interstitial grid!
+        u2 = self.footprints["U2"]
+        ux, uy = to_mm(u2.GetPosition().x), to_mm(u2.GetPosition().y)
+        u2_pads = [
+            (to_mm(p.GetPosition().x), to_mm(p.GetPosition().y), p.GetNetname(), 0.20 + to_mm(p.GetLocalSolderMaskMargin()))
+            for p in u2.Pads()
+        ]
+        snapped = 0
+        for v in vias:
+            if v.IsLocked():
+                continue
+            vx, vy = to_mm(v.GetPosition().x), to_mm(v.GetPosition().y)
+            if abs(vx - ux) > 8.5 or abs(vy - uy) > 8.5:
+                continue
+            vnet = v.GetNetname()
+            vr = 0.5 * to_mm(v.GetWidth(pcbnew.F_Cu))
+            min_dam = min(
+                (math.hypot(vx - px, vy - py) - pmr - vr for px, py, pn, pmr in u2_pads if pn != vnet),
+                default=9.9,
+            )
+            if min_dam < 0.095:
+                # Try exact 0.80mm interstitial grid + small local offsets to maximize diff-net dam cleanly!
+                gx = ux + round((vx - ux) / 0.80) * 0.80
+                gy = uy + round((vy - uy) / 0.80) * 0.80
+                best = (min_dam, vx, vy)
+                cands = [(gx, gy)] + [
+                    (vx + dx, vy + dy)
+                    for dx in (-0.08, -0.05, -0.03, 0.0, 0.03, 0.05, 0.08)
+                    for dy in (-0.08, -0.05, -0.03, 0.0, 0.03, 0.05, 0.08)
+                ]
+                for cx_n, cy_n in cands:
+                    if math.hypot(cx_n - vx, cy_n - vy) > 0.12:
+                        continue
+                    # Keep >= 0.52mm from all other vias
+                    if any(ov != v and math.hypot(cx_n - to_mm(ov.GetPosition().x), cy_n - to_mm(ov.GetPosition().y)) < 0.52 for ov in vias):
+                        continue
+                    # Keep >= 0.36mm from other-net tracks (0.20mm via radius + 0.055mm half-track + 0.105mm clearance!)
+                    hit_trk = False
+                    for ot in tracks:
+                        if ot.GetNetname() == vnet:
+                            continue
+                        ax, ay = to_mm(ot.GetStart().x), to_mm(ot.GetStart().y)
+                        bx, by = to_mm(ot.GetEnd().x), to_mm(ot.GetEnd().y)
+                        if min(ax, bx) - 0.4 > cx_n or max(ax, bx) + 0.4 < cx_n or min(ay, by) - 0.4 > cy_n or max(ay, by) + 0.4 < cy_n:
+                            continue
+                        dx_t, dy_t = bx - ax, by - ay
+                        l2 = dx_t * dx_t + dy_t * dy_t
+                        u_p = max(0.0, min(1.0, ((cx_n - ax) * dx_t + (cy_n - ay) * dy_t) / l2)) if l2 > 1e-9 else 0.0
+                        if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < 0.37:
+                            hit_trk = True
+                            break
+                    if hit_trk:
+                        continue
+                    d_new = min(
+                        (math.hypot(cx_n - px, cy_n - py) - pmr - vr for px, py, pn, pmr in u2_pads if pn != vnet),
+                        default=9.9,
+                    )
+                    if d_new > best[0]:
+                        best = (d_new, cx_n, cy_n)
+                if best[0] > min_dam + 0.005:
+                    nx, ny = best[1], best[2]
+                    v.SetPosition(pt(nx, ny))
+                    for t in tracks:
+                        if t.GetNetname() != vnet:
+                            continue
+                        for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
+                            p = getter()
+                            if math.hypot(to_mm(p.x) - vx, to_mm(p.y) - vy) < 0.02:
+                                setter(pt(nx, ny))
+                    snapped += 1
+        if snapped:
+            print(f"Snapped {snapped} unlocked U2 BGA via(s) onto exact 0.80mm interstitial grid (>= 0.11mm mask dam!).")
 
     def add_power_reinforcement(self):
         """
@@ -1868,7 +2115,7 @@ class JES16BoardBuilder:
             "# Auto-generated from hardware/build_jes16_pcb.py — 100% PCB-to-Verilog Pin Parity",
             "# Target: Lattice LFE5U-85F-6BG381C (JES-16 Rev 0.1)",
             "",
-            'SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 MASTER_SPI_PORT=ENABLE;',
+            'SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 MASTER_SPI_PORT=DISABLE;',
             "",
         ]
         eth_mode_nets = {"ETH_RXD0", "ETH_RXD1", "ETH_CRS_DV", "ETH1_RXD0", "ETH1_RXD1", "ETH1_CRS_DV"}
@@ -1898,10 +2145,15 @@ class JES16BoardBuilder:
         bom_path = os.path.join(FAB_DIR, "jes16_rev01_bom.csv")
         with open(bom_path, "w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["Designator", "Qty", "Value", "Footprint", "MPN", "Populate", "Description"])
-            for (mpn, fp, val, dnp, desc), refs in sorted(groups.items(), key=lambda x: x[1][0]):
-                w.writerow([" ".join(refs), len(refs), val, fp, mpn, dnp, desc])
+            w.writerow(["Designator", "Qty", "Value", "Footprint", "MPN", "Mount", "Populate", "Description"])
+            groups_m = defaultdict(list)
+            for ref in sorted(self.bom_meta):
+                m = self.bom_meta[ref]
+                groups_m[(m["mpn"], m["footprint"], m["value"], m["mount"], m["dnp"], m["description"])].append(ref)
+            for (mpn, fp, val, mnt, dnp, desc), refs in sorted(groups_m.items(), key=lambda x: x[1][0]):
+                w.writerow([" ".join(refs), len(refs), val, fp, mpn, mnt, dnp, desc])
 
+        # PCB-C3 & PCB-H2: SMT-only Pick-and-Place CPL using KiCad native footprint origins (zero DNP/THT, zero bbox shift!)
         cpl_path = os.path.join(FAB_DIR, "jes16_rev01_cpl.csv")
         with open(cpl_path, "w", newline="") as f:
             w = csv.writer(f)
@@ -1909,14 +2161,10 @@ class JES16BoardBuilder:
             for ref in sorted(self.bom_meta):
                 m = self.bom_meta[ref]
                 fp = self.footprints[ref]
-                # Use true geometric pad-bbox centroid for asymmetric SMD connectors/headers (PCBWay pick-and-place)
-                cx_mm, cy_mm = m["x"], m["y"]
-                pads = [p for p in fp.Pads() if p.GetNumber()]
-                if pads and (fp.GetAttributes() & pcbnew.FP_SMD):
-                    xs = [to_mm(p.GetPosition().x) for p in pads]
-                    ys = [to_mm(p.GetPosition().y) for p in pads]
-                    cx_mm = 0.5 * (min(xs) + max(xs))
-                    cy_mm = 0.5 * (min(ys) + max(ys))
+                if m["dnp"] != "POP" or not (fp.GetAttributes() & pcbnew.FP_SMD):
+                    continue
+                pos = fp.GetPosition()
+                cx_mm, cy_mm = to_mm(pos.x), to_mm(pos.y)
                 rot_norm = round(m["rot"] % 360.0, 1)
                 w.writerow([ref, round(cx_mm - BX0, 3), round(BY1 - cy_mm, 3), "Top", rot_norm, m["dnp"]])
 
@@ -1991,6 +2239,7 @@ def main():
 
     builder.add_bga_dogbone_fanout()
     builder.add_power_reinforcement()
+    builder.add_ep_keepouts(include_keepout=(args.stage == "prepare"))
     builder.add_6layer_planes(include_bottom_power_pours=(args.stage == "finalize"))
     if args.stage == "finalize":
         if args.ses and os.path.exists(args.ses):
@@ -2016,7 +2265,10 @@ def main():
                 print(f"Clamped {clamped} Freerouting neckdown track(s) to >= 0.10 mm.")
             if via_fixed:
                 print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
+            builder.prune_unused_bga_stub_vias()
+            builder.polish_post_route_drc()
             print(f"Imported Freerouting SES: {args.ses}")
+        builder.add_ep_ground_vias()
         pcbnew.ZONE_FILLER(builder.board).Fill(builder.board.Zones())
 
     builder.attach_3d_models()

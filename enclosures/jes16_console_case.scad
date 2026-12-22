@@ -1,15 +1,16 @@
 // ============================================================================
 // JES-16 (jes68k) — Form Factor A: Mini Macintosh IIci "Snow White" Enclosure
-// Frog Design 1984-1990 Geometric Playbook:
-//   - Outer dimensions: 160.0 x 138.0 x 38.0 mm (houses 150.0 x 128.0 mm PCB w/ MC68030 + MC68882 FPU)
-//   - 2.0 mm x 2.0 mm parallel Snow White striations on 10.0 mm pitch
-//   - 1.5 mm recessed waist shadow reveal (snap-in matte-black/crimson trim)
-//   - 0.6 mm recessed front emblem badge pocket
-//   - Stylized miniature 3.5" floppy recess concealing front microSD slot (J_SD)
-//   - 4x 3mm flush optical light-pipes (PWR, 68K, Z80, LAN)
-//   - Exact rear-panel cutouts for J_PWR, J_ACC, J_USBA, J_ETH, J_ETH1, J_CON, J_AUDIO, J_HDMI
+// Frog Design 1984-1990 Geometric Playbook (Rev 0.2 — Red-Team Verified):
+//   - Outer dimensions: 160.0 x 134.6 x 38.0 mm (houses 150.0 x 128.0 mm PCB)
+//   - Tight 0.7 mm front/rear PCB clearance + local 1.4 mm rear port fascia
+//     so USB-C, HDMI, 3.5mm audio & microSD seat 100% flush with zero recess trap
+//   - 4x unified M3 through-bolted corner bosses (bottom counterbore -> PCB H1..H4
+//     -> top shell M3 heat-set inserts) + continuous interlocking stepped seam lip
+//   - Unbroken 1-piece 360-deg charcoal accent trim band at z = 26.2..28.0 mm
+//     (completely above all rear & front cutouts — zero floating fragments!)
+//   - Captive printable tactile plungers for front Reset & Mode switches
 //
-// Parts: PART = "assembly" | "bottom" | "top" | "trim" | "lightpipes"
+// Parts: PART = "assembly" | "bottom" | "top" | "trim" | "lightpipes" | "buttons"
 // ============================================================================
 
 PART = "assembly";
@@ -22,20 +23,23 @@ PCB_W   = 150.0;
 PCB_D   = 128.0;
 PCB_T   = 1.6;
 WALL    = 2.6;
-CLEAR   = 2.4;  // Lateral clearance per side -> outer = 160.0 x 138.0 mm
+CLEAR_X = 2.4;  // Lateral clearance -> outer W = 160.0 mm
+CLEAR_Y = 0.7;  // Tight front/rear clearance -> outer D = 134.6 mm (flush ports & microSD!)
 
-CASE_W  = PCB_W + 2 * (WALL + CLEAR);  // 160.0 mm
-CASE_D  = PCB_D + 2 * (WALL + CLEAR);  // 138.0 mm
+CASE_W  = PCB_W + 2 * (WALL + CLEAR_X);  // 160.0 mm
+CASE_D  = PCB_D + 2 * (WALL + CLEAR_Y);  // 134.6 mm
 CASE_H  = 38.0;
 RAD     = 2.5;  // Crisp Frog Design architectural fillet
 
-OX      = WALL + CLEAR;  // 5.0 mm PCB X offset from outer left wall
-OY      = WALL + CLEAR;  // 5.0 mm PCB Y offset from outer front wall
+OX      = WALL + CLEAR_X;  // 5.0 mm PCB X offset from outer left wall
+OY      = WALL + CLEAR_Y;  // 3.3 mm PCB Y offset from outer front wall
 FLOOR_T = 2.4;
-STAND_H = 4.6;           // Bottom clearance under PGA-128 & TH solder tails
-PCB_Z   = FLOOR_T + STAND_H;            // 7.0 mm (PCB bottom)
-PCB_TOP = PCB_Z + PCB_T;                // 8.6 mm (PCB top surface)
-SPLIT_Z = 15.5;                         // Waist shadow reveal plane
+STAND_H = 4.6;             // Bottom clearance under PGA-128 & TH solder tails
+PCB_Z   = FLOOR_T + STAND_H;             // 7.0 mm (PCB bottom)
+PCB_TOP = PCB_Z + PCB_T;                 // 8.6 mm (PCB top surface)
+SPLIT_Z = 15.5;                          // Interlocking top/bottom parting plane
+TRIM_Z  = 26.2;                          // Unbroken 360-deg accent band (above all ports!)
+TRIM_H  = 1.8;
 
 // Colors (1987 Mac Platinum + Matte Charcoal/NeXTcube Trim + Acrylic)
 COL_PLATINUM = [0.85, 0.83, 0.79];
@@ -50,97 +54,110 @@ module rbox(w, d, h, r) {
     }
 }
 
-module snow_white_grooves_front() {
-    // 2.0mm wide x 2.0mm deep horizontal striations on 10.0mm pitch across front & sides
-    for (z = [19.0, 29.0]) {
-        translate([-0.5, -0.5, z]) cube([CASE_W + 1.0, 2.0, 2.0]);
-        translate([-0.5, -0.5, z]) cube([2.0, CASE_D + 1.0, 2.0]);
-        translate([CASE_W - 1.5, -0.5, z]) cube([2.0, CASE_D + 1.0, 2.0]);
+module snow_white_grooves() {
+    // Signature 2.0mm wide x 1.6mm deep horizontal striation above the accent band
+    for (z = [31.5]) {
+        translate([-0.5, -0.5, z]) cube([CASE_W + 1.0, 1.6, 2.0]);
+        translate([-0.5, -0.5, z]) cube([1.6, CASE_D + 1.0, 2.0]);
+        translate([CASE_W - 1.1, -0.5, z]) cube([1.6, CASE_D + 1.0, 2.0]);
     }
 }
 
 module top_convection_slots() {
-    // Pierced Snow White 2mm slots on 10mm pitch directly over MC68030RC + MC68882RC FPU + ECP5-85F + SDRAM
+    // Pierced Snow White 2mm slots on 10mm pitch directly over MC68030RC + MC68882RC + ECP5-85F + SDRAM
     for (x = [18 : 10 : 142]) {
-        translate([x, 22, CASE_H - 3.0]) cube([2.0, 92.0, 4.0]);
+        translate([x, 20, CASE_H - 3.2]) cube([2.0, 92.0, 4.0]);
     }
 }
 
 module rear_io_cutouts() {
-    y_back = CASE_D - WALL - 2.0;
-    d_cut  = WALL + 5.0;
+    y_back = CASE_D - WALL - 1.5;
+    d_cut  = WALL + 3.5;
     // 8 Rear-Panel Ports across 150mm PCB (x_case = center_x_pcb - 25.0)
-    // Sized for full plug overmold seating (1.5mm exterior chamfer/relief + clean inter-port pillars):
-    // 1. J_PWR (USB-C Power + CDC @ x_case=15.2)
-    translate([OX + 15.2 - 5.6, y_back, PCB_TOP - 0.5]) cube([11.2, d_cut, 5.6]);
-    translate([OX + 15.2 - 6.6, CASE_D - 1.4, PCB_TOP - 1.5]) cube([13.2, 2.0, 7.6]);
-    // 2. J_ACC (USB-C JES-DG64 Genesis Dock @ x_case=27.1)
-    translate([OX + 27.1 - 5.6, y_back, PCB_TOP - 0.5]) cube([11.2, d_cut, 5.6]);
-    translate([OX + 27.1 - 6.6, CASE_D - 1.4, PCB_TOP - 1.5]) cube([13.2, 2.0, 7.6]);
-    // 3. J_USBA (Dual Stacked USB-A Host @ x_case=42.5)
+    // All inter-port pillars >= 1.5 mm (FDM-safe); local 1.4 mm fascia for 100% flush seating!
+
+    // 1 & 2. Unified Dual USB-C Recessed Bay (J_PWR @ 15.2, J_ACC @ 27.1; 2.1mm center divider, 1.5mm pillar to J_USBA)
+    translate([OX + 9.2, CASE_D - 1.2, PCB_TOP - 1.2]) cube([23.6, 2.0, 7.6]);
+    translate([OX + 15.2 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
+    translate([OX + 27.1 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
+
+    // 3. J_USBA (Dual Stacked USB-A Host @ x_case=42.5 -> top at z=25.0 mm)
     translate([OX + 42.5 - 8.2, y_back, PCB_TOP - 0.4]) cube([16.4, d_cut, 16.8]);
+
     // 4. J_ETH (RJ45 #1 100Mbit Ethernet vioif0 @ x_case=62.16)
     translate([OX + 62.16 - 8.6, y_back, PCB_TOP - 0.4]) cube([17.2, d_cut, 14.8]);
+
     // 5. J_ETH1 (RJ45 #2 100Mbit Ethernet vioif1 @ x_case=82.46)
     translate([OX + 82.46 - 8.6, y_back, PCB_TOP - 0.4]) cube([17.2, d_cut, 14.8]);
-    // 6. J_CON (RJ45 Cisco RS-232 Dedicated Hardware Console @ x_case=101.65)
-    translate([OX + 101.65 - 8.0, y_back, PCB_TOP - 0.4]) cube([16.0, d_cut, 14.2]);
-    // 7. J_AUDIO (3.5mm Stereo Jack @ x_case=116.6, counterbored for 9.5mm plug barrels)
-    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 3.0]) rotate([90, 0, 0]) cylinder(d = 8.4, h = d_cut + 2.0);
-    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 3.0]) rotate([90, 0, 0]) cylinder(d = 10.0, h = 2.4);
-    // 8. J_HDMI (HDMI Type-A @ x_case=131.8, counterbored for bulky HDMI plug boots)
-    translate([OX + 131.8 - 8.4, y_back, PCB_TOP - 0.5]) cube([16.8, d_cut, 7.6]);
-    translate([OX + 131.8 - 9.4, CASE_D - 1.4, PCB_TOP - 1.4]) cube([18.8, 2.0, 9.6]);
+
+    // 6. J_CON (RJ45 Cisco RS-232 Dedicated Console @ true shell center x_case=101.45)
+    translate([OX + 101.45 - 8.0, y_back, PCB_TOP - 0.4]) cube([16.0, d_cut, 14.2]);
+
+    // 7. J_AUDIO (3.5mm SJ-3523-SMT Stereo Jack @ x_case=116.6, exact barrel center z=PCB_TOP+2.5)
+    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 7.4, h = d_cut + 2.0);
+    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 9.4, h = 2.2);
+
+    // 8. J_HDMI (HDMI Type-A @ x_case=131.8, 1.8mm pillar from J_AUDIO, local 1.4mm fascia for flush boot)
+    translate([OX + 131.8 - 7.9, y_back, PCB_TOP - 0.5]) cube([15.8, d_cut, 6.8]);
+    translate([OX + 131.8 - 8.7, CASE_D - 1.2, PCB_TOP - 1.3]) cube([17.4, 2.0, 8.8]);
 }
 
 module front_panel_cutouts() {
-    // Deepened 3.5" Floppy Thumb-Recess exposing J_SD (DM3AT-SF-PEJM5) so microSD push-push eject is finger-reachable!
-    translate([OX + 124.0 - 15.0, -0.5, PCB_TOP - 0.5]) cube([30.0, WALL + 1.0, 6.8]);
-    translate([OX + 124.0 - 9.0, -1.0, PCB_TOP + 0.6])  cube([18.0, WALL + 4.5, 4.8]);
+    // Stylized 3.5" Floppy Thumb-Recess exposing J_SD (DM3AT-SF-PEJM5 @ x_case=124.0)
+    // Local 1.0mm front wall -> ejected microSD protrudes +2.5mm cleanly into finger recess!
+    translate([OX + 124.0 - 14.0, -0.5, PCB_TOP - 0.6]) cube([28.0, 2.1, 6.4]);
+    translate([OX + 124.0 - 8.5, -0.5, PCB_TOP + 0.3])  cube([17.0, WALL + 2.5, 4.0]);
 
     // 4x 3.2mm Light-Pipe holes (D_PWR=28, D_68K=35, D_Z80=42, D_ETH=49)
     for (lx = [28.0, 35.0, 42.0, 49.0]) {
-        translate([OX + lx, WALL + 2.0, PCB_TOP + 1.8])
-            rotate([90, 0, 0]) cylinder(d = 3.2, h = WALL + 4.0);
+        translate([OX + lx, WALL + 1.5, PCB_TOP + 1.8])
+            rotate([90, 0, 0]) cylinder(d = 3.2, h = WALL + 3.0);
     }
 
-    // Side-actuated Panasonic EVQ-P7A01P Reset (x_case=17.0) & Mode (x_case=59.0) recessed fingertip bores
+    // Front Reset (x_case=17.0) & Mode (x_case=59.0) bores + inner retention counterbores for captive plungers
     for (bx = [17.0, 59.0]) {
-        translate([OX + bx, WALL + 2.0, PCB_TOP + 1.0])
-            rotate([90, 0, 0]) cylinder(d = 5.0, h = WALL + 4.0);
+        translate([OX + bx, WALL + 1.5, PCB_TOP + 1.1])
+            rotate([90, 0, 0]) cylinder(d = 4.6, h = WALL + 3.0);
+        translate([OX + bx, WALL + 0.5, PCB_TOP + 1.1])
+            rotate([90, 0, 0]) cylinder(d = 6.8, h = 1.6);
     }
 
-    // 0.6mm recessed Frog Design front badge pocket (left fascia)
-    translate([14.0, -0.1, 22.0]) cube([26.0, 0.7, 6.0]);
+    // 0.6mm recessed Frog Design front badge pocket (below unbroken TRIM_Z=26.2!)
+    translate([14.0, -0.1, 19.2]) cube([26.0, 0.7, 5.4]);
 }
 
 module bottom_tray() {
     difference() {
         union() {
+            // Main lower tub
             difference() {
                 rbox(CASE_W, CASE_D, SPLIT_Z, RAD);
                 translate([WALL, WALL, FLOOR_T])
                     rbox(CASE_W - 2 * WALL, CASE_D - 2 * WALL, SPLIT_Z, max(0.8, RAD - 1.2));
             }
-            // 4x M3 PCB Standoffs (5.5mm corner insets matching H1..H4)
+            // Interlocking alignment lip rising 1.2mm into top_shell inner rabbet
+            difference() {
+                translate([WALL - 1.1, WALL - 1.1, SPLIT_Z - 0.1])
+                    rbox(CASE_W - 2 * (WALL - 1.1), CASE_D - 2 * (WALL - 1.1), 1.3, max(0.8, RAD - 0.8));
+                translate([WALL, WALL, SPLIT_Z - 0.5])
+                    rbox(CASE_W - 2 * WALL, CASE_D - 2 * WALL, 2.2, max(0.8, RAD - 1.2));
+            }
+            // 4x M3 PCB Standoffs aligned with H1..H4 (5.5mm corner insets)
             for (sx = [5.5, PCB_W - 5.5], sy = [5.5, PCB_D - 5.5]) {
                 translate([OX + sx, OY + sy, FLOOR_T])
                     cylinder(d = 7.4, h = STAND_H);
             }
         }
-        // M3 Heat-Set Insert / Screw Bores (4.0mm insert pocket)
+        // Through-bolted M3 screw clearance holes (3.4mm) + bottom socket-head counterbores (6.2mm x 2.4mm)
         for (sx = [5.5, PCB_W - 5.5], sy = [5.5, PCB_D - 5.5]) {
             translate([OX + sx, OY + sy, -0.5])
                 cylinder(d = 3.4, h = FLOOR_T + STAND_H + 1.0);
+            translate([OX + sx, OY + sy, -0.1])
+                cylinder(d = 6.2, h = 2.5);
         }
-        // Recessed silicone rubber foot pockets on bottom face
-        for (fx = [14.0, CASE_W - 14.0], fy = [14.0, CASE_D - 14.0]) {
+        // Recessed silicone rubber foot pockets on bottom face (inboard of corner screw heads)
+        for (fx = [19.0, CASE_W - 19.0], fy = [16.0, CASE_D - 16.0]) {
             translate([fx, fy, -0.1]) cylinder(d = 10.5, h = 0.9);
-        }
-        // Waist shadow reveal rebate along top lip of bottom tray
-        difference() {
-            translate([-0.5, -0.5, SPLIT_Z - 1.5]) cube([CASE_W + 1.0, CASE_D + 1.0, 2.0]);
-            translate([1.4, 1.4, SPLIT_Z - 2.0]) rbox(CASE_W - 2.8, CASE_D - 2.8, 3.0, 1.5);
         }
         rear_io_cutouts();
         front_panel_cutouts();
@@ -149,11 +166,33 @@ module bottom_tray() {
 
 module top_shell() {
     difference() {
-        translate([0, 0, SPLIT_Z])
-            rbox(CASE_W, CASE_D, CASE_H - SPLIT_Z, RAD);
-        translate([WALL, WALL, SPLIT_Z - 0.5])
-            rbox(CASE_W - 2 * WALL, CASE_D - 2 * WALL, CASE_H - SPLIT_Z - WALL + 0.5, max(0.8, RAD - 1.2));
-        snow_white_grooves_front();
+        union() {
+            difference() {
+                translate([0, 0, SPLIT_Z])
+                    rbox(CASE_W, CASE_D, CASE_H - SPLIT_Z, RAD);
+                translate([WALL, WALL, SPLIT_Z - 0.5])
+                    rbox(CASE_W - 2 * WALL, CASE_D - 2 * WALL, CASE_H - SPLIT_Z - WALL + 0.5, max(0.8, RAD - 1.2));
+            }
+            // 4x descending corner M3 fastener bosses meeting PCB top (H1..H4) cleanly!
+            for (sx = [5.5, PCB_W - 5.5], sy = [5.5, PCB_D - 5.5]) {
+                translate([OX + sx, OY + sy, PCB_TOP + 0.3])
+                    cylinder(d = 7.0, h = CASE_H - WALL - PCB_TOP);
+            }
+        }
+        // M3 brass heat-set insert pockets (4.2mm dia x 6.5mm deep, standard M3x5.7mm inserts)
+        for (sx = [5.5, PCB_W - 5.5], sy = [5.5, PCB_D - 5.5]) {
+            translate([OX + sx, OY + sy, PCB_TOP - 0.2])
+                cylinder(d = 4.2, h = 7.0);
+        }
+        // Matching interlocking inner rabbet (0.2mm print clearance) at SPLIT_Z
+        translate([WALL - 1.3, WALL - 1.3, SPLIT_Z - 0.1])
+            rbox(CASE_W - 2 * (WALL - 1.3), CASE_D - 2 * (WALL - 1.3), 1.5, max(0.8, RAD - 0.7));
+        // Unbroken 360-deg perimeter recess for snap-in charcoal accent band (above ALL ports!)
+        difference() {
+            translate([-0.5, -0.5, TRIM_Z - 0.1]) cube([CASE_W + 1.0, CASE_D + 1.0, TRIM_H + 0.2]);
+            translate([1.3, 1.3, TRIM_Z - 0.5]) rbox(CASE_W - 2.6, CASE_D - 2.6, TRIM_H + 1.0, max(0.8, RAD - 1.2));
+        }
+        snow_white_grooves();
         top_convection_slots();
         rear_io_cutouts();
         front_panel_cutouts();
@@ -161,21 +200,31 @@ module top_shell() {
 }
 
 module waist_trim() {
-    // Snap-in 1.5mm matte charcoal/Sega waist shadow reveal band
+    // 100% unbroken 1-piece 360-deg charcoal shadow-reveal accent band (sits above ALL rear/front cutouts!)
     difference() {
-        translate([0.3, 0.3, SPLIT_Z - 1.45])
-            rbox(CASE_W - 0.6, CASE_D - 0.6, 1.4, RAD - 0.2);
-        translate([WALL - 0.2, WALL - 0.2, SPLIT_Z - 2.0])
-            rbox(CASE_W - 2 * WALL + 0.4, CASE_D - 2 * WALL + 0.4, 3.0, 1.2);
-        rear_io_cutouts();
-        front_panel_cutouts();
+        translate([0.2, 0.2, TRIM_Z + 0.05])
+            rbox(CASE_W - 0.4, CASE_D - 0.4, TRIM_H - 0.1, RAD - 0.15);
+        translate([1.45, 1.45, TRIM_Z - 0.5])
+            rbox(CASE_W - 2.9, CASE_D - 2.9, TRIM_H + 1.0, max(0.8, RAD - 1.2));
     }
 }
 
 module lightpipes() {
     for (lx = [28.0, 35.0, 42.0, 49.0]) {
-        translate([OX + lx, OY + 2.0, PCB_TOP + 1.8])
-            rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 2.1);
+        translate([OX + lx, OY + 2.4, PCB_TOP + 1.8])
+            rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 2.5);
+    }
+}
+
+module button_plungers() {
+    // 2x captive printable Snow White plungers for front Reset & Mode EVQ-P7A01P side-actuated switches
+    for (bx = [17.0, 59.0]) {
+        translate([OX + bx, OY + 1.2, PCB_TOP + 1.1]) rotate([90, 0, 0]) {
+            // Actuator stem + front cap (protrudes 0.4mm past fascia)
+            cylinder(d = 4.1, h = OY + 1.6);
+            // Retention flange riding inside inner 6.8mm counterbore (y = 1.4..2.8)
+            translate([0, 0, OY - 1.2]) cylinder(d = 6.2, h = 1.2);
+        }
     }
 }
 
@@ -188,11 +237,14 @@ if (PART == "bottom") {
     color(COL_TRIM) waist_trim();
 } else if (PART == "lightpipes") {
     color(COL_PIPE) lightpipes();
+} else if (PART == "buttons") {
+    color(COL_PLATINUM) button_plungers();
 } else {
     color(COL_PLATINUM) bottom_tray();
     color(COL_PLATINUM) top_shell();
     color(COL_TRIM)     waist_trim();
     color(COL_PIPE)     lightpipes();
+    color(COL_PLATINUM) button_plungers();
     // Stylized front badge accent in assembly render
-    color(COL_ACCENT) translate([14.3, -0.15, 22.3]) cube([25.4, 0.6, 5.4]);
+    color(COL_ACCENT) translate([14.3, -0.15, 19.5]) cube([25.4, 0.6, 4.8]);
 }

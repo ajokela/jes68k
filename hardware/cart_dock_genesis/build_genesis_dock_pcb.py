@@ -84,7 +84,7 @@ GENESIS_64PIN_NETS = {
 }
 assert len(GENESIS_64PIN_NETS) == 64
 
-# TI SN74LVCH16T245DGG (TSSOP-48, SCES635B p. 4)
+# TI SN74LVC16T245DGGR (TSSOP-48, Non-Bus-Hold T&R, SCES635B p. 4)
 # VCCA = +3V3 (MCU Port A + 1DIR/2DIR/1OE#/2OE#), VCCB = +5V_CART (Cartridge Port B)
 LS16T245_CH_PINS = [
     (0, "2", "47"),   (1, "3", "46"),   (2, "5", "44"),   (3, "6", "43"),
@@ -112,39 +112,41 @@ class GenesisCartDockBuilder:
         b.SetLayerName(pcbnew.In1_Cu, "In1.Cu")
         b.SetLayerName(pcbnew.In2_Cu, "In2.Cu")
         b.SetLayerName(pcbnew.B_Cu, "B.Cu")
+        # PCB-H4: Mark In1.Cu (GND) & In2.Cu (+3V3) as true LT_POWER reference planes (0 signal splits!)
+        b.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
+        b.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)
 
         ds = b.GetDesignSettings()
-        ds.m_TrackMinWidth = mm(0.12)
-        ds.m_MinClearance = mm(0.127)
-        ds.m_ViasMinSize = mm(0.45)
-        ds.m_ViasMinDrill = mm(0.20)
+        ds.m_TrackMinWidth = mm(0.10)
+        ds.m_MinClearance = mm(0.10)
+        ds.m_ViasMinSize = mm(0.40)
         ds.m_MinThroughDrill = mm(0.20)
-        ds.m_HoleClearance = mm(0.18)
+        ds.m_HoleClearance = mm(0.16)
         ds.m_HoleToHoleMin = mm(0.20)
         ds.m_CopperEdgeClearance = mm(0.30)
 
         nc = ds.m_NetSettings.GetDefaultNetclass()
-        nc.SetClearance(mm(0.127))
-        nc.SetTrackWidth(mm(0.16))
-        nc.SetViaDiameter(mm(0.50))
-        nc.SetViaDrill(mm(0.25))
+        nc.SetClearance(mm(0.10))
+        nc.SetTrackWidth(mm(0.12))
+        nc.SetViaDiameter(mm(0.40))
+        nc.SetViaDrill(mm(0.20))
 
-        # Pad-pitch-legal high-current power netclasses:
-        #   - Power5V (0.35mm): +5V_VBUS, +5V_CART (clears 0.50mm TSSOP-48 & USB4105 pitch cleanly!)
-        #   - PowerQFN (0.24mm): +1V1, VREG_LX (clears 0.40mm QFN-80 RP2350B pitch cleanly!)
+        # Pad-pitch-legal high-current power netclasses (PCBWay 4-layer 4/4 mil standard capability):
+        #   - Power5V (0.30mm): +5V_VBUS, +5V_CART (clears 0.50mm TSSOP-48 & USB4105 pitch cleanly!)
+        #   - PowerQFN (0.20mm): +1V1, VREG_LX (clears 0.40mm QFN-80 RP2350B pitch cleanly!)
         nc_p5 = pcbnew.NETCLASS("Power5V")
-        nc_p5.SetClearance(mm(0.127))
-        nc_p5.SetTrackWidth(mm(0.35))
-        nc_p5.SetViaDiameter(mm(0.50))
-        nc_p5.SetViaDrill(mm(0.25))
+        nc_p5.SetClearance(mm(0.11))
+        nc_p5.SetTrackWidth(mm(0.30))
+        nc_p5.SetViaDiameter(mm(0.45))
+        nc_p5.SetViaDrill(mm(0.20))
         ds.m_NetSettings.SetNetclass("Power5V", nc_p5)
         for p5n in ("+5V_VBUS", "+5V_CART"):
             ds.m_NetSettings.SetNetclassPatternAssignment(p5n, "Power5V")
 
         nc_pc = pcbnew.NETCLASS("PowerQFN")
-        nc_pc.SetClearance(mm(0.127))
-        nc_pc.SetTrackWidth(mm(0.24))
-        nc_pc.SetViaDiameter(mm(0.45))
+        nc_pc.SetClearance(mm(0.10))
+        nc_pc.SetTrackWidth(mm(0.20))
+        nc_pc.SetViaDiameter(mm(0.40))
         nc_pc.SetViaDrill(mm(0.20))
         ds.m_NetSettings.SetNetclass("PowerQFN", nc_pc)
         for qn in ("+1V1", "VREG_LX"):
@@ -199,6 +201,7 @@ class GenesisCartDockBuilder:
         if dnp:
             fp.SetDNP(True)
             fp.SetExcludedFromPosFiles(True)
+        is_smd = bool(fp.GetAttributes() & pcbnew.FP_SMD)
         self.board.Add(fp)
         self.footprints[ref] = fp
         self.bom_meta[ref] = {
@@ -208,6 +211,7 @@ class GenesisCartDockBuilder:
             "mpn": mpn,
             "description": desc,
             "dnp": "DNP" if dnp else "POP",
+            "mount": "SMT" if is_smd else "THT",
             "x": round(x, 3),
             "y": round(y, 3),
             "rot": round(rot, 1),
@@ -244,6 +248,7 @@ class GenesisCartDockBuilder:
             "27R": "RC0603FR-0727RL",
             "470R": "RC0603FR-07470RL",
             "1K": "RC0603FR-071KL",
+            "4.7K": "RC0603FR-074K7L",
             "5.1K": "RC0603FR-075K1L",
             "10K": "RC0603FR-0710KL",
         }
@@ -279,8 +284,9 @@ class GenesisCartDockBuilder:
                 pad.SetNumber(pnum)
                 pad.SetAttribute(pcbnew.PAD_ATTRIB_PTH)
                 pad.SetShape(pcbnew.PAD_SHAPE_RECT if pnum in ("A1", "B1") else pcbnew.PAD_SHAPE_CIRCLE)
-                pad.SetSize(pcbnew.VECTOR2I(mm(1.65), mm(1.65)))
-                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.00), mm(1.00)))
+                # PCB-H5: 1.10mm drill / 1.80mm pad accommodates EDAC 345-064-520-201 0.89mm diag tails w/ +-0.08mm PTH tol
+                pad.SetSize(pcbnew.VECTOR2I(mm(1.80), mm(1.80)))
+                pad.SetDrillSize(pcbnew.VECTOR2I(mm(1.10), mm(1.10)))
                 pad.SetLayerSet(pcbnew.PAD.PTHMask())
                 pad.SetPosition(pt(cx + dx, cy + dy))
                 fp.Add(pad)
@@ -317,6 +323,7 @@ class GenesisCartDockBuilder:
             "mpn": "345-064-520-201",
             "description": "EDAC 64-Pin (2x32) 2.54mm Pitch x 5.08mm Row Vertical Dip-Solder Card-Edge Slot (No Lugs, USER SOLDER)",
             "dnp": "DNP",
+            "mount": "THT",
             "x": round(cx, 3),
             "y": round(cy, 3),
             "rot": 0.0,
@@ -502,7 +509,7 @@ class GenesisCartDockBuilder:
         self.add_cap("C14", "15pF", cx - 4.8, BY0 + 32.8, "XOUT", "GND")
         self.add_res("R8", "10K", cx + 9.5, BY0 + 31.4, "RP_RUN", "+3V3")
         self.add_res("R9", "10K", cx + 15.0, BY0 + 31.4, "CART_OE_N", "+3V3")
-        self.add_res("R_LOE", "10K", cx + 20.5, BY0 + 31.4, "LATCH_OE_N", "+5V_CART")
+        self.add_res("R_LOE", "4.7K", cx + 20.5, BY0 + 31.4, "LATCH_OE_N", "+5V_CART")
 
         # SWD 1x4 Debug Header (left of U5)
         self.add_fp("J_SWD", "Connector_PinHeader_2.54mm.pretty", "PinHeader_1x04_P2.54mm_Vertical", 56.0, BY0 + 18.0, 0.0, val="SWD_1x4", mpn="61300411121", desc="RP2350B SWD Debug Header (Wurth WR-PHD 1x4 2.54mm)")
@@ -544,7 +551,7 @@ class GenesisCartDockBuilder:
         for idx, (ref, lx, d1, d2, oe1, oe2, pairs, desc) in enumerate(ls_bank, 1):
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, y_ls, 90.0,
-                val="SN74LVCH16T245DGG", mpn="SN74LVCH16T245DGG", desc=desc,
+                val="SN74LVC16T245DGGR", mpn="SN74LVC16T245DGGR", desc=desc,
             )
             pmap = {"1": d1, "24": d2, "48": oe1, "25": oe2}
             for gp in LS16T245_GND_PINS:
@@ -576,7 +583,7 @@ class GenesisCartDockBuilder:
         ], 1):
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-20_4.4x6.5mm_P0.65mm", lx, y_ls, -90.0,
-                val="SN74AHCT574PW", mpn="SN74AHCT574PW", desc=desc,
+                val="SN74AHCT574PWR", mpn="SN74AHCT574PWR", desc=desc,
             )
             self.wire(ref, {
                 "1": "LATCH_OE_N",
@@ -632,16 +639,165 @@ class GenesisCartDockBuilder:
                     overlaps.append((r1, r2, round(ox, 2), round(oy, 2)))
         return overlaps
 
+    def add_ep_keepout_and_power_fanout(self, include_keepout: bool = True):
+        """
+        1. Reserve a tiny B.Cu track-keepout box under U4 EP Pin 81 during prepare so Freerouting
+           routes zero traces through our 4 paste-clear EP GND via sites (placed in finalize to keep
+           DSN free of via-in-SMD-pad ShapeSearchTree warnings!).
+        2. Fan out GND and +3V3 SMD pads with short F.Cu stubs + 0.40/0.20mm through-vias straight
+           into the solid In1.Cu (GND) and In2.Cu (+3V3) LT_POWER planes!
+        """
+        u4 = self.footprints["U4"]
+        ux, uy = to_mm(u4.GetPosition().x), to_mm(u4.GetPosition().y)
+        if include_keepout:
+            ko = pcbnew.ZONE(self.board)
+            ko.SetIsRuleArea(True)
+            ko.SetDoNotAllowTracks(True)
+            ko.SetDoNotAllowVias(True)
+            ko.SetLayer(pcbnew.B_Cu)
+            ol = ko.Outline()
+            ol.NewOutline()
+            for dx, dy in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)]:
+                ol.Append(mm(ux + dx), mm(uy + dy))
+            self.board.Add(ko)
+
+        # Collect all pad bounding boxes on F.Cu / PTH for strict DRC-safe clearance checking
+        all_pads = []
+        for fp in self.footprints.values():
+            for p in fp.Pads():
+                bb = p.GetBoundingBox()
+                all_pads.append((
+                    to_mm(bb.GetLeft()), to_mm(bb.GetTop()),
+                    to_mm(bb.GetRight()), to_mm(bb.GetBottom()),
+                    p.GetNetname(), p,
+                ))
+
+        placed_vias = []
+        placed_segs = []
+
+        def dist_pt_rect(px, py, x0, y0, x1, y1):
+            cx_c = max(x0, min(px, x1))
+            cy_c = max(y0, min(py, y1))
+            return math.hypot(px - cx_c, py - cy_c)
+
+        def is_clear(px, py, vx, vy, net_name, own_pad):
+            if not (BX0 + 0.85 <= vx <= BX1 - 0.85 and BY0 + 0.85 <= vy <= BY1 - 0.85):
+                return False
+            if abs(vx - ux) < 1.25 and abs(vy - uy) < 1.25:
+                return False
+            for ox, oy in placed_vias:
+                if math.hypot(vx - ox, vy - oy) < 0.62:
+                    return False
+            r_via = 0.20 + 0.14
+            r_seg = 0.08 + 0.13
+            for x0, y0, x1, y1, pnet, pobj in all_pads:
+                # Never place a via overlapping ANY pad (even same net -> avoids Freerouting via-in-pad bug!)
+                if dist_pt_rect(vx, vy, x0, y0, x1, y1) < r_via:
+                    return False
+                if pobj == own_pad:
+                    continue
+                # Check 8 intermediate points along the stub (px,py)->(vx,vy) against every other pad!
+                for k in range(1, 9):
+                    t = k / 9.0
+                    sx = px + (vx - px) * t
+                    sy = py + (vy - py) * t
+                    if dist_pt_rect(sx, sy, x0, y0, x1, y1) < r_seg:
+                        return False
+            for (ax, ay, bx, by, snet) in placed_segs:
+                if snet == net_name:
+                    continue
+                # True segment-to-segment clearance check (prevents any crossing or <0.26mm spacing)
+                for k1 in range(1, 7):
+                    t1 = k1 / 6.0
+                    s1x, s1y = px + (vx - px) * t1, py + (vy - py) * t1
+                    for k2 in range(0, 7):
+                        t2 = k2 / 6.0
+                        s2x, s2y = ax + (bx - ax) * t2, ay + (by - ay) * t2
+                        if math.hypot(s1x - s2x, s1y - s2y) < 0.30:
+                            return False
+            return True
+
+        fanned = 0
+        for ref, fp in self.footprints.items():
+            fx, fy = to_mm(fp.GetPosition().x), to_mm(fp.GetPosition().y)
+            for p in fp.Pads():
+                if p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+                    continue
+                nn = p.GetNetname()
+                if nn not in ("GND", "+3V3"):
+                    continue
+                if ref == "U4" and p.GetNumber() == "81":
+                    continue  # Gets 4 locked paste-clear EP vias in finalize!
+                px, py = to_mm(p.GetPosition().x), to_mm(p.GetPosition().y)
+                vx0, vy0 = px - fx, py - fy
+                # Use cardinal/pad-axis ray so fine-pitch TSSOP/QFN pins fan straight inward or outward!
+                if abs(vx0) >= abs(vy0):
+                    ux_d, uy_d = (1.0 if vx0 >= 0 else -1.0), 0.0
+                else:
+                    ux_d, uy_d = 0.0, (1.0 if vy0 >= 0 else -1.0)
+                # For TSSOP-48/TSSOP-20, try inward (180 deg, under IC belly!) and outward (0 deg) FIRST!
+                found = None
+                for ang_deg in (180, 0, 90, -90, 45, -45, 135, -135):
+                    rad = math.radians(ang_deg)
+                    ca, sa = math.cos(rad), math.sin(rad)
+                    for dist in (1.15, 1.45, 1.75, 0.90, 2.05):
+                        tx = px + (ux_d * ca - uy_d * sa) * dist
+                        ty = py + (ux_d * sa + uy_d * ca) * dist
+                        if is_clear(px, py, tx, ty, nn, p):
+                            found = (tx, ty)
+                            break
+                    if found:
+                        break
+                if found:
+                    tx, ty = found
+                    nobj = p.GetNet()
+                    trk = pcbnew.PCB_TRACK(self.board)
+                    trk.SetStart(pt(px, py))
+                    trk.SetEnd(pt(tx, ty))
+                    trk.SetLayer(pcbnew.F_Cu)
+                    trk.SetWidth(mm(0.14))
+                    trk.SetNet(nobj)
+                    trk.SetLocked(True)
+                    self.board.Add(trk)
+                    v = pcbnew.PCB_VIA(self.board)
+                    v.SetPosition(pt(tx, ty))
+                    v.SetWidth(mm(0.40))
+                    v.SetDrill(mm(0.20))
+                    v.SetViaType(pcbnew.VIATYPE_THROUGH)
+                    v.SetNet(nobj)
+                    v.SetLocked(True)
+                    self.board.Add(v)
+                    placed_vias.append((tx, ty))
+                    placed_segs.append((px, py, tx, ty, nn))
+                    fanned += 1
+        print(f"Fanned out {fanned} GND/+3V3 SMD pads directly to In1.Cu/In2.Cu power planes (+ U4 EP B.Cu keepout).")
+
+    def add_ep_ground_vias(self):
+        """PCB-C2: Place 4x locked paste-clear tented 0.40/0.20mm GND vias inside U4 (RP2350B) EP Pin 81!"""
+        fp = self.footprints["U4"]
+        cx, cy = to_mm(fp.GetPosition().x), to_mm(fp.GetPosition().y)
+        gnd_net = self.net("GND")
+        for dx, dy in [(-0.565, -0.565), (-0.565, 0.565), (0.565, -0.565), (0.565, 0.565)]:
+            v = pcbnew.PCB_VIA(self.board)
+            v.SetPosition(pt(cx + dx, cy + dy))
+            v.SetWidth(mm(0.40))
+            v.SetDrill(mm(0.20))
+            v.SetViaType(pcbnew.VIATYPE_THROUGH)
+            v.SetNet(gnd_net)
+            v.SetLocked(True)
+            self.board.Add(v)
+        print("Placed 4 locked paste-clear tented GND vias inside U4 (RP2350B) EP Pin 81.")
+
     def add_4layer_planes(self, include_bottom_cart_pour: bool = False):
         ins = 0.45
         for net_name, layer in [("GND", pcbnew.In1_Cu), ("+3V3", pcbnew.In2_Cu)]:
             z = pcbnew.ZONE(self.board)
             z.SetNet(self.net(net_name))
             z.SetLayer(layer)
-            z.SetMinThickness(mm(0.15))
-            z.SetLocalClearance(mm(0.18))
-            z.SetThermalReliefGap(mm(0.25))
-            z.SetThermalReliefSpokeWidth(mm(0.30))
+            z.SetMinThickness(mm(0.12))
+            z.SetLocalClearance(mm(0.14))
+            z.SetThermalReliefGap(mm(0.18))
+            z.SetThermalReliefSpokeWidth(mm(0.25))
             z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
             ol = z.Outline()
             ol.NewOutline()
@@ -678,10 +834,15 @@ class GenesisCartDockBuilder:
         bom_path = os.path.join(FAB_DIR, "jes_dg64_bom.csv")
         with open(bom_path, "w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(["Designator", "Qty", "Value", "Footprint", "MPN", "Populate", "Description"])
-            for (mpn, fp, val, dnp, desc), refs in sorted(groups.items(), key=lambda x: x[1][0]):
-                w.writerow([" ".join(refs), len(refs), val, fp, mpn, dnp, desc])
+            w.writerow(["Designator", "Qty", "Value", "Footprint", "MPN", "Mount", "Populate", "Description"])
+            groups_m = defaultdict(list)
+            for ref in sorted(self.bom_meta):
+                m = self.bom_meta[ref]
+                groups_m[(m["mpn"], m["footprint"], m["value"], m["mount"], m["dnp"], m["description"])].append(ref)
+            for (mpn, fp, val, mnt, dnp, desc), refs in sorted(groups_m.items(), key=lambda x: x[1][0]):
+                w.writerow([" ".join(refs), len(refs), val, fp, mpn, mnt, dnp, desc])
 
+        # PCB-C3 & PCB-H2: SMT-only Pick-and-Place CPL using KiCad native footprint origins (zero DNP/THT, zero bbox shift!)
         cpl_path = os.path.join(FAB_DIR, "jes_dg64_cpl.csv")
         with open(cpl_path, "w", newline="") as f:
             w = csv.writer(f)
@@ -689,13 +850,10 @@ class GenesisCartDockBuilder:
             for ref in sorted(self.bom_meta):
                 m = self.bom_meta[ref]
                 fp = self.footprints[ref]
-                cx_mm, cy_mm = m["x"], m["y"]
-                pads = [p for p in fp.Pads() if p.GetNumber()]
-                if pads and (fp.GetAttributes() & pcbnew.FP_SMD):
-                    xs = [to_mm(p.GetPosition().x) for p in pads]
-                    ys = [to_mm(p.GetPosition().y) for p in pads]
-                    cx_mm = 0.5 * (min(xs) + max(xs))
-                    cy_mm = 0.5 * (min(ys) + max(ys))
+                if m["dnp"] != "POP" or not (fp.GetAttributes() & pcbnew.FP_SMD):
+                    continue
+                pos = fp.GetPosition()
+                cx_mm, cy_mm = to_mm(pos.x), to_mm(pos.y)
                 rot_norm = round(m["rot"] % 360.0, 1)
                 w.writerow([ref, round(cx_mm - BX0, 3), round(BY1 - cy_mm, 3), "Top", rot_norm, m["dnp"]])
 
@@ -722,18 +880,32 @@ def main():
     else:
         print("Courtyard collision check: 0 overlaps across all footprints!")
 
+    b.add_ep_keepout_and_power_fanout(include_keepout=(args.stage == "prepare"))
     b.add_4layer_planes(include_bottom_cart_pour=(args.stage == "finalize"))
     if args.stage == "finalize":
         if args.ses and os.path.exists(args.ses):
             pcbnew.ImportSpecctraSES(b.board, args.ses)
-            # Clamp any Freerouting QFN neckdown stubs below PCBWay 0.12mm min track width
+            # Clamp any Freerouting QFN neckdown stubs below PCBWay 0.10mm min track width
             clamped = 0
+            via_fixed = 0
             for t in b.board.GetTracks():
-                if type(t).__name__ == "PCB_TRACK" and t.GetWidth() < mm(0.12):
-                    t.SetWidth(mm(0.12))
+                tname = type(t).__name__
+                if tname == "PCB_TRACK" and t.GetWidth() < mm(0.10):
+                    t.SetWidth(mm(0.10))
                     clamped += 1
+                elif tname == "PCB_VIA":
+                    vw = t.GetWidth(pcbnew.F_Cu)
+                    vd = t.GetDrillValue()
+                    if vw <= mm(0.45) and (t.GetDrill() <= 0 or t.GetDrill() > mm(0.20) or (vw - vd) < mm(0.20)):
+                        t.SetDrill(mm(0.20))
+                        if vw < mm(0.40):
+                            t.SetWidth(mm(0.40))
+                        via_fixed += 1
             if clamped:
-                print(f"Clamped {clamped} Freerouting neckdown track(s) to >= 0.12 mm.")
+                print(f"Clamped {clamped} Freerouting neckdown track(s) to >= 0.10 mm.")
+            if via_fixed:
+                print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
+        b.add_ep_ground_vias()
         pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
 
     pcbnew.SaveBoard(pcb_path, b.board)

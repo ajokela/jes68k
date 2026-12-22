@@ -10,6 +10,7 @@
 #include "jes16_cli.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
+#include "jes16_menu.h"
 #include "jes16_w25q.h"
 #include <assert.h>
 #include <stdio.h>
@@ -25,6 +26,7 @@ typedef struct {
     bool     usb_pwr;
     bool     usb_fault_n;
     bool     hub_rst_n;
+    bool     ipc_cpu_hold;
     bool     contention_detected;
     bool     corrupt_bitstream;
     uint32_t flash_writes;
@@ -44,8 +46,8 @@ static void m_prog_n(bool hi) {
 static bool m_init_n(void) { return g_m.fpga_init_n; }
 static bool m_done(void)   { return g_m.fpga_done; }
 static void m_sd_claim(bool c) {
-    if (c && g_m.fpga_prog_n) {
-        /* FATAL HARDWARE CONTENTION: RP2350B claimed SD bus while FPGA was active! */
+    if (c && g_m.fpga_prog_n && !g_m.ipc_cpu_hold) {
+        /* FATAL HARDWARE CONTENTION: RP2350B claimed SD bus while FPGA was active & not holding CPU/SD! */
         g_m.contention_detected = true;
     }
     g_m.sd_claimed = c;
@@ -231,6 +233,73 @@ static int32_t test_fat_stream(void *ctx, uint8_t *buf, uint32_t max_len) {
     return jes16_fat32_read(ts->fs, ts->file, buf, max_len);
 }
 
+/* Virtual ECP5 Bank 8 jes16_ipc_sdram_loader SPI slave matching RTL byte-for-byte */
+typedef struct {
+    uint8_t  sdram[16384];
+    char     tty_out[4096];
+    uint32_t tty_len;
+    uint32_t cur_addr;
+    uint8_t  cmd;
+    uint32_t phase;
+    uint32_t w_acc;
+    uint32_t r_word;
+    bool     cpu_hold;
+    bool     overlay_en;
+    bool     bootrom_unmap;
+    bool     cs;
+} vipc_t;
+
+static void vipc_cs(void *ctx, bool act) {
+    vipc_t *s = (vipc_t *)ctx;
+    if (!act) { s->cmd = 0u; s->phase = 0u; }
+    s->cs = act;
+}
+
+static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
+    vipc_t *s = (vipc_t *)ctx;
+    for (uint32_t i = 0u; i < len; i++) {
+        uint8_t b = tx ? tx[i] : 0x00u;
+        uint8_t r = 0xFFu;
+        if (s->phase == 0u) {
+            s->cmd = b;
+        } else if (s->cmd == JES16_IPC_CMD_STATUS) {
+            r = (uint8_t)(0xAEu | (s->cpu_hold ? 1u : 0u));
+        } else if (s->cmd == JES16_IPC_CMD_CPU_HOLD) {
+            bool nh = (b & 1u) != 0u;
+            if (!nh && g_m.sd_claimed) g_m.contention_detected = true;
+            s->cpu_hold = nh;
+            g_m.ipc_cpu_hold = nh;
+        } else if (s->cmd == JES16_IPC_CMD_SET_ADDR) {
+            s->w_acc = (s->w_acc << 8) | b;
+            if (s->phase == 4u) s->cur_addr = s->w_acc & 0x03FFFFFCu;
+        } else if (s->cmd == JES16_IPC_CMD_WRITE_STREAM) {
+            if (s->cur_addr < sizeof(s->sdram)) s->sdram[s->cur_addr] = b;
+            s->cur_addr++;
+        } else if (s->cmd == JES16_IPC_CMD_READ_WORD) {
+            if (s->phase == 1u) {
+                uint32_t a = s->cur_addr & ~3u;
+                s->r_word = ((uint32_t)s->sdram[a] << 24) | ((uint32_t)s->sdram[a + 1u] << 16) |
+                            ((uint32_t)s->sdram[a + 2u] << 8) | (uint32_t)s->sdram[a + 3u];
+                s->cur_addr += 4u;
+            } else if (s->phase >= 2u && s->phase <= 5u) {
+                r = (uint8_t)(s->r_word >> (24u - 8u * (s->phase - 2u)));
+            }
+        } else if (s->cmd == JES16_IPC_CMD_SET_OVERLAY) {
+            if (b & 0x80u) {
+                s->overlay_en    = (b & 1u) != 0u;
+                s->bootrom_unmap = (b & 2u) != 0u;
+            }
+        } else if (s->cmd == JES16_IPC_CMD_TTY_WRITE) {
+            if (s->tty_len + 1u < sizeof(s->tty_out)) {
+                s->tty_out[s->tty_len++] = (char)b;
+                s->tty_out[s->tty_len]   = '\0';
+            }
+        }
+        if (rx) rx[i] = r;
+        s->phase++;
+    }
+}
+
 int main(void) {
     jes16_sys_state_t st;
 
@@ -344,6 +413,83 @@ int main(void) {
     assert(jes16_cli_exec(&st, &MOCK_HAL, "usb off", resp, sizeof(resp)) == 0 && !st.usb_power_enabled);
     assert(jes16_cli_exec(&st, &MOCK_HAL, "usb on", resp, sizeof(resp)) == 0 && st.usb_power_enabled);
     printf("  [PASS] USB-CDC1 System Controller CLI (help/status/mode/usb) verified\n");
+
+    /* Test 9: MicroSD On-Screen Boot Menu + FAT32 listdir + Virtual ECP5 SPI IPC SDRAM Loader */
+    {
+        reset_mock();
+        jes16_sys_init(&st, &MOCK_HAL);
+        static vipc_t vipc;
+        memset(&vipc, 0, sizeof(vipc));
+        vipc.overlay_en = true;
+        const jes16_ipc_hal_t ipc_hal = { .cs_set = vipc_cs, .spi_txrx = vipc_txrx, .ctx = &vipc };
+
+        /* 9a. Parse MENU.CFG + test interactive Arrow / j / k / 1-9 / Countdown FSM + VT100 render */
+        const char *cfg =
+            "default=0\n"
+            "timeout=3\n"
+            "[NetBSD/virt68k 11.1]\n"
+            "mode=virt68k\n"
+            "kernel=/JES16/BIT/BRINGUP.BIN\n"
+            "load_addr=0x00000100\n"
+            "overlay=false\n"
+            "unmap_bootrom=true\n"
+            "[Classic Mac System 7]\n"
+            "mode=mac\n"
+            "rom=/MAC/MACROM.BIN\n"
+            "load_addr=0x00001000\n"
+            "overlay=false\n"
+            "unmap_bootrom=false\n";
+        jes16_menu_t menu;
+        assert(jes16_menu_parse_cfg(&menu, cfg, strlen(cfg)) == 0);
+        assert(menu.count == 2u && menu.selected == 0u && menu.timeout_sec == 3u);
+        assert(menu.items[0].load_addr == 0x100u && !menu.items[0].overlay_en && menu.items[0].unmap_bootrom);
+        assert(menu.items[1].mode == JES16_MODE_MAC_SYSTEM7 && menu.items[1].load_addr == 0x1000u);
+
+        /* Countdown tick 3 -> 2 -> 1 -> BOOT */
+        assert(jes16_menu_tick_1s(&menu) == JES16_MENU_ACT_REDRAW && menu.timeout_sec == 2u);
+        assert(jes16_menu_tick_1s(&menu) == JES16_MENU_ACT_REDRAW && menu.timeout_sec == 1u);
+        assert(jes16_menu_tick_1s(&menu) == JES16_MENU_ACT_BOOT && !menu.countdown_active);
+
+        /* Arrow Down (ESC[B) selects item 1, Arrow Up (ESC[A) returns to 0, '2' selects+boots item 1 */
+        assert(jes16_menu_handle_byte(&menu, 0x1Bu) == JES16_MENU_ACT_NONE);
+        assert(jes16_menu_handle_byte(&menu, '[')   == JES16_MENU_ACT_NONE);
+        assert(jes16_menu_handle_byte(&menu, 'B')   == JES16_MENU_ACT_REDRAW && menu.selected == 1u);
+        assert(jes16_menu_handle_byte(&menu, 0x1Bu) == JES16_MENU_ACT_NONE);
+        assert(jes16_menu_handle_byte(&menu, '[')   == JES16_MENU_ACT_NONE);
+        assert(jes16_menu_handle_byte(&menu, 'A')   == JES16_MENU_ACT_REDRAW && menu.selected == 0u);
+
+        /* Render ANSI/VT100 menu over IPC_CMD_TTY_WRITE -> verify HDMI VT100 stream! */
+        jes16_menu_render(&menu, &ipc_hal);
+        assert(strstr(vipc.tty_out, "MicroSD Boot Menu") != NULL);
+        assert(strstr(vipc.tty_out, "NetBSD/virt68k 11.1") != NULL);
+        assert(strstr(vipc.tty_out, "Classic Mac System 7") != NULL);
+
+        /* 9b. FAT32 listdir + full end-to-end jes16_menu_boot_item() -> SPI IPC SDRAM load & readback verify! */
+        uint8_t *sd2 = (uint8_t *)calloc(512u, 512u);
+        assert(sd2 != NULL);
+        vdisk_t vd2 = { .img = sd2, .sectors = 512u };
+        uint8_t kernel[520];
+        for (uint32_t i = 0u; i < sizeof(kernel); i++) kernel[i] = (uint8_t)(0xA0u + (i & 0x3Fu));
+        kernel[0] = 0x03u; kernel[1] = 0xFFu; kernel[2] = 0xFFu; kernel[3] = 0xF0u; /* MC68030 SSP */
+        build_virtual_fat32(&vd2, "BRINGUP BIN", kernel, (uint32_t)sizeof(kernel));
+
+        jes16_fat32_t fs2;
+        assert(jes16_fat32_mount(&fs2, vdisk_read_sector, &vd2) == 0);
+        jes16_fat32_dirent_t ents[8];
+        uint32_t ecnt = 0u;
+        assert(jes16_fat32_listdir(&fs2, "/JES16/BIT", ents, 8u, &ecnt) == 0);
+        assert(ecnt == 1u && strcmp(ents[0].name, "BRINGUP.BIN") == 0 && ents[0].size_bytes == sizeof(kernel));
+
+        assert(jes16_ipc_get_status(&ipc_hal) == 0xAEu);
+        uint32_t loaded_bytes = 0u;
+        assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs2, &loaded_bytes) == 0);
+        assert(loaded_bytes == sizeof(kernel));
+        assert(memcmp(&vipc.sdram[0x100], kernel, sizeof(kernel)) == 0);
+        assert(!vipc.overlay_en && vipc.bootrom_unmap);
+        assert(!vipc.cpu_hold && !g_m.sd_claimed && !g_m.contention_detected);
+        free(sd2);
+        printf("  [PASS] MicroSD Boot Menu (MENU.CFG, FAT32 listdir, ANSI VT100, SPI IPC SDRAM load & verify) verified\n");
+    }
 
     printf("ALL JES-16 RP2350B SYSTEM CONTROLLER UNIT TESTS PASSED!\n");
     return 0;

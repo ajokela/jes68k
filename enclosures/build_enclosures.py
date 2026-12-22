@@ -31,7 +31,7 @@ def main():
     jobs = []
     for scad, prefix, cam_front, cam_rear in TARGETS:
         scad_path = os.path.join(BASE, scad)
-        for part in ("bottom", "top", "trim", "lightpipes"):
+        for part in ("bottom", "top", "trim", "lightpipes", "buttons"):
             stl_out = os.path.join(STL_DIR, f"{prefix}_{part}.stl")
             jobs.append((
                 f"STL {prefix}_{part}.stl",

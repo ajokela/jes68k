@@ -13,6 +13,7 @@ Run with KiCad 10's Python:
 
 import csv
 import json
+import math
 import os
 import re
 import subprocess
@@ -73,18 +74,19 @@ VERIFIED_MPN_FOOTPRINT = {
     "PGA-68-10X10-MC68882": "Motorola_PGA-68_10x10_P2.54mm_Socket",
     "LFE5U-85F-6BG381C": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
     "W9825G6KH-6": "TSOP-II-54_22.2x10.16mm_P0.8mm",
-    "SN74LVCH16T245DGG": "TSSOP-48_6.1x12.5mm_P0.5mm",
+    "SN74LVC16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74AHCT1G125DBVR": "SOT-23-5",
-    "SN74AHCT138PWR": "TSSOP-16_4.4x5mm_P0.65mm",
-    "SN74AHCT08PWR": "TSSOP-14_4.4x5mm_P0.65mm",
-    "SN74AHCT574PW": "TSSOP-20_4.4x6.5mm_P0.65mm",
+    "SN74LVC1G32DBVR": "SOT-23-5",
+    "MC74ACT138DTR2G": "TSSOP-16_4.4x5mm_P0.65mm",
+    "MC74ACT08DTR2G": "TSSOP-14_4.4x5mm_P0.65mm",
+    "SN74AHCT574PWR": "TSSOP-20_4.4x6.5mm_P0.65mm",
     "BSS138LT1G": "SOT-23",
     "BAT54A,215": "SOT-23",
     "MBR0520LT1G": "D_SOD-123",
     "SC1510-A4": "QFN-80-1EP_10x10mm_P0.4mm_EP3.4x3.4mm",
     "W25Q128JVSIQ": "SOIC-8_5.3x5.3mm_P1.27mm",
     "W25Q32JVSSIQ": "SOIC-8_5.3x5.3mm_P1.27mm",
-    "LAN8720A-CP-TR": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm_ThermalVias",
+    "LAN8720A-CP-TR": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm",
     "HR911105A": "RJ45_Hanrun_HR911105A_Horizontal",
     "54602-908LF": "RJ45_Amphenol_54602-x08_Horizontal",
     "MAX3232CSE+T": "SOIC-16_3.9x9.9mm_P1.27mm",
@@ -135,6 +137,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "RC0603FR-07330RL": "R_0603_1608Metric",
     "RC0603FR-07470RL": "R_0603_1608Metric",
     "RC0603FR-071KL": "R_0603_1608Metric",
+    "RC0603FR-071K5L": "R_0603_1608Metric",
     "RC0603FR-072K7L": "R_0603_1608Metric",
     "RC0603FR-073K74L": "R_0603_1608Metric",
     "RC0603FR-074K7L": "R_0603_1608Metric",
@@ -142,6 +145,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "RC0603FR-0710KL": "R_0603_1608Metric",
     "RC0603FR-0712K1L": "R_0603_1608Metric",
     "RC0603FR-0715KL": "R_0603_1608Metric",
+    "RC0603FR-0727KL": "R_0603_1608Metric",
     "RC0603FR-0756KL": "R_0603_1608Metric",
 }
 
@@ -240,7 +244,7 @@ def verify_16t245_full(board, ref: str, vccb_rail: str, dir1: str, dir2: str, oe
         exp_b, exp_a = pairs[idx]
         if pm[pb] != exp_b or pm[pa] != exp_a:
             bad.append((f"CH{idx}", (pm[pb], pm[pa]), (exp_b, exp_a)))
-    check(len(bad) == 0, f"{label} {ref} (SN74LVCH16T245DGG): all 48 pins verified 1:1 (issues={bad[:3]})")
+    check(len(bad) == 0, f"{label} {ref} (SN74LVC16T245DGGR): all 48 pins verified 1:1 (issues={bad[:3]})")
 
 
 def verify_rp2350_gpio_parity(board, ref: str, expected_gpio_map: dict, label: str):
@@ -255,10 +259,11 @@ def verify_rp2350_gpio_parity(board, ref: str, expected_gpio_map: dict, label: s
           f"{label}: {len(expected_gpio_map)} firmware #define GPIOs match PCB copper 1:1 (mismatches={mismatches[:4]})")
 
 
-def verify_bom_and_cpl(board, bom_path: str, cpl_path: str, mpn_map: dict, label: str):
+def verify_bom_and_cpl(board, bom_path: str, cpl_path: str, mpn_map: dict, bx0: float, by1: float, label: str):
     bom_rows = list(csv.DictReader(open(bom_path)))
     cpl_rows = list(csv.DictReader(open(cpl_path)))
     bom_refs = set()
+    pop_smt_refs = set()
     bad_mpn = []
     for row in bom_rows:
         mpn = row["MPN"]
@@ -272,10 +277,83 @@ def verify_bom_and_cpl(board, bom_path: str, cpl_path: str, mpn_map: dict, label
             actual = str(bfp.GetFPID().GetLibItemName()) if bfp else None
             if bfp is None or actual != fp_name:
                 bad_mpn.append((r, fp_name, actual))
+            if row.get("Populate") == "POP" and bfp is not None and (bfp.GetAttributes() & pcbnew.FP_SMD):
+                pop_smt_refs.add(r)
     pcb_refs = {fp.GetReference() for fp in board.GetFootprints()}
     cpl_refs = {row["Designator"] for row in cpl_rows}
-    check(bom_refs == pcb_refs == cpl_refs, f"{label}: 100% BOM == CPL == PCB designator parity ({len(pcb_refs)} parts)")
+    # PCB-C3 & PCB-H2: Verify CPL contains ONLY populated SMT parts and uses exact native fp.GetPosition() origins!
+    origin_err = []
+    for row in cpl_rows:
+        r = row["Designator"]
+        bfp = board.FindFootprintByReference(r)
+        if bfp is None:
+            origin_err.append((r, "MISSING"))
+            continue
+        pos = bfp.GetPosition()
+        exp_x = round(pcbnew.ToMM(pos.x) - bx0, 3)
+        exp_y = round(by1 - pcbnew.ToMM(pos.y), 3)
+        if abs(float(row["Mid X(mm)"]) - exp_x) > 0.005 or abs(float(row["Mid Y(mm)"]) - exp_y) > 0.005:
+            origin_err.append((r, (row["Mid X(mm)"], row["Mid Y(mm)"]), (exp_x, exp_y)))
+    check(bom_refs == pcb_refs, f"{label}: 100% BOM == PCB designator parity ({len(pcb_refs)} parts)")
+    check(cpl_refs == pop_smt_refs and len(origin_err) == 0,
+          f"{label}: SMT-only CPL ({len(cpl_refs)} POP SMT, 0 DNP/THT) matches native KiCad origins 100% (err={origin_err[:3]})")
     check(len(bad_mpn) == 0, f"{label}: 100% BOM MPN <-> verified KiCad footprint parity (issues={bad_mpn[:4]})")
+
+
+def verify_ep_gnd_vias(board, specs: list, label: str):
+    """PCB-C2 & PCB-H1: Verify every QFN Exposed Pad has locked tented 0.40/0.20mm GND vias inside pad bounds."""
+    vias = [t for t in board.GetTracks() if type(t).__name__ == "PCB_VIA" and t.GetNetname() == "GND"]
+    bad = []
+    for ref, ep_pad, min_cnt in specs:
+        fp = board.FindFootprintByReference(ref)
+        pad = fp.FindPadByNumber(ep_pad)
+        bb = pad.GetBoundingBox()
+        x0, y0 = pcbnew.ToMM(bb.GetLeft()), pcbnew.ToMM(bb.GetTop())
+        x1, y1 = pcbnew.ToMM(bb.GetRight()), pcbnew.ToMM(bb.GetBottom())
+        hits = [
+            v for v in vias
+            if x0 <= pcbnew.ToMM(v.GetPosition().x) <= x1 and y0 <= pcbnew.ToMM(v.GetPosition().y) <= y1
+        ]
+        if len(hits) < min_cnt:
+            bad.append((ref, len(hits), min_cnt))
+    check(len(bad) == 0, f"{label}: QFN Exposed Pad GND via arrays verified ({len(specs)} QFNs, bad={bad})")
+
+
+def verify_bga_mask_dams(board, ref: str = "U2"):
+    """PCB-C1: Verify 0.025mm U2 mask margin, 0 uncapped via-in-pad, and >= 0.095mm diff-net mask dam."""
+    u2 = board.FindFootprintByReference(ref)
+    ux, uy = pcbnew.ToMM(u2.GetPosition().x), pcbnew.ToMM(u2.GetPosition().y)
+    pads = []
+    bad_margin = 0
+    for p in u2.Pads():
+        m_mm = pcbnew.ToMM(p.GetLocalSolderMaskMargin())
+        if m_mm > 0.026 or m_mm < 0.015:
+            bad_margin += 1
+        pads.append((pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y), p.GetNetname(), 0.20 + m_mm))
+    vias = [
+        (pcbnew.ToMM(v.GetPosition().x), pcbnew.ToMM(v.GetPosition().y), v.GetNetname(), 0.5 * pcbnew.ToMM(v.GetWidth(pcbnew.F_Cu)))
+        for v in board.GetTracks()
+        if type(v).__name__ == "PCB_VIA"
+        and abs(pcbnew.ToMM(v.GetPosition().x) - ux) <= 8.5
+        and abs(pcbnew.ToMM(v.GetPosition().y) - uy) <= 8.5
+    ]
+    min_diff_dam = 999.0
+    intruding_same = 0
+    for vx, vy, vnet, vr in vias:
+        for px, py, pnet, p_mask_r in pads:
+            d = math.hypot(vx - px, vy - py)
+            if pnet == vnet:
+                if d < p_mask_r + vr - 0.05:
+                    intruding_same += 1
+            else:
+                dam = d - p_mask_r - vr
+                if dam < min_diff_dam:
+                    min_diff_dam = dam
+    check(
+        bad_margin == 0 and intruding_same == 0 and min_diff_dam >= 0.095,
+        f"JES-16 U2 caBGA-381 solder-mask integrity: margin=0.025mm (bad={bad_margin}), "
+        f"0 via-in-mask (found={intruding_same}), min diff-net dam={min_diff_dam:.3f}mm (>=0.095mm)",
+    )
 
 
 def verify_ecp5_power_against_kicad_sym(u2_map: dict):
@@ -410,6 +488,7 @@ def main():
     dec1 = pad_net_map(board, "U_FPU_DEC1")
     dec2 = pad_net_map(board, "U_FPU_DEC2")
     dec3 = pad_net_map(board, "U_FPU_DEC3")
+    csg  = pad_net_map(board, "U_FPU_CS_GATE")
     comb = pad_net_map(board, "U_FPU_COMB")
     fclk = pad_net_map(board, "U_FPU_CLKBUF")
     check(
@@ -418,18 +497,20 @@ def main():
         and dec1["14"] == "FPU_ADDR_MATCH_N" and dec1["8"] == "GND" and dec1["16"] == "+5V"
         and dec2["1"] == "CPU_FC0" and dec2["2"] == "CPU_FC1" and dec2["3"] == "CPU_FC2"
         and dec2["4"] == "CPU_A19" and dec2["5"] == "FPU_ADDR_MATCH_N" and dec2["6"] == "CPU_RESET_5V_N"
-        and dec2["7"] == "FPU_CS_N" and dec2["8"] == "GND" and dec2["16"] == "+5V"
+        and dec2["7"] == "FPU_CS_RAW_N" and dec2["8"] == "GND" and dec2["16"] == "+5V"
+        and csg["1"] == "FPU_CS_RAW_N" and csg["2"] == "CPU_AS_N" and csg["3"] == "GND"
+        and csg["4"] == "FPU_CS_N" and csg["5"] == "+5V"
         and dec3["1"] == "GND" and dec3["2"] == "GND" and dec3["3"] == "GND"
         and dec3["4"] == "FPU_CS_N" and dec3["5"] == "CPU_AS_N" and dec3["6"] == "FPU_SENSE_N"
         and dec3["15"] == "FPU_ABSENT_BERR_N" and dec3["8"] == "GND" and dec3["16"] == "+5V",
-        "U_FPU_DEC1/2/3 (3x SN74AHCT138PWR): CpID=1 decode (FC=111, A[19:13]=0010_001) & empty-socket ~SENSE->~BERR verified",
+        "U_FPU_DEC1/2/3 (3x MC74ACT138) + U_FPU_CS_GATE (SN74LVC1G32 /AS-qualified ~CS) & ~SENSE->~BERR verified",
     )
     check(
         comb["1"] == "DSACK0_FPGA_N" and comb["2"] == "FPU_DSACK0_N" and comb["3"] == "CPU_DSACK0_N"
         and comb["4"] == "DSACK1_FPGA_N" and comb["5"] == "FPU_DSACK1_N" and comb["6"] == "CPU_DSACK1_N"
         and comb["9"] == "BERR_FPGA_N" and comb["10"] == "FPU_ABSENT_BERR_N" and comb["8"] == "CPU_BERR_N"
         and comb["12"] == "GND" and comb["13"] == "GND" and comb["7"] == "GND" and comb["14"] == "+5V"
-        and fclk["1"] == "FPGA_NOT_DONE" and fclk["2"] == "FPGA_CPU_CLK" and fclk["4"] == "FPU_CLK_5V_RAW" and fclk["5"] == "+5V"
+        and fclk["1"] == "GND" and fclk["2"] == "FPGA_CPU_CLK" and fclk["4"] == "FPU_CLK_5V_RAW" and fclk["5"] == "+5V"
         and set(pad_net_map(board, "R_FPU_CLK").values()) == {"FPU_CLK_5V_RAW", "FPU_CLK_5V"}
         and set(pad_net_map(board, "R_FPU_SENSE").values()) == {"FPU_SENSE_N", "+5V"}
         and set(pad_net_map(board, "R_FPU_DS0").values()) == {"FPU_DSACK0_N", "+5V"}
@@ -437,20 +518,23 @@ def main():
         and set(pad_net_map(board, "R_DS0_PU").values()) == {"DSACK0_FPGA_N", "+5V"}
         and set(pad_net_map(board, "R_DS1_PU").values()) == {"DSACK1_FPGA_N", "+5V"}
         and set(pad_net_map(board, "R_BERR_PU").values()) == {"BERR_FPGA_N", "+5V"}
-        and set(pad_net_map(board, "R_AS_PU").values()) == {"CPU_AS_N", "+5V"},
-        "U_FPU_COMB (SN74AHCT08PWR) zero-contention ~DSACK0/1/~BERR combiner, U_FPU_CLKBUF & all 7 pull-ups verified",
+        and set(pad_net_map(board, "R_AS_PU").values()) == {"CPU_AS_N", "+5V"}
+        and all(board.FindFootprintByReference(r).GetValue() == "2.7K" for r in ("R_DS0_PU", "R_DS1_PU", "R_BERR_PU", "R_AS_PU")),
+        "U_FPU_COMB (MC74ACT08), U_FPU_CLKBUF (~OE=GND), & 2.7K fast pull-ups verified",
     )
-    # Unconfigured-FPGA MC68030 protection: FPGA_DONE=0 -> FPGA_NOT_DONE=+3V3 -> holds /RESET & /HALT LOW, U_LS6 & U_CLKBUF Hi-Z!
+    # Unconfigured-FPGA MC68030 protection: FPGA_DONE=0 -> FPGA_NOT_DONE=+3V3 -> holds /RESET & /HALT LOW, U_LS6 Hi-Z; CLKBUFs always-on (~OE=GND)!
     check(
         pad_net_map(board, "Q_DONE") == {"1": "FPGA_DONE", "2": "GND", "3": "FPGA_NOT_DONE"}
         and pad_net_map(board, "Q_RST_HOLD") == {"1": "FPGA_NOT_DONE", "2": "GND", "3": "FPGA_CPU_RST_N"}
         and pad_net_map(board, "Q_HALT_HOLD") == {"1": "FPGA_NOT_DONE", "2": "GND", "3": "FPGA_CPU_HALT_N"}
-        and pad_net_map(board, "U_CLKBUF")["1"] == "FPGA_NOT_DONE"
+        and pad_net_map(board, "U_CLKBUF")["1"] == "GND"
         and set(pad_net_map(board, "R_CLK_PD").values()) == {"FPGA_CPU_CLK", "GND"}
+        and set(pad_net_map(board, "R_TCK_PD").values()) == {"JTAG_TCK", "GND"}
+        and set(pad_net_map(board, "R_MUTE_PD").values()) == {"AUDIO_MUTE_N", "GND"}
         and set(pad_net_map(board, "R_FL_HOLD").values()) == {"FPGA_FL_HOLD_N", "+3V3"}
         and set(pad_net_map(board, "R_FL_WP").values()) == {"FPGA_FL_WP_N", "+3V3"}
         and set(pad_net_map(board, "R_RP_QSPI_CS").values()) == {"RP_QSPI_CS_N", "+3V3"},
-        "Unconfigured-FPGA MC68030 reset/halt/U_LS6/CLKBUF gating + W25Q128 /HOLD & /WP & RP QSPI CS pull-ups verified",
+        "Unconfigured-FPGA MC68030 reset/halt/U_LS6 gating, always-on CLKBUF, JTAG TCK/MUTE pulls & Flash pulls verified",
     )
 
     # 1C. ECP5-85F Official Symbol Parity, Clocks, HDMI, Flash & LPF Parity
@@ -466,10 +550,13 @@ def main():
           and u2["A17"] == "HDMI_CLK_P_RAW" and u2["B18"] == "HDMI_CLK_N_RAW",
           "ULX3S-verified HDMI LVCMOS33D differential pairs on Bank 1")
 
-    lpf_entries = re.findall(r'LOCATE COMP "([^"]+)" SITE "([^"]+)";', open(LPF_PATH).read())
+    lpf_txt = open(LPF_PATH).read()
+    lpf_entries = re.findall(r'LOCATE COMP "([^"]+)" SITE "([^"]+)";', lpf_txt)
     lpf_bad = [(s, b, u2.get(b)) for s, b in lpf_entries if u2.get(b, "").lower() != s.lower()]
-    check(len(lpf_entries) >= 200 and len(lpf_bad) == 0,
-          f"ECP5 .lpf has 100% 1:1 PCB parity ({len(lpf_entries)} signals, {len(lpf_bad)} mismatches)")
+    check(len(lpf_entries) >= 200 and len(lpf_bad) == 0 and "MASTER_SPI_PORT=DISABLE" in lpf_txt,
+          f"ECP5 .lpf has 100% 1:1 PCB parity + MASTER_SPI_PORT=DISABLE ({len(lpf_entries)} signals, {len(lpf_bad)} mismatches)")
+    verify_bga_mask_dams(board, "U2")
+    verify_ep_gnd_vias(board, [("U_RP", "81", 4), ("U_ETH", "25", 4), ("U_ETH1", "25", 4), ("U_AMP", "17", 1)], "JES-16 Motherboard")
 
     # 1D. SDRAM, Ethernet, Audio, Power & Firmware-GPIO Parity (jes16_hw.h <-> U_RP!)
     u2_nets = set(u2.values())
@@ -534,7 +621,7 @@ def main():
           and set(pad_net_map(board, "R_HOST_DM_PD").values()) == {"RP_HOST_DM", "GND"},
           "FE1.1s Pin 27 NC, J_ACC USB-C Rp=56K (valid DFP), & PIO-USB 15K host pull-downs verified")
 
-    # Verify HDMI 5V reverse-blocking Schottky & 5V->3.3V HPD divider (zero 5V direct into RP2350B!)
+    # Verify HDMI 5V reverse-blocking Schottky, 5V->3.3V HPD divider & BSS138 DDC/CEC isolation (ELEC-H4!)
     jhdmi = pad_net_map(board, "J_HDMI")
     dhdmi = pad_net_map(board, "D_HDMI_5V")
     rhpdt = pad_net_map(board, "R_HPD_T")
@@ -542,8 +629,13 @@ def main():
     check(dhdmi["1"] == "+5V_HDMI" and dhdmi["2"] == "+5V" and jhdmi["18"] == "+5V_HDMI"
           and jhdmi["19"] == "HDMI_HPD_5V"
           and set(rhpdt.values()) == {"HDMI_HPD_5V", "HDMI_HPD"}
-          and set(rhpdb.values()) == {"HDMI_HPD", "GND"},
-          "HDMI +5V uses low-Vf Schottky MBR0520 & 5V HPD is safely scaled (4.7K/10K) before RP2350B GPIO19")
+          and set(rhpdb.values()) == {"HDMI_HPD", "GND"}
+          and pad_net_map(board, "Q_DDC_SCL") == {"1": "+3V3", "2": "HDMI_DDC_SCL_3V3", "3": "HDMI_DDC_SCL"}
+          and pad_net_map(board, "Q_DDC_SDA") == {"1": "+3V3", "2": "HDMI_DDC_SDA_3V3", "3": "HDMI_DDC_SDA"}
+          and pad_net_map(board, "Q_HDMI_CEC") == {"1": "+3V3", "2": "HDMI_CEC_3V3", "3": "HDMI_CEC"}
+          and pad_net_map(board, "D_CEC_ISO") == {"1": "CEC_3V3_ISO", "2": "+3V3"}
+          and pad_net_map(board, "D_ESD_H2")["2"] == "GND" and pad_net_map(board, "D_ESD_H2")["5"] == "HDMI_ESD_V2",
+          "HDMI +5V Schottky, 5V HPD divider, BSS138 DDC/CEC isolation & D_ESD_H2 ESD verified (0 back-power)")
 
     # Verify RP2350B 1K XOUT damping, BOOTSEL recovery jumper, ETH0 PHYAD0 pull-down & USB POR pull resistors
     urp = pad_net_map(board, "U_RP")
@@ -599,9 +691,9 @@ def main():
         jh["JES16_PIN_FPGA_FL_MOSI"]:  "FPGA_FL_MOSI",
         jh["JES16_PIN_FPGA_FL_MISO"]:  "FPGA_FL_MISO",
         jh["JES16_PIN_FPGA_FL_CS_N"]:  "FPGA_FL_CS_N",
-        jh["JES16_PIN_HDMI_SDA"]:      "HDMI_DDC_SDA",
-        jh["JES16_PIN_HDMI_SCL"]:      "HDMI_DDC_SCL",
-        jh["JES16_PIN_HDMI_CEC"]:      "HDMI_CEC",
+        jh["JES16_PIN_HDMI_SDA"]:      "HDMI_DDC_SDA_3V3",
+        jh["JES16_PIN_HDMI_SCL"]:      "HDMI_DDC_SCL_3V3",
+        jh["JES16_PIN_HDMI_CEC"]:      "HDMI_CEC_3V3",
         jh["JES16_PIN_HDMI_HPD"]:      "HDMI_HPD",
         jh["JES16_PIN_USB_PWR_EN"]:    "RP_USB_PWR_EN",
         jh["JES16_PIN_USB_FLG_N"]:     "USB_FLG_N",
@@ -628,7 +720,7 @@ def main():
     allowed_1pin = {"CPU_DBEN_N", "CPU_OCS_N", "CPU_STATUS_N", "CPU_REFILL_N"}
     dangling = {n: ps for n, ps in net_pads.items() if len(ps) < 2 and n not in allowed_1pin}
     check(len(dangling) == 0, f"JES-16 ZERO dangling nets across {len(net_pads)} nets (found={dangling})")
-    verify_bom_and_cpl(board, BOM_PATH, CPL_PATH, VERIFIED_MPN_FOOTPRINT, "JES-16 Motherboard")
+    verify_bom_and_cpl(board, BOM_PATH, CPL_PATH, VERIFIED_MPN_FOOTPRINT, 25.0, 168.0, "JES-16 Motherboard")
 
     # =========================================================================
     # 2. JES-DG64 SEGA GENESIS 64-PIN USB-C CARTRIDGE READER DOCK AUDIT
@@ -636,6 +728,17 @@ def main():
     print("\n=== 2. JES-DG64 Sega Genesis 64-Pin USB-C Cart Dock Audit ===")
     dock = pcbnew.LoadBoard(DOCK_PCB_PATH)
     check(dock.GetCopperLayerCount() == 4, "JES-DG64 is 4-layer PCBWay FR4 stackup")
+    check(
+        dock.GetLayerType(pcbnew.In1_Cu) == pcbnew.LT_POWER and dock.GetLayerType(pcbnew.In2_Cu) == pcbnew.LT_POWER,
+        "JES-DG64 In1.Cu (GND) and In2.Cu (+3V3) are true LT_POWER reference planes",
+    )
+    dock_plane_tracks = [
+        t for t in dock.GetTracks()
+        if type(t).__name__ == "PCB_TRACK" and t.GetLayer() in (pcbnew.In1_Cu, pcbnew.In2_Cu)
+    ]
+    check(len(dock_plane_tracks) == 0,
+          f"JES-DG64 ZERO signal traces slicing In1.Cu (GND) or In2.Cu (+3V3) planes (found={len(dock_plane_tracks)})")
+    verify_ep_gnd_vias(dock, [("U4", "81", 4)], "JES-DG64 Cart Dock")
     check_courtyard_overlaps(dock, "JES-DG64 Cart Dock")
     check_kicad_drc(DOCK_PCB_PATH, "JES-DG64 Cart Dock")
 
@@ -655,8 +758,9 @@ def main():
     )
     jfp = dock.FindFootprintByReference("J_CART")
     p_a1, p_a32, p_b1 = jfp.FindPadByNumber("A1").GetPosition(), jfp.FindPadByNumber("A32").GetPosition(), jfp.FindPadByNumber("B1").GetPosition()
-    check(p_a1.x < p_a32.x and p_a1.y < p_b1.y and abs(pcbnew.ToMM(p_a32.x - p_a1.x) - 78.74) < 0.02,
-          "J_CART exact 78.74mm pitch span & top-view orientation (A1 Top-Left, B1 Bottom-Left)")
+    jcart_drill = pcbnew.ToMM(jfp.FindPadByNumber("A1").GetDrillSize().x)
+    check(p_a1.x < p_a32.x and p_a1.y < p_b1.y and abs(pcbnew.ToMM(p_a32.x - p_a1.x) - 78.74) < 0.02 and abs(jcart_drill - 1.10) < 0.02,
+          f"J_CART exact 78.74mm pitch span, top-view orientation & 1.10mm EDAC drill (drill={jcart_drill:.2f}mm)")
 
     cart_sig = {n for n in jcart.values() if n not in ("GND", "+5V_CART", "NC")}
     u4_sig = {n for n in u4.values() if n not in ("GND", "+3V3", "+1V1", "NC")}
@@ -726,7 +830,7 @@ def main():
     check(len(d_dangling) == 0, f"JES-DG64 ZERO dangling nets across {len(d_net_pads)} nets (found={d_dangling})")
     dock_mpn_map = dict(VERIFIED_MPN_FOOTPRINT)
     dock_mpn_map["M3_NPTH_PAD"] = "MountingHole_3.2mm_M3_Pad"
-    verify_bom_and_cpl(dock, DOCK_BOM_PATH, DOCK_CPL_PATH, dock_mpn_map, "JES-DG64 Cart Dock")
+    verify_bom_and_cpl(dock, DOCK_BOM_PATH, DOCK_CPL_PATH, dock_mpn_map, 40.0, 118.0, "JES-DG64 Cart Dock")
 
     print(f"\n=== FULL HARDWARE & FIRMWARE-PARITY AUDIT: {PASS_COUNT} PASSED, {len(FAILURES)} FAILED ===")
     if FAILURES:

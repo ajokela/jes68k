@@ -10,7 +10,10 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module jes16_mac_ti_genesis_modes (
+module jes16_mac_ti_genesis_modes #(
+    // Real TI-89/TI-92+ Auto-Int 1 grayscale sync @ ~180 Hz (50 MHz / 27778); override small in sim!
+    parameter integer TI_TICK_DIV = 27777
+) (
     input  wire        clk_50m,
     input  wire        rst_n,
     input  wire [1:0]  sys_mode,          // 01=Mac II, 10=Genesis Crossover, 11=TI-68k
@@ -73,9 +76,9 @@ module jes16_mac_ti_genesis_modes (
             ym2612_write_strobe <= 1'b0;
             ti_autoint1_irq     <= 1'b0;
 
-            // TI-68k Auto-Int 1 periodic LCD grayscale sync pulse
+            // TI-68k Auto-Int 1 periodic LCD grayscale sync pulse (~180 Hz on real 50 MHz silicon)
             if (sys_mode == MODE_TI68K) begin
-                if (ti_tick_div == 16'd15) begin
+                if (ti_tick_div == TI_TICK_DIV[15:0]) begin
                     ti_tick_div     <= 16'h0;
                     ti_autoint1_irq <= 1'b1;
                     ti_timer_val    <= ti_timer_val + 8'd1;

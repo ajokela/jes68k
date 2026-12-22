@@ -16,6 +16,7 @@
 #include "jes16_cli.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
+#include "jes16_menu.h"
 #include "jes16_w25q.h"
 
 #include "pico/stdlib.h"
@@ -242,16 +243,106 @@ static const jes16_sys_hal_t g_hal = {
 
 static jes16_hid_kbd_t g_hid_kbd;
 
+/* -------------------------------------------------------------------------
+ * 4. Hardware GPIO SPI Mode-0 Master for RP2350B <-> ECP5 Bank 8 IPC Loader
+ *    (GPIO0=IPC_CLK, GPIO1=IPC_CS_N, GPIO2=IPC_D0/MOSI, GPIO3=IPC_D1/MISO)
+ * ------------------------------------------------------------------------- */
+static void hw_ipc_cs(void *ctx, bool active) {
+    (void)ctx;
+    gpio_put(JES16_PIN_IPC_CS_N, active ? 0 : 1);
+    busy_wait_us(1);
+}
+
+static void hw_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
+    (void)ctx;
+    for (uint32_t i = 0u; i < len; i++) {
+        uint8_t ob = tx ? tx[i] : 0x00u;
+        uint8_t ib = 0u;
+        for (int b = 7; b >= 0; b--) {
+            gpio_put(JES16_PIN_IPC_D0, (ob >> b) & 1u);
+            busy_wait_us(1);
+            gpio_put(JES16_PIN_IPC_CLK, 1);
+            ib = (uint8_t)((ib << 1) | (gpio_get(JES16_PIN_IPC_D1) ? 1u : 0u));
+            busy_wait_us(1);
+            gpio_put(JES16_PIN_IPC_CLK, 0);
+        }
+        if (rx) rx[i] = ib;
+    }
+}
+
+static const jes16_ipc_hal_t g_ipc_hal = {
+    .cs_set   = hw_ipc_cs,
+    .spi_txrx = hw_ipc_txrx,
+    .ctx      = NULL,
+};
+
+static jes16_menu_t g_menu;
+static bool         g_in_boot_menu = false;
+
+static void enter_microsd_boot_menu(jes16_sys_state_t *st) {
+    if (!hw_get_fpga_done() || !hw_sd_card_present()) return;
+    jes16_ipc_set_cpu_hold(&g_ipc_hal, true);
+    hw_sd_spi_claim(true);
+    rp_sd_ctx_t sd;
+    jes16_fat32_t fs;
+    if (rp_sd_init(&sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) == 0) {
+        jes16_menu_load_from_fat32(&g_menu, &fs);
+    } else {
+        jes16_menu_init(&g_menu);
+    }
+    hw_sd_spi_claim(false);
+    g_in_boot_menu = true;
+    jes16_menu_render(&g_menu, &g_ipc_hal);
+    (void)st;
+}
+
+static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t act) {
+    if (act == JES16_MENU_ACT_REDRAW) {
+        jes16_menu_render(&g_menu, &g_ipc_hal);
+    } else if (act == JES16_MENU_ACT_RESCAN) {
+        enter_microsd_boot_menu(st);
+    } else if (act == JES16_MENU_ACT_MONITOR) {
+        jes16_ipc_set_overlay(&g_ipc_hal, true, false);
+        jes16_ipc_set_cpu_hold(&g_ipc_hal, false);
+        g_in_boot_menu = false;
+    } else if (act == JES16_MENU_ACT_BOOT && g_menu.selected < g_menu.count) {
+        hw_sd_spi_claim(true);
+        rp_sd_ctx_t sd;
+        jes16_fat32_t fs;
+        if (rp_sd_init(&sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) == 0) {
+            hw_sd_spi_claim(false);
+            uint32_t loaded = 0u;
+            int rc = jes16_menu_boot_item(&g_menu.items[g_menu.selected], st, &g_hal, &g_ipc_hal, &fs, &loaded);
+            if (rc == 0) {
+                g_in_boot_menu = false;
+            } else {
+                snprintf(g_menu.status_msg, sizeof(g_menu.status_msg), "Boot error %d (check microSD file)", rc);
+                jes16_menu_render(&g_menu, &g_ipc_hal);
+            }
+        } else {
+            hw_sd_spi_claim(false);
+        }
+    }
+}
+
 /*
  * Forward decoded USB HID Keyboard bytes (from J_USBA via PIO-USB Host)
- * directly into ECP5 Goldfish TTY RX (uart1 -> IPC_UART_RX -> gftty RX FIFO)
- * so stock NetBSD/virt68k works interactively on HDMI + USB keyboard!
+ * either to the On-Screen Boot Menu (while active) or directly into ECP5
+ * Goldfish TTY RX (uart1 -> IPC_UART_RX -> gftty RX FIFO)!
  */
 void jes16_usb_kbd_on_report(const uint8_t report[8]) {
     uint8_t seq[16];
     size_t n = jes16_hid_kbd_process_report(&g_hid_kbd, report, seq, sizeof(seq));
     for (size_t i = 0; i < n; i++) {
-        uart_putc_raw(uart1, (char)seq[i]);
+        if (g_in_boot_menu) {
+            jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, seq[i]);
+            if (act != JES16_MENU_ACT_NONE) {
+                /* Processed cleanly on main loop via UART/IPC */
+                if (act == JES16_MENU_ACT_REDRAW) jes16_menu_render(&g_menu, &g_ipc_hal);
+            }
+        } else {
+            uart_putc_raw(uart1, (char)seq[i]);
+        }
     }
 }
 
@@ -270,6 +361,12 @@ int main(void) {
     gpio_init(JES16_PIN_BTN_MODE_N);  gpio_set_dir(JES16_PIN_BTN_MODE_N,  GPIO_IN);  gpio_pull_up(JES16_PIN_BTN_MODE_N);
     gpio_init(JES16_PIN_SD_CD_N);     gpio_set_dir(JES16_PIN_SD_CD_N,     GPIO_IN);
 
+    /* Bank 8 IPC SPI Master pins to ECP5 jes16_ipc_sdram_loader */
+    gpio_init(JES16_PIN_IPC_CLK);     gpio_set_dir(JES16_PIN_IPC_CLK,     GPIO_OUT); gpio_put(JES16_PIN_IPC_CLK, 0);
+    gpio_init(JES16_PIN_IPC_CS_N);    gpio_set_dir(JES16_PIN_IPC_CS_N,    GPIO_OUT); gpio_put(JES16_PIN_IPC_CS_N, 1);
+    gpio_init(JES16_PIN_IPC_D0);      gpio_set_dir(JES16_PIN_IPC_D0,      GPIO_OUT); gpio_put(JES16_PIN_IPC_D0, 0);
+    gpio_init(JES16_PIN_IPC_D1);      gpio_set_dir(JES16_PIN_IPC_D1,      GPIO_IN);
+
     /* Bridge ECP5 Goldfish TTY (115200 8N1 on hardware UART1 GPIO8=TX/GPIO9=RX) <-> USB-C CDC0 Console */
     uart_init(uart1, 115200);
     gpio_set_function(JES16_PIN_IPC_UART_TX, GPIO_FUNC_UART);
@@ -278,6 +375,13 @@ int main(void) {
     jes16_sys_state_t state;
     jes16_sys_init(&state, &g_hal);
 
+    /* Launch MicroSD On-Screen Boot Menu automatically on power-up if card is inserted */
+    sleep_ms(120);
+    if (hw_get_fpga_done() && hw_sd_card_present()) {
+        enter_microsd_boot_menu(&state);
+    }
+
+    uint32_t last_tick_ms = to_ms_since_boot(get_absolute_time());
     bool prev_mode_btn = true;
     bool prev_rst_btn  = true;
     char cli_line[96];
@@ -287,6 +391,14 @@ int main(void) {
         tud_task();
         jes16_sys_poll_usb_safety(&state, &g_hal);
 
+        /* 1-second auto-boot countdown tick while Boot Menu is displayed */
+        uint32_t now_ms = to_ms_since_boot(get_absolute_time());
+        if (g_in_boot_menu && (now_ms - last_tick_ms) >= 1000u) {
+            last_tick_ms = now_ms;
+            jes16_menu_action_t act = jes16_menu_tick_1s(&g_menu);
+            if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(&state, act);
+        }
+
         /* Front SW_RST: clean hardware reboot of Lattice ECP5 + MC68030 */
         bool cur_rst_btn = gpio_get(JES16_PIN_BTN_RST_N);
         if (prev_rst_btn && !cur_rst_btn) {
@@ -294,18 +406,24 @@ int main(void) {
             sleep_ms(10);
             hw_set_fpga_prog_n(true);
             sleep_ms(200);
+            enter_microsd_boot_menu(&state);
         }
         prev_rst_btn = cur_rst_btn;
 
-        /* CDC Port 0: NetBSD/virt68k Goldfish TTY Console bridge */
+        /* CDC Port 0: Boot Menu key input (when active) OR NetBSD/virt68k Goldfish TTY Console bridge */
         while (uart_is_readable(uart1) && tud_cdc_n_connected(0)) {
             uint8_t ch = (uint8_t)uart_getc(uart1);
             tud_cdc_n_write_char(0, (char)ch);
             tud_cdc_n_write_flush(0);
         }
-        while (tud_cdc_n_available(0) && uart_is_writable(uart1)) {
+        while (tud_cdc_n_available(0)) {
             uint8_t ch = (uint8_t)tud_cdc_n_read_char(0);
-            uart_putc_raw(uart1, (char)ch);
+            if (g_in_boot_menu) {
+                jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, ch);
+                if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(&state, act);
+            } else if (uart_is_writable(uart1)) {
+                uart_putc_raw(uart1, (char)ch);
+            }
         }
 
         /* CDC Port 1: JES-16 System Controller CLI */

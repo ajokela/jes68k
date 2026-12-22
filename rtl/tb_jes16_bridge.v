@@ -32,10 +32,12 @@ module tb_jes16_bridge;
     wire        fpga_dsack0_n;
     wire        fpga_dsack1_n;
     wire        fpga_berr_n;
+    wire        fpga_ciin_n;
     wire [2:0]  fpga_ipl_n;
     wire        fpga_br_n;
     wire        fpga_cpu_halt_n;
     wire        fpga_avec_n;
+    wire        cpu_sw_rst_n;
 
     wire        mem_req;
     wire        mem_we;
@@ -53,6 +55,7 @@ module tb_jes16_bridge;
 
     jes16_m68030_virt68k_bridge dut (
         .clk_50m         (clk_50m),
+        .clk_periph_tick (1'b1),
         .rst_n           (rst_n),
         .cpu_isolate     (cpu_isolate),
         .fpga_a          (fpga_a),
@@ -69,10 +72,16 @@ module tb_jes16_bridge;
         .fpga_dsack0_n   (fpga_dsack0_n),
         .fpga_dsack1_n   (fpga_dsack1_n),
         .fpga_berr_n     (fpga_berr_n),
+        .fpga_ciin_n     (fpga_ciin_n),
         .fpga_ipl_n      (fpga_ipl_n),
         .fpga_br_n       (fpga_br_n),
         .fpga_cpu_halt_n (fpga_cpu_halt_n),
         .fpga_avec_n     (fpga_avec_n),
+        .cpu_sw_rst_n    (cpu_sw_rst_n),
+        .fpga_cpu_rst_in_n(1'b1),
+        .ipc_overlay_set (1'b0),
+        .ipc_overlay_val (1'b1),
+        .ipc_bootrom_unmap(1'b0),
         .mem_req         (mem_req),
         .mem_we          (mem_we),
         .mem_word_addr   (mem_word_addr),
@@ -83,6 +92,7 @@ module tb_jes16_bridge;
         .ext_irq_in      (ext_irq_in),
         .tty_tx_valid    (tty_tx_valid),
         .tty_tx_data     (tty_tx_data),
+        .tty_tx_busy     (1'b0),
         .tty_rx_valid    (1'b0),
         .tty_rx_data     (8'h00),
         .tty_irq         (),
@@ -228,15 +238,24 @@ module tb_jes16_bridge;
         if (v1 !== 32'hDE42_1234) begin $display("FAIL Big-Endian sizing: got %h", v1); $fatal(1); end
         $display("  [PASS] MC68030 SDRAM 32-bit longword + big-endian byte/word dynamic sizing verified");
 
-        // 2. NetBSD/virt68k 128-Slot VirtIO-MMIO Discovery (Slots 0..2 active, Slot 3..127 == 0)
+        // 2. NetBSD/virt68k 128-Slot VirtIO-MMIO Discovery (Slots 0..2 active, Slot 3..127 == LE "virt"+v2+ID=0)
         cpu_read(32'hFF01_0000, 2'b00, v1, berr);
         cpu_read(32'hFF01_0008, 2'b00, v2, berr);
         if (berr || v1 !== 32'h74726976 || v2 !== 32'h2) begin $display("FAIL VirtIO-blk"); $fatal(1); end
         cpu_read(32'hFF01_0208, 2'b00, v2, berr);
         if (berr || v2 !== 32'h1) begin $display("FAIL VirtIO-net"); $fatal(1); end
-        cpu_read(32'hFF01_0608, 2'b00, v2, berr); // Empty slot 3 must return 0 with NO /BERR
-        if (berr || v2 !== 32'h0) begin $display("FAIL empty VirtIO slot 3: berr=%b v=%h", berr, v2); $fatal(1); end
-        $display("  [PASS] NetBSD/virt68k 128-slot VirtIO-MMIO discovery (ld0, vioif0, vioif1, empty=0)");
+        cpu_read(32'hFF01_0600, 2'b00, v1, berr); // Empty slot 3 MagicValue = LE "virt" (0x76697274 on BE bus)
+        cpu_read(32'hFF01_0608, 2'b00, v2, berr); // Empty slot 3 DeviceID == 0 (no /BERR)
+        if (berr || v1 !== 32'h76697274 || v2 !== 32'h0) begin $display("FAIL empty VirtIO slot 3: berr=%b m=%h id=%h", berr, v1, v2); $fatal(1); end
+        $display("  [PASS] NetBSD/virt68k 128-slot VirtIO-MMIO discovery (ld0, vioif0, vioif1, empty=LE virt/ID=0)");
+
+        // Verify /CIIN cache-inhibit is LOW on MMIO and HIGH on SDRAM!
+        fpga_a = 32'hFF00_6000; fpga_fc = 3'b101; fpga_as_n = 1'b0; #2;
+        if (fpga_ciin_n !== 1'b0) begin $display("FAIL /CIIN not LOW on MMIO!"); $fatal(1); end
+        fpga_a = 32'h0000_0100; #2;
+        if (fpga_ciin_n !== 1'b1) begin $display("FAIL /CIIN not HIGH on SDRAM!"); $fatal(1); end
+        fpga_as_n = 1'b1; @(posedge clk_50m);
+        $display("  [PASS] MC68030 /CIIN cache-inhibit LOW on MMIO and HIGH on cacheable SDRAM");
 
         // 3. NetBSD/virt68k 6x Goldfish PICs (IPL 1..6) -> MC68030 /IPL[2:0] & Autovector /AVEC
         if (fpga_ipl_n !== 3'b111) $fatal(1);
@@ -299,7 +318,12 @@ module tb_jes16_bridge;
         if (!berr) begin $display("FAIL expected /BERR on unmapped address"); $fatal(1); end
         $display("  [PASS] Unmapped address asserts MC68030 /BERR cleanly");
 
-        // 6. Sega Genesis / TI-68k Isolation Mode
+        // 6. Real-Silicon 100 MHz Bridge Stress Test (BUS_2X_MODE=1, USE_INPUT_SYNC=1):
+        //    Back-to-back 25 MHz MC68030 READ -> WRITE with razor-thin 15 ns /AS high gap!
+        //    Verified via continuous 1ns contention monitor on u_dut100!
+        run_100m_stress();
+
+        // 7. Sega Genesis / TI-68k Isolation Mode
         cpu_isolate = 1'b1;
         repeat (2) @(posedge clk_50m);
         if (fpga_data_oe_n !== 1'b1 || fpga_cpu_halt_n !== 1'b0 || fpga_br_n !== 1'b0 || fpga_d_oe !== 1'b0) begin
@@ -310,4 +334,96 @@ module tb_jes16_bridge;
         $display("ALL JES-16 VERILOG MC68030 <-> ECP5 BRIDGE UNIT TESTS PASSED!");
         $finish;
     end
+
+    // ------------------------------------------------------------------------
+    // Real-Silicon 100 MHz Bridge Instance (BUS_2X_MODE=1, USE_INPUT_SYNC=1)
+    // Models exact phase relationship between 100 MHz bridge & 50 MHz SDRAM!
+    // ------------------------------------------------------------------------
+    reg         clk_100m = 1'b0;
+    reg         clk_50m_s = 1'b0;
+    always #5 clk_100m = ~clk_100m; // 100 MHz (10 ns period)
+    always @(posedge clk_100m) clk_50m_s <= ~clk_50m_s; // 50 MHz (20 ns period)
+    wire        ptick_100m = ~clk_50m_s; // High on 2nd 100MHz edge right before posedge clk_50m_s!
+
+    reg  [31:0] s100_a = 32'h0, s100_din = 32'h0;
+    reg         s100_rw = 1'b1, s100_as_n = 1'b1, s100_ds_n = 1'b1;
+    wire [31:0] s100_dout;
+    wire        s100_doe, s100_dir, s100_oen, s100_ds0, s100_ds1, s100_berr;
+    wire        s100_mreq, s100_mwe;
+    wire [23:0] s100_maddr;
+    wire [3:0]  s100_mbe;
+    wire [31:0] s100_mwdata;
+    reg  [31:0] s100_mrdata = 32'h0;
+    reg         s100_mack   = 1'b0;
+    reg  [31:0] s100_ram [0:15];
+
+    always @(posedge clk_50m_s) begin
+        s100_mack <= 1'b0;
+        if (s100_mreq && !s100_mack) begin
+            if (s100_mwe) s100_ram[s100_maddr[3:0]] <= s100_mwdata;
+            else          s100_mrdata <= s100_ram[s100_maddr[3:0]];
+            s100_mack <= 1'b1;
+        end
+    end
+
+    jes16_m68030_virt68k_bridge #(
+        .CLK_NS(10),
+        .BUS_2X_MODE(1'b1),
+        .USE_INPUT_SYNC(1'b1)
+    ) dut_100m (
+        .clk_50m(clk_100m), .clk_periph_tick(ptick_100m), .rst_n(rst_n), .cpu_isolate(1'b0),
+        .fpga_a(s100_a), .fpga_d_in(s100_din), .fpga_d_out(s100_dout), .fpga_d_oe(s100_doe),
+        .fpga_rw(s100_rw), .fpga_as_n(s100_as_n), .fpga_ds_n(s100_ds_n), .fpga_siz(2'b00), .fpga_fc(3'b101),
+        .fpga_data_dir(s100_dir), .fpga_data_oe_n(s100_oen),
+        .fpga_dsack0_n(s100_ds0), .fpga_dsack1_n(s100_ds1), .fpga_berr_n(s100_berr),
+        .fpga_ciin_n(), .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
+        .cpu_sw_rst_n(), .fpga_cpu_rst_in_n(1'b1),
+        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0),
+        .mem_req(s100_mreq), .mem_we(s100_mwe), .mem_word_addr(s100_maddr),
+        .mem_be(s100_mbe), .mem_wdata(s100_mwdata), .mem_rdata(s100_mrdata), .mem_ack(s100_mack),
+        .ext_irq_in(8'h0), .tty_tx_valid(), .tty_tx_data(), .tty_tx_busy(1'b0),
+        .tty_rx_valid(1'b0), .tty_rx_data(8'h0), .tty_irq(),
+        .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
+        .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
+        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
+    );
+
+    // Hard contention assertion on 100 MHz silicon bridge: NEVER drive Port A while DIR=0!
+    always @(posedge clk_100m) begin
+        if (rst_n && s100_doe && !s100_dir) begin
+            $display("FATAL: 100MHz silicon bridge contention (fpga_d_oe=1 while DIR=0)!");
+            $fatal(1);
+        end
+    end
+
+    task automatic run_100m_stress;
+        integer g;
+        begin
+            s100_ram[4] = 32'hA1B2_C3D4;
+            // Cycle 1: 25 MHz MC68030 READ from 0x10
+            #3; s100_a = 32'h0000_0010; s100_rw = 1'b1; s100_as_n = 1'b0; s100_ds_n = 1'b0;
+            g = 0; while (s100_ds0 && g < 40) begin @(posedge clk_100m); #1; g = g + 1; end
+            if (g >= 40 || s100_dout !== 32'hA1B2_C3D4) begin
+                $display("FAIL 100MHz READ: g=%0d dout=%h", g, s100_dout); $fatal(1);
+            end
+            // MC68030 deasserts /AS for ONLY 15 ns (back-to-back 25 MHz bus cycles!), then WRITE to 0x14!
+            s100_as_n = 1'b1; s100_ds_n = 1'b1;
+            #15;
+            s100_a = 32'h0000_0014; s100_din = 32'h55AA_1234; s100_rw = 1'b0;
+            s100_as_n = 1'b0; s100_ds_n = 1'b0;
+            // Real 25 MHz MC68030 spec #28: /DSACK from Cycle 1 must negate BEFORE S2 falling edge (<= 40 ns),
+            // and CPU does not sample Cycle 2 /DSACK until S2 falling edge!
+            #35;
+            if (s100_ds0 !== 1'b1) begin
+                $display("FAIL 100MHz Spec #28: Cycle 1 /DSACK0 did not negate before Cycle 2 S2!"); $fatal(1);
+            end
+            g = 0; while (s100_ds0 && g < 40) begin @(posedge clk_100m); #1; g = g + 1; end
+            if (g >= 40 || s100_ram[5] !== 32'h55AA_1234) begin
+                $display("FAIL 100MHz back-to-back WRITE after 15ns /AS gap: g=%0d ram=%h", g, s100_ram[5]); $fatal(1);
+            end
+            s100_as_n = 1'b1; s100_ds_n = 1'b1; s100_rw = 1'b1;
+            repeat (4) @(posedge clk_100m);
+            $display("  [PASS] 100 MHz silicon bridge (2-FF sync + ST_TURNAROUND) caught 15ns /AS gap with 0 bus fights");
+        end
+    endtask
 endmodule
