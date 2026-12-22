@@ -51,12 +51,16 @@ wasm:
 	emcc -O3 -flto -Wall -Wextra -Werror -std=c11 \
 	  -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include \
 	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
-	  $(EMU_SRCS) emulator/src/jes16_wasm.c firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  $(EMU_SRCS) emulator/src/jes16_wasm.c \
+	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_boot.c \
+	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
+	  firmware/rp2350_sysctrl/src/jes16_menu.c \
 	  /tmp/jes16_wasm_obj/*.o \
 	  -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=JES16Module \
 	  -sINITIAL_MEMORY=134217728 -sALLOW_MEMORY_GROWTH=1 \
 	  -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
-	  -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","HEAPU8","HEAPF32"]' \
+	  -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","stringToUTF8","lengthBytesUTF8","HEAPU8","HEAPF32"]' \
 	  -o emulator/web/jes16.js
 	rm -rf /tmp/jes16_wasm_obj
 

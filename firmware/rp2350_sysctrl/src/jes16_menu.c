@@ -316,15 +316,16 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
     if (!menu || !ipc) return;
     char line[128];
 
-    jes16_ipc_tty_puts(ipc, "\x1B[2J\x1B[H");
-    jes16_ipc_tty_puts(ipc, "\x1B[1;36m================================================================================\r\n");
+    /* Keep every line <= 79 printable chars so 80-col VT100 never auto-wraps before CRLF */
+    jes16_ipc_tty_puts(ipc, "\x1B[0m\x1B[2J\x1B[H");
+    jes16_ipc_tty_puts(ipc, "\x1B[1;36m =============================================================================\r\n");
     jes16_ipc_tty_puts(ipc, "   JES-16 (jes68k)  |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
-    jes16_ipc_tty_puts(ipc, "================================================================================\x1B[0m\r\n\r\n");
+    jes16_ipc_tty_puts(ipc, " =============================================================================\x1B[0m\r\n\r\n");
 
     for (uint32_t i = 0u; i < menu->count && i < 16u; i++) {
         const jes16_menu_item_t *it = &menu->items[i];
         bool sel = (i == menu->selected);
-        snprintf(line, sizeof(line), "%s  [%u] %-40s  %-22s\x1B[0m\r\n",
+        snprintf(line, sizeof(line), " %s [%u] %-40s  %-27s\x1B[0m\r\n",
                  sel ? "\x1B[7m>" : " ",
                  (unsigned)(i + 1u),
                  it->title,
@@ -332,14 +333,17 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
         jes16_ipc_tty_puts(ipc, line);
     }
 
-    jes16_ipc_tty_puts(ipc, "\r\n\x1B[33m--------------------------------------------------------------------------------\x1B[0m\r\n");
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[33m -----------------------------------------------------------------------------\x1B[0m\r\n");
     if (menu->countdown_active && menu->timeout_sec > 0u && menu->count > 0u) {
-        snprintf(line, sizeof(line), "  Auto-booting [%u] in %u s... (press any key to stop)   [R]=Rescan [M]=Monitor\r\n",
+        snprintf(line, sizeof(line), "  \x1B[1;32mAuto-booting [%u] in %u s...\x1B[0m (any key to cancel)   [R]=Rescan [M]=Monitor\r\n",
                  (unsigned)(menu->selected + 1u), (unsigned)menu->timeout_sec);
     } else {
-        snprintf(line, sizeof(line), "  %s   [R]=Rescan [M]=Monitor\r\n", menu->status_msg);
+        snprintf(line, sizeof(line), "  \x1B[1;32m%s\x1B[0m\r\n", menu->status_msg);
     }
     jes16_ipc_tty_puts(ipc, line);
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down or j/k = Select  |  Enter or 1-9 = Boot  |  M = Monitor\r\n");
+    jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 64MB SDRAM | Dual 100M LAN | SD\r\n");
+    jes16_ipc_tty_puts(ipc, "  Media    : /JES16/MENU.CFG (RP2350B SysCtrl holding MC68030 /RESET)\x1B[0m\r\n");
 }
 
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {

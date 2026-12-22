@@ -119,8 +119,24 @@ assert.equal(tiTelem.ti_loaded, 1);
 assert.ok(tiTelem.ti_ai1 >= 40, "TI-68k Auto-Int 1 ticks missing");
 assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps missing");
 
+// Verify RP2350B MicroSD On-Screen Boot Menu compiled directly into jes16.wasm!
+const menuCnt = Mod._jes16_wasm_menu_enter(0);
+assert.equal(menuCnt, 7, "Expected 7 default MicroSD boot menu entries");
+assert.equal(Mod._jes16_wasm_menu_is_active(), 1, "Menu should be active");
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 0, "Default menu item should be 0 (NetBSD)");
+assert.equal(Mod._jes16_wasm_menu_key(0x1B), 0);
+assert.equal(Mod._jes16_wasm_menu_key("[".charCodeAt(0)), 0);
+assert.equal(Mod._jes16_wasm_menu_key("B".charCodeAt(0)), 1); // Arrow Down -> REDRAW
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 1, "Arrow Down should select item 1 (Linux)");
+assert.equal(Mod._jes16_wasm_menu_key("3".charCodeAt(0)), 2); // '3' -> BOOT SunOS
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 2, "Key '3' should select item 2 (SunOS)");
+Mod._jes16_wasm_menu_select(4);
+assert.equal(Mod._jes16_wasm_menu_get_selected(), 4, "Direct select should highlight item 4 (Genesis)");
+assert.equal(Mod._jes16_wasm_menu_key("m".charCodeAt(0)), 4); // 'm' -> MONITOR
+
 // Reset back to NetBSD/virt68k mode cleanly before OS boot tests
 Mod._jes16_wasm_reset();
+assert.equal(Mod._jes16_wasm_menu_is_active(), 0, "Reset should exit menu mode cleanly");
 
 // If MC68030 Linux 6.12 LTS kernel + BusyBox initramfs are staged, boot real Linux 6.12 to shell in WASM!
 const lxKernPath = new URL("../web/os/linux-vmlinux.gz", import.meta.url);

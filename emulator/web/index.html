@@ -529,7 +529,7 @@
         </div>
 
         <div class="hw-buttons">
-          <button class="tactile" id="btnReset" title="Pulse MC68030 /RESET &amp; re-arm Stage-1 Boot ROM">SW_RST</button>
+          <button class="tactile" id="btnReset" title="Reset to RP2350B MicroSD On-Screen Boot Menu (holds MC68030 /RESET)">SW_RST</button>
           <button class="tactile" id="btnLanMode" title="Switch Dual 100M Ethernet between Virtual Gateway/Internet Bridge and Direct Patch Cable (Port 0 <-> Port 1)">LAN: Gateway</button>
           <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
           <button class="tactile" id="btnTurbo" title="Toggle 25 MHz authentic clock vs Max-Speed WASM Turbo">Turbo</button>
@@ -542,8 +542,17 @@
         </label>
       </div>
 
+      <!-- Quick RP2350B MicroSD Boot Menu Bar -->
+      <div class="cmd-bar" id="cmdBarMenu">
+        <span class="lbl">Boot Menu (/JES16/MENU.CFG):</span>
+        <button class="tactile" id="btnMenuUp">&#9650; Up</button>
+        <button class="tactile" id="btnMenuDown">&#9660; Down</button>
+        <button class="tactile" id="btnMenuBoot">&#8629; Boot</button>
+        <button class="tactile" id="btnMenuRescan">R: Rescan</button>
+        <button class="tactile" id="btnMenuMon">M: Monitor</button>
+      </div>
       <!-- Quick MC68030 Native Monitor Triggers -->
-      <div class="cmd-bar" id="cmdBarMon">
+      <div class="cmd-bar" id="cmdBarMon" style="display:none;">
         <span class="lbl">Monitor TTY:</span>
         <button class="tactile" data-key="h">h (Help)</button>
         <button class="tactile" data-key="i">i (Probe HW)</button>
@@ -645,7 +654,7 @@
       </div>
 
       <div class="panel">
-        <h3><span>System / OS Launcher</span><span class="pill" id="modeBadge">VIRT68K</span></h3>
+        <h3><span>System / OS Launcher</span><span class="pill" id="modeBadge">RP2350B · MENU</span></h3>
         <div class="mode-btns" id="launcherGrid">
           <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
           <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
@@ -653,7 +662,8 @@
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
-          <button class="tactile selected" id="btnMon" data-target="mon" style="grid-column: 1 / -1;" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Boot ROM Hardware Monitor</button>
+          <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (/JES16/MENU.CFG)">&#9638; MicroSD Boot Menu</button>
+          <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Hardware Monitor</button>
         </div>
       </div>
 
@@ -698,7 +708,7 @@
   const fbPtr = Mod._jes16_wasm_fb_ptr();
   const fbSize = Mod._jes16_wasm_fb_size();
   let turboMode = false;
-  let bootKind = "mon"; /* "mon" | "netbsd_disk" | "netbsd_inst" | "genesis" | "mac" */
+  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "genesis" | "mac" | "ti68k" */
   let statusOverride = "";
   let kbdPadMask = 0;
   let touchPadMask = 0;
@@ -715,6 +725,7 @@
   const btnSun3x = document.getElementById("btnSun3x");
   const btnSunVideo = document.getElementById("btnSunVideo");
   const cpuTitle = document.getElementById("cpuTitle");
+  const cmdBarMenu = document.getElementById("cmdBarMenu");
   const cmdBarMon = document.getElementById("cmdBarMon");
   const cmdBarNetBSD = document.getElementById("cmdBarNetBSD");
   const cmdBarInst = document.getElementById("cmdBarInst");
@@ -786,6 +797,7 @@
       b.classList.toggle("selected", b.getAttribute("data-target") === activeTarget);
     });
     const badges = {
+      menu: "RP2350B · MENU",
       mon: "VIRT68K · MON",
       netbsd_disk: "VIRT68K · NETBSD",
       netbsd_inst: "VIRT68K · SYSINST",
@@ -800,6 +812,7 @@
 
   function setBootKind(kind) {
     bootKind = kind;
+    cmdBarMenu.style.display    = (kind === "menu") ? "flex" : "none";
     cmdBarMon.style.display     = (kind === "mon") ? "flex" : "none";
     cmdBarNetBSD.style.display  = (kind === "netbsd_disk") ? "flex" : "none";
     cmdBarInst.style.display    = (kind === "netbsd_inst") ? "flex" : "none";
@@ -808,14 +821,61 @@
     cmdBarMac.style.display     = (kind === "mac") ? "flex" : "none";
     cmdBarTI.style.display      = (kind === "ti68k") ? "flex" : "none";
     cmdBarSun3x.style.display   = (kind === "sun3x") ? "flex" : "none";
-    screenWrap.style.cursor     = (kind === "mac") ? "none" : (kind === "genesis" ? "default" : "text");
-    cpuTitle.textContent = (kind === "genesis")
-      ? "Motorola MC68000 (7.67 MHz)"
+    screenWrap.style.cursor     = (kind === "mac") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
+    cpuTitle.textContent = (kind === "menu")
+      ? "RP2350B SysCtrl (Boot Menu)"
+      : (kind === "genesis") ? "Motorola MC68000 (7.67 MHz)"
       : (kind === "ti68k") ? "Motorola MC68000 (12 MHz)"
       : (kind === "sun3x") ? "MC68030RC + MC68882 (Sun-3/80)"
       : "Motorola MC68030RC (25 MHz)";
     const m = (kind === "genesis") ? 2 : (kind === "mac") ? 1 : (kind === "ti68k") ? 3 : (kind === "sun3x") ? 4 : 0;
     updateModePills(m, kind);
+  }
+
+  function setMenuStatus(msg) {
+    if (bootKind !== "menu" || !Mod._jes16_wasm_menu_is_active()) return;
+    const len = Mod.lengthBytesUTF8(msg) + 1;
+    const ptr = Mod._malloc(len);
+    Mod.stringToUTF8(msg, ptr, len);
+    Mod._jes16_wasm_menu_set_status(ptr);
+    Mod._free(ptr);
+  }
+
+  function enterBootMenu() {
+    macAutoBootTurbo = false;
+    statusOverride = "";
+    setTurbo(false);
+    Mod._jes16_wasm_menu_enter(0);
+    setBootKind("menu");
+    focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-7 / Click + Enter · M = Monitor";
+    screenWrap.focus();
+  }
+
+  function startMonitor() {
+    macAutoBootTurbo = false;
+    statusOverride = "";
+    setTurbo(false);
+    Mod._jes16_wasm_reset();
+    setBootKind("mon");
+    focusHint.textContent = "Stage-2 MC68030 Hardware Monitor · Type h, i, m, r, c, q";
+    screenWrap.focus();
+  }
+
+  function bootMenuIndex(idx) {
+    if (idx === 0) startNetBSD();
+    else if (idx === 1) startLinux();
+    else if (idx === 2) startSunOS411();
+    else if (idx === 3) startMacSystem7();
+    else if (idx === 4) startGenesisDemo();
+    else if (idx === 5) startTIBuiltin();
+    else startMonitor();
+  }
+
+  function feedMenuBytes(bytes) {
+    let act = 0;
+    for (const b of bytes) act = Mod._jes16_wasm_menu_key(b);
+    if (act === 2) bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+    else if (act === 4) startMonitor();
   }
   function setTurbo(on) {
     turboMode = on;
@@ -896,9 +956,10 @@
     return byKey[k] || null;
   }
 
-  // Keyboard capture -> Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / TI-92+ Matrix
+  // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / TI-92+ Matrix
   screenWrap.addEventListener("focus", () => {
-    if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
+    if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-7 / Click + Enter · M = Monitor";
+    else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
     else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
     else if (bootKind === "ti68k") focusHint.textContent = "TI-92+ Active · Type Math + Enter · F1-F5 Tabs";
     else focusHint.textContent = "Keyboard active (MC68030 TTY)";
@@ -912,6 +973,13 @@
   screenWrap.addEventListener("keydown", (e) => {
     if (e.metaKey && (e.key === "r" || e.key === "v" || e.key === "c")) return;
     e.preventDefault();
+    if (bootKind === "menu") {
+      if (e.key === "ArrowUp") feedMenuBytes([0x1B, 0x5B, 0x41]);
+      else if (e.key === "ArrowDown") feedMenuBytes([0x1B, 0x5B, 0x42]);
+      else if (e.key === "Enter" || e.key === " ") feedMenuBytes([0x0D]);
+      else if (e.key.length === 1) feedMenuBytes([e.key.charCodeAt(0) & 0xFF]);
+      return;
+    }
     if (bootKind === "genesis") {
       const bit = GEN_KEY_MAP[e.code];
       if (bit) {
@@ -971,7 +1039,20 @@
     const y = Math.max(0, Math.min(479, Math.round((e.clientY - rect.top) * (480 / Math.max(1, rect.height)))));
     Mod._jes16_wasm_mac_mouse_abs(x, y, btn);
   }
+  function menuRowFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const row = Math.floor((e.clientY - rect.top) * (30 / Math.max(1, rect.height)));
+    const idx = row - 4;
+    const cnt = Mod._jes16_wasm_menu_get_count();
+    return (idx >= 0 && idx < cnt) ? idx : -1;
+  }
   screenWrap.addEventListener("mousemove", (e) => {
+    if (bootKind === "menu") {
+      const idx = menuRowFromEvent(e);
+      screenWrap.style.cursor = (idx >= 0) ? "pointer" : "default";
+      if (idx >= 0) Mod._jes16_wasm_menu_select(idx);
+      return;
+    }
     if (bootKind !== "mac") return;
     sendMacMouseAbs(e, -1);
   });
@@ -981,6 +1062,14 @@
   });
   screenWrap.addEventListener("mousedown", (e) => {
     screenWrap.focus();
+    if (bootKind === "menu") {
+      const idx = menuRowFromEvent(e);
+      if (idx >= 0) {
+        Mod._jes16_wasm_menu_select(idx);
+        bootMenuIndex(idx);
+      }
+      return;
+    }
     if (bootKind === "mac") {
       macMouseDown = true;
       sendMacMouseAbs(e, 1);
@@ -1036,11 +1125,12 @@
   }
 
   // 1. One-click Boot Pre-Installed 512 MB NetBSD/virt68k 11.1_STABLE (root=ld0a, full OS!)
-  btnNetBSD.addEventListener("click", async () => {
+  async function startNetBSD() {
     btnNetBSD.disabled = true;
     btnNetBSDInst.disabled = true;
     statusOverride = "Fetching NetBSD 11.1_STABLE kernel + 512 MB FFSv2 root disk...";
     dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading NetBSD 11.1_STABLE kernel + 512 MB ld0...");
     focusHint.textContent = "Streaming NetBSD 11 root disk into 512 MB sparse ld0...";
     try {
       const [kernel, diskResp] = await Promise.all([
@@ -1051,6 +1141,7 @@
       await streamGunzipToSparseDisk(diskResp.body, 512 * 2048, (pct) => {
         statusOverride = `Streaming 512 MB NetBSD 11 root disk into sparse ld0: ${pct}%`;
         dasmBox.textContent = statusOverride;
+        setMenuStatus(`Streaming NetBSD 11.1_STABLE root disk: ${pct}%`);
       });
       const kPtr = Mod._malloc(kernel.length);
       Mod.HEAPU8.set(kernel, kPtr);
@@ -1065,11 +1156,13 @@
     } catch (err) {
       statusOverride = `NetBSD boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
+      setMenuStatus(statusOverride);
     } finally {
       btnNetBSD.disabled = false;
       btnNetBSDInst.disabled = false;
     }
-  });
+  }
+  btnNetBSD.addEventListener("click", startNetBSD);
 
   // 2. One-click Boot Official NetBSD 11 Installer (sysinst) with blank 512 MB sparse ld0!
   btnNetBSDInst.addEventListener("click", async () => {
@@ -1105,12 +1198,13 @@
   });
 
   // 2b. One-click Boot Pure MC68030 Linux 6.12.22 LTS + Static BusyBox 1.36.1!
-  btnLinux.addEventListener("click", async () => {
+  async function startLinux() {
     btnNetBSD.disabled = true;
     btnNetBSDInst.disabled = true;
     btnLinux.disabled = true;
     statusOverride = "Fetching MC68030 Linux 6.12.22 LTS kernel + BusyBox initramfs...";
     dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading Linux 6.12.22 LTS kernel + BusyBox initramfs...");
     focusHint.textContent = "Loading Linux 6.12 LTS (MC68030 + PMMU + MC68882)...";
     try {
       const [kernel, initrdResp] = await Promise.all([
@@ -1135,18 +1229,21 @@
     } catch (err) {
       statusOverride = `Linux boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
+      setMenuStatus(statusOverride);
     } finally {
       btnNetBSD.disabled = false;
       btnNetBSDInst.disabled = false;
       btnLinux.disabled = false;
     }
-  });
+  }
+  btnLinux.addEventListener("click", startLinux);
 
   // 2c. One-click Boot Real SunOS 4.1.1 (sun3x) on Sun-3/80 "Hydra" (MC68030 + MC68882 + ESP100 + LANCE le0!)
   async function startSunOS411() {
     btnSun3x.disabled = true;
     statusOverride = "Fetching SunOS 4.1.1 (sun3x) vmunix + 68.5 MB SCSI root disk...";
     dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading SunOS 4.1.1 vmunix + SCSI root disk...");
     focusHint.textContent = "Streaming SunOS 4.1.1 root disk into sparse ESP100 SCSI sd0...";
     try {
       const [kernel, diskResp] = await Promise.all([
@@ -1157,6 +1254,7 @@
       await streamGunzipToSparseDisk(diskResp.body, 274 * 512, (pct) => {
         statusOverride = `Streaming 68.5 MB SunOS 4.1.1 root disk into SCSI sd0: ${pct}%`;
         dasmBox.textContent = statusOverride;
+        setMenuStatus(`Streaming SunOS 4.1.1 SCSI root disk: ${pct}%`);
       });
       const kPtr = Mod._malloc(kernel.length);
       Mod.HEAPU8.set(kernel, kPtr);
@@ -1294,9 +1392,11 @@
       const romArr = new Uint8Array(await romResp.arrayBuffer());
       statusOverride = "Streaming System 7.5 disk image (224 MB sparse SCSI ID 0)...";
       focusHint.textContent = statusOverride;
+      setMenuStatus("Streaming Mac System 7.5 SCSI disk...");
       await streamGunzipToSparseDisk(dskResp.body, 458752, (pct) => {
         dasmBox.textContent = `Loading System 7.5 (SCSI ID 0): ${pct}%`;
         focusHint.textContent = `Loading System 7.5 disk into sparse SCSI ID 0: ${pct}%`;
+        setMenuStatus(`Streaming Mac System 7.5 SCSI disk: ${pct}%`);
       });
       const ptr = Mod._malloc(romArr.length);
       Mod.HEAPU8.set(romArr, ptr);
@@ -1426,13 +1526,13 @@
 
   // Buttons
   btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); });
-  document.getElementById("btnReset").addEventListener("click", () => {
-    statusOverride = "";
-    setBootKind("mon");
-    setTurbo(false);
-    Mod._jes16_wasm_reset();
-    screenWrap.focus();
-  });
+  document.getElementById("btnReset").addEventListener("click", enterBootMenu);
+  document.getElementById("btnBootMenu").addEventListener("click", enterBootMenu);
+  document.getElementById("btnMenuUp").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x41]); screenWrap.focus(); });
+  document.getElementById("btnMenuDown").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x42]); screenWrap.focus(); });
+  document.getElementById("btnMenuBoot").addEventListener("click", () => { feedMenuBytes([0x0D]); screenWrap.focus(); });
+  document.getElementById("btnMenuRescan").addEventListener("click", () => { feedMenuBytes([0x72]); screenWrap.focus(); });
+  document.getElementById("btnMenuMon").addEventListener("click", startMonitor);
   document.getElementById("btnDay1").addEventListener("click", () => {
     statusOverride = "";
     setBootKind("mon");
@@ -1456,13 +1556,7 @@
       screenWrap.focus();
     });
   });
-  document.getElementById("btnMon").addEventListener("click", () => {
-    statusOverride = "";
-    setTurbo(false);
-    Mod._jes16_wasm_reset();
-    setBootKind("mon");
-    screenWrap.focus();
-  });
+  document.getElementById("btnMon").addEventListener("click", startMonitor);
   // 5. One-click Boot TI-89 / TI-92 Plus / Voyage 200 Mode (Built-In MC68000 Calc/Graph/CAS + .tib/.89u/.9xu/.rom!)
   function startTIBuiltin() {
     ensureAudio(true);
@@ -1668,9 +1762,15 @@
       lastWallMs = nowMs;
 
       const isIdle = !!Mod._jes16_wasm_is_idle();
-      cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(0)} MHz`);
-      cpuState.classList.toggle("halt", !!t.halted);
-      dasmBox.textContent = statusOverride || `${hex32(t.pc)}:  ${t.dasm}`;
+      if (bootKind === "menu") {
+        cpuState.textContent = "CPU HOLD";
+        cpuState.classList.remove("halt");
+        dasmBox.textContent = statusOverride || "MC68030 /RESET held · RP2350B SPI IPC driving HDMI VT100 (/JES16/MENU.CFG)";
+      } else {
+        cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(0)} MHz`);
+        cpuState.classList.toggle("halt", !!t.halted);
+        dasmBox.textContent = statusOverride || `${hex32(t.pc)}:  ${t.dasm}`;
+      }
       if (bootKind === "netbsd_inst") {
         if (!isIdle && t.cycles > 550e6 && t.cycles < 7400e6) {
           const pct = Math.min(99, Math.floor(((t.cycles - 550e6) / 6650e6) * 100));
@@ -1790,6 +1890,8 @@
     requestAnimationFrame(tick);
   }
 
+  // Power on straight into the RP2350B MicroSD On-Screen Boot Menu (just like physical JES-16 hardware!)
+  enterBootMenu();
   requestAnimationFrame(tick);
   screenWrap.focus();
 })();

@@ -7,6 +7,7 @@
 #include "jes16_emu.h"
 #include "jes16_bootinfo.h"
 #include "jes16_hid_kbd.h"
+#include "jes16_menu.h"
 #include "m68k.h"
 
 #ifdef __EMSCRIPTEN__
@@ -22,8 +23,148 @@
 
 static jes16_emu_t     g_wasm_emu;
 static jes16_hid_kbd_t g_wasm_kbd;
+static jes16_menu_t    g_wasm_menu;
+static bool            g_wasm_menu_active = false;
 static bool            g_wasm_ready = false;
 static char            g_telem_buf[2048];
+
+/* Emulated RP2350B <-> ECP5 SPI IPC TTY sink: routes real jes16_menu_render() ANSI stream straight to HDMI VT100! */
+typedef struct {
+    bool    cs_active;
+    uint8_t cmd;
+    bool    has_cmd;
+} wasm_ipc_ctx_t;
+
+static wasm_ipc_ctx_t g_wasm_ipc_ctx;
+
+static void wasm_ipc_cs(void *ctx, bool active) {
+    wasm_ipc_ctx_t *ic = (wasm_ipc_ctx_t *)ctx;
+    ic->cs_active = active;
+    if (!active) {
+        ic->cmd = 0u;
+        ic->has_cmd = false;
+    }
+}
+
+static void wasm_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
+    wasm_ipc_ctx_t *ic = (wasm_ipc_ctx_t *)ctx;
+    if (!ic->cs_active || !tx || len == 0u) return;
+    if (rx) memset(rx, 0, len);
+    uint32_t off = 0u;
+    if (!ic->has_cmd) {
+        ic->cmd = tx[0];
+        ic->has_cmd = true;
+        off = 1u;
+    }
+    if (ic->cmd == JES16_IPC_CMD_TTY_WRITE) {
+        for (uint32_t i = off; i < len; i++) {
+            jes16_vt100_putc(&g_wasm_emu.vt, tx[i]);
+        }
+    }
+}
+
+static const jes16_ipc_hal_t g_wasm_ipc = {
+    .cs_set   = wasm_ipc_cs,
+    .spi_txrx = wasm_ipc_txrx,
+    .ctx      = &g_wasm_ipc_ctx,
+};
+
+static const char DEFAULT_WASM_MENU_CFG[] =
+    "default=0\n"
+    "timeout=0\n"
+    "[NetBSD 11.1_STABLE (virt68k)]\n"
+    "mode=virt68k\n"
+    "kernel=/NETBSD/NETBSD.ELF\n"
+    "[Linux 6.12.22 LTS (MC68030+68882)]\n"
+    "mode=virt68k\n"
+    "kernel=/LINUX/VMLINUX.ELF\n"
+    "[SunOS 4.1.1 (Sun-3/80 Hydra)]\n"
+    "mode=virt68k\n"
+    "kernel=/SUN3X/VMUNIX\n"
+    "[Macintosh IIci / System 7.5]\n"
+    "mode=mac\n"
+    "rom=/MAC/MACIICI.ROM\n"
+    "[Sega Genesis / Mega Drive]\n"
+    "mode=genesis\n"
+    "rom=/GENESIS/DEMO.MD\n"
+    "[TI-92 Plus / TI-89 CAS]\n"
+    "mode=ti68k\n"
+    "rom=/TI68K/TI92PLUS.ROM\n"
+    "[JES-16 Stage-2 Hardware Monitor]\n"
+    "mode=virt68k\n"
+    "overlay=true\n";
+
+static void wasm_menu_redraw(void) {
+    jes16_menu_render(&g_wasm_menu, &g_wasm_ipc);
+    jes16_vt100_render_rgba(&g_wasm_emu.vt, false);
+}
+
+WASM_EXPORT int jes16_wasm_menu_enter(int countdown_sec) {
+    if (!g_wasm_ready) return 0;
+    jes16_menu_parse_cfg(&g_wasm_menu, DEFAULT_WASM_MENU_CFG, sizeof(DEFAULT_WASM_MENU_CFG) - 1u);
+    if (countdown_sec > 0) {
+        g_wasm_menu.timeout_sec = (uint32_t)countdown_sec;
+        g_wasm_menu.countdown_active = true;
+    } else {
+        g_wasm_menu.timeout_sec = 0u;
+        g_wasm_menu.countdown_active = false;
+        snprintf(g_wasm_menu.status_msg, sizeof(g_wasm_menu.status_msg),
+                 "Arrows / 1-7 / Click to select, Enter to boot  [R]=Rescan");
+    }
+    g_wasm_menu_active = true;
+    g_wasm_emu.mode = JES16_EMU_MODE_VIRT68K;
+    g_wasm_emu.sun3x.active = false;
+    g_wasm_emu.led_mask = 0x01u | (g_wasm_emu.net_gw.host_bridge_connected ? 0x08u : 0x00u);
+    jes16_vt100_reset(&g_wasm_emu.vt);
+    wasm_menu_redraw();
+    return (int)g_wasm_menu.count;
+}
+
+WASM_EXPORT void jes16_wasm_menu_exit(void) {
+    g_wasm_menu_active = false;
+}
+
+WASM_EXPORT int jes16_wasm_menu_is_active(void) {
+    return g_wasm_menu_active ? 1 : 0;
+}
+
+WASM_EXPORT int jes16_wasm_menu_key(uint8_t ch) {
+    if (!g_wasm_ready || !g_wasm_menu_active) return 0;
+    jes16_menu_action_t act = jes16_menu_handle_byte(&g_wasm_menu, ch);
+    if (act == JES16_MENU_ACT_REDRAW) {
+        wasm_menu_redraw();
+    } else if (act == JES16_MENU_ACT_RESCAN) {
+        snprintf(g_wasm_menu.status_msg, sizeof(g_wasm_menu.status_msg),
+                 "Rescanned /JES16/MENU.CFG: %u boot entries ready", (unsigned)g_wasm_menu.count);
+        wasm_menu_redraw();
+    }
+    return (int)act;
+}
+
+WASM_EXPORT void jes16_wasm_menu_select(int idx) {
+    if (!g_wasm_ready || !g_wasm_menu_active) return;
+    if (idx < 0 || (uint32_t)idx >= g_wasm_menu.count) return;
+    if (g_wasm_menu.selected != (uint32_t)idx) {
+        g_wasm_menu.selected = (uint32_t)idx;
+        g_wasm_menu.countdown_active = false;
+        wasm_menu_redraw();
+    }
+}
+
+WASM_EXPORT int jes16_wasm_menu_get_selected(void) {
+    return (int)g_wasm_menu.selected;
+}
+
+WASM_EXPORT int jes16_wasm_menu_get_count(void) {
+    return (int)g_wasm_menu.count;
+}
+
+WASM_EXPORT void jes16_wasm_menu_set_status(const char *msg) {
+    if (!g_wasm_ready || !g_wasm_menu_active || !msg) return;
+    snprintf(g_wasm_menu.status_msg, sizeof(g_wasm_menu.status_msg), "%s", msg);
+    g_wasm_menu.countdown_active = false;
+    wasm_menu_redraw();
+}
 
 WASM_EXPORT int jes16_wasm_init(void) {
     if (g_wasm_ready) {
@@ -38,12 +179,17 @@ WASM_EXPORT int jes16_wasm_init(void) {
 
 WASM_EXPORT void jes16_wasm_reset(void) {
     if (!g_wasm_ready) return;
+    g_wasm_menu_active = false;
     g_wasm_emu.stage2_monitor_enabled = true;
     jes16_emu_reset(&g_wasm_emu);
 }
 
 WASM_EXPORT void jes16_wasm_step_frame(void) {
     if (!g_wasm_ready) return;
+    if (g_wasm_menu_active) {
+        g_wasm_emu.led_mask = 0x01u | (g_wasm_emu.net_gw.host_bridge_connected ? 0x08u : 0x00u);
+        return;
+    }
     jes16_emu_step_frame(&g_wasm_emu);
 }
 
@@ -110,6 +256,7 @@ WASM_EXPORT int jes16_wasm_is_idle(void) {
 
 WASM_EXPORT void jes16_wasm_load_day1_rom(void) {
     if (!g_wasm_ready) return;
+    g_wasm_menu_active = false;
     g_wasm_emu.stage2_monitor_enabled = false;
     jes16_emu_reset(&g_wasm_emu);
     uint8_t rom[256];
@@ -121,12 +268,14 @@ WASM_EXPORT void jes16_wasm_load_day1_rom(void) {
 
 WASM_EXPORT int jes16_wasm_load_elf(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 52u) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_load_elf32_m68k(&g_wasm_emu, buf, len, "root=ld0a console=tty0") ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_load_netbsd(const uint8_t *elf, uint32_t elf_len,
                                        const uint8_t *rd, uint32_t rd_len) {
     if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
+    g_wasm_menu_active = false;
     const char *cmd = (rd && rd_len > 0u) ? "root=md0a console=tty0" : "root=ld0a console=tty0";
     return jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd) ? 1 : 0;
 }
@@ -134,6 +283,7 @@ WASM_EXPORT int jes16_wasm_load_netbsd(const uint8_t *elf, uint32_t elf_len,
 WASM_EXPORT int jes16_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
                                       const uint8_t *rd, uint32_t rd_len) {
     if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
+    g_wasm_menu_active = false;
     const char *cmd = (rd && rd_len > 0u)
         ? "console=ttyGF0 earlycon=early_gf_tty,0xff008000 rdinit=/init"
         : "root=/dev/vda rw console=ttyGF0 earlycon=early_gf_tty,0xff008000";
@@ -172,11 +322,13 @@ WASM_EXPORT int jes16_wasm_load_disk(const uint8_t *buf, uint32_t len) {
 /* Sega Genesis / Mega Drive Mode WASM Hooks */
 WASM_EXPORT int jes16_wasm_boot_genesis_demo(void) {
     if (!g_wasm_ready) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_genesis_demo(&g_wasm_emu) ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_boot_genesis_rom(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 512u) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_genesis_rom(&g_wasm_emu, buf, len) ? 1 : 0;
 }
 
@@ -188,11 +340,13 @@ WASM_EXPORT void jes16_wasm_genesis_pad(int port, uint32_t buttons) {
 /* Classic Macintosh IIci / System 7 Mode WASM Hooks */
 WASM_EXPORT int jes16_wasm_boot_mac_selftest(void) {
     if (!g_wasm_ready) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_mac_selftest(&g_wasm_emu) ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_boot_mac_rom(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 65536u) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_mac_rom(&g_wasm_emu, buf, len, "User Mac IIci ROM") ? 1 : 0;
 }
 
@@ -223,11 +377,13 @@ WASM_EXPORT int jes16_wasm_mac_in_post(void) {
 /* TI-89 / TI-92 Plus / Voyage 200 Mode WASM Hooks */
 WASM_EXPORT int jes16_wasm_boot_ti68k_builtin(void) {
     if (!g_wasm_ready) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_ti68k_builtin(&g_wasm_emu) ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_boot_ti68k_rom(const uint8_t *buf, uint32_t len, int is_ti89_hint) {
     if (!g_wasm_ready || !buf || len < 1024u) return 0;
+    g_wasm_menu_active = false;
     return jes16_emu_boot_ti68k_rom(&g_wasm_emu, buf, len, is_ti89_hint ? "user_ti89.tib" : "user_ti92p.rom") ? 1 : 0;
 }
 
@@ -244,12 +400,14 @@ WASM_EXPORT void jes16_wasm_ti68k_clear_keys(void) {
 /* Sun-3/80 ("Hydra", sun3x) Mode WASM Hooks (SunOS 4.1.1 + Clean-Room OpenMON / User PROM) */
 WASM_EXPORT int jes16_wasm_load_sun3x_kernel(const uint8_t *aout, uint32_t len, int single_user) {
     if (!g_wasm_ready || !aout || len < 32u) return 0;
+    g_wasm_menu_active = false;
     const char *args = single_user ? "sd(0,0,0)vmunix -s" : "sd(0,0,0)vmunix";
     return jes16_sun3x_boot_kernel(&g_wasm_emu, aout, len, args) ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_load_sun3x_prom(const uint8_t *prom, uint32_t len) {
     if (!g_wasm_ready || !prom || len < 65536u || len > JES16_SUN3X_PROM_SIZE) return 0;
+    g_wasm_menu_active = false;
     return jes16_sun3x_load_prom(&g_wasm_emu, prom, len) ? 1 : 0;
 }
 
