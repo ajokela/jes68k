@@ -121,9 +121,20 @@ assert.ok(macAudioN > 0, "Mac ASC audio ring buffer empty");
 Mod._free(aLPtr);
 Mod._free(aRPtr);
 
-// Verify TI-89 / TI-92 Plus Mode (MC68000 + 240x128 4-Level Grayscale LCD + 10x8 Keypad) in WASM!
+// Verify TI-89 / TI-92 Plus Mode (MC68000 + 240x128 4-Level Grayscale LCD + 10x8 Keypad + Enter Eval!) in WASM!
 assert.equal(Mod._jes16_wasm_boot_ti68k_builtin(), 1, "WASM TI-92+ built-in OS boot failed");
-for (let f = 0; f < 12; f++) Mod._jes16_wasm_step_frame();
+for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
+// Type "2+2" + Enter and verify MC68000 stays responsive (no 68020 libgcc trap!)
+for (const [col, row] of [[3, 3], [4, 5], [3, 3], [3, 5]]) {
+  Mod._jes16_wasm_ti68k_key(col, row, 1);
+  for (let f = 0; f < 2; f++) Mod._jes16_wasm_step_frame();
+  Mod._jes16_wasm_ti68k_key(col, row, 0);
+  for (let f = 0; f < 2; f++) Mod._jes16_wasm_step_frame();
+}
+for (let f = 0; f < 10; f++) Mod._jes16_wasm_step_frame();
+const tiEnterTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+assert.ok(tiEnterTelem.pc >= 0x400120 && (tiEnterTelem.pc & 1) === 0 && tiEnterTelem.dasm !== "rte",
+  `TI-92+ trapped after Enter: pc=0x${tiEnterTelem.pc.toString(16)} dasm=${tiEnterTelem.dasm}`);
 Mod._jes16_wasm_ti68k_key(8, 4, 1); // F4 (4-Level Grayscale Demo)
 for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
 Mod._jes16_wasm_ti68k_key(8, 4, 0);

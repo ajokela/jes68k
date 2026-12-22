@@ -408,6 +408,162 @@
     flex-direction: column;
     gap: 12px;
   }
+  .panel.ti68k-keypad-panel {
+    display: none;
+    border-top: 3px solid #6b8e5e;
+    background: #eae7de;
+  }
+  .panel.ti68k-keypad-panel.visible {
+    display: block;
+  }
+  .ti68k-kp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .ti68k-kp-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ti68k-kp-title h3 {
+    margin: 0;
+  }
+  .ti68k-mod-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    padding: 2px 6px;
+    border-radius: 3px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .ti68k-mod-badge.mod-2nd {
+    background: #e8c547;
+    color: #14161a;
+    box-shadow: 0 0 8px rgba(232, 197, 71, 0.45);
+  }
+  .ti68k-mod-badge.mod-alpha {
+    background: #4ba3e3;
+    color: #0d1620;
+    box-shadow: 0 0 8px rgba(75, 163, 227, 0.45);
+  }
+  .ti68k-key-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+  .ti68k-key {
+    background: #262b33;
+    border: 1px solid #3c4452;
+    border-bottom-width: 2px;
+    color: #e6ebf2;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 6px 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+    line-height: 1.1;
+    transition: transform 0.05s, background 0.08s;
+  }
+  .ti68k-key:hover {
+    background: #333a45;
+    border-color: #626e84;
+  }
+  .ti68k-key.pressed,
+  .ti68k-key:active {
+    transform: translateY(1px);
+    background: #475263;
+  }
+  .ti68k-key.k-fn {
+    background: #1b242c;
+    color: #b7d4c0;
+    border-color: #3a5244;
+  }
+  .ti68k-key.k-2nd {
+    background: #b89428;
+    color: #14161a;
+    border-color: #e8c547;
+  }
+  .ti68k-key.k-alpha {
+    background: #2b5b84;
+    color: #eef6ff;
+    border-color: #5ca2d6;
+  }
+  .ti68k-key.k-num {
+    background: #3a404a;
+    color: #ffffff;
+    border-color: #555e6e;
+  }
+  .ti68k-key.k-nav {
+    background: #1d222b;
+    color: #d7e2ec;
+  }
+  .ti68k-key.k-on {
+    background: #2c4a34;
+    color: #d9f5d0;
+    border-color: #568560;
+  }
+  .ti68k-key.k-enter {
+    background: #9f2a2a;
+    color: #ffffff;
+    border-color: #cf4444;
+  }
+  /* Active 2nd layer: golden-yellow secondary keys */
+  .ti68k-key-grid.mode-2nd .ti68k-key.k-2nd {
+    background: #f0cc4a;
+    color: #111318;
+    border-color: #fff0a6;
+    box-shadow: 0 0 0 2px rgba(245, 213, 91, 0.65);
+  }
+  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn {
+    background: #332c16;
+    color: #f9df72;
+    border-color: #a88728;
+  }
+  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn:hover {
+    background: #443a1c;
+    border-color: #e8c547;
+  }
+  .ti68k-key-grid.mode-2nd .ti68k-key:not(.has-layer-fn):not(.k-2nd):not(.k-alpha) {
+    opacity: 0.48;
+  }
+  /* Active ALPHA layer: sky-blue A-Z letter keys */
+  .ti68k-key-grid.mode-alpha .ti68k-key.k-alpha {
+    background: #4ba3e3;
+    color: #0c141d;
+    border-color: #a7d9ff;
+    box-shadow: 0 0 0 2px rgba(75, 163, 227, 0.65);
+  }
+  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn {
+    background: #1a2d40;
+    color: #93d6ff;
+    border-color: #4a88b8;
+  }
+  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn:hover {
+    background: #233d57;
+    border-color: #7cc4fa;
+  }
+  .ti68k-key-grid.mode-alpha .ti68k-key:not(.has-layer-fn):not(.k-alpha):not(.k-2nd) {
+    opacity: 0.42;
+  }
+  .ti68k-kp-hint {
+    margin: 7px 0 0;
+    font-size: 9.5px;
+    line-height: 1.4;
+    color: var(--muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+
   .panel {
     background: #f0eee6;
     border: 1px solid #c6c1b5;
@@ -743,6 +899,75 @@
 
     <!-- Right Column: Live MC68030 & ECP5 SoC Inspector -->
     <div class="inspector">
+      <!-- Context-Aware Clickable TI-92 Plus / TI-89 Calculator Keypad (matching jes.quest TI-85 UX) -->
+      <div class="panel ti68k-keypad-panel" id="ti68kKeypadPanel">
+        <div class="ti68k-kp-head">
+          <div class="ti68k-kp-title">
+            <h3>TI-92+ Keypad</h3>
+            <span id="ti68kModBadge" class="ti68k-mod-badge" hidden>2ND</span>
+          </div>
+          <button type="button" class="tactile" id="btnTIKpLoadRom" style="padding:3px 8px; font-size:10px;">Load .ROM</button>
+        </div>
+        <div id="ti68kKeyGrid" class="ti68k-key-grid" aria-label="Interactive TI-92 Plus Calculator Keypad">
+          <button type="button" class="ti68k-key k-fn" data-kp="6,4" data-primary="F1" data-2nd="CALC">F1</button>
+          <button type="button" class="ti68k-key k-fn" data-kp="4,4" data-primary="F2" data-2nd="GRPH">F2</button>
+          <button type="button" class="ti68k-key k-fn" data-kp="2,4" data-primary="F3" data-2nd="CAS">F3</button>
+          <button type="button" class="ti68k-key k-fn" data-kp="8,4" data-primary="F4" data-2nd="GRY4">F4</button>
+          <button type="button" class="ti68k-key k-fn" data-kp="7,4" data-primary="F5" data-2nd="HW">F5</button>
+
+          <button type="button" class="ti68k-key k-2nd" data-mod="2nd" data-primary="2nd" aria-pressed="false">2nd</button>
+          <button type="button" class="ti68k-key" data-kp="3,7" data-primary="ESC" data-2nd="QUIT" data-2nd-kp="3,7">ESC</button>
+          <button type="button" class="ti68k-key" data-kp="3,7" data-primary="CLEAR" data-2nd="graph" data-2nd-macro="graph ">CLEAR</button>
+          <button type="button" class="ti68k-key k-nav" data-kp="0,5" data-primary="&uarr;">&uarr;</button>
+          <button type="button" class="ti68k-key k-fn" data-kp="4,4" data-primary="GRAPH" data-2nd="y=" data-2nd-macro="graph ">GRAPH</button>
+
+          <button type="button" class="ti68k-key k-alpha" data-mod="alpha" data-primary="ALPHA" aria-pressed="false">ALPHA</button>
+          <button type="button" class="ti68k-key" data-kp="2,0" data-primary="x" data-2nd="abs(" data-2nd-macro="abs(" data-alpha="A" data-alpha-kp="9,2">x</button>
+          <button type="button" class="ti68k-key k-nav" data-kp="0,4" data-primary="&larr;" data-alpha="B" data-alpha-kp="9,1">&larr;</button>
+          <button type="button" class="ti68k-key k-nav" data-kp="0,7" data-primary="&darr;" data-alpha="C" data-alpha-kp="9,0">&darr;</button>
+          <button type="button" class="ti68k-key k-nav" data-kp="0,6" data-primary="&rarr;" data-alpha="D" data-alpha-kp="8,2">&rarr;</button>
+
+          <button type="button" class="ti68k-key" data-macro="sin(" data-primary="SIN" data-2nd="fact(" data-2nd-macro="fact(" data-alpha="E" data-alpha-kp="8,1">SIN</button>
+          <button type="button" class="ti68k-key" data-macro="cos(" data-primary="COS" data-2nd="prime(" data-2nd-macro="prime(" data-alpha="F" data-alpha-kp="8,0">COS</button>
+          <button type="button" class="ti68k-key" data-macro="tan(" data-primary="TAN" data-2nd="abs(" data-2nd-macro="abs(" data-alpha="G" data-alpha-kp="7,2">TAN</button>
+          <button type="button" class="ti68k-key" data-kp="5,6" data-primary="^" data-2nd="&pi;" data-2nd-macro="pi" data-alpha="H" data-alpha-kp="7,1">^</button>
+          <button type="button" class="ti68k-key" data-kp="2,5" data-primary="DEL" data-2nd="CLR" data-2nd-kp="3,7" data-alpha="I" data-alpha-kp="7,0">DEL</button>
+
+          <button type="button" class="ti68k-key" data-macro="sqrt(" data-primary="&radic;" data-2nd="x&sup2;" data-2nd-macro="^2" data-alpha="J" data-alpha-kp="6,2">&radic;</button>
+          <button type="button" class="ti68k-key" data-kp="6,6" data-primary="(" data-2nd="log(" data-2nd-macro="log(" data-alpha="K" data-alpha-kp="6,1">(</button>
+          <button type="button" class="ti68k-key" data-kp="7,6" data-primary=")" data-2nd="x&#x207b;&sup1;" data-2nd-macro="^-1" data-alpha="L" data-alpha-kp="6,0">)</button>
+          <button type="button" class="ti68k-key" data-kp="7,5" data-primary="&divide;" data-alpha="M" data-alpha-kp="5,2">&divide;</button>
+          <button type="button" class="ti68k-key" data-macro="ln(" data-primary="LN" data-2nd="e&#x02e3;" data-2nd-macro="exp(" data-alpha="N" data-alpha-kp="5,1">LN</button>
+
+          <button type="button" class="ti68k-key k-num" data-kp="8,3" data-primary="7" data-alpha="O" data-alpha-kp="4,2">7</button>
+          <button type="button" class="ti68k-key k-num" data-kp="9,3" data-primary="8" data-alpha="P" data-alpha-kp="4,1">8</button>
+          <button type="button" class="ti68k-key k-num" data-kp="9,4" data-primary="9" data-alpha="Q" data-alpha-kp="3,2">9</button>
+          <button type="button" class="ti68k-key" data-kp="6,5" data-primary="&times;" data-alpha="R" data-alpha-kp="3,1">&times;</button>
+          <button type="button" class="ti68k-key" data-macro="exp(" data-primary="EXP" data-2nd="e" data-2nd-macro="e" data-alpha="S" data-alpha-kp="2,2">EXP</button>
+
+          <button type="button" class="ti68k-key k-num" data-kp="5,3" data-primary="4" data-alpha="T" data-alpha-kp="2,1">4</button>
+          <button type="button" class="ti68k-key k-num" data-kp="6,3" data-primary="5" data-alpha="U" data-alpha-kp="5,0">5</button>
+          <button type="button" class="ti68k-key k-num" data-kp="7,3" data-primary="6" data-alpha="V" data-alpha-kp="4,0">6</button>
+          <button type="button" class="ti68k-key" data-kp="5,5" data-primary="&minus;" data-alpha="W" data-alpha-kp="3,0">&minus;</button>
+          <button type="button" class="ti68k-key" data-kp="6,7" data-primary="," data-2nd="=" data-2nd-kp="7,7" data-alpha="X" data-alpha-kp="2,0">,</button>
+
+          <button type="button" class="ti68k-key k-num" data-kp="2,3" data-primary="1" data-alpha="Y" data-alpha-kp="1,2">1</button>
+          <button type="button" class="ti68k-key k-num" data-kp="3,3" data-primary="2" data-alpha="Z" data-alpha-kp="1,1">2</button>
+          <button type="button" class="ti68k-key k-num" data-kp="4,3" data-primary="3" data-alpha="SPC" data-alpha-kp="1,0">3</button>
+          <button type="button" class="ti68k-key" data-kp="4,5" data-primary="+" data-alpha="+" data-alpha-kp="4,5">+</button>
+          <button type="button" class="ti68k-key" data-kp="7,7" data-primary="=" data-2nd="log(" data-2nd-macro="log(">="</button>
+
+          <button type="button" class="ti68k-key k-on" data-kp="9,7" data-primary="ON">ON</button>
+          <button type="button" class="ti68k-key k-num" data-kp="1,3" data-primary="0" data-alpha="SPC" data-alpha-kp="1,0">0</button>
+          <button type="button" class="ti68k-key k-num" data-kp="8,6" data-primary=".">.</button>
+          <button type="button" class="ti68k-key k-num" data-macro="ans" data-primary="ANS" data-2nd="(&minus;)" data-2nd-kp="5,5">ANS</button>
+          <button type="button" class="ti68k-key k-enter" data-kp="3,5" data-primary="ENTER">ENTER</button>
+        </div>
+        <p class="ti68k-kp-hint">
+          Click keys or type QWERTY + Enter. Try <code>SIN</code> <code>2nd</code>+<code>^</code>(&pi;)<code>&divide;4)</code> <code>ENTER</code> or <code>F2</code> Graph.
+        </p>
+      </div>
+
       <div class="panel">
         <h3>
           <span id="cpuTitle">Motorola MC68030RC (25 MHz)</span>
@@ -937,6 +1162,8 @@
     cmdBarSun3x.style.display   = (kind === "sun3x") ? "flex" : "none";
     cmdBarAmiga.style.display   = (kind === "amiga") ? "flex" : "none";
     amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
+    ti68kKeypadPanel.classList.toggle("visible", kind === "ti68k");
+    if (kind !== "ti68k") resetTIKeypad();
     screenWrap.style.cursor     = (kind === "mac" || kind === "amiga") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
     cpuTitle.textContent = (kind === "menu")
       ? "RP2350B SysCtrl (Boot Menu)"
@@ -1053,25 +1280,111 @@
   }
 
   /* Browser key -> Authentic TI-92 Plus 10x8 Hardware Key Matrix (col, row) */
+  const TI_CHAR_MATRIX = {
+    " ":[1,0], "z":[1,1], "Z":[1,1], "y":[1,2], "Y":[1,2], "0":[1,3],
+    "x":[2,0], "X":[2,0], "t":[2,1], "T":[2,1], "s":[2,2], "S":[2,2], "1":[2,3],
+    "w":[3,0], "W":[3,0], "r":[3,1], "R":[3,1], "q":[3,2], "Q":[3,2], "2":[3,3],
+    "v":[4,0], "V":[4,0], "p":[4,1], "P":[4,1], "o":[4,2], "O":[4,2], "3":[4,3],
+    "u":[5,0], "U":[5,0], "n":[5,1], "N":[5,1], "m":[5,2], "M":[5,2], "4":[5,3],
+    "l":[6,0], "L":[6,0], "k":[6,1], "K":[6,1], "j":[6,2], "J":[6,2], "5":[6,3],
+    "i":[7,0], "I":[7,0], "h":[7,1], "H":[7,1], "g":[7,2], "G":[7,2], "6":[7,3],
+    "f":[8,0], "F":[8,0], "e":[8,1], "E":[8,1], "d":[8,2], "D":[8,2], "7":[8,3],
+    "c":[9,0], "C":[9,0], "b":[9,1], "B":[9,1], "a":[9,2], "A":[9,2], "8":[9,3], "9":[9,4],
+    "+":[4,5], "-":[5,5], "*":[6,5], "/":[7,5], "^":[5,6], "(":[6,6], ")":[7,6],
+    ",":[6,7], "=":[7,7], ".":[8,6],
+    "Enter":[3,5], "Backspace":[2,5], "Escape":[3,7],
+    "ArrowLeft":[0,4], "ArrowUp":[0,5], "ArrowRight":[0,6], "ArrowDown":[0,7],
+    "F1":[6,4], "F2":[4,4], "F3":[2,4], "F4":[8,4], "F5":[7,4],
+  };
   function mapTIKey(e) {
-    const k = e.key;
-    const byKey = {
-      " ":[1,0], "z":[1,1], "Z":[1,1], "y":[1,2], "Y":[1,2], "0":[1,3],
-      "x":[2,0], "X":[2,0], "t":[2,1], "T":[2,1], "s":[2,2], "S":[2,2], "1":[2,3],
-      "w":[3,0], "W":[3,0], "r":[3,1], "R":[3,1], "q":[3,2], "Q":[3,2], "2":[3,3],
-      "v":[4,0], "V":[4,0], "p":[4,1], "P":[4,1], "o":[4,2], "O":[4,2], "3":[4,3],
-      "u":[5,0], "U":[5,0], "n":[5,1], "N":[5,1], "m":[5,2], "M":[5,2], "4":[5,3],
-      "l":[6,0], "L":[6,0], "k":[6,1], "K":[6,1], "j":[6,2], "J":[6,2], "5":[6,3],
-      "i":[7,0], "I":[7,0], "h":[7,1], "H":[7,1], "g":[7,2], "G":[7,2], "6":[7,3],
-      "f":[8,0], "F":[8,0], "e":[8,1], "E":[8,1], "d":[8,2], "D":[8,2], "7":[8,3],
-      "c":[9,0], "C":[9,0], "b":[9,1], "B":[9,1], "a":[9,2], "A":[9,2], "8":[9,3], "9":[9,4],
-      "+":[4,5], "-":[5,5], "*":[6,5], "/":[7,5], "^":[5,6], "(":[6,6], ")":[7,6],
-      ",":[6,7], "=":[7,7], ".":[8,6],
-      "Enter":[3,5], "Backspace":[2,5], "Escape":[3,7],
-      "ArrowLeft":[0,4], "ArrowUp":[0,5], "ArrowRight":[0,6], "ArrowDown":[0,7],
-      "F1":[6,4], "F2":[4,4], "F3":[2,4], "F4":[8,4], "F5":[7,4],
-    };
-    return byKey[k] || null;
+    return TI_CHAR_MATRIX[e.key] || null;
+  }
+
+  /* Track physical pressed keys by KeyboardEvent.code so releasing Shift early never sticks + * ( ) ^ ! */
+  const tiActiveCodes = new Map();
+  /* Frame-paced clickable keypad tap queue (guarantees crisp press+release on every rapid tap & macro) */
+  const tiTapQueue = [];
+  let tiTapFrames = 0;
+  let tiTapCur = null;
+  let tiKpLayer = "normal"; /* "normal" | "2nd" | "alpha" */
+
+  const ti68kKeypadPanel = document.getElementById("ti68kKeypadPanel");
+  const ti68kKeyGrid = document.getElementById("ti68kKeyGrid");
+  const ti68kModBadge = document.getElementById("ti68kModBadge");
+  const ti68kKeyButtons = ti68kKeyGrid ? Array.from(ti68kKeyGrid.querySelectorAll(".ti68k-key")) : [];
+
+  function renderTIKeypadLayer() {
+    if (!ti68kKeyGrid) return;
+    ti68kKeyGrid.classList.toggle("mode-2nd", tiKpLayer === "2nd");
+    ti68kKeyGrid.classList.toggle("mode-alpha", tiKpLayer === "alpha");
+    if (ti68kModBadge) {
+      if (tiKpLayer === "2nd") {
+        ti68kModBadge.textContent = "2ND";
+        ti68kModBadge.className = "ti68k-mod-badge mod-2nd";
+        ti68kModBadge.hidden = false;
+      } else if (tiKpLayer === "alpha") {
+        ti68kModBadge.textContent = "ALPHA A\u2013Z";
+        ti68kModBadge.className = "ti68k-mod-badge mod-alpha";
+        ti68kModBadge.hidden = false;
+      } else {
+        ti68kModBadge.hidden = true;
+      }
+    }
+    ti68kKeyButtons.forEach((btn) => {
+      const primary = btn.getAttribute("data-primary") || btn.textContent;
+      let text = primary;
+      let hasFn = false;
+      if (tiKpLayer === "2nd") {
+        const sec = btn.getAttribute("data-2nd");
+        if (sec) { text = sec; hasFn = true; }
+      } else if (tiKpLayer === "alpha") {
+        const alpha = btn.getAttribute("data-alpha");
+        if (alpha) { text = alpha; hasFn = true; }
+      }
+      btn.textContent = text;
+      btn.classList.toggle("has-layer-fn", hasFn);
+      if (btn.classList.contains("k-2nd")) btn.setAttribute("aria-pressed", tiKpLayer === "2nd" ? "true" : "false");
+      if (btn.classList.contains("k-alpha")) btn.setAttribute("aria-pressed", tiKpLayer === "alpha" ? "true" : "false");
+    });
+  }
+
+  function resetTIKeypad() {
+    tiTapQueue.length = 0;
+    tiTapFrames = 0;
+    if (tiTapCur) {
+      Mod._jes16_wasm_ti68k_key(tiTapCur[0], tiTapCur[1], 0);
+      tiTapCur = null;
+    }
+    tiActiveCodes.clear();
+    if (tiKpLayer !== "normal") {
+      tiKpLayer = "normal";
+      renderTIKeypadLayer();
+    }
+  }
+
+  function enqueueTITap(col, row) {
+    tiTapQueue.push([col, row]);
+  }
+  function enqueueTIMacro(str) {
+    for (let i = 0; i < str.length; i++) {
+      const pair = TI_CHAR_MATRIX[str[i]];
+      if (pair) tiTapQueue.push(pair);
+    }
+  }
+  function stepTIKeypadQueue() {
+    if (bootKind !== "ti68k") return;
+    if (tiTapFrames === 0) {
+      const next = tiTapQueue.shift();
+      if (!next) return;
+      tiTapCur = next;
+      Mod._jes16_wasm_ti68k_key(next[0], next[1], 1);
+      tiTapFrames = 4; /* 2 frames down + 2 frames up = reliable debounce even on rapid clicks */
+    }
+    if (tiTapFrames === 2 && tiTapCur) {
+      Mod._jes16_wasm_ti68k_key(tiTapCur[0], tiTapCur[1], 0);
+      tiTapCur = null;
+    }
+    tiTapFrames--;
   }
 
   /* Browser KeyboardEvent.code -> Authentic Commodore Amiga Rawkey Matrix (0x00..0x67) */
@@ -1103,7 +1416,10 @@
   screenWrap.addEventListener("blur", () => {
     kbdPadMask = 0;
     if (bootKind === "genesis") Mod._jes16_wasm_genesis_pad(0, 0);
-    if (bootKind === "ti68k") Mod._jes16_wasm_ti68k_clear_keys();
+    if (bootKind === "ti68k") {
+      resetTIKeypad();
+      Mod._jes16_wasm_ti68k_clear_keys();
+    }
     focusHint.textContent = "Click screen to control JES-16";
   });
   screenWrap.addEventListener("keydown", (e) => {
@@ -1136,7 +1452,10 @@
     }
     if (bootKind === "ti68k") {
       const pair = mapTIKey(e);
-      if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 1);
+      if (pair && !e.repeat) {
+        tiActiveCodes.set(e.code, pair);
+        Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 1);
+      }
       return;
     }
     if (e.key === "Enter") sendText("\r");
@@ -1170,8 +1489,14 @@
       const code = AMIGA_KEY_MAP[e.code];
       if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 0);
     } else if (bootKind === "ti68k") {
-      const pair = mapTIKey(e);
-      if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
+      const prev = tiActiveCodes.get(e.code);
+      if (prev) {
+        tiActiveCodes.delete(e.code);
+        Mod._jes16_wasm_ti68k_key(prev[0], prev[1], 0);
+      } else {
+        const pair = mapTIKey(e);
+        if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
+      }
     }
   });
 
@@ -1979,10 +2304,68 @@
     const [col, row] = btn.getAttribute("data-tikey").split(",").map((n) => parseInt(n, 10));
     btn.addEventListener("click", () => {
       ensureAudio(true);
-      Mod._jes16_wasm_ti68k_key(col, row, 1);
-      setTimeout(() => Mod._jes16_wasm_ti68k_key(col, row, 0), 80);
+      enqueueTITap(col, row);
       screenWrap.focus();
     });
+  });
+
+  /* Clickable TI-92+ / TI-89 Sidebar Keypad (matching jes.quest TI-85 Keypad UX) */
+  document.getElementById("btnTIKpLoadRom")?.addEventListener("click", () => tiRomInput.click());
+  ti68kKeyButtons.forEach((btn) => {
+    const parsePair = (attr) => {
+      const raw = btn.getAttribute(attr);
+      if (!raw) return null;
+      const parts = raw.split(",").map((n) => parseInt(n, 10));
+      return (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) ? parts : null;
+    };
+    const modType = btn.getAttribute("data-mod");
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio(true);
+      btn.classList.add("pressed");
+      if (modType === "2nd") {
+        tiKpLayer = (tiKpLayer === "2nd") ? "normal" : "2nd";
+        renderTIKeypadLayer();
+        return;
+      }
+      if (modType === "alpha") {
+        tiKpLayer = (tiKpLayer === "alpha") ? "normal" : "alpha";
+        renderTIKeypadLayer();
+        return;
+      }
+      if (tiKpLayer === "2nd") {
+        const m2 = btn.getAttribute("data-2nd-macro");
+        const p2 = parsePair("data-2nd-kp");
+        if (m2) enqueueTIMacro(m2);
+        else if (p2) enqueueTITap(p2[0], p2[1]);
+        else {
+          const m1 = btn.getAttribute("data-macro");
+          const p1 = parsePair("data-kp");
+          if (m1) enqueueTIMacro(m1);
+          else if (p1) enqueueTITap(p1[0], p1[1]);
+        }
+        tiKpLayer = "normal";
+        renderTIKeypadLayer();
+      } else if (tiKpLayer === "alpha") {
+        const pa = parsePair("data-alpha-kp");
+        if (pa) enqueueTITap(pa[0], pa[1]);
+        else {
+          const p1 = parsePair("data-kp");
+          if (p1) enqueueTITap(p1[0], p1[1]);
+        }
+        tiKpLayer = "normal";
+        renderTIKeypadLayer();
+      } else {
+        const m1 = btn.getAttribute("data-macro");
+        const p1 = parsePair("data-kp");
+        if (m1) enqueueTIMacro(m1);
+        else if (p1) enqueueTITap(p1[0], p1[1]);
+      }
+    });
+    const unpress = () => btn.classList.remove("pressed");
+    btn.addEventListener("pointerup", unpress);
+    btn.addEventListener("pointercancel", unpress);
+    btn.addEventListener("pointerleave", unpress);
   });
 
   // Stream raw (uncompressed) large disk image (.dsk/.hda/.hfv/.img) in 1 MB chunks into sparse 64 KB disk
@@ -2153,6 +2536,8 @@
       while (frameAccumMs + 0.5 >= STEP_MS && steps < 2) {
         if (bootKind === "genesis") {
           Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask | pollGamepadMask());
+        } else if (bootKind === "ti68k") {
+          stepTIKeypadQueue();
         }
         Mod._jes16_wasm_step_frame();
         pumpNetTx();

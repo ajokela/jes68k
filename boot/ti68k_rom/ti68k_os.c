@@ -186,16 +186,23 @@ static void lcd_rect(uint8_t *p, int x, int y, int w, int h, int on) {
 }
 
 static void lcd_char(uint8_t *p, int x, int y, char c, int inv) {
+    if ((unsigned)y > (unsigned)(LCD_H - 7) || (unsigned)x > (unsigned)(LCD_W - 5)) return;
     int idx = (c >= 32 && c <= 126) ? (c - 32) : 0;
-    for (int col = 0; col < 5; col++) {
-        uint8_t bits = k_font5x7[idx][col];
+    const uint8_t *glyph = k_font5x7[idx];
+    uint8_t *row_base = p + ((y << 5) - (y << 1));
+    int w = inv ? 6 : 5;
+    for (int col = 0; col < w; col++) {
+        int px = x + col;
+        if (px >= LCD_W) break;
+        uint8_t bits = (col < 5) ? glyph[col] : 0u;
+        uint8_t mask = (uint8_t)(0x80u >> (px & 7));
+        uint8_t nmask = (uint8_t)~mask;
+        uint8_t *dst = row_base + (px >> 3);
         for (int row = 0; row < 7; row++) {
-            int bit = (bits >> row) & 1;
-            lcd_px(p, x + col, y + row, inv ? !bit : bit);
+            int on = ((bits >> row) & 1) ^ inv;
+            if (on) *dst |= mask; else *dst &= nmask;
+            dst += LCD_STRIDE;
         }
-    }
-    if (inv) {
-        for (int row = 0; row < 7; row++) lcd_px(p, x + 5, y + row, 1);
     }
 }
 
@@ -226,6 +233,42 @@ static void ti_beep(int half_period, int cycles) {
 }
 
 /* ============================================================================
+ * Pure MC68000 32-Bit Math Helpers (ZERO libgcc / ZERO 68020 instructions!)
+ * ============================================================================ */
+static inline uint32_t mul16u(uint16_t a, uint16_t b) {
+    uint32_t res = (uint32_t)a;
+    __asm__("mulu.w %1, %0" : "+d"(res) : "d"(b));
+    return res;
+}
+
+static uint32_t u32_mul(uint32_t a, uint32_t b) {
+    uint16_t ah = (uint16_t)(a >> 16), al = (uint16_t)(a & 0xFFFFu);
+    uint16_t bh = (uint16_t)(b >> 16), bl = (uint16_t)(b & 0xFFFFu);
+    uint32_t p0 = mul16u(al, bl);
+    uint32_t p1 = mul16u(ah, bl);
+    uint32_t p2 = mul16u(al, bh);
+    return p0 + ((p1 + p2) << 16);
+}
+
+static uint32_t u32_divmod(uint32_t num, uint32_t den, uint32_t *rem_out) {
+    if (den == 0u) {
+        if (rem_out) *rem_out = 0u;
+        return 0u;
+    }
+    uint32_t q = 0u, r = 0u;
+    for (int i = 31; i >= 0; i--) {
+        r = (r << 1) | ((num >> i) & 1u);
+        q <<= 1;
+        if (r >= den) {
+            r -= den;
+            q |= 1u;
+        }
+    }
+    if (rem_out) *rem_out = r;
+    return q;
+}
+
+/* ============================================================================
  * Fixed-Point Q16.16 Math Engine (Fast, Pure MC68000 Integer — Zero libgcc!)
  * ============================================================================ */
 typedef int32_t fx_t;
@@ -238,9 +281,13 @@ static fx_t fx_mul(fx_t a, fx_t b) {
     uint32_t ua, ub;
     if (a < 0) { neg ^= 1; ua = (uint32_t)(-a); } else ua = (uint32_t)a;
     if (b < 0) { neg ^= 1; ub = (uint32_t)(-b); } else ub = (uint32_t)b;
-    uint32_t ah = ua >> 16, al = ua & 0xFFFFu;
-    uint32_t bh = ub >> 16, bl = ub & 0xFFFFu;
-    uint32_t res = ((ah * bh) << 16) + (ah * bl) + (al * bh) + ((al * bl) >> 16);
+    uint16_t ah = (uint16_t)(ua >> 16), al = (uint16_t)(ua & 0xFFFFu);
+    uint16_t bh = (uint16_t)(ub >> 16), bl = (uint16_t)(ub & 0xFFFFu);
+    uint32_t hh = mul16u(ah, bh);
+    uint32_t hl = mul16u(ah, bl);
+    uint32_t lh = mul16u(al, bh);
+    uint32_t ll = mul16u(al, bl);
+    uint32_t res = (hh << 16) + hl + lh + (ll >> 16);
     return neg ? -(fx_t)res : (fx_t)res;
 }
 
@@ -272,17 +319,23 @@ static fx_t fx_sqrt(fx_t x) {
 }
 
 static fx_t fx_sin(fx_t x) {
-    /* Range reduce to [-pi, pi] */
-    fx_t two_pi = FX_PI * 2;
-    while (x >  FX_PI) x -= two_pi;
-    while (x < -FX_PI) x += two_pi;
-    if (x >  (FX_PI >> 1)) x =  FX_PI - x;
-    if (x < -(FX_PI >> 1)) x = -FX_PI - x;
+    /* O(1) range reduction to [-pi, pi] using pure-68000 u32_divmod */
+    const uint32_t two_pi = (uint32_t)(FX_PI * 2);
+    int neg = 0;
+    uint32_t ux;
+    if (x < 0) { neg = 1; ux = (uint32_t)(0u - (uint32_t)x); } else ux = (uint32_t)x;
+    uint32_t rem = 0u;
+    u32_divmod(ux, two_pi, &rem);
+    fx_t xr = (fx_t)rem;
+    if (xr > FX_PI) xr -= (fx_t)two_pi;
+    if (neg) xr = -xr;
+    if (xr >  (FX_PI >> 1)) xr =  FX_PI - xr;
+    if (xr < -(FX_PI >> 1)) xr = -FX_PI - xr;
     /* 5th-order Taylor: x - x^3/6 + x^5/120 */
-    fx_t x2 = fx_mul(x, x);
-    fx_t x3 = fx_mul(x2, x);
+    fx_t x2 = fx_mul(xr, xr);
+    fx_t x3 = fx_mul(x2, xr);
     fx_t x5 = fx_mul(x3, x2);
-    return x - fx_div(x3, 6 * FX_ONE) + fx_div(x5, 120 * FX_ONE);
+    return xr - fx_div(x3, 6 * FX_ONE) + fx_div(x5, 120 * FX_ONE);
 }
 
 static fx_t fx_cos(fx_t x) { return fx_sin(x + (FX_PI >> 1)); }
@@ -327,9 +380,13 @@ static void fmt_int(char *out, int32_t v) {
     char tmp[16];
     int p = 0, neg = 0;
     uint32_t u;
-    if (v < 0) { neg = 1; u = (uint32_t)(-v); } else u = (uint32_t)v;
+    if (v < 0) { neg = 1; u = (uint32_t)(0u - (uint32_t)v); } else u = (uint32_t)v;
     if (u == 0u) tmp[p++] = '0';
-    while (u > 0u) { tmp[p++] = (char)('0' + (u % 10u)); u /= 10u; }
+    while (u > 0u) {
+        uint32_t rem = 0u;
+        u = u32_divmod(u, 10u, &rem);
+        tmp[p++] = (char)('0' + rem);
+    }
     int k = 0;
     if (neg) out[k++] = '-';
     while (p > 0) out[k++] = tmp[--p];
@@ -348,18 +405,23 @@ static void fmt_fx(char *out, fx_t v) {
     int k = 0;
     if (v < 0) { out[k++] = '-'; v = -v; }
     int32_t ip = v >> 16;
-    uint32_t fp = (uint32_t)(v & 0xFFFF);
-    /* Convert frac to 4 decimal digits (fp * 10000 / 65536) */
-    uint32_t dec = ((fp * 10000u) + 32768u) >> 16;
+    uint16_t fp = (uint16_t)(v & 0xFFFF);
+    /* Convert frac to 4 decimal digits (fp * 10000 / 65536) using 16x16 mulu.w */
+    uint32_t dec = (mul16u(fp, 10000u) + 32768u) >> 16;
     if (dec >= 10000u) { ip++; dec -= 10000u; }
     fmt_int(out + k, ip);
     k += s_len(out + k);
     if (dec > 0u) {
+        uint32_t r = dec;
+        uint32_t d0 = u32_divmod(r, 1000u, &r);
+        uint32_t d1 = u32_divmod(r, 100u,  &r);
+        uint32_t d2 = u32_divmod(r, 10u,   &r);
+        uint32_t d3 = r;
         out[k++] = '.';
-        out[k++] = (char)('0' + (dec / 1000u) % 10u);
-        out[k++] = (char)('0' + (dec / 100u) % 10u);
-        out[k++] = (char)('0' + (dec / 10u) % 10u);
-        out[k++] = (char)('0' + dec % 10u);
+        out[k++] = (char)('0' + d0);
+        out[k++] = (char)('0' + d1);
+        out[k++] = (char)('0' + d2);
+        out[k++] = (char)('0' + d3);
         while (k > 0 && out[k - 1] == '0') k--;
         if (k > 0 && out[k - 1] == '.') k--;
     }
@@ -373,64 +435,84 @@ static const char *g_p;
 static fx_t g_var_x = 0;
 static fx_t g_var_ans = 0;
 static bool g_err = false;
+static int  g_parse_depth = 0;
 
 static void skip_ws(void) { while (*g_p == ' ') g_p++; }
 static fx_t parse_expr(void);
 
 static fx_t parse_atom(void) {
+    if (g_parse_depth > 24) { g_err = true; return 0; }
+    g_parse_depth++;
     skip_ws();
     if (*g_p == '(') {
         g_p++;
         fx_t v = parse_expr();
         skip_ws();
         if (*g_p == ')') g_p++;
+        g_parse_depth--;
         return v;
     }
-    if (*g_p == '-') { g_p++; return -parse_atom(); }
-    if (*g_p == '+') { g_p++; return  parse_atom(); }
+    if (*g_p == '-') { g_p++; fx_t v = -parse_atom(); g_parse_depth--; return v; }
+    if (*g_p == '+') { g_p++; fx_t v =  parse_atom(); g_parse_depth--; return v; }
 
     /* Numbers */
     if ((*g_p >= '0' && *g_p <= '9') || *g_p == '.') {
         int32_t ip = 0;
-        while (*g_p >= '0' && *g_p <= '9') { ip = ip * 10 + (*g_p++ - '0'); }
+        while (*g_p >= '0' && *g_p <= '9') {
+            ip = (ip << 3) + (ip << 1) + (*g_p++ - '0');
+        }
         fx_t val = ip << 16;
         if (*g_p == '.') {
             g_p++;
             uint32_t frac = 0, div = 1;
             while (*g_p >= '0' && *g_p <= '9') {
-                if (div < 10000u) { frac = frac * 10u + (uint32_t)(*g_p - '0'); div *= 10u; }
+                if (div < 10000u) {
+                    frac = (frac << 3) + (frac << 1) + (uint32_t)(*g_p - '0');
+                    div  = (div  << 3) + (div  << 1);
+                }
                 g_p++;
             }
             val += fx_div((fx_t)frac << 16, (fx_t)div << 16);
         }
+        g_parse_depth--;
         return val;
     }
 
     /* Identifiers & Built-in Scientific Functions */
-    if (s_starts(g_p, "sqrt("))  { g_p += 5; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_sqrt(a); }
-    if (s_starts(g_p, "sin("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_sin(a); }
-    if (s_starts(g_p, "cos("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_cos(a); }
-    if (s_starts(g_p, "tan("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_tan(a); }
-    if (s_starts(g_p, "exp("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_exp(a); }
-    if (s_starts(g_p, "ln("))    { g_p += 3; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return fx_ln(a); }
-    if (s_starts(g_p, "abs("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; return a < 0 ? -a : a; }
+    if (s_starts(g_p, "sqrt("))  { g_p += 5; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_sqrt(a); }
+    if (s_starts(g_p, "sin("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_sin(a); }
+    if (s_starts(g_p, "cos("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_cos(a); }
+    if (s_starts(g_p, "tan("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_tan(a); }
+    if (s_starts(g_p, "exp("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_exp(a); }
+    if (s_starts(g_p, "ln("))    { g_p += 3; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_ln(a); }
+    if (s_starts(g_p, "log("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return fx_mul(fx_ln(a), 28462); }
+    if (s_starts(g_p, "abs("))   { g_p += 4; fx_t a = parse_expr(); if (*g_p == ')') g_p++; g_parse_depth--; return a < 0 ? -a : a; }
     if (s_starts(g_p, "fact("))  {
         g_p += 5; int n = parse_expr() >> 16; if (*g_p == ')') g_p++;
-        int32_t f = 1; for (int i = 2; i <= n && i <= 12; i++) f *= i;
-        return f << 16;
+        uint32_t f = 1u;
+        for (int i = 2; i <= n && i <= 12; i++) f = u32_mul(f, (uint32_t)i);
+        g_parse_depth--;
+        return (fx_t)(f << 16);
     }
     if (s_starts(g_p, "prime(")) {
-        g_p += 6; int n = parse_expr() >> 16; if (*g_p == ')') g_p++;
+        g_p += 6; int32_t n = parse_expr() >> 16; if (*g_p == ')') g_p++;
         int is_p = (n >= 2);
-        for (int d = 2; d * d <= n; d++) { if ((n % d) == 0) { is_p = 0; break; } }
+        uint32_t un = (n > 0) ? (uint32_t)n : 0u;
+        for (uint32_t d = 2u; d <= 32767u && mul16u((uint16_t)d, (uint16_t)d) <= un; d++) {
+            uint32_t rem = 0u;
+            u32_divmod(un, d, &rem);
+            if (rem == 0u) { is_p = 0; break; }
+        }
+        g_parse_depth--;
         return is_p ? FX_ONE : 0;
     }
-    if (s_starts(g_p, "ans")) { g_p += 3; return g_var_ans; }
-    if (s_starts(g_p, "pi"))  { g_p += 2; return FX_PI; }
-    if (*g_p == 'e' || *g_p == 'E') { g_p++; return FX_E; }
-    if (*g_p == 'x' || *g_p == 'X') { g_p++; return g_var_x; }
+    if (s_starts(g_p, "ans")) { g_p += 3; g_parse_depth--; return g_var_ans; }
+    if (s_starts(g_p, "pi"))  { g_p += 2; g_parse_depth--; return FX_PI; }
+    if (*g_p == 'e' || *g_p == 'E') { g_p++; g_parse_depth--; return FX_E; }
+    if (*g_p == 'x' || *g_p == 'X') { g_p++; g_parse_depth--; return g_var_x; }
 
     g_err = true;
+    g_parse_depth--;
     return 0;
 }
 
@@ -568,6 +650,15 @@ static void draw_cursor_only(bool cur_on) {
     lcd_rect(LCD_PLANE0, 12 + g_in_len * 6, 106, 5, 7, cur_on ? 1 : 0);
 }
 
+static void render_input_line(bool cur_on) {
+    /* Fast in-place redraw of ONLY the input strip (y=102..115, 4-byte aligned): < 0.3 ms! */
+    uint32_t *w = (uint32_t *)(LCD_PLANE0 + 102 * LCD_STRIDE);
+    for (int i = 0; i < (14 * LCD_STRIDE) / 4; i++) w[i] = 0u;
+    lcd_str(LCD_PLANE0, 4, 106, ">", 0);
+    lcd_str(LCD_PLANE0, 12, 106, g_in, 0);
+    if (cur_on) lcd_rect(LCD_PLANE0, 12 + g_in_len * 6, 106, 5, 7, 1);
+}
+
 static void render_calc(bool cur_on) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
@@ -617,6 +708,7 @@ static void render_graph(void) {
         g_var_x = fx_mul(norm, g_graph_scale);
         g_p = g_custom_fn;
         g_err = false;
+        g_parse_depth = 0;
         fx_t yv = parse_expr();
         if (!g_err) {
             int sy = cy - ((fx_mul(yv, 20 * FX_ONE)) >> 16);
@@ -742,8 +834,11 @@ static void eval_input(void) {
     }
     g_p = g_in;
     g_err = false;
+    g_parse_depth = 0;
     g_var_x = 0;
     fx_t res = parse_expr();
+    skip_ws();
+    if (*g_p != '\0') g_err = true;
     char ans_buf[36];
     if (g_err) {
         s_cpy(ans_buf, "Syntax / Div0 Err");
@@ -798,23 +893,30 @@ void ti_main(void) {
             } else if (g_tab == 0) {
                 if (k == K_ENTER) {
                     eval_input();
+                    if (g_tab == 0) render_calc(true);
                 } else if (k == K_BS) {
                     if (g_in_len > 0) g_in[--g_in_len] = '\0';
+                    render_input_line(true);
                 } else if (k == K_ESC) {
                     g_in_len = 0; g_in[0] = '\0';
+                    render_input_line(true);
                 } else if (k >= 32 && k < 127 && g_in_len < 34) {
                     g_in[g_in_len++] = (char)k;
                     g_in[g_in_len] = '\0';
+                    render_input_line(true);
                 }
-                if (g_tab == 0) render_calc(true);
             } else if (g_tab == 1) {
                 if (k == '+' && g_graph_scale > FX_ONE)      { g_graph_scale -= FX_ONE >> 1; render_graph(); }
                 else if (k == '-' && g_graph_scale < 12*FX_ONE) { g_graph_scale += FX_ONE >> 1; render_graph(); }
+                else if (k == K_ESC) { g_tab = 0; render_calc(true); }
                 else if (k == K_RIGHT || k == K_ENTER) {
                     s_cpy(g_custom_fn, k_graph_fns[g_graph_idx & 3]);
                     g_graph_idx++;
                     render_graph();
                 }
+            } else if (k == K_ESC) {
+                g_tab = 0;
+                render_calc(true);
             } else if (g_tab == 4 && k == K_ENTER) {
                 ti_beep(130, 30);
                 ti_beep(100, 30);
