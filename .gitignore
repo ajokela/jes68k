@@ -1,9 +1,13 @@
-# OS & Editor
+# OS & Editor & Secrets / Local Python Env
 .DS_Store
 *.swp
 *~
 __pycache__/
 *.pyc
+.venv/
+.env
+.env.local
+.env.*.local
 
 # Build & CAD Outputs
 build/

@@ -5,7 +5,7 @@ IVERILOG   := iverilog
 VVP        := vvp
 YOSYS      := yosys
 
-.PHONY: all pcb fab enclosures blender bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
+.PHONY: all pcb fab enclosures blender blender-6layer jev-judge bitstream wasm serve fetch-netbsd fetch-genesis netbsd-disk linux-m68k sunos-disk test test-fw test-emu test-rtl test-hw test-genesis-local clean
 
 all: test
 
@@ -21,6 +21,14 @@ enclosures:
 
 blender:
 	python3 blender/build_blender_scene.py
+
+blender-6layer:
+	.venv/bin/python tools/export_6layer_textures.py
+	/Applications/Blender.app/Contents/MacOS/Blender --background --python blender/build_6layer_exploded.py
+
+jev-judge:
+	.venv/bin/python tools/jev_judge.py blender/renders/jes16_6layer_iso_hero.png --mode scene --asset-name "JES-16 6-Layer Exploded Isometric Hero" --brief "6-layer exploded PCB stackup"
+	.venv/bin/python tools/jev_judge.py blender/renders/jes16_6layer_detail_closeup.png --mode model --asset-name "JES-16 6-Layer Exploded Rear-IO Showcase" --brief "Rear-IO 6-layer exploded PCB hardware render"
 
 bitstream:
 	mkdir -p build
