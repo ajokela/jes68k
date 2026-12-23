@@ -42,7 +42,7 @@ int jes16_cli_exec_ext(
             "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
             "  mode netbsd|mac|genesis|ti   - Load ECP5 bitstream from microSD\r\n"
             "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"
-            "  bt status|list|scan|pair|on|off|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
+            "  bt status|list|scan|pair|on|off|clear|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
         return 0;
     }
 
@@ -66,6 +66,7 @@ int jes16_cli_exec_ext(
         }
         const char *arg = line + 2u;
         while (*arg == ' ' || *arg == '\t') arg++;
+        jes16_bt_cyw43_poll();
         if (*arg == '\0' || strncmp(arg, "status", 6u) == 0) {
             jes16_bt_format_status(bt, resp, resp_cap);
             return 0;
@@ -74,29 +75,40 @@ int jes16_cli_exec_ext(
             jes16_bt_format_devices(bt, resp, resp_cap);
             return 0;
         }
-        if (strncmp(arg, "scan", 4u) == 0 || strncmp(arg, "pair", 4u) == 0) {
+        if (strncmp(arg, "pair", 4u) == 0) {
             jes16_bt_set_radio(bt, true, true);
             jes16_bt_set_scanning(bt, true);
             jes16_bt_set_discoverable(bt, true);
+            jes16_bt_cyw43_start_pairing();
             snprintf(resp, resp_cap, "OK BT 5.2 Classic+BLE scanning & pairable as '%s'\r\n", bt->local_name);
+            return 0;
+        }
+        if (strncmp(arg, "scan", 4u) == 0) {
+            jes16_bt_set_radio(bt, true, true);
+            jes16_bt_set_scanning(bt, true);
+            jes16_bt_cyw43_start_scan();
+            snprintf(resp, resp_cap, "OK BT 5.2 Classic+BLE inquiry & LE scan active\r\n");
             return 0;
         }
         if (strncmp(arg, "on", 2u) == 0) {
             jes16_bt_set_radio(bt, true, true);
+            jes16_bt_cyw43_set_power(true);
             snprintf(resp, resp_cap, "OK BT 5.2 Classic+BLE radio ON\r\n");
             return 0;
         }
         if (strncmp(arg, "off", 3u) == 0) {
             jes16_bt_set_radio(bt, false, false);
+            jes16_bt_cyw43_set_power(false);
             snprintf(resp, resp_cap, "OK BT 5.2 radio OFF\r\n");
             return 0;
         }
-        if (strncmp(arg, "unpair", 6u) == 0) {
+        if (strncmp(arg, "clear", 5u) == 0 || strncmp(arg, "unpair", 6u) == 0) {
             jes16_bt_unpair_all(bt);
+            jes16_bt_cyw43_clear_bonds();
             snprintf(resp, resp_cap, "OK cleared all bonded Bluetooth devices\r\n");
             return 0;
         }
-        snprintf(resp, resp_cap, "ERR unknown bt subcommand (status|list|scan|pair|on|off|unpair)\r\n");
+        snprintf(resp, resp_cap, "ERR unknown bt subcommand (status|list|scan|pair|on|off|clear|unpair)\r\n");
         return -5;
     }
 
@@ -126,6 +138,9 @@ int jes16_cli_exec_ext(
         hal->set_usb_host_pwr(true);
         hal->set_hub_reset_n(true);
         st->usb_power_enabled = true;
+        if (hal->start_usb_host_core) {
+            hal->start_usb_host_core();
+        }
         snprintf(resp, resp_cap, "OK usb host power ON\r\n");
         return 0;
     }

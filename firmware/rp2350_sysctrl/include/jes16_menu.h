@@ -30,6 +30,14 @@
 #define JES16_IPC_CMD_TTY_WRITE     0x07u
 #define JES16_IPC_CMD_HID_INPUT     0x08u
 
+/* Status byte bits returned by JES16_IPC_CMD_STATUS: {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold} */
+#define JES16_IPC_STAT_MAGIC_MASK   0xF0u
+#define JES16_IPC_STAT_MAGIC        0xA0u
+#define JES16_IPC_STAT_SD_READY     0x08u
+#define JES16_IPC_STAT_SDRAM_DONE   0x04u
+#define JES16_IPC_STAT_PLL_LOCKED   0x02u
+#define JES16_IPC_STAT_HOLD_ACTIVE  0x01u
+
 #define JES16_MENU_MAX_ITEMS        16u
 #define JES16_MENU_TITLE_MAX        40u
 #define JES16_MENU_PATH_MAX         48u
@@ -78,6 +86,11 @@ typedef struct {
 /* Low-level RP2350B <-> ECP5 SPI IPC protocol helpers */
 uint8_t jes16_ipc_get_status(const jes16_ipc_hal_t *ipc);
 void    jes16_ipc_set_cpu_hold(const jes16_ipc_hal_t *ipc, bool hold);
+bool    jes16_ipc_acquire_cpu_hold(
+    const jes16_ipc_hal_t *ipc,
+    void                 (*delay_ms)(uint32_t ms),
+    uint32_t               timeout_ms
+);
 void    jes16_ipc_set_addr(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr);
 void    jes16_ipc_write_stream(const jes16_ipc_hal_t *ipc, const uint8_t *data, uint32_t len);
 int     jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint32_t *out_word);

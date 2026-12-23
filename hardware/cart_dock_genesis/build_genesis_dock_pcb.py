@@ -378,6 +378,7 @@ class GenesisCartDockBuilder:
         labels = [
             ("JES-DG64 REV 0.1 — SEGA GENESIS 64-PIN USB-C DOCK", BX0 + BW / 2.0, BY1 - 2.3, 1.0),
             ("CART FRONT LABEL FACING THIS EDGE (B32 LEFT -> B1 RIGHT)", BX0 + BW / 2.0, BY1 - 4.4, 0.80),
+            ("https://tinycomputers.io/", 62.0, BY0 + 31.2, 0.90),
             ("A32", BX0 + BW / 2.0 - 39.4, BY0 + 50.0, 0.80),
             ("A1", BX0 + BW / 2.0 + 39.4, BY0 + 50.0, 0.80),
         ]
@@ -389,6 +390,15 @@ class GenesisCartDockBuilder:
             t.SetTextSize(pcbnew.VECTOR2I(mm(sz), mm(sz)))
             t.SetTextThickness(mm(0.15))
             self.board.Add(t)
+
+        bt = pcbnew.PCB_TEXT(self.board)
+        bt.SetText("JES-DG64 REV 0.1  |  https://tinycomputers.io/")
+        bt.SetLayer(pcbnew.B_SilkS)
+        bt.SetMirrored(True)
+        bt.SetPosition(pt(BX0 + BW / 2.0, BY0 + 25.0))
+        bt.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        bt.SetTextThickness(mm(0.16))
+        self.board.Add(bt)
 
     def build_design(self):
         self.draw_board_outline()
@@ -578,9 +588,11 @@ class GenesisCartDockBuilder:
             ),
         ]
         for idx, (ref, lx, d1, d2, oe1, oe2, pairs, desc) in enumerate(ls_bank, 1):
+            # V4-H4: Use non-bus-hold SN74LVC16T245DGGR on U_LS_AUX so 5V bus-hold (900 uA) never fights R_LOE / R_DTACK_PU!
+            ls_mpn = "SN74LVC16T245DGGR" if ref == "U_LS_AUX" else "SN74LVCH16T245DGGR"
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, y_ls, 90.0,
-                val="SN74LVCH16T245DGGR", mpn="SN74LVCH16T245DGGR", desc=desc,
+                val=ls_mpn, mpn=ls_mpn, desc=desc,
             )
             pmap = {"1": d1, "24": d2, "48": oe1, "25": oe2}
             for gp in LS16T245_GND_PINS:
@@ -627,6 +639,10 @@ class GenesisCartDockBuilder:
 
         # 1K series protection on /M3 (B30) so SMS/Power Base adapters that ground B30 NEVER short U_LATCH_H!
         self.add_res("R_M3_PROT", "1K", 104.5, y_ls, "MD_M3_N_DRV", "MD_M3_N", rot=90.0)
+
+        # V4-M5: 10K pull-up on MD_DTACK_N (B20) to +5V_CART so standard ROM-only Genesis carts (which leave B20 open)
+        # never float U_LS_AUX (SN74LVC16T245DGGR) input at mid-rail!
+        self.add_res("R_DTACK_PU", "10K", 119.75, y_ls + 6.7, "MD_DTACK_N", "+5V_CART")
 
         # Unpowered battery-safe /CART insertion detection (B32 is tied to GND inside Genesis carts):
         # Pulled up to always-on +3V3 via 10K with 1K series protection -> reads LOW before +5V_CART turns on!
@@ -679,6 +695,9 @@ class GenesisCartDockBuilder:
         u4 = self.footprints["U4"]
         ux, uy = to_mm(u4.GetPosition().x), to_mm(u4.GetPosition().y)
         if include_keepout:
+            ep_p = u4.FindPadByNumber("81")
+            if ep_p is not None:
+                ep_p.SetNet(self.board.GetNetInfo().GetNetItem(0))
             ko = pcbnew.ZONE(self.board)
             ko.SetIsRuleArea(True)
             ko.SetDoNotAllowTracks(True)
@@ -981,8 +1000,30 @@ def main():
         b.clip_edge_silkscreen()
         pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
 
+    # Export programmatic custom footprint J_CART to project-relative JES16_Custom.pretty + fp-lib-table (0 lib_footprint_issues!)
+    custom_dir = os.path.abspath(os.path.join(OUT_DIR, "..", "JES16_Custom.pretty"))
+    os.makedirs(custom_dir, exist_ok=True)
+    cfp = pcbnew.Cast_to_FOOTPRINT(b.footprints["J_CART"].Duplicate(False))
+    cfp.SetOrientationDegrees(0.0)
+    cfp.SetPosition(pcbnew.VECTOR2I(0, 0))
+    for cp in cfp.Pads():
+        cp.SetNet(b.board.GetNetInfo().GetNetItem(0))
+    pcbnew.PCB_IO_KICAD_SEXPR().FootprintSave(custom_dir, cfp)
+    with open(os.path.join(OUT_DIR, "fp-lib-table"), "w", encoding="utf-8") as f:
+        f.write('(fp_lib_table\n  (version 7)\n  (lib (name "JES16_Custom")(type "KiCad")(uri "${KIPRJMOD}/../JES16_Custom.pretty")(options "")(descr "Model JES-68K & JES-DG64 Custom Footprints"))\n)\n')
+
     pcbnew.SaveBoard(pcb_path, b.board)
     pcbnew.ExportSpecctraDSN(b.board, dsn_path)
+    # Sanitize public-repo DSN header (strip local absolute path) and enforce (via_at_smd off)
+    dsn_txt = open(dsn_path, "r", encoding="utf-8").read()
+    dsn_lines = dsn_txt.splitlines()
+    if dsn_lines and dsn_lines[0].startswith("(pcb "):
+        dsn_lines[0] = f"(pcb {os.path.basename(dsn_path)}"
+    dsn_txt = "\n".join(dsn_lines) + "\n"
+    if "(via_at_smd" not in dsn_txt:
+        dsn_txt = dsn_txt.replace("    (rule\n", "    (control\n      (via_at_smd off)\n    )\n    (rule\n", 1)
+    with open(dsn_path, "w", encoding="utf-8") as f:
+        f.write(dsn_txt)
     bom_path, cpl_path = b.export_fab()
     print(f"Saved JES-DG64 4-layer PCB: {pcb_path}")
     print(f"  Components: {len(b.footprints)}, Nets: {len(b.nets)}")

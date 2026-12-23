@@ -299,6 +299,16 @@ class JES16BoardBuilder:
         for bga_net in ("+1V1", "+2V5"):
             ds.m_NetSettings.SetNetclassPatternAssignment(bga_net, "PowerBGA")
 
+        # V4-M1: Dedicated low-impedance headphone output netclass (0.26mm in [0.25..0.30mm], clears 0.50mm WQFN-16)
+        nc_aud = pcbnew.NETCLASS("AudioOut")
+        nc_aud.SetClearance(mm(0.11))
+        nc_aud.SetTrackWidth(mm(0.26))
+        nc_aud.SetViaDiameter(mm(0.45))
+        nc_aud.SetViaDrill(mm(0.20))
+        ds.m_NetSettings.SetNetclass("AudioOut", nc_aud)
+        for aud_net in ("HP_OUTL", "HP_OUTR"):
+            ds.m_NetSettings.SetNetclassPatternAssignment(aud_net, "AudioOut")
+
         tb = b.GetTitleBlock()
         tb.SetTitle("Model JES-68K (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 64MB SDRAM")
         tb.SetRevision("0.1")
@@ -823,9 +833,10 @@ class JES16BoardBuilder:
 
         # Silkscreen board title & panel labels (all >= 0.80mm height, shifted clear of H3 pad)
         labels = [
-            ("MODEL JES-68K REV 0.1", 46.5, 154.5, 1.25),
-            ("MC68030RC + MC68882RC + ECP5-85F", 46.5, 157.2, 0.85),
-            ("NetBSD | Linux | MacOS | Amiga | Genesis", 46.0, 159.4, 0.80),
+            ("MODEL JES-68K REV 0.1", 46.5, 153.2, 1.25),
+            ("MC68030RC + MC68882RC + ECP5-85F", 46.5, 155.5, 0.85),
+            ("NetBSD | Linux | MacOS | Amiga | Genesis", 46.0, 157.5, 0.80),
+            ("https://tinycomputers.io/", 46.5, 159.5, 0.90),
             ("64MB 32-BIT SDRAM", 147.0, 81.4, 0.95),
             ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
             ("BT", 95.0, BY1 - 1.3, 0.80),
@@ -838,6 +849,15 @@ class JES16BoardBuilder:
             t.SetTextSize(pcbnew.VECTOR2I(mm(sz), mm(sz)))
             t.SetTextThickness(mm(0.16))
             self.board.Add(t)
+
+        bt = pcbnew.PCB_TEXT(self.board)
+        bt.SetText("MODEL JES-68K REV 0.1  |  https://tinycomputers.io/")
+        bt.SetLayer(pcbnew.B_SilkS)
+        bt.SetMirrored(True)
+        bt.SetPosition(pt(147.0, 118.5))
+        bt.SetTextSize(pcbnew.VECTOR2I(mm(1.0), mm(1.0)))
+        bt.SetTextThickness(mm(0.16))
+        self.board.Add(bt)
 
     def build_design(self):
         self.draw_board_outline()
@@ -923,9 +943,11 @@ class JES16BoardBuilder:
             ),
         ]
         for idx, (ref, lx, ly, dir_net, oe_net, pairs, desc) in enumerate(ls_specs, 1):
+            # V4-H4: Use non-bus-hold SN74LVC16T245DGGR on U_LS6 so 5V bus-hold (900 uA) never fights RN_LS6A/B 10K pull-ups!
+            ls_mpn = "SN74LVC16T245DGGR" if ref == "U_LS6" else "SN74LVCH16T245DGGR"
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, ly, 0.0,
-                val="SN74LVCH16T245DGGR", mpn="SN74LVCH16T245DGGR", desc=desc,
+                val=ls_mpn, mpn=ls_mpn, desc=desc,
             )
             pmap = {"1": dir_net, "24": dir_net, "48": oe_net, "25": oe_net}
             for gp in LS16T245_GND_PINS:
@@ -991,8 +1013,8 @@ class JES16BoardBuilder:
         self.add_fp("Q_HALT_HOLD", "Package_TO_SOT_SMD.pretty", "SOT-23", 89.5, 122.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="Auto-Hold MC68030 /HALT LOW While FPGA_DONE=0")
         self.wire("Q_HALT_HOLD", {"1": "FPGA_NOT_DONE", "2": "GND", "3": "FPGA_CPU_HALT_N"})
 
-        # Pull-up on DATA_OE_N so MC68030 data bus is cleanly tri-stated while FPGA configures!
-        self.add_res("R_DATA_OE", "10K", 79.0, 122.0, "+3V3", "FPGA_DATA_OE_N")
+        # V4-H5: 4.7K pull-up on DATA_OE_N overcomes ECP5 150uA pre-config pull-down (>2.6V > 2.0V V_IH) so MC68030 data bus stays Hi-Z!
+        self.add_res("R_DATA_OE", "4.7K", 79.0, 122.0, "+3V3", "FPGA_DATA_OE_N")
 
         # ---------------------------------------------------------------------
         # 2B. PHYSICAL MC68881RC / MC68882RC FPU (PGA-68 SOCKET) + 5V COPROCESSOR GLUE
@@ -1091,7 +1113,7 @@ class JES16BoardBuilder:
         self.add_res("R_DS0_PU",    "2.7K", 76.0, 158.0, "DSACK0_FPGA_N", "+5V")
         self.add_res("R_DS1_PU",    "2.7K", 80.0, 158.5, "DSACK1_FPGA_N", "+5V")
         self.add_res("R_BERR_PU",   "2.7K", 84.5, 158.0, "BERR_FPGA_N",   "+5V")
-        self.add_res("R_AS_PU",     "2.7K", 89.5, 152.5, "CPU_AS_N",      "+5V")
+        self.add_res("R_AS_PU",     "1.5K", 89.5, 152.5, "CPU_AS_N",      "+5V")
 
         # ---------------------------------------------------------------------
         # 3. LATTICE ECP5 LFE5U-85F-6BG381I (caBGA-381, 0.8mm) + CLOCK + FLASH
@@ -1400,15 +1422,25 @@ class JES16BoardBuilder:
         )
         self.wire("J_AUDIO", {"S": "GND", "T": "HP_OUTL", "R": "HP_OUTR"})
 
-        self.add_fp(
+        u_amp_fp = self.add_fp(
             "U_AMP", "Package_DFN_QFN.pretty", "Texas_RTE_WQFN-16-1EP_3x3mm_P0.5mm_EP1.2x0.8mm", 141.6, 62.5, 0.0,
-            val="TPA6132A2RTE", mpn="TPA6132A2RTER", desc="DirectPath Stereo Headphone/Line Amplifier",
+            val="TPA6132A2RTE", mpn="TPA6132A2RTER", desc="DirectPath Stereo Headphone/Line Amplifier (0dB Gain)",
         )
+        # V4-CRIT-HW3: Reshape U_AMP EP F.Paste apertures into 2 split left/right 0.36x0.64mm panes (@ dx=+-0.38mm)
+        # leaving a 0.40mm paste-free center corridor [-0.20..+0.20] so the tented center EP thermal via NEVER touches F.Paste!
+        amp_paste_pads = [p for p in u_amp_fp.Pads() if not p.GetNumber() and p.IsOnLayer(pcbnew.F_Paste)]
+        for idx_p, pp in enumerate(amp_paste_pads):
+            if idx_p < 2:
+                dx_p = -0.38 if idx_p == 0 else +0.38
+                pp.SetPosition(pt(141.6 + dx_p, 62.5))
+                pp.SetSize(pcbnew.VECTOR2I(mm(0.36), mm(0.64)))
+            else:
+                u_amp_fp.Remove(pp)
         # TI TPA6132A2RTE (SLOS597): Pin 12 HPVDD is an INTERNALLY generated rail (2.2uF to GND ONLY;
-        # NEVER tie to external VDD!). Single-ended input: INL-(1)/INR-(4) via AC caps, INL+(2)/INR+(3)=GND.
+        # NEVER tie to external VDD!). V4-M1: Tie Pin 6 (G0) to +3V3_ANA & Pin 7 (G1) to GND -> 0 dB gain (22 mW headroom)!
         self.wire("U_AMP", {
             "1": "AMP_INL", "2": "GND", "3": "GND", "4": "AMP_INR",
-            "5": "HP_OUTR", "6": "GND", "7": "GND", "8": "AMP_HPVSS",
+            "5": "HP_OUTR", "6": "+3V3_ANA", "7": "GND", "8": "AMP_HPVSS",
             "9": "AMP_CPN", "10": "GND", "11": "AMP_CPP", "12": "AMP_HPVDD",
             "13": "AUDIO_MUTE_N", "14": "+3V3_ANA", "15": "GND", "16": "HP_OUTL", "17": "GND",
         })
@@ -1504,10 +1536,16 @@ class JES16BoardBuilder:
         self.add_cap("C_ETH_CHS", "1nF",   78.8, 64.5, "ETH_CHS_GND", "GND", pkg="0805")
         self.add_cap("C_ETH_CT",  "100nF", 82.2, 64.2, "+3V3_ETH",    "GND")
 
-        self.add_fp(
+        u_eth_fp = self.add_fp(
             "U_ETH", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm", 88.2, 69.5, 0.0,
             val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #0 (PHYAD=0, vioif0)",
         )
+        for pp, (dx_p, dy_p) in zip(
+            [p for p in u_eth_fp.Pads() if not p.GetNumber() and p.IsOnLayer(pcbnew.F_Paste)],
+            [(-0.66, -0.66), (-0.66, +0.66), (+0.66, -0.66), (+0.66, +0.66)],
+        ):
+            pp.SetPosition(pt(88.2 + dx_p, 69.5 + dy_p))
+            pp.SetSize(pcbnew.VECTOR2I(mm(0.92), mm(0.92)))
         self.wire("U_ETH", {
             "1": "+3V3_ETH", "2": "ETH_LED2_INTSEL", "3": "ETH_LED1_REGOFF",
             "4": "NC", "5": "ETH_REFCLK", "6": "ETH_VDDCR",
@@ -1553,10 +1591,16 @@ class JES16BoardBuilder:
         self.add_cap("C_ETH1_CHS", "1nF",   99.2, 63.5, "ETH1_CHS_GND", "GND", pkg="0805")
         self.add_cap("C_ETH1_CT",  "100nF", 103.0, 63.5, "+3V3_ETH",    "GND")
 
-        self.add_fp(
+        u_eth1_fp = self.add_fp(
             "U_ETH1", "Package_DFN_QFN.pretty", "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm", 108.5, 70.5, 0.0,
             val="LAN8720A", mpn="LAN8720A-CP-TR", desc="10/100 Ethernet RMII PHY #1 (PHYAD=1, vioif1)",
         )
+        for pp, (dx_p, dy_p) in zip(
+            [p for p in u_eth1_fp.Pads() if not p.GetNumber() and p.IsOnLayer(pcbnew.F_Paste)],
+            [(-0.66, -0.66), (-0.66, +0.66), (+0.66, -0.66), (+0.66, +0.66)],
+        ):
+            pp.SetPosition(pt(108.5 + dx_p, 70.5 + dy_p))
+            pp.SetSize(pcbnew.VECTOR2I(mm(0.92), mm(0.92)))
         self.wire("U_ETH1", {
             "1": "+3V3_ETH", "2": "ETH1_LED2_INTSEL", "3": "ETH1_LED1_REGOFF",
             "4": "NC", "5": "ETH1_REFCLK", "6": "ETH1_VDDCR",
@@ -1667,19 +1711,16 @@ class JES16BoardBuilder:
         })
         self.add_res("R_HUB_EXT", "2.7K", 74.0, 69.2, "HUB_REXT", "GND")
         self.add_res("R_HUB_RST", "10K",  74.0, 71.4, "HUB_RST_N", "HUB_VD33")
-        # M5: Add 100nF HF bypass caps alongside 10uF bulk caps on HUB_VD33 & HUB_VD18!
-        self.add_cap("C_HUB_33",   "10uF",  65.8, 73.2, "HUB_VD33", "GND", rot=90.0, pkg="0805")
-        self.add_cap("C_HUB_33HF", "100nF", 74.0, 66.8, "HUB_VD33", "GND")
-        self.add_cap("C_HUB_18",   "10uF",  57.8, 72.8, "HUB_VD18", "GND", pkg="0805", rot=90.0)
-        self.add_cap("C_HUB_18HF", "100nF", 57.8, 69.2, "HUB_VD18", "GND", rot=90.0)
-        # H3: Replace 10pF crystal with 18pF ABM8-12.000MHZ-B2-T (matches FE1.1s internal ~16-18pF caps!)
-        # and move directly <= 3.5 mm south of U_HUB pins 2/3 (0 vias on F.Cu, far from L2 buck inductor!)
+        # M5 & V4-M3: Move 100nF HF bypass caps closer to U_HUB (C_HUB_18HF right next to Pin 28 VD18; C_HUB_33HF right east of U_HUB)
+        self.add_cap("C_HUB_33",   "10uF",  65.8,  73.2, "HUB_VD33", "GND", rot=90.0,  pkg="0805")
+        self.add_cap("C_HUB_33HF", "100nF", 73.15, 67.2, "HUB_VD33", "GND", rot=0.0)
+        self.add_cap("C_HUB_18",   "10uF",  57.8,  72.8, "HUB_VD18", "GND", rot=90.0,  pkg="0805")
+        self.add_cap("C_HUB_18HF", "100nF", 59.55, 67.7, "HUB_VD18", "GND", rot=-90.0)
+        # H3 & V4-H3: 18pF ABM8-12.000MHZ-B2-T matches FE1.1s internal ~16-18pF load caps directly <= 3.5 mm south of U_HUB.2/3
+        # with 0 vias on F.Cu and ZERO external DNP cap stubs!
         self.add_fp("Y3", "Crystal.pretty", "Crystal_SMD_3225-4Pin_3.2x2.5mm", 62.2, 72.6, 0.0, val="12.000MHz", mpn="ABM8-12.000MHZ-B2-T", desc="12MHz 18pF Crystal for FE1.1s Hub (internal load caps)")
         # Symmetric 2-pin crystal: Pin 3 (top-right) = HUB_XIN straight under U_HUB.3; Pin 1 (bottom-left) = HUB_XOUT
         self.wire("Y3", {"1": "HUB_XOUT", "2": "GND", "3": "HUB_XIN", "4": "GND"})
-        # FE1.1s integrates internal crystal load caps (~16-18pF); keep C_Y3A/B DNP for 18pF ABM8-12.000MHZ-B2-T!
-        self.add_cap("C_Y3A", "15pF", 53.6, 74.8, "HUB_XIN",  "GND", dnp=True)
-        self.add_cap("C_Y3B", "15pF", 57.5, 76.2, "HUB_XOUT", "GND", dnp=True)
 
         # ---------------------------------------------------------------------
         # 6. POWER TREE (+5V Fused 3.5A 1812, +3V3 3A Buck, +1V1 2A Buck, +2V5 LDO, +3V3_ANA LDO)
@@ -1771,8 +1812,9 @@ class JES16BoardBuilder:
             # Built-In Bluetooth 5.2 (Classic BR/EDR + BLE) + Wi-Fi 4: Raspberry Pi RM2 (CYW43439) on PIO GPIOBASE=16
             # GPIO37=WL_ON/BT_ON (p46), GPIO38=gSPI DIO+IRQ (p47), GPIO39=gSPI SCLK (p48), GPIO40=gSPI CS (p49), GPIO41=LED_BT (p52)
             "46": "BT_WL_ON", "47": "BT_WL_DIO", "48": "BT_WL_CLK", "49": "BT_WL_CS_N", "52": "LED_BT",
-            # CRIT-2: USB-C J_PWR CC1/CC2 Source-Current ADC Sensing (GPIO42=ADC2 p53, GPIO43=ADC3 p54)
-            "53": "PWR_CC1", "54": "PWR_CC2",
+            # V4-CRIT-HW1: Isolate RP2350B ADC2/ADC3 ESD diodes from USB-C PWR_CC1/2 via 47K R_CC_ADC1/2
+            # so cold-socket USB-C 3A supplies see 1.62V valid vRd (NEVER clamped to 0.60V vRa!)
+            "53": "PWR_CC1_ADC", "54": "PWR_CC2_ADC",
         }
         # Remaining unused RP2350B GPIOs explicitly NC
         for p in ["55", "56", "57", "58"]:
@@ -1802,6 +1844,9 @@ class JES16BoardBuilder:
         self.add_cap("C_RP_DV1", "100nF", 104.2, 138.8, "RP_DVDD", "GND")
         self.add_cap("C_RP_DV2", "100nF", 119.8, 132.2, "RP_DVDD", "GND", rot=90.0)
         self.add_res("R_RP_RUN", "10K",   119.8, 128.5, "RP_RUN_N", "+3V3", rot=90.0)
+        # V4-CRIT-HW1: 47K 1% 0603 series isolation resistors before U_RP.53/54 (GPIO42/43 ADC2/ADC3)
+        self.add_res("R_CC_ADC1", "47K",  124.2, 131.0, "PWR_CC1",  "PWR_CC1_ADC", rot=180.0)
+        self.add_res("R_CC_ADC2", "47K",  124.2, 128.4, "PWR_CC2",  "PWR_CC2_ADC", rot=180.0)
         self.add_res("R_RP_U1", "27R", 111.5, 124.0, "RP_USB_DP_R", "USB_DBG_DP", rot=90.0)
         self.add_res("R_RP_U2", "27R", 113.3, 124.0, "RP_USB_DM_R", "USB_DBG_DM", rot=90.0)
         self.add_res("R_RP_H1", "27R", 103.0, 122.0, "RP_HOST_DP_R", "RP_HOST_DP")
@@ -1848,13 +1893,13 @@ class JES16BoardBuilder:
             "9": "SD_CD_N", "10": "GND", "SH": "GND",
         })
         self.add_cap("C_SD_3V", "10uF", 138.0, BY1 - 13.5, "+3V3", "GND", pkg="0805")
-        self.add_res("R_SD_CD", "10K", 138.0, BY1 - 9.5, "SD_CD_N", "+3V3")
-        # External 10K pull-ups on SD_CMD & SD_D[3:0] for rock-solid 4-bit SDIO + SPI fallback init
+        # V4-H5: External 4.7K pull-ups on SD_CD_N, SD_CMD & SD_D[3:0] overcome ECP5 150uA pre-config pull-downs (>2.6V > 2.31V!)
+        self.add_res("R_SD_CD", "4.7K", 138.0, BY1 - 9.5, "SD_CD_N", "+3V3")
         for idx, (rref, net_sd) in enumerate([
             ("R_SD_D2", "SD_D2"), ("R_SD_D3", "SD_D3"), ("R_SD_CMD", "SD_CMD"),
             ("R_SD_D0", "SD_D0"), ("R_SD_D1", "SD_D1"),
         ]):
-            self.add_res(rref, "10K", 142.5 + idx * 3.2, BY1 - 20.5, net_sd, "+3V3", rot=90.0)
+            self.add_res(rref, "4.7K", 142.5 + idx * 3.2, BY1 - 20.5, net_sd, "+3V3", rot=90.0)
 
         # Front Panel Side-Actuated Tactile Switches (Panasonic EVQ-P7A01P facing Y=BY1) + 4x Optical Light-Pipe LEDs
         self.add_fp("SW_RST", "Button_Switch_SMD.pretty", "SW_SPST_EVQP7A", 42.0, BY1 - 2.1, 0.0, val="SW_RST", mpn="EVQ-P7A01P", desc="Front System Reset Side-Push Tactile Switch")
@@ -1912,7 +1957,7 @@ class JES16BoardBuilder:
         self.add_cap("C_BT_IO",    "100nF", 116.5, 149.2, "+3V3",      "GND")
         self.add_res("R_BT_ON_PD", "10K",   119.8, 149.2, "BT_WL_ON",  "GND")
         self.add_res("R_BT_IRQ",   "4.7K",  123.5, 149.2, "BT_WL_IRQ", "BT_WL_DIO")
-        self.add_res("R_BT_DO",    "270R",  130.6, 155.5, "BT_WL_DO",  "BT_WL_DIO", rot=270.0)
+        self.add_res("R_BT_DO",    "470R",  130.6, 155.5, "BT_WL_DO",  "BT_WL_DIO", rot=270.0)
 
     def check_courtyard_overlaps(self):
         """Automated physical geometry collision audit across all footprints."""
@@ -2770,7 +2815,7 @@ class JES16BoardBuilder:
             ep_p = fp.FindPadByNumber(ep_pin)
             if ep_p is not None:
                 ep_p.SetNet(self.board.GetNetInfo().GetNetItem(0))
-            for layer in (pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.B_Cu):
+            for layer in (pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu, pcbnew.B_Cu):
                 ko = pcbnew.ZONE(self.board)
                 ko.SetIsRuleArea(True)
                 ko.SetDoNotAllowTracks(True)
@@ -2924,16 +2969,28 @@ class JES16BoardBuilder:
                                 return True
                         return False
 
-                    # Also delete microscopic (<0.06mm) unlocked dead-end slivers (e.g. Freerouting 0.03mm via-edge stubs)
+                    # Delete 100% redundant collinear sub-segments completely covered by a longer same-net/same-layer track
                     seg_len = math.hypot(ex - sx, ey - sy)
+                    if not t.IsLocked():
+                        covered = any(
+                            ot != t
+                            and math.hypot(oex - osx, oey - osy) > seg_len + 0.002
+                            and pt_seg_dist(sx, sy, osx, osy, oex, oey)[0] < 0.003
+                            and pt_seg_dist(ex, ey, osx, osy, oex, oey)[0] < 0.003
+                            for ot, osx, osy, oex, oey in tlist
+                        )
+                        if covered:
+                            rm_trks.append(t)
+                            continue
+                    # Also delete microscopic (<0.06mm) unlocked dead-end slivers (e.g. Freerouting 0.007mm via-edge stubs)
                     if seg_len < 0.06 and not t.IsLocked():
                         def exact_hit(px, py):
                             if on_pad(nn, ly, px, py):
                                 return True
-                            if any(math.hypot(px - vx, py - vy) < 0.015 for vx, vy in v_net):
+                            if any(math.hypot(px - vx, py - vy) < 0.003 for vx, vy in v_net):
                                 return True
                             for ot, osx, osy, oex, oey in tlist:
-                                if ot != t and pt_seg_dist(px, py, osx, osy, oex, oey)[0] < 0.015:
+                                if ot != t and pt_seg_dist(px, py, osx, osy, oex, oey)[0] < 0.003:
                                     return True
                             return False
                         if not (exact_hit(sx, sy) and exact_hit(ex, ey)):
@@ -3007,19 +3064,23 @@ class JES16BoardBuilder:
         tracks = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_TRACK"]
         vias   = [t for t in self.board.GetTracks() if type(t).__name__ == "PCB_VIA"]
 
-        # 1. Nudge the 2 symmetric clamped GND neckdown vertices under U_AMP (y=63.075 -> 62.940) north
-        #    toward EP Pad 17 (62.50) so clearance to Pad 4 (AMP_INR) & Pad 9 (AMP_CPN) exceeds >= 0.15 mm!
+        # 1. Nudge any clamped GND neckdown vertices under U_AMP (south y=62.96..63.10 -> 62.92,
+        #    north y=61.88..62.04 -> 62.08) toward EP Pad 17 (62.50) so clearance to Pads 1/4/9/12 exceeds >= 0.15 mm!
         uamp_nudged = 0
         for t in tracks:
             if t.GetLayer() == pcbnew.F_Cu and t.GetNetname() == "GND":
                 for getter, setter in ((t.GetStart, t.SetStart), (t.GetEnd, t.SetEnd)):
                     p = getter()
                     px, py = to_mm(p.x), to_mm(p.y)
-                    if 140.55 <= px <= 142.65 and 62.96 <= py <= 63.10:
-                        setter(pt(px, 62.92))
-                        uamp_nudged += 1
+                    if 140.55 <= px <= 142.65:
+                        if 62.96 <= py <= 63.10:
+                            setter(pt(px, 62.92))
+                            uamp_nudged += 1
+                        elif 61.88 <= py <= 62.04:
+                            setter(pt(px, 62.08))
+                            uamp_nudged += 1
         if uamp_nudged:
-            print(f"Nudged {uamp_nudged} clamped U_AMP GND neckdown vertex(es) for >= 0.15mm Pad 4/9 clearance.")
+            print(f"Nudged {uamp_nudged} clamped U_AMP GND neckdown vertex(es) for >= 0.15mm Pad 1/4/9/12 clearance.")
 
         # 2. Snap any unlocked U2 via with < 0.098mm diff-net mask dam OR same-net via-in-mask (< pmr + vr - 0.04)
         #    onto a clean 0.80mm BGA interstitial or outer escape (0 VIPPO via-in-pad risk!)
@@ -3065,9 +3126,9 @@ class JES16BoardBuilder:
                             (spx + sx_dir * 0.40, spy - sy_dir * 0.40),
                         ]
                 cands += [
-                    (vx + dx, vy + dy)
-                    for dx in (-0.12, -0.08, -0.05, -0.03, 0.0, 0.03, 0.05, 0.08, 0.12)
-                    for dy in (-0.12, -0.08, -0.05, -0.03, 0.0, 0.03, 0.05, 0.08, 0.12)
+                    (vx + ix * 0.005, vy + iy * 0.005)
+                    for ix in range(-24, 25)
+                    for iy in range(-24, 25)
                 ]
                 for cx_n, cy_n in cands:
                     if not same_pad_hits and math.hypot(cx_n - vx, cy_n - vy) > 0.14:
@@ -3087,7 +3148,8 @@ class JES16BoardBuilder:
                         dx_t, dy_t = bx - ax, by - ay
                         l2 = dx_t * dx_t + dy_t * dy_t
                         u_p = max(0.0, min(1.0, ((cx_n - ax) * dx_t + (cy_n - ay) * dy_t) / l2)) if l2 > 1e-9 else 0.0
-                        if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < 0.356:
+                        min_d_trk = vr + 0.5 * to_mm(ot.GetWidth()) + 0.102
+                        if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < min_d_trk:
                             hit_trk = True
                             break
                     if hit_trk:
@@ -3161,28 +3223,72 @@ class JES16BoardBuilder:
             v.SetLocked(True)
             self.board.Add(v)
 
-        # 1. CRIT-1: High-current VBUS_RAW (J_PWR -> F1.1) via 1oz F.Cu busbars + 8x 0.50/0.25mm vias -> B.Cu VBUS_RAW pour!
-        #    Straight south from A9/B4 (37.80) and A4/B9 (42.60) to stay >= 0.30mm clear of A12/A1 GND pads!
+        # 1. CRIT-1 & V4-H2: High-current VBUS_RAW (J_PWR -> F1.1) via 2x 0.60mm (1.20mm combined!) 1oz F.Cu busbars
+        #    + 8x 0.50/0.25mm vias -> 2.0mm B.Cu trunk + B.Cu VBUS_RAW pour!
         jp_a9 = pad_xy("J_PWR", "A9")
         jp_b4 = pad_xy("J_PWR", "B4")
         jp_a4 = pad_xy("J_PWR", "A4")
         jp_b9 = pad_xy("J_PWR", "B9")
-        add_poly_mm([jp_a9, jp_b4], "VBUS_RAW", 0.35)
-        add_poly_mm([jp_a4, jp_b9], "VBUS_RAW", 0.35)
+        add_poly_mm([jp_a9, jp_b4], "VBUS_RAW", 0.60)
+        add_poly_mm([jp_a4, jp_b9], "VBUS_RAW", 0.60)
         for vx, vy in [(37.80, 48.65), (37.80, 49.45)]:
-            add_via(vx, vy, "VBUS_RAW", dia=0.45, drill=0.20)
-            add_poly_mm([jp_b4, (vx, vy)], "VBUS_RAW", 0.35)
+            add_via(vx, vy, "VBUS_RAW", dia=0.50, drill=0.25)
+            add_poly_mm([jp_b4, (vx, vy)], "VBUS_RAW", 0.60)
         for vx, vy in [(42.60, 48.65), (42.60, 49.45)]:
-            add_via(vx, vy, "VBUS_RAW", dia=0.45, drill=0.20)
-            add_poly_mm([jp_a4, (vx, vy)], "VBUS_RAW", 0.35)
-        # 4x VBUS_RAW stitching vias right at F1.1 (36.94, 52.60) connected by wide F.Cu bar -> B.Cu VBUS_RAW pour!
+            add_via(vx, vy, "VBUS_RAW", dia=0.50, drill=0.25)
+            add_poly_mm([jp_a4, (vx, vy)], "VBUS_RAW", 0.60)
+        # 4x VBUS_RAW stitching vias right at F1.1 (36.94, 52.60) + direct 0.60mm F.Cu link from J_PWR left VBUS!
         f1_in = pad_xy("F1", "1")
         for vy in (51.5, 52.25, 53.0, 53.75):
             add_via(f1_in[0] + 0.9, vy, "VBUS_RAW", dia=0.50, drill=0.25)
-            add_poly_mm([f1_in, (f1_in[0] + 0.9, vy)], "VBUS_RAW", 0.55)
+            add_poly_mm([f1_in, (f1_in[0] + 0.9, vy)], "VBUS_RAW", 0.60)
+        add_poly_mm([(37.80, 49.45), (f1_in[0] + 0.9, 51.5)], "VBUS_RAW", 0.60)
         # Direct 2.0mm 1oz B.Cu VBUS_RAW trunk connecting J_PWR vias -> F1.1 vias (reinforced by B.Cu pour in finalize!)
         add_poly_mm([(37.80, 49.05), (42.60, 49.05)], "VBUS_RAW", 1.80, layer=pcbnew.B_Cu)
         add_poly_mm([(37.80, 49.05), (37.80, 52.60)], "VBUS_RAW", 2.00, layer=pcbnew.B_Cu)
+
+        # 1B. V4-CRIT-HW2: Wide locked F.Cu GND return straps + multi-via (0.50/0.25mm) arrays on J_PWR, J_ACC & C_5V_IN!
+        #     Eliminates all 0.11mm Default-netclass GND escapes on 3.5A USB-C input & accessory ports!
+        # J_PWR A12/B1 (37.00, 47.36) -> J_PWR.SH PTH (35.88, 46.785) + 2x outboard 0.50/0.25mm vias (clear of B.Cu VBUS_RAW!)
+        add_poly_mm([(37.00, 47.36), (35.88, 47.36), (35.88, 46.785)], "GND", 0.60)
+        for vx, vy in [(35.15, 48.35), (34.85, 47.55)]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([(35.88, 47.36), (vx, vy)], "GND", 0.65)
+        add_poly_mm([(35.88, 47.80), (36.325, 48.35), pad_xy("R_CC_P1", "2")], "GND", 0.60)
+        # J_PWR A1/B12 (43.40, 47.36) -> J_PWR.SH PTH (44.52, 46.785) + 3x outboard 0.50/0.25mm vias + R_CC_P2.2 GND
+        add_poly_mm([(43.40, 47.36), (44.52, 47.36), (44.52, 46.785)], "GND", 0.60)
+        for vx, vy in [(45.35, 48.45), (45.55, 47.55)]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([(44.52, 47.36), (vx, vy)], "GND", 0.65)
+        add_via(46.025, 51.05, "GND", dia=0.50, drill=0.25)
+        add_poly_mm([pad_xy("R_CC_P2", "2"), (46.025, 51.05)], "GND", 0.60)
+        # J_ACC A12/B1 (48.90, 47.36) & A1/B12 (55.30, 47.36) -> J_ACC.SH PTH + 4x 0.50/0.25mm vias (0.60mm pad-width straps!)
+        add_poly_mm([(48.90, 47.36), (47.78, 47.36), (47.78, 46.785)], "GND", 0.60)
+        add_poly_mm([(55.30, 47.36), (56.42, 47.36), (56.42, 46.785)], "GND", 0.60)
+        for vx, vy, px, py in [
+            (47.65, 48.55, 47.78, 47.36), (48.90, 48.55, 48.90, 47.36),
+            (55.30, 48.55, 55.30, 47.36), (56.55, 48.55, 56.42, 47.36),
+        ]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([(px, py), (vx, vy)], "GND", 0.60)
+        # C_VACC.2, C_VUA1.2, C_VUA2.2 (3x 47uF USB reservoir caps) -> 2x 0.50/0.25mm GND vias each!
+        cvacc_g = pad_xy("C_VACC", "2")
+        for vy in (54.15, 55.05):
+            add_via(48.45, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([cvacc_g, (48.45, vy)], "GND", 0.75)
+        cvua1_g = pad_xy("C_VUA1", "2")
+        for vy in (64.45, 65.35):
+            add_via(60.95, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([cvua1_g, (60.95, vy)], "GND", 0.75)
+        cvua2_g = pad_xy("C_VUA2", "2")
+        for vx in (73.15, 73.95):
+            add_via(vx, 65.95, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([cvua2_g, (vx, 65.95)], "GND", 0.70)
+        # C_5V_IN.2 (29.00, 51.65) -> 3x 0.50/0.25mm GND vias w/ 0.80mm F.Cu straps!
+        c5_g = pad_xy("C_5V_IN", "2")
+        for vx, vy in [(27.55, 51.20), (27.55, 52.10), (29.00, 50.15)]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([c5_g, (vx, vy)], "GND", 0.80)
 
         # 2. CRIT-1: High-current +5V trunk from F1.2 (32.66, 52.60) -> C_5V_IN -> U_BUCK33 -> U_BUCK11 + 5x vias to B.Cu +5V plane!
         f1_out = pad_xy("F1", "2")
@@ -3192,7 +3298,7 @@ class JES16BoardBuilder:
         for vx in (31.4, 32.1, 32.8, 33.5, 34.2):
             add_via(vx, 54.8, "+5V", dia=0.50, drill=0.25)
             add_poly_mm([f1_out, (vx, 54.8)], "+5V", 0.55)
-        # Wide 1.2mm F.Cu trunk along x=32.8 from F1.2 south to C_B33_IN.1 (31.45, 58.6) & U_BUCK33.3/2 (34.36)!
+        # Wide 1.0mm F.Cu trunk along x=32.8 from F1.2 south to C_B33_IN.1 (31.45, 58.6) & U_BUCK33.3/2 (34.36)!
         cb33_in = pad_xy("C_B33_IN", "1")
         ub33_v = pad_xy("U_BUCK33", "3")
         ub33_en = pad_xy("U_BUCK33", "2")
@@ -3201,9 +3307,53 @@ class JES16BoardBuilder:
         # Stitch +5V directly into B.Cu +5V plane right between C_B11_IN.1 (31.45) & U_BUCK11.3 (34.36)!
         cb11_in = pad_xy("C_B11_IN", "1")
         ub11_v = pad_xy("U_BUCK11", "3")
-        add_via(32.8, 68.4, "+5V", dia=0.50, drill=0.25)
-        add_via(32.8, 69.2, "+5V", dia=0.50, drill=0.25)
-        add_poly_mm([cb11_in, (32.8, 68.4), (32.8, ub11_v[1]), ub11_v], "+5V", 0.55)
+        add_via(32.8, 68.2, "+5V", dia=0.50, drill=0.25)
+        add_via(32.8, 69.0, "+5V", dia=0.50, drill=0.25)
+        add_poly_mm([cb11_in, (32.8, 68.2), (32.8, ub11_v[1]), ub11_v], "+5V", 0.55)
+
+        # 2B. V4-CRIT-HW2: Direct <2nH F.Cu PGND hot-loop straps & multi-via (0.50/0.25mm) arrays for U_BUCK33 (3A) & U_BUCK11 (2A)!
+        # U_BUCK33.4 (PGND @ 36.638, 59.55) <-> C_B33_IN.2 (29.55, 58.60) + 6x 0.50/0.25mm GND vias
+        cb33_g = pad_xy("C_B33_IN", "2")
+        ub33_g = pad_xy("U_BUCK33", "4")
+        for vx, vy in [(28.10, 58.15), (28.10, 59.05), (29.55, 56.95)]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([cb33_g, (vx, vy)], "GND", 0.80)
+        for vx in (36.638, 37.55, 38.45):
+            add_via(vx, 60.55, "GND", dia=0.50, drill=0.25)
+        add_poly_mm([ub33_g, (36.638, 60.55)], "GND", 0.60)
+        add_poly_mm([cb33_g, (29.55, 60.55), (38.45, 60.55)], "GND", 0.75)
+        # C_B33_O1.2 (49.55, 56.80) <-> C_B33_O2.2 (49.55, 60.00) + 4x 0.50/0.25mm GND vias
+        cb33_o1g, cb33_o2g = pad_xy("C_B33_O1", "2"), pad_xy("C_B33_O2", "2")
+        add_poly_mm([cb33_o1g, cb33_o2g], "GND", 0.85)
+        for vx, vy, src in [
+            (49.55, 58.40, cb33_o1g), (49.55, 61.35, cb33_o2g),
+            (50.75, 59.20, (49.55, 59.20)), (50.75, 60.10, cb33_o2g),
+        ]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([src, (vx, vy)], "GND", 0.75)
+        # U_BUCK11.4 (PGND @ 36.638, 69.15) <-> C_B11_IN.2 (29.55, 68.20) + 6x 0.50/0.25mm GND vias
+        cb11_g = pad_xy("C_B11_IN", "2")
+        ub11_g = pad_xy("U_BUCK11", "4")
+        for vx, vy in [(28.10, 67.75), (28.10, 68.65), (29.55, 66.55)]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([cb11_g, (vx, vy)], "GND", 0.80)
+        for vx in (36.638, 37.55, 38.45):
+            add_via(vx, 70.15, "GND", dia=0.50, drill=0.25)
+        add_poly_mm([ub11_g, (36.638, 70.15)], "GND", 0.60)
+        add_poly_mm([cb11_g, (29.55, 70.15), (38.45, 70.15)], "GND", 0.75)
+        # C_B11_O1.2 (49.55, 66.70) <-> C_B11_O2.2 (49.55, 69.70) + 4x 0.50/0.25mm GND vias
+        cb11_o1g, cb11_o2g = pad_xy("C_B11_O1", "2"), pad_xy("C_B11_O2", "2")
+        add_poly_mm([cb11_o1g, cb11_o2g], "GND", 0.85)
+        for vx, vy, src in [
+            (49.55, 68.20, cb11_o1g), (49.55, 65.35, cb11_o1g),
+            (49.55, 71.05, cb11_o2g), (50.75, 66.20, cb11_o1g),
+        ]:
+            add_via(vx, vy, "GND", dia=0.50, drill=0.25)
+            add_poly_mm([src, (vx, vy)], "GND", 0.75)
+        # Dedicated quiet Kelvin GND vias for R_FB33_B.2 & R_FB11_B.2 feedback dividers
+        for rfb_ref, vy in [("R_FB33_B", 62.00), ("R_FB11_B", 71.80)]:
+            add_via(31.25, vy, "GND", dia=0.45, drill=0.20)
+            add_poly_mm([pad_xy(rfb_ref, "2"), (31.25, vy)], "GND", 0.35)
         for sw_ref, vdx, vdy in [("U_SW_ACC", 1.6, 0.0), ("U_SW_UA1", 1.6, 0.0), ("U_SW_UA2", 0.0, 1.35)]:
             p5 = pad_xy(sw_ref, "5")
             if sw_ref == "U_SW_UA2":
@@ -3245,19 +3395,35 @@ class JES16BoardBuilder:
             add_trk(p_bst, pcbnew.VECTOR2I(c_bst1.x, p_bst.y), net_bst, 0.25)
             add_trk(pcbnew.VECTOR2I(c_bst1.x, p_bst.y), c_bst1, net_bst, 0.25)
 
-        # 5. 4x +3V3 stitching vias right at L1.2 -> In4.Cu solid +3V3 plane
+        # 5. 4x +3V3 stitching vias right at L1.2 (100% paste-clear @ lx+1.35=46.80) + 0.80mm F.Cu tie to C_B33_O1.1/O2.1!
         p_l1_o = self.footprints["L1"].FindPadByNumber("2").GetPosition()
         lx, ly = to_mm(p_l1_o.x), to_mm(p_l1_o.y)
         for dy in (-1.2, -0.4, 0.4, 1.2):
-            add_via(lx + 1.5, ly + dy, "+3V3", dia=0.50, drill=0.25)
-            add_trk(p_l1_o, pt(lx + 1.5, ly + dy), "+3V3", 0.50)
+            add_via(lx + 1.35, ly + dy, "+3V3", dia=0.50, drill=0.25)
+            add_trk(p_l1_o, pt(lx + 1.35, ly + dy), "+3V3", 0.55)
+        cb33_o1p, cb33_o2p = pad_xy("C_B33_O1", "1"), pad_xy("C_B33_O2", "1")
+        add_poly_mm([(lx, ly), (cb33_o1p[0], ly)], "+3V3", 0.80)
+        add_poly_mm([cb33_o1p, cb33_o2p], "+3V3", 0.80)
 
-        # 6. 4x +1V1 stitching vias right at L2.2 -> B.Cu +1V1 feed to ECP5 core
+        # 6. V4-H1: 6x +1V1 stitching vias at L2.2 & C_B11_O1.1/O2.1 + locked unbroken B.Cu +1V1 core backbone
+        #    feeding ALL 20 U2 (ECP5) VCC core balls as a single low-impedance island!
         p_l2_o = self.footprints["L2"].FindPadByNumber("2").GetPosition()
         lx2, ly2 = to_mm(p_l2_o.x), to_mm(p_l2_o.y)
         for dy in (-1.2, -0.4, 0.4, 1.2):
             add_via(lx2 + 1.5, ly2 + dy, "+1V1", dia=0.50, drill=0.25)
-            add_trk(p_l2_o, pt(lx2 + 1.5, ly2 + dy), "+1V1", 0.50)
+            add_trk(p_l2_o, pt(lx2 + 1.5, ly2 + dy), "+1V1", 0.55)
+        cb11_o1p, cb11_o2p = pad_xy("C_B11_O1", "1"), pad_xy("C_B11_O2", "1")
+        add_poly_mm([(lx2, ly2), (cb11_o1p[0], ly2)], "+1V1", 0.75)
+        add_poly_mm([cb11_o1p, cb11_o2p], "+1V1", 0.75)
+        add_via(47.65, 68.20, "+1V1", dia=0.50, drill=0.25)
+        add_via(47.65, 71.05, "+1V1", dia=0.50, drill=0.25)
+        add_poly_mm([cb11_o2p, (47.65, 71.05)], "+1V1", 0.65)
+        # Lock B.Cu +1V1 spine (L2 -> y=74.55 -> x=110.00 center expressway) + 6x6 U2 core ring (all 20 +1V1 vias!)
+        add_poly_mm([(lx2 + 1.5, 68.20), (47.65, 68.20), (47.65, 74.55), (110.00, 74.55), (110.00, 98.40)], "+1V1", 0.60, layer=pcbnew.B_Cu)
+        add_poly_mm([
+            (107.60, 93.60), (112.40, 93.60), (112.40, 98.40), (107.60, 98.40), (107.60, 93.60),
+        ], "+1V1", 0.45, layer=pcbnew.B_Cu)
+        add_poly_mm([(107.60, 96.00), (112.40, 96.00)], "+1V1", 0.60, layer=pcbnew.B_Cu)
 
         # 7. CRIT-4: Zero-via F.Cu RP2350B VREG_LX (U_RP.63 -> L_RP.1, <= 2.5mm!) + VREG_DVDD -> C_RP_DV
         urp63 = pad_xy("U_RP", "63")
@@ -3267,15 +3433,37 @@ class JES16BoardBuilder:
         add_poly_mm([urp63, (urp63[0], lrp1[1]), lrp1], "RP_VREG_LX", 0.24)
         add_poly_mm([lrp2, (lrp2[0], crp_dv1[1]), crp_dv1], "RP_DVDD", 0.24)
 
-        # 8. H4: Zero-via F.Cu Dual LAN8720A VDDCR Pin 6 -> 470pF + 1uF (<= 2.0mm!)
-        for u_ref, c_hf, c_bulk, vnet in [
-            ("U_ETH",  "C_ETH_CR_HF",  "C_ETH_CR",  "ETH_VDDCR"),
-            ("U_ETH1", "C_ETH1_CR_HF", "C_ETH1_CR", "ETH1_VDDCR"),
+        # 8. H4 & V4-M3: Zero-via F.Cu Dual LAN8720A VDDCR Pin 6 -> 470pF + 1uF (<= 2.0mm!) + dedicated adjacent GND vias!
+        for u_ref, c_hf, c_bulk, vnet, gvy in [
+            ("U_ETH",  "C_ETH_CR_HF",  "C_ETH_CR",  "ETH_VDDCR",  68.85),
+            ("U_ETH1", "C_ETH1_CR_HF", "C_ETH1_CR", "ETH1_VDDCR", 69.85),
         ]:
             p6 = pad_xy(u_ref, "6")
-            ch1 = pad_xy(c_hf, "1")
-            cb1 = pad_xy(c_bulk, "1")
+            ch1, ch2 = pad_xy(c_hf, "1"), pad_xy(c_hf, "2")
+            cb1, cb2 = pad_xy(c_bulk, "1"), pad_xy(c_bulk, "2")
             add_poly_mm([p6, (ch1[0], p6[1]), ch1, cb1], vnet, 0.25)
+            add_via(ch2[0], gvy, "GND", dia=0.45, drill=0.20)
+            add_poly_mm([ch2, (ch2[0], gvy)], "GND", 0.35)
+            add_via(cb2[0], gvy, "GND", dia=0.45, drill=0.20)
+            add_poly_mm([cb2, (cb2[0], gvy)], "GND", 0.35)
+
+        # 8B. V4-M3: Short zero-via F.Cu U_HUB.28 -> C_HUB_18HF.1 + local GND vias (keeping y=74.55 B.Cu & In3.Cu USB pairs clear!)
+        uh28 = pad_xy("U_HUB", "28")
+        ch18_1, ch18_2 = pad_xy("C_HUB_18HF", "1"), pad_xy("C_HUB_18HF", "2")
+        ch33_1, ch33_2 = pad_xy("C_HUB_33HF", "1"), pad_xy("C_HUB_33HF", "2")
+        add_poly_mm([uh28, (uh28[0], ch18_1[1]), ch18_1], "HUB_VD18", 0.24)
+        add_via(58.55, ch18_2[1], "GND", dia=0.45, drill=0.20)
+        add_poly_mm([ch18_2, (58.55, ch18_2[1])], "GND", 0.35)
+        add_via(74.90, ch33_2[1], "GND", dia=0.45, drill=0.20)
+        add_poly_mm([ch33_2, (74.90, ch33_2[1])], "GND", 0.35)
+        ch33b_2 = pad_xy("C_HUB_33", "2")
+        add_via(64.55, ch33b_2[1], "GND", dia=0.45, drill=0.20)
+        add_poly_mm([ch33b_2, (64.55, ch33b_2[1])], "GND", 0.40)
+        cl33a_g = pad_xy("C_L33A_O", "2")
+        add_via(50.45, cl33a_g[1], "GND", dia=0.45, drill=0.20)
+        add_poly_mm([cl33a_g, (50.45, cl33a_g[1])], "GND", 0.40)
+        add_via(62.20, 72.60, "GND", dia=0.40, drill=0.20)
+        add_poly_mm([pad_xy("Y3", "4"), (62.20, 72.60), pad_xy("Y3", "2")], "GND", 0.25)
 
         # 9. H2: Zero-via F.Cu U_BT.16 (+3V3) -> C_BT_VIN2 -> C_BT_VIN1 + stitching via to In4.Cu (clear of Pad 2 GND!)
         ubt16 = pad_xy("U_BT", "16")
@@ -3374,10 +3562,11 @@ class JES16BoardBuilder:
             # Post-route 1 oz B.Cu low-impedance power floods (ZERO overlapping regions!):
             # 1) Dedicated 1 oz B.Cu VBUS_RAW island (J_PWR VBUS vias -> F1.1 stitching vias, > 6A ampacity!)
             add_zone("VBUS_RAW", pcbnew.B_Cu, 36.2, 46.5, 44.2, 54.0, prio=2, clr=0.14)
-            # 2) Continuous L-shaped +1V1 flood from L2 stitching vias (48.6, 68.2) straight under U2 ECP5 core (<5 mOhm!)
+            # 2) V4-H1: Single unbroken L-shaped 1 oz B.Cu +1V1 island from L2/C_B11_O1/O2 straight across ALL 20 U2 VCC balls!
             add_poly_zone("+1V1", pcbnew.B_Cu, [
-                (46.0, 62.8), (124.0, 62.8), (124.0, 110.0), (96.0, 110.0), (96.0, 74.5), (46.0, 74.5),
-            ], prio=1, clr=0.14)
+                (45.6, 65.0), (50.8, 65.0), (50.8, 73.2), (113.6, 73.2),
+                (113.6, 99.4), (106.4, 99.4), (106.4, 75.0), (45.6, 75.0),
+            ], prio=1, clr=0.12)
             # 3) CRIT-1: Continuous 1 oz B.Cu +5V plane extending ALL THE WAY NORTH to F1.2, U_BUCK33, U_BUCK11,
             #    U_SW_ACC (y=53.0!), U_SW_UA1, U_SW_UA2, AND south under U1 (MC68030RC), U_FPU, U_LS1..6 (> 8A ampacity!)
             add_poly_zone("+5V", pcbnew.B_Cu, [
@@ -3692,14 +3881,39 @@ def main():
                 print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
             builder.prune_unused_bga_stub_vias()
             builder.polish_post_route_drc()
+            builder.prune_unused_bga_stub_vias()
             print(f"Imported Freerouting SES: {args.ses}")
         builder.add_ep_ground_vias()
         builder.clip_edge_silkscreen()
         pcbnew.ZONE_FILLER(builder.board).Fill(builder.board.Zones())
 
     builder.attach_3d_models()
+    # Export programmatic custom footprints to project-relative JES16_Custom.pretty + fp-lib-table (0 lib_footprint_issues!)
+    custom_dir = os.path.join(OUT_DIR, "JES16_Custom.pretty")
+    os.makedirs(custom_dir, exist_ok=True)
+    sexpr_io = pcbnew.PCB_IO_KICAD_SEXPR()
+    for cref in ("U1", "U_FPU", "U_BT"):
+        cfp = pcbnew.Cast_to_FOOTPRINT(builder.footprints[cref].Duplicate(False))
+        cfp.SetOrientationDegrees(0.0)
+        cfp.SetPosition(pcbnew.VECTOR2I(0, 0))
+        for cp in cfp.Pads():
+            cp.SetNet(builder.board.GetNetInfo().GetNetItem(0))
+        sexpr_io.FootprintSave(custom_dir, cfp)
+    with open(os.path.join(OUT_DIR, "fp-lib-table"), "w", encoding="utf-8") as f:
+        f.write('(fp_lib_table\n  (version 7)\n  (lib (name "JES16_Custom")(type "KiCad")(uri "${KIPRJMOD}/JES16_Custom.pretty")(options "")(descr "Model JES-68K & JES-DG64 Custom Footprints"))\n)\n')
+
     pcbnew.SaveBoard(pcb_path, builder.board)
     pcbnew.ExportSpecctraDSN(builder.board, dsn_path)
+    # Sanitize public-repo DSN header (strip local absolute path) and enforce (via_at_smd off)
+    dsn_txt = open(dsn_path, "r", encoding="utf-8").read()
+    dsn_lines = dsn_txt.splitlines()
+    if dsn_lines and dsn_lines[0].startswith("(pcb "):
+        dsn_lines[0] = f"(pcb {os.path.basename(dsn_path)}"
+    dsn_txt = "\n".join(dsn_lines) + "\n"
+    if "(via_at_smd" not in dsn_txt:
+        dsn_txt = dsn_txt.replace("    (rule\n", "    (control\n      (via_at_smd off)\n    )\n    (rule\n", 1)
+    with open(dsn_path, "w", encoding="utf-8") as f:
+        f.write(dsn_txt)
     builder.export_lpf(lpf_path)
     bom_path, cpl_path, manifest_path = builder.export_fab_and_manifest()
 

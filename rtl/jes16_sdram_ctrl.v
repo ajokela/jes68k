@@ -241,16 +241,20 @@ module jes16_sdram_ctrl #(
 
                 ST_READ_CMD: begin
                     // READ with Auto-Precharge (A10 = 1), all 4 bytes unmasked.
-                    // With sdram_clk = ~clk (180 deg phase shift via ODDRX1F):
-                    //   T=0ns  (posedge clk #0): launch CMD_READ, timer = CL-1 (1 for CL=2)
-                    //   T=10ns (posedge sdram_clk #0): W9825G6KH latches CMD_READ
-                    //   T=30ns (posedge sdram_clk #1): W9825G6KH drives DQ valid by T=35.4ns (tAC)
-                    //   T=40ns (posedge clk #2): timer==0 -> FPGA samples DQ dead-center in [35.4..53.0ns]!
+                    // With sdram_clk = ~clk (180 deg phase shift via ODDRX1F) and JEDEC CL=2:
+                    //   T=0ns  (posedge clk #0): launch CMD_READ, timer <= CAS_LATENCY (2)
+                    //   T=10ns (posedge sdram_clk #0): SDRAM latches CMD_READ
+                    //   T=20ns (posedge clk #1): timer 2 -> 1
+                    //   T=30ns (posedge sdram_clk #1): 1st SDRAM clk after READ (DQ still Hi-Z)
+                    //   T=40ns (posedge clk #2): timer 1 -> 0
+                    //   T=50ns (posedge sdram_clk #2): 2nd SDRAM clk after READ -> DQ valid by T=55.4ns (tAC2=5.4ns),
+                    //                                  held through T=73.0ns (T=70ns + tOH=3.0ns)
+                    //   T=60ns (posedge clk #3): timer==0 -> FPGA samples DQ dead-center (+4.6ns setup / +13.0ns hold)!
                     issue_cmd(CMD_READ);
                     sdram_ba  <= lat_bank;
                     sdram_a   <= {4'b0010, lat_col};
                     sdram_dqm <= 4'b0000;
-                    timer     <= (CAS_LATENCY > 0) ? (CAS_LATENCY[15:0] - 16'd1) : 16'd0;
+                    timer     <= CAS_LATENCY[15:0];
                     state     <= ST_READ_WAIT;
                 end
 

@@ -23,6 +23,7 @@ module jes16_board_tb (
     input  wire        cpu_rw,
     input  wire        cpu_as_n,
     input  wire        cpu_ds_n,
+    input  wire        cpu_rmc_n,
     input  wire [1:0]  cpu_siz,
     input  wire [2:0]  cpu_fc,
     output wire        cpu_dsack0_n,
@@ -183,7 +184,7 @@ module jes16_board_tb (
         .fpga_rw(cpu_rw), .fpga_as_n(cpu_as_n), .fpga_ds_n(cpu_ds_n),
         .fpga_siz0(cpu_siz[0]), .fpga_siz1(cpu_siz[1]),
         .fpga_fc0(cpu_fc[0]), .fpga_fc1(cpu_fc[1]), .fpga_fc2(cpu_fc[2]),
-        .fpga_rmc_n(1'b1), .fpga_bg_n(1'b1), .fpga_cbreq_n(1'b1),
+        .fpga_rmc_n(cpu_rmc_n), .fpga_bg_n(1'b1), .fpga_cbreq_n(1'b1),
         .fpga_ecs_n(cpu_as_n), .fpga_ciout_n(1'b1), .fpga_ipend_n(1'b1),
         .fpga_dsack0_n(cpu_dsack0_n), .fpga_dsack1_n(cpu_dsack1_n),
         .fpga_sterm_n(), .fpga_berr_n(cpu_berr_n),
@@ -238,8 +239,8 @@ module jes16_board_tb (
         .ipc_irq_n(ipc_irq_n), .ipc_uart_tx(ipc_uart_tx)
     );
 
-    // Live electrical bus-contention monitors (must remain 0 for the entire run!)
-    assign conflict_cpu_d      = cpu_d_oe && u_dut.fpga_d_oe;
+    // Live electrical bus-contention monitors (3.3V Port A AND 5V Port B transceiver overlap — must stay 0!):
+    assign conflict_cpu_d      = (cpu_d_oe && u_dut.fpga_d_oe) || (cpu_d_oe && !cpu_data_oe_n && cpu_data_dir);
     assign conflict_sdram_dq   = sdram_dq_drv_oe && u_dut.sdram_dq_oe;
     assign conflict_sd_bus     = rp_sd_oe && !u_dut.ipc_cpu_hold;
 

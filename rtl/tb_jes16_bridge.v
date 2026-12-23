@@ -21,11 +21,13 @@ module tb_jes16_bridge;
     reg  [31:0] fpga_d_in = 32'h0;
     wire [31:0] fpga_d_out;
     wire        fpga_d_oe;
-    reg         fpga_rw   = 1'b1;
-    reg         fpga_as_n = 1'b1;
-    reg         fpga_ds_n = 1'b1;
-    reg  [1:0]  fpga_siz  = 2'b00;
-    reg  [2:0]  fpga_fc   = 3'b101; // Supervisor Data
+    reg         fpga_rw    = 1'b1;
+    reg         fpga_as_n  = 1'b1;
+    reg         fpga_ds_n  = 1'b1;
+    reg         fpga_rmc_n = 1'b1;
+    reg         cpu_d_drv  = 1'b0; // 1 when MC68030 is actively driving 5V D[31:0] (Write / RMW Write half)
+    reg  [1:0]  fpga_siz   = 2'b00;
+    reg  [2:0]  fpga_fc    = 3'b101; // Supervisor Data
 
     wire        fpga_data_dir;
     wire        fpga_data_oe_n;
@@ -67,6 +69,7 @@ module tb_jes16_bridge;
         .fpga_ds_n       (fpga_ds_n),
         .fpga_siz        (fpga_siz),
         .fpga_fc         (fpga_fc),
+        .fpga_rmc_n      (fpga_rmc_n),
         .fpga_data_dir   (fpga_data_dir),
         .fpga_data_oe_n  (fpga_data_oe_n),
         .fpga_dsack0_n   (fpga_dsack0_n),
@@ -146,11 +149,20 @@ module tb_jes16_bridge;
         end
     end
 
-    // Bus contention monitor: FPGA must NEVER drive Port A while DIR=0 (CPU Write)!
-    always @(posedge clk_50m) begin
-        if (rst_n && fpga_d_oe && !fpga_data_dir) begin
-            $display("FATAL: SN74LVCH16T245 bus contention (fpga_d_oe=1 while DIR=0)!");
-            $fatal(1);
+    // Continuous 3.3V Port A + 5V Port B Bus Contention Monitor:
+    //   1. FPGA must NEVER drive 3.3V Port A (fpga_d_oe=1) while U_LS1/2 DIR=0 (B->A)
+    //   2. U_LS1/2 must NEVER drive 5V Port B (!fpga_data_oe_n && fpga_data_dir) or FPGA drive Port A while CPU drives 5V D[31:0]!
+    always @(fpga_d_oe or fpga_data_dir or fpga_data_oe_n or cpu_d_drv) begin
+        if (rst_n) begin
+            if (fpga_d_oe && !fpga_data_dir) begin
+                $display("FATAL: SN74LVC16T245 3.3V Port A bus contention (fpga_d_oe=1 while DIR=0)!");
+                $fatal(1);
+            end
+            if (cpu_d_drv && (fpga_d_oe || (!fpga_data_oe_n && fpga_data_dir))) begin
+                $display("FATAL: MC68030 5V D[31:0] bus contention during Write/RMW (cpu_d_drv=1 while d_oe=%b oe_n=%b dir=%b)!",
+                         fpga_d_oe, fpga_data_oe_n, fpga_data_dir);
+                $fatal(1);
+            end
         end
     end
 
@@ -212,6 +224,77 @@ module tb_jes16_bridge;
             @(negedge clk_50m);
             fpga_as_n = 1'b1;
             fpga_ds_n = 1'b1;
+            @(posedge clk_50m);
+            #1;
+        end
+    endtask
+
+    // Authentic MC68030 /RMC=0 Indivisible Read-Modify-Write Cycle (TAS / CAS / CAS2):
+    // /AS and /RMC remain LOW continuously across Read -> /DS HIGH -> R/W=0 -> /DS LOW Write -> /AS HIGH!
+    task automatic cpu_rmw(
+        input  [31:0] addr,
+        input  [1:0]  siz,
+        output reg [31:0] old_rdata,
+        input  [31:0] new_wdata
+    );
+        integer guard;
+        begin
+            // 1. Read Portion: /RMC=0, /AS=0, /DS=0, R/W=1
+            @(negedge clk_50m);
+            fpga_a     = addr;
+            fpga_siz   = siz;
+            fpga_fc    = 3'b101;
+            fpga_rw    = 1'b1;
+            cpu_d_drv  = 1'b0;
+            fpga_rmc_n = 1'b0;
+            fpga_as_n  = 1'b0;
+            fpga_ds_n  = 1'b0;
+            guard = 0;
+            while ((fpga_dsack0_n || fpga_dsack1_n) && guard < 20) begin
+                @(posedge clk_50m);
+                #1;
+                guard = guard + 1;
+            end
+            if (guard >= 20) begin $display("FATAL: RMW read half timeout at %h", addr); $fatal(1); end
+            old_rdata = fpga_d_out;
+
+            // 2. End of Read Portion (S5): MC68030 negates /DS=1 while keeping /AS=0 and /RMC=0 LOW!
+            @(negedge clk_50m);
+            fpga_ds_n = 1'b1;
+            #2;
+            // FPGA MUST immediately release d_oe, /DATA_OE_N, and /DSACK0/1 on /DS negation!
+            if (fpga_d_oe !== 1'b0 || fpga_data_oe_n !== 1'b1 || fpga_dsack0_n !== 1'b1 || fpga_dsack1_n !== 1'b1) begin
+                $display("FATAL: RMW read half did not release bus/DSACK on /DS negation (d_oe=%b oe_n=%b dsack=%b%b)!",
+                         fpga_d_oe, fpga_data_oe_n, fpga_dsack1_n, fpga_dsack0_n);
+                $fatal(1);
+            end
+
+            // 3. Internal Modify -> Write Portion (S12..S14): /AS=0 & /RMC=0 stay LOW, R/W flips 1->0,
+            //    CPU drives 5V D[31:0], then asserts /DS=0!
+            @(negedge clk_50m);
+            fpga_rw   = 1'b0;
+            fpga_d_in = new_wdata;
+            cpu_d_drv = 1'b1;
+            @(negedge clk_50m);
+            fpga_ds_n = 1'b0;
+            guard = 0;
+            while ((fpga_dsack0_n || fpga_dsack1_n) && guard < 20) begin
+                @(posedge clk_50m);
+                #1;
+                guard = guard + 1;
+            end
+            if (guard >= 20) begin $display("FATAL: RMW write half timeout at %h", addr); $fatal(1); end
+            if (fpga_data_dir !== 1'b0 || fpga_data_oe_n !== 1'b0 || fpga_d_oe !== 1'b0) begin
+                $display("FATAL: wrong transceiver DIR/OE during RMW write half!"); $fatal(1);
+            end
+
+            // 4. End of RMW Cycle (S17): negate /DS, /AS, /RMC, release 5V D[31:0]
+            @(negedge clk_50m);
+            fpga_ds_n  = 1'b1;
+            fpga_as_n  = 1'b1;
+            fpga_rmc_n = 1'b1;
+            cpu_d_drv  = 1'b0;
+            fpga_rw    = 1'b1;
             @(posedge clk_50m);
             #1;
         end
@@ -318,6 +401,20 @@ module tb_jes16_bridge;
         if (!berr) begin $display("FAIL expected /BERR on unmapped address"); $fatal(1); end
         $display("  [PASS] Unmapped address asserts MC68030 /BERR cleanly");
 
+        // 5b. MC68030 /RMC=0 Read-Modify-Write (TAS byte & CAS longword with /AS held LOW continuously!)
+        cpu_write(32'h0000_0120, 32'h1234_5678, 2'b00, berr);
+        // TAS on byte 0 (0x0000_0120, SIZ=01): reads 0x12, writes 0x92 (sets bit 7) with /AS=0 throughout!
+        cpu_rmw(32'h0000_0120, 2'b01, v1, 32'h9200_0000);
+        if (v1[31:24] !== 8'h12) begin $display("FAIL RMW TAS read half: got %h", v1); $fatal(1); end
+        cpu_read(32'h0000_0120, 2'b00, v2, berr);
+        if (v2 !== 32'h9234_5678) begin $display("FAIL RMW TAS atomic store dropped: got %h", v2); $fatal(1); end
+        // CAS.L on 0x0000_0120 (SIZ=00): reads 0x9234_5678, atomically swaps to 0xCAFE_BABE with /AS=0 throughout!
+        cpu_rmw(32'h0000_0120, 2'b00, v1, 32'hCAFE_BABE);
+        if (v1 !== 32'h9234_5678) begin $display("FAIL RMW CAS.L read half: got %h", v1); $fatal(1); end
+        cpu_read(32'h0000_0120, 2'b00, v2, berr);
+        if (v2 !== 32'hCAFE_BABE) begin $display("FAIL RMW CAS.L atomic store dropped: got %h", v2); $fatal(1); end
+        $display("  [PASS] MC68030 /RMC=0 Read-Modify-Write (TAS byte + CAS.L w/ continuous /AS=0) zero contention & atomic store verified");
+
         // 6. Real-Silicon 100 MHz Bridge Stress Test (BUS_2X_MODE=1, USE_INPUT_SYNC=1):
         //    Back-to-back 25 MHz MC68030 READ -> WRITE with razor-thin 15 ns /AS high gap!
         //    Verified via continuous 1ns contention monitor on u_dut100!
@@ -346,7 +443,7 @@ module tb_jes16_bridge;
     wire        ptick_100m = ~clk_50m_s; // High on 2nd 100MHz edge right before posedge clk_50m_s!
 
     reg  [31:0] s100_a = 32'h0, s100_din = 32'h0;
-    reg         s100_rw = 1'b1, s100_as_n = 1'b1, s100_ds_n = 1'b1;
+    reg         s100_rw = 1'b1, s100_as_n = 1'b1, s100_ds_n = 1'b1, s100_rmc_n = 1'b1, s100_cpu_drv = 1'b0;
     wire [31:0] s100_dout;
     wire        s100_doe, s100_dir, s100_oen, s100_ds0, s100_ds1, s100_berr;
     wire        s100_mreq, s100_mwe;
@@ -373,7 +470,7 @@ module tb_jes16_bridge;
     ) dut_100m (
         .clk_50m(clk_100m), .clk_periph_tick(ptick_100m), .rst_n(rst_n), .cpu_isolate(1'b0),
         .fpga_a(s100_a), .fpga_d_in(s100_din), .fpga_d_out(s100_dout), .fpga_d_oe(s100_doe),
-        .fpga_rw(s100_rw), .fpga_as_n(s100_as_n), .fpga_ds_n(s100_ds_n), .fpga_siz(2'b00), .fpga_fc(3'b101),
+        .fpga_rw(s100_rw), .fpga_as_n(s100_as_n), .fpga_ds_n(s100_ds_n), .fpga_siz(2'b00), .fpga_fc(3'b101), .fpga_rmc_n(s100_rmc_n),
         .fpga_data_dir(s100_dir), .fpga_data_oe_n(s100_oen),
         .fpga_dsack0_n(s100_ds0), .fpga_dsack1_n(s100_ds1), .fpga_berr_n(s100_berr),
         .fpga_ciin_n(), .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
@@ -388,11 +485,18 @@ module tb_jes16_bridge;
         .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
     );
 
-    // Hard contention assertion on 100 MHz silicon bridge: NEVER drive Port A while DIR=0!
-    always @(posedge clk_100m) begin
-        if (rst_n && s100_doe && !s100_dir) begin
-            $display("FATAL: 100MHz silicon bridge contention (fpga_d_oe=1 while DIR=0)!");
-            $fatal(1);
+    // Hard continuous contention assertion on 100 MHz silicon bridge (3.3V Port A + 5V Port B):
+    always @(s100_doe or s100_dir or s100_oen or s100_cpu_drv) begin
+        if (rst_n) begin
+            if (s100_doe && !s100_dir) begin
+                $display("FATAL: 100MHz silicon bridge 3.3V Port A contention (fpga_d_oe=1 while DIR=0)!");
+                $fatal(1);
+            end
+            if (s100_cpu_drv && (s100_doe || (!s100_oen && s100_dir))) begin
+                $display("FATAL: 100MHz silicon bridge 5V Port B contention during Write/RMW (cpu_drv=1, doe=%b, oen=%b, dir=%b)!",
+                         s100_doe, s100_oen, s100_dir);
+                $fatal(1);
+            end
         end
     end
 
@@ -423,7 +527,34 @@ module tb_jes16_bridge;
             end
             s100_as_n = 1'b1; s100_ds_n = 1'b1; s100_rw = 1'b1;
             repeat (4) @(posedge clk_100m);
-            $display("  [PASS] 100 MHz silicon bridge (2-FF sync + ST_TURNAROUND) caught 15ns /AS gap with 0 bus fights");
+
+            // Cycle 3: Authentic 25 MHz MC68030 /RMC=0 Read-Modify-Write (CAS.L) on 100 MHz 2-FF synced bridge!
+            // /AS and /RMC stay LOW continuously across Read -> /DS HIGH -> R/W=0 -> /DS LOW Write -> /AS HIGH!
+            #3;
+            s100_a = 32'h0000_0014; s100_rw = 1'b1; s100_rmc_n = 1'b0; s100_as_n = 1'b0; s100_ds_n = 1'b0;
+            g = 0; while (s100_ds0 && g < 40) begin @(posedge clk_100m); #1; g = g + 1; end
+            if (g >= 40 || s100_dout !== 32'h55AA_1234) begin
+                $display("FAIL 100MHz RMW Read half: g=%0d dout=%h", g, s100_dout); $fatal(1);
+            end
+            // S5: MC68030 negates /DS=1 while holding /AS=0 and /RMC=0 LOW!
+            s100_ds_n = 1'b1;
+            #2;
+            if (s100_doe !== 1'b0 || s100_oen !== 1'b1 || s100_ds0 !== 1'b1) begin
+                $display("FAIL 100MHz RMW /DS release: doe=%b oen=%b ds0=%b", s100_doe, s100_oen, s100_ds0);
+                $fatal(1);
+            end
+            // S6..S12 (120ns modify): R/W flips 1->0, CPU drives 5V D[31:0], then S14 (+40ns) asserts /DS=0!
+            #80;
+            s100_rw = 1'b0; s100_din = 32'hDEAD_C0DE; s100_cpu_drv = 1'b1;
+            #40;
+            s100_ds_n = 1'b0;
+            g = 0; while (s100_ds0 && g < 40) begin @(posedge clk_100m); #1; g = g + 1; end
+            if (g >= 40 || s100_ram[5] !== 32'hDEAD_C0DE) begin
+                $display("FAIL 100MHz RMW Write half: g=%0d ram=%h", g, s100_ram[5]); $fatal(1);
+            end
+            s100_ds_n = 1'b1; s100_as_n = 1'b1; s100_rmc_n = 1'b1; s100_cpu_drv = 1'b0; s100_rw = 1'b1;
+            repeat (4) @(posedge clk_100m);
+            $display("  [PASS] 100 MHz silicon bridge (2-FF sync + ST_TURNAROUND) caught 15ns /AS gap & /RMC=0 RMW with 0 bus fights");
         end
     endtask
 endmodule

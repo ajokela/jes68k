@@ -146,7 +146,7 @@ module tb_jes16_2x_cdc;
         .rst_n(rst_100m_n), .cpu_isolate(1'b0),
         .fpga_a(fpga_a), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
-        .fpga_siz(fpga_siz), .fpga_fc(fpga_fc),
+        .fpga_siz(fpga_siz), .fpga_fc(fpga_fc), .fpga_rmc_n(1'b1),
         .fpga_data_dir(), .fpga_data_oe_n(),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
         .fpga_ciin_n(), .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),

@@ -180,6 +180,7 @@ module jes16_virt68k_eth_soc #(
         .fpga_ds_n(fpga_ds_n),
         .fpga_siz(fpga_siz),
         .fpga_fc(fpga_fc),
+        .fpga_rmc_n(1'b1),
         .fpga_data_dir(fpga_data_dir),
         .fpga_data_oe_n(fpga_data_oe_n),
         .fpga_dsack0_n(fpga_dsack0_n),

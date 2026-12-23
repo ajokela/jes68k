@@ -82,21 +82,29 @@ struct W9825G6khModel {
     uint64_t reads        = 0;
     uint64_t writes       = 0;
 
-    // 1-stage CL=2 read pipeline (CMD_READ latched on sdram_clk #0 -> DQ driven on sdram_clk #1)
-    bool     rd_pipe_valid = false;
-    uint32_t rd_pipe_data  = 0;
+    // True 2-stage JEDEC CL=2 read pipeline (AS4C16M16SA / IS42S16160J / W9825G6KH-6):
+    //   sdram_clk #0 (T=10ns): CMD_READ latched into stage 1
+    //   sdram_clk #1 (T=30ns): stage 1 -> stage 2 (DQ remains Hi-Z across T=40ns!)
+    //   sdram_clk #2 (T=50ns): stage 2 driven onto DQ pins -> sampled by FPGA at T=60ns
+    //   sdram_clk #3 (T=70ns): DQ released back to Hi-Z
+    bool     rd_pipe1_valid = false;
+    uint32_t rd_pipe1_data  = 0;
+    bool     rd_pipe2_valid = false;
+    uint32_t rd_pipe2_data  = 0;
 
     W9825G6khModel() : mem(NUM_WORDS, 0u) {}
 
     void on_posedge_sdram_clk(Vjes16_board_tb *dut) {
-        // Shift CL=2 read pipeline onto physical DQ pins first (valid after tAC!)
-        if (rd_pipe_valid) {
-            dut->sdram_dq_drv    = rd_pipe_data;
+        // Drive DQ valid on the 2nd sdram_clk rising edge after CMD_READ (true CL=2!)
+        if (rd_pipe2_valid) {
+            dut->sdram_dq_drv    = rd_pipe2_data;
             dut->sdram_dq_drv_oe = 1;
-            rd_pipe_valid        = false;
         } else {
             dut->sdram_dq_drv_oe = 0;
         }
+        rd_pipe2_valid = rd_pipe1_valid;
+        rd_pipe2_data  = rd_pipe1_data;
+        rd_pipe1_valid = false;
 
         if (!dut->sdram_cke || dut->sdram_cs_n) return;
 
@@ -133,8 +141,8 @@ struct W9825G6khModel {
                 assert(bank_open[ba] && "SDRAM READ to closed bank!");
                 uint32_t col = a & 0x1FFu;
                 uint32_t waddr = ((uint32_t)ba << 22) | ((uint32_t)open_row[ba] << 9) | col;
-                rd_pipe_data  = mem[waddr];
-                rd_pipe_valid = true;
+                rd_pipe1_data  = mem[waddr];
+                rd_pipe1_valid = true;
                 reads++;
                 if (a & (1u << 10)) bank_open[ba] = false;
                 break;
@@ -615,6 +623,7 @@ struct Jes16VirtualBoard {
         dut.cpu_rw          = 1;
         dut.cpu_as_n        = 1;
         dut.cpu_ds_n        = 1;
+        dut.cpu_rmc_n       = 1;
         dut.cpu_siz         = 0;
         dut.cpu_fc          = 5; // Supervisor Data
         dut.sdram_dq_drv    = 0;
@@ -843,6 +852,73 @@ struct Jes16VirtualBoard {
         return rdata;
     }
 
+    // Authentic MC68030 /RMC=0 Indivisible Read-Modify-Write Cycle (TAS / CAS / CAS2):
+    // Holds /AS=0 and /RMC=0 continuously LOW across Read -> /DS=1 -> R/W=0 -> /DS=0 Write -> /AS=1!
+    uint32_t cpu_rmw_cycle(uint32_t addr, uint8_t siz, uint32_t new_wdata, uint8_t fc = 5) {
+        assert(dut.cpu_rst_n_pin == 1 && "MC68030 RMW cycle attempted while /RESET is LOW!");
+
+        // 1. Read half: /RMC=0, /AS=0, /DS=0, R/W=1
+        dut.cpu_a     = addr;
+        dut.cpu_siz   = siz & 3u;
+        dut.cpu_fc    = fc & 7u;
+        dut.cpu_rw    = 1;
+        dut.cpu_d_oe  = 0;
+        dut.cpu_rmc_n = 0;
+        dut.cpu_as_n  = 0;
+        dut.cpu_ds_n  = 0;
+
+        uint32_t old_rdata = 0;
+        int timeout = 4000;
+        while (timeout-- > 0) {
+            tick_50m();
+            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) {
+                assert(dut.cpu_data_dir == 1 && dut.cpu_data_oe_n == 0);
+                old_rdata = dut.cpu_d_in;
+                break;
+            }
+        }
+        assert(timeout > 0 && "MC68030 RMW read half timed out!");
+
+        // 2. S5: Negate /DS=1 while keeping /AS=0 and /RMC=0 continuously LOW!
+        dut.cpu_ds_n = 1;
+        dut.eval();
+        assert(dut.cpu_data_oe_n == 1 && dut.cpu_dsack0_n == 1 && dut.cpu_dsack1_n == 1);
+        run_ticks(3); // Internal modify cycles (S6..S11)
+
+        // 3. Write half (S12..S14): flip R/W=0, drive 5V D[31:0], then assert /DS=0 while /AS=0 & /RMC=0!
+        dut.cpu_rw    = 0;
+        dut.cpu_d_out = new_wdata;
+        dut.cpu_d_oe  = 1;
+        run_ticks(2);
+        dut.cpu_ds_n  = 0;
+
+        timeout = 4000;
+        while (timeout-- > 0) {
+            tick_50m();
+            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) {
+                assert(dut.cpu_data_dir == 0 && dut.cpu_data_oe_n == 0);
+                break;
+            }
+        }
+        assert(timeout > 0 && "MC68030 RMW write half timed out!");
+
+        // 4. End of RMW cycle: release /DS, /AS, /RMC, and 5V D[31:0]
+        dut.cpu_ds_n  = 1;
+        dut.cpu_as_n  = 1;
+        dut.cpu_rmc_n = 1;
+        dut.cpu_d_oe  = 0;
+        dut.cpu_rw    = 1;
+        int rel_to = 64;
+        while (rel_to-- > 0) {
+            tick_50m();
+            if (dut.cpu_dsack0_n && dut.cpu_dsack1_n) break;
+        }
+        assert(rel_to > 0);
+        bus_reads++;
+        bus_writes++;
+        return old_rdata;
+    }
+
     int cpu_iack_cycle(int level) {
         uint32_t addr = 0xFFFF0000u | ((uint32_t)(level & 7) << 1);
         dut.cpu_a    = addr;
@@ -1015,7 +1091,7 @@ static int32_t hal_fat_stream_cb(void *ctx, uint8_t *buf, uint32_t max_len) {
 static const char *mode_sd_path(jes16_mode_t mode) {
     switch (mode) {
         case JES16_MODE_NETBSD_VIRT68K: return "/JES16/BIT/VIRT68K.BIT";
-        case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MACII.BIT";
+        case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MAC68K.BIT";
         case JES16_MODE_SEGA_GENESIS:   return "/JES16/BIT/GENESIS.BIT";
         case JES16_MODE_TI68K_CAS:      return "/JES16/BIT/TI68K.BIT";
         default:                        return "/JES16/BIT/VIRT68K.BIT";
@@ -1249,6 +1325,13 @@ int main(int argc, char **argv) {
     jes16_ipc_set_cpu_hold(&ipc_hal, true);
     assert(board.dut.mon_ipc_cpu_hold == 1);
     assert(board.dut.cpu_rst_n_pin == 0 && board.dut.cpu_halt_n_pin == 0);
+    uint8_t ipc_tx_st[2] = { JES16_IPC_CMD_STATUS, 0x00u };
+    uint8_t ipc_rx_st[2] = { 0u, 0u };
+    hal_ipc_cs(&board, true);
+    hal_ipc_txrx(&board, ipc_tx_st, ipc_rx_st, 2u);
+    hal_ipc_cs(&board, false);
+    assert((ipc_rx_st[0] & 0xF7u) == 0xA7u); // Byte-0 MISO exact status!
+    assert((ipc_rx_st[1] & 0xF7u) == 0xA7u); // Byte-1 MISO exact status!
     uint8_t ipc_st = jes16_ipc_get_status(&ipc_hal);
     assert((ipc_st & 0xF7u) == 0xA7u); // 4'hA, sdram_init=1, pll=1, cpu_hold=1
 
@@ -1378,6 +1461,12 @@ int main(int argc, char **argv) {
         std::fprintf(stderr, "[DEBUG Phase 4m UART (%zu B)]:\n%s\n", p4m_clean.size(), p4m_clean.c_str());
     }
     assert(p4m_clean.find("PASS") != std::string::npos);
+
+    // Verify physical MC68030 /RMC=0 Read-Modify-Write (CAS.L) on live CL=2 W9825G6KH-6 SDRAM!
+    board.cpu_write32(0x00003800u, 0x13579BDFu);
+    uint32_t rmw_prev = board.cpu_rmw_cycle(0x00003800u, 0u, 0x2468ACE0u);
+    assert(rmw_prev == 0x13579BDFu);
+    assert(board.cpu_read32(0x00003800u) == 0x2468ACE0u);
 
     board.uart.send_str("q");
     for (int iter = 0; iter < 20000 && !board.cpu_halted; iter++) {

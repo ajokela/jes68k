@@ -8,7 +8,7 @@
 //       * CLKOS  = 100.000 MHz (2x phase-locked: MC68030RC bridge w/ 10ns /AS capture & 2-FF sync!)
 //       * CLKOS2 = 125.000 MHz (5x DDR HDMI TMDS via dedicated ECP5 ODDRX1F IOLOGIC!)
 //       * CLKOS3 =  25.000 MHz (1x global pixel clock + MC68030/FPU clock, ZERO ripple clocks!)
-//   - Dedicated ODDRX1F for SDRAM_CLK (~clk_50m) + CL=2 dead-center 40ns sampling!
+//   - Dedicated ODDRX1F for SDRAM_CLK (~clk_50m) + CL=2 dead-center 60ns sampling!
 //   - Fair 5-Port SDRAM Arbiter: RP2350B QSPI IPC Loader <-> CPU <-> vioif0 <-> vioif1 <-> ld0 SD
 //   - RP2350B MicroSD On-Screen Boot Menu Bridge (holds 68030 in reset + releases SD_* pins
 //     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 64MB SDRAM!)
@@ -76,7 +76,9 @@ module jes16_ecp5_top (
 
     // Bank 8: Shared QSPI Config Flash (kept idle in user mode) + RP2350B Fast IPC
     input  wire fpga_fl_cs_n, fpga_fl_mosi, fpga_fl_miso, fpga_fl_wp_n, fpga_fl_hold_n,
-    input  wire ipc_clk, ipc_cs_n, ipc_d0,
+    input  wire ipc_clk,
+    (* PULLMODE="UP" *) input  wire ipc_cs_n,
+    input  wire ipc_d0,
     inout  wire ipc_d1,
     input  wire ipc_d2, ipc_d3,
     output wire ipc_irq_n, ipc_uart_tx
@@ -140,16 +142,21 @@ module jes16_ecp5_top (
     assign pll_locked    = 1'b1;
 `endif
 
-    // Power-On Reset (gated on PLL lock) + synchronized 100 MHz reset
-    reg [15:0] por_cnt = 16'd0;
-    wire       por_done = (por_cnt == 16'hFFFF);
+    // Power-On Reset (gated on PLL lock, registered cleanly on clk_sys_50m for 125 MHz recovery margin!)
+    reg [15:0] por_cnt   = 16'd0;
+    reg        sys_rst_n = 1'b0;
+    wire       por_done  = (por_cnt == 16'hFFFF);
     always @(posedge clk_sys_50m) begin
-        if (!pll_locked)
-            por_cnt <= 16'd0;
-        else if (!por_done)
-            por_cnt <= por_cnt + 16'd1;
+        if (!pll_locked) begin
+            por_cnt   <= 16'd0;
+            sys_rst_n <= 1'b0;
+        end else if (!por_done) begin
+            por_cnt   <= por_cnt + 16'd1;
+            sys_rst_n <= 1'b0;
+        end else begin
+            sys_rst_n <= 1'b1;
+        end
     end
-    wire sys_rst_n = por_done && pll_locked;
 
     reg [1:0] rst_100m_sync;
     always @(posedge clk_bus_100m or negedge sys_rst_n) begin
@@ -270,16 +277,36 @@ module jes16_ecp5_top (
     localparam [2:0] G_IDLE = 3'd0, G_CPU = 3'd1, G_NET0 = 3'd2, G_NET1 = 3'd3, G_BLK = 3'd4, G_IPC = 3'd5;
     reg [2:0] arb_grant;
     reg [1:0] arb_rr;
+    reg [1:0] rmc_50m_sync;
+    reg       rmc_lock_active;
+    reg [7:0] rmc_lock_tmo;
 
     always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) begin
-            arb_grant <= G_IDLE;
-            arb_rr    <= 2'd0;
+            arb_grant       <= G_IDLE;
+            arb_rr          <= 2'd0;
+            rmc_50m_sync    <= 2'b11;
+            rmc_lock_active <= 1'b0;
+            rmc_lock_tmo    <= 8'd0;
         end else begin
+            rmc_50m_sync <= {rmc_50m_sync[0], fpga_rmc_n};
+            if (rmc_50m_sync[1] || rmc_lock_tmo == 8'hFF) begin
+                rmc_lock_active <= 1'b0;
+                rmc_lock_tmo    <= 8'd0;
+            end else if (rmc_lock_active) begin
+                rmc_lock_tmo <= rmc_lock_tmo + 8'd1;
+            end else if (arb_grant == G_CPU && !rmc_50m_sync[1]) begin
+                rmc_lock_active <= 1'b1;
+                rmc_lock_tmo    <= 8'd0;
+            end
+
             case (arb_grant)
                 G_IDLE: begin
+                    // Preserve atomic SDRAM Read-Modify-Write while MC68030 holds /RMC LOW
+                    if (rmc_lock_active) begin
+                        if (cpu_req) arb_grant <= G_CPU;
                     // RP2350B IPC SDRAM Loader gets immediate priority (mostly runs while CPU is held!)
-                    if (ipc_req) begin
+                    end else if (ipc_req) begin
                         arb_grant <= G_IPC;
                     end else case (arb_rr)
                         2'd0: begin
@@ -346,7 +373,7 @@ module jes16_ecp5_top (
     assign blk_ack         = (arb_grant == G_BLK)  && sdram_ack;
 
     // ------------------------------------------------------------------------
-    // 4. 64 MB 32-Bit SDRAM Controller (2x W9825G6KH-6, CL=2 40ns Sample!)
+    // 4. 64 MB 32-Bit SDRAM Controller (2x W9825G6KH-6, CL=2 60ns Sample!)
     // ------------------------------------------------------------------------
     wire [1:0]  sdram_ba_bus;
     wire [12:0] sdram_a_bus;
@@ -447,6 +474,7 @@ module jes16_ecp5_top (
         .fpga_a(fpga_a_bus), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
         .fpga_siz({fpga_siz1, fpga_siz0}), .fpga_fc({fpga_fc2, fpga_fc1, fpga_fc0}),
+        .fpga_rmc_n(fpga_rmc_n),
         .fpga_data_dir(fpga_data_dir), .fpga_data_oe_n(fpga_data_oe_n),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
         .fpga_ciin_n(fpga_ciin_n),

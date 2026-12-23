@@ -241,13 +241,65 @@ void jes16_bt_cyw43_poll(void) {
     }
 }
 
+void jes16_bt_cyw43_set_power(bool on) {
+    if (!s_ready) return;
+    async_context_t *ctx = cyw43_arch_async_context();
+    async_context_acquire_lock_blocking(ctx);
+    if (on) {
+        hci_power_control(HCI_POWER_ON);
+        gap_discoverable_control(1);
+        gap_connectable_control(1);
+        gap_advertisements_enable(1);
+    } else {
+        gap_inquiry_stop();
+        gap_stop_scan();
+        gap_advertisements_enable(0);
+        gap_discoverable_control(0);
+        hci_power_control(HCI_POWER_OFF);
+    }
+    async_context_release_lock(ctx);
+}
+
 void jes16_bt_cyw43_start_pairing(void) {
     if (!s_ready) return;
     async_context_t *ctx = cyw43_arch_async_context();
     async_context_acquire_lock_blocking(ctx);
+    hci_power_control(HCI_POWER_ON);
     gap_discoverable_control(1);
+    gap_connectable_control(1);
+    gap_advertisements_enable(1);
     gap_inquiry_start(8);
     gap_start_scan();
+    async_context_release_lock(ctx);
+}
+
+void jes16_bt_cyw43_start_scan(void) {
+    if (!s_ready) return;
+    async_context_t *ctx = cyw43_arch_async_context();
+    async_context_acquire_lock_blocking(ctx);
+    hci_power_control(HCI_POWER_ON);
+    gap_inquiry_start(8);
+    gap_start_scan();
+    async_context_release_lock(ctx);
+}
+
+void jes16_bt_cyw43_clear_bonds(void) {
+    if (!s_ready) return;
+    async_context_t *ctx = cyw43_arch_async_context();
+    async_context_acquire_lock_blocking(ctx);
+    if (s_hid_host_cid != 0u) {
+        hid_host_disconnect(s_hid_host_cid);
+        s_hid_host_cid = 0u;
+    }
+    if (s_rfcomm_cid != 0u) {
+        (void)rfcomm_disconnect(s_rfcomm_cid);
+        s_rfcomm_cid = 0u;
+    }
+    gap_delete_all_link_keys();
+    int max_le = le_device_db_max_count();
+    for (int i = 0; i < max_le; i++) {
+        le_device_db_remove(i);
+    }
     async_context_release_lock(ctx);
 }
 

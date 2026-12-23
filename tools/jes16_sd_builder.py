@@ -68,12 +68,12 @@ def build_virt68k_bootinfo(
         _rec_u32(BI_MMUTYPE, MMU_68030),
         _rec_u32x2(BI_MEMCHUNK, 0x00000000, sdram_size),
         _rec_str(BI_COMMAND_LINE, cmdline),
-        _rec_u32(BI_VIRT_QEMU_VERSION, 0x00090000),
-        _rec_u32x2(BI_VIRT_GF_PIC_BASE, 0xFF000000, 1),
-        _rec_u32x2(BI_VIRT_GF_RTC_BASE, 0xFF006000, 0),
-        _rec_u32x2(BI_VIRT_GF_TTY_BASE, 0xFF008000, 1),
-        _rec_u32x2(BI_VIRT_VIRTIO_BASE, 0xFF010000, 2),
-        _rec_u32x2(BI_VIRT_CTRL_BASE, 0xFF009000, 0),
+        _rec_u32(BI_VIRT_QEMU_VERSION, 0x09000000),
+        _rec_u32x2(BI_VIRT_GF_PIC_BASE, 0xFF000000, 1),    # CPU IPL base = 1
+        _rec_u32x2(BI_VIRT_GF_RTC_BASE, 0xFF006000, 168),  # PIC #6 (IPL 6), IRQ 1 -> 8 + 5*32 + 0 = 168
+        _rec_u32x2(BI_VIRT_GF_TTY_BASE, 0xFF008000, 39),   # PIC #1 (IPL 1), IRQ 32 -> 8 + 0*32 + 31 = 39
+        _rec_u32x2(BI_VIRT_VIRTIO_BASE, 0xFF010000, 40),   # PIC #2 (IPL 2), IRQ 1.. -> 8 + 1*32 + 0 = 40
+        _rec_u32x2(BI_VIRT_CTRL_BASE, 0xFF009000, 8),      # PIC #1 (IPL 1), IRQ 1 -> 8 + 0*32 + 0 = 8
         struct.pack(">HH", BI_LAST, 0),
     ]
     return b"".join(parts)
@@ -274,7 +274,11 @@ def run_selftest():
     assert struct.unpack(">I", parsed[BI_MACHTYPE])[0] == MACH_VIRT
     assert struct.unpack(">I", parsed[BI_CPUTYPE])[0] == CPU_68030
     assert struct.unpack(">II", parsed[BI_MEMCHUNK]) == (0, 64 * 1024 * 1024)
-    assert struct.unpack(">II", parsed[BI_VIRT_VIRTIO_BASE]) == (0xFF010000, 2)
+    assert struct.unpack(">II", parsed[BI_VIRT_GF_PIC_BASE]) == (0xFF000000, 1)
+    assert struct.unpack(">II", parsed[BI_VIRT_GF_RTC_BASE]) == (0xFF006000, 168)
+    assert struct.unpack(">II", parsed[BI_VIRT_GF_TTY_BASE]) == (0xFF008000, 39)
+    assert struct.unpack(">II", parsed[BI_VIRT_VIRTIO_BASE]) == (0xFF010000, 40)
+    assert struct.unpack(">II", parsed[BI_VIRT_CTRL_BASE]) == (0xFF009000, 8)
     assert parsed[BI_COMMAND_LINE].rstrip(b"\x00") == b"root=ld0a console=tty0"
 
     rom = build_68030_bringup_rom()

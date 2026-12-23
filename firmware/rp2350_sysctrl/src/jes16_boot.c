@@ -63,6 +63,18 @@ void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
 int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *hal, jes16_mode_t mode) {
     if (mode >= JES16_MODE_COUNT) return -1;
 
+    /* V4-H8: Validate microSD presence & target bitstream file BEFORE pulling FPGA_PROG_N=0
+     * so a missing SD card or missing .BIT file NEVER wipes the running ECP5 FPGA! */
+    if (!hal->sd_card_present()) {
+        return -2;
+    }
+    if (hal->validate_sd_bitstream) {
+        int vrc = hal->validate_sd_bitstream(mode);
+        if (vrc != 0) {
+            return vrc;
+        }
+    }
+
     /* Step 1: Hold ECP5 in reset (tri-states SDIO & Config Flash pins!) */
     st->fpga_configured = false;
     hal->set_fpga_prog_n(false);
@@ -70,14 +82,6 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
     /* Step 2: Claim SPI0 on microSD */
     hal->sd_spi_claim(true);
     st->sd_bus_owned_by_rp = true;
-
-    if (!hal->sd_card_present()) {
-        hal->sd_spi_claim(false);
-        st->sd_bus_owned_by_rp = false;
-        /* CRIT-9: Always release FPGA_PROG_N HIGH on abort so ECP5 isn't left stuck in reset */
-        hal->set_fpga_prog_n(true);
-        return -2;
-    }
 
     uint32_t crc32 = 0u;
     int rc = 0;
@@ -144,6 +148,12 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
     }
     if (!boot_ok) {
         return -6;
+    }
+
+    /* V4-CRIT-FW2: Wait >= 5 ms after FPGA_DONE rises so ECP5 clears its 1.34 ms por_cnt
+     * internal reset (65536 cycles @ 50 MHz) + 200 us SDRAM init before any IPC / SD handoff! */
+    if (hal->delay_ms) {
+        hal->delay_ms(5u);
     }
 
     st->active_mode = mode;

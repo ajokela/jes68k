@@ -36,6 +36,7 @@ module jes16_m68030_virt68k_bridge #(
     input  wire        fpga_ds_n,          // Active-low Data Strobe
     input  wire [1:0]  fpga_siz,           // 00=Long(4), 01=Byte(1), 10=Word(2), 11=3-Byte
     input  wire [2:0]  fpga_fc,            // Function Codes (111 = CPU Space / IACK / FPU)
+    input  wire        fpga_rmc_n,         // Active-low Read-Modify-Write Cycle (TAS / CAS / CAS2)
 
     // Hard-interlocked registered transceiver control to U_LS1/U_LS2 (DIR=1 A->B Read, DIR=0 B->A Write)
     output reg         fpga_data_dir,
@@ -50,7 +51,7 @@ module jes16_m68030_virt68k_bridge #(
     output wire        fpga_br_n,
     output wire        fpga_cpu_halt_n,
     output wire        fpga_avec_n,
-    output wire        cpu_sw_rst_n,       // Active-low 128-cycle reset pulse on virtctrl RESET
+    output wire        cpu_sw_rst_n,       // Active-low >=600 CPU-clock reset pulse on virtctrl RESET (Spec 59 >=520)
     input  wire        fpga_cpu_rst_in_n,  // Samples open-drain /RESET pin (MC68030 RESET instr!)
 
     // RP2350B IPC Boot-Menu Overlay Control
@@ -109,25 +110,31 @@ module jes16_m68030_virt68k_bridge #(
     // ------------------------------------------------------------------------
     // 0. Optional 2-FF Input Synchronizers (Eliminates Async MC68030 Metastability)
     // ------------------------------------------------------------------------
-    reg [1:0] as_n_sync, ds_n_sync, rw_sync, rst_in_sync;
+    reg [1:0] as_n_sync, ds_n_sync, rw_sync, rmc_n_sync, rst_in_sync;
     always @(posedge clk_50m or negedge rst_n) begin
         if (!rst_n) begin
             as_n_sync   <= 2'b11;
             ds_n_sync   <= 2'b11;
             rw_sync     <= 2'b11;
+            rmc_n_sync  <= 2'b11;
             rst_in_sync <= 2'b11;
         end else begin
             as_n_sync   <= {as_n_sync[0],   fpga_as_n};
             ds_n_sync   <= {ds_n_sync[0],   fpga_ds_n};
             rw_sync     <= {rw_sync[0],     fpga_rw};
+            rmc_n_sync  <= {rmc_n_sync[0],  fpga_rmc_n};
             rst_in_sync <= {rst_in_sync[0], fpga_cpu_rst_in_n};
         end
     end
 
-    wire as_n_s        = USE_INPUT_SYNC ? as_n_sync[1] : fpga_as_n;
-    wire as_n_ack_exit = USE_INPUT_SYNC ? as_n_sync[0] : fpga_as_n;
-    wire ds_n_s        = USE_INPUT_SYNC ? ds_n_sync[1] : fpga_ds_n;
-    wire rw_s          = USE_INPUT_SYNC ? rw_sync[1]   : fpga_rw;
+    wire as_n_s        = USE_INPUT_SYNC ? as_n_sync[1]  : fpga_as_n;
+    wire as_n_ack_exit = USE_INPUT_SYNC ? as_n_sync[0]  : fpga_as_n;
+    wire ds_n_s        = USE_INPUT_SYNC ? ds_n_sync[1]  : fpga_ds_n;
+    wire ds_n_ack_exit = USE_INPUT_SYNC ? ds_n_sync[0]  : fpga_ds_n;
+    wire rw_s          = USE_INPUT_SYNC ? rw_sync[1]    : fpga_rw;
+    wire rmc_n_s       = USE_INPUT_SYNC ? rmc_n_sync[1] : fpga_rmc_n;
+    wire ack_exit      = as_n_ack_exit || ds_n_ack_exit;
+    wire strobe_off    = fpga_as_n || fpga_ds_n || ack_exit;
     wire p_tick        = BUS_2X_MODE    ? clk_periph_tick : 1'b1;
 
     // ------------------------------------------------------------------------
@@ -157,25 +164,27 @@ module jes16_m68030_virt68k_bridge #(
     end
 
     // Power-on reset vector overlay, Boot ROM mapping, & software reset pulse
-    reg       rom_overlay;
-    reg       bootrom_mapped;
-    reg       sys_halt_latched;
-    reg [9:0] sw_rst_cnt;
-    assign    cpu_sw_rst_n = (sw_rst_cnt == 10'd0);
+    // sw_rst_cnt >= 2400 @ 50 MHz (4800 @ 100 MHz = 48 us = 1200 clks @ 25 MHz / 600 clks @ 12.5 MHz >= Spec 59 520 min!)
+    reg        rom_overlay;
+    reg        bootrom_mapped;
+    reg        sys_halt_latched;
+    reg [12:0] sw_rst_cnt;
+    assign     cpu_sw_rst_n = (sw_rst_cnt == 13'd0);
 
-    // CRIT-8: Registered assertion + raw-fpga_as_n async negation cuts MC68030 25 MHz
-    // Spec 28 t_SNDN release time from 44-61 ns down to ~16-24 ns (spec <= 40 ns) and
-    // prevents Read->Write CPU_D[31:0] transceiver overlap!
+    // CRIT-8 & V4-CRIT-RTL2: Registered assertion + raw (/AS || /DS) async negation cuts MC68030 25 MHz
+    // Spec 28 t_SNDN release time from 44-61 ns down to ~16-24 ns (spec <= 40 ns), prevents Read->Write
+    // CPU_D[31:0] transceiver overlap, AND cleanly releases read data & /DSACK when /DS negates between
+    // the Read half and Write half of an indivisible /RMC=0 Read-Modify-Write (TAS/CAS/CAS2) cycle!
     reg       fpga_d_oe_r;
     reg       fpga_data_oe_n_r;
     reg       fpga_dsack0_n_r;
     reg       fpga_dsack1_n_r;
     reg       fpga_berr_n_r;
-    assign    fpga_d_oe      = (fpga_as_n || as_n_ack_exit) ? 1'b0 : fpga_d_oe_r;
-    assign    fpga_data_oe_n = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_data_oe_n_r;
-    assign    fpga_dsack0_n  = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_dsack0_n_r;
-    assign    fpga_dsack1_n  = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_dsack1_n_r;
-    assign    fpga_berr_n    = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_berr_n_r;
+    assign    fpga_d_oe      = strobe_off ? 1'b0 : fpga_d_oe_r;
+    assign    fpga_data_oe_n = strobe_off ? 1'b1 : fpga_data_oe_n_r;
+    assign    fpga_dsack0_n  = strobe_off ? 1'b1 : fpga_dsack0_n_r;
+    assign    fpga_dsack1_n  = strobe_off ? 1'b1 : fpga_dsack1_n_r;
+    assign    fpga_berr_n    = strobe_off ? 1'b1 : fpga_berr_n_r;
 
     // Detect external MC68030 RESET instruction (pin low while FPGA isn't driving it!)
     wire ext_cpu_reset_instr = (!rst_in_sync[1]) && cpu_sw_rst_n;
@@ -294,7 +303,7 @@ module jes16_m68030_virt68k_bridge #(
     end
 
     assign fpga_ipl_n      = highest_ipl_n;
-    assign fpga_br_n       = cpu_isolate ? 1'b0 : 1'b1;
+    assign fpga_br_n       = (cpu_isolate && fpga_rmc_n && rmc_n_s) ? 1'b0 : 1'b1;
     assign fpga_cpu_halt_n = (cpu_isolate || sys_halt_latched) ? 1'b0 : 1'b1;
     assign fpga_avec_n     = (!cpu_isolate && !fpga_as_n && is_iack) ? 1'b0 : 1'b1;
 
@@ -448,7 +457,7 @@ module jes16_m68030_virt68k_bridge #(
             rom_overlay      <= 1'b1;
             bootrom_mapped   <= 1'b1;
             sys_halt_latched <= 1'b0;
-            sw_rst_cnt       <= 10'd0;
+            sw_rst_cnt       <= 13'd0;
             vio0_cs_r        <= 1'b0;
             vio1_cs_r        <= 1'b0;
             vio2_cs_r        <= 1'b0;
@@ -484,8 +493,8 @@ module jes16_m68030_virt68k_bridge #(
                 rtc1_irq_pend  <= 1'b1;
             end
 
-            if (sw_rst_cnt != 10'd0)
-                sw_rst_cnt <= sw_rst_cnt - 10'd1;
+            if (sw_rst_cnt != 13'd0)
+                sw_rst_cnt <= sw_rst_cnt - 13'd1;
 
             // RP2350B IPC Boot-Menu override for reset overlay / Boot ROM mapping
             if (ipc_overlay_set && p_tick) begin
@@ -619,7 +628,7 @@ module jes16_m68030_virt68k_bridge #(
                                                 rom_overlay      <= 1'b1;
                                                 bootrom_mapped   <= 1'b1;
                                                 sys_halt_latched <= 1'b0;
-                                                sw_rst_cnt       <= 10'd512;
+                                                sw_rst_cnt       <= BUS_2X_MODE ? 13'd4800 : 13'd2400;
                                             end
                                             3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
                                             3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
@@ -633,7 +642,7 @@ module jes16_m68030_virt68k_bridge #(
                                             rom_overlay      <= 1'b1;
                                             bootrom_mapped   <= 1'b1;
                                             sys_halt_latched <= 1'b0;
-                                            sw_rst_cnt       <= 10'd512;
+                                            sw_rst_cnt       <= BUS_2X_MODE ? 13'd4800 : 13'd2400;
                                         end
                                     end
                                     fpga_dsack0_n_r <= 1'b0;
@@ -950,15 +959,21 @@ module jes16_m68030_virt68k_bridge #(
                     ST_MEM: begin
                         if (mem_ack && p_tick) begin
                             mem_req <= 1'b0;
-                            if (rw_s) begin
-                                fpga_d_out     <= mem_rdata;
-                                fpga_d_oe_r      <= 1'b1;
-                                fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n_r <= 1'b0;
+                            if (ack_exit) begin
+                                fpga_d_oe_r      <= 1'b0;
+                                fpga_data_oe_n_r <= 1'b1;
+                                state            <= BUS_2X_MODE ? ST_TURNAROUND : ST_IDLE;
+                            end else begin
+                                if (rw_s) begin
+                                    fpga_d_out       <= mem_rdata;
+                                    fpga_d_oe_r      <= 1'b1;
+                                    fpga_data_dir    <= 1'b1;
+                                    fpga_data_oe_n_r <= 1'b0;
+                                end
+                                fpga_dsack0_n_r <= 1'b0;
+                                fpga_dsack1_n_r <= 1'b0;
+                                state           <= ST_ACK;
                             end
-                            fpga_dsack0_n_r <= 1'b0;
-                            fpga_dsack1_n_r <= 1'b0;
-                            state         <= ST_ACK;
                         end
                     end
 
@@ -1022,7 +1037,7 @@ module jes16_m68030_virt68k_bridge #(
                     end
 
                     ST_ACK: begin
-                        if (as_n_ack_exit) begin
+                        if (ack_exit) begin
                             fpga_d_oe_r      <= 1'b0;
                             fpga_data_oe_n_r <= 1'b1;
                             fpga_dsack0_n_r  <= 1'b1;

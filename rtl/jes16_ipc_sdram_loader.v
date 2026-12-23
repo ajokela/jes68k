@@ -161,14 +161,16 @@ module jes16_ipc_sdram_loader (
                 bit_cnt  <= 3'd0;
                 have_cmd <= 1'b0;
                 arg_idx  <= 3'd0;
-                tx_shift <= status_byte;
+                // Pre-drive MSB (bit 7) onto MISO while CS_N is inactive/falling, and pre-shift
+                // tx_shift to bits [6:0] so the first SCK falling edge shifts out bit 6 cleanly!
+                tx_shift <= {status_byte[6:0], 1'b1};
                 ipc_miso <= status_byte[7];
             end else begin
                 if (cs_fall) begin
                     bit_cnt  <= 3'd0;
                     have_cmd <= 1'b0;
                     arg_idx  <= 3'd0;
-                    tx_shift <= status_byte;
+                    tx_shift <= {status_byte[6:0], 1'b1};
                     ipc_miso <= status_byte[7];
                 end else if (sck_rise) begin
                     rx_shift <= rx_byte_now;

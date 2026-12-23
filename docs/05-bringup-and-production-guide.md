@@ -8,7 +8,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 
 ### A. Model JES-68K Rev 0.1 Motherboard (6-Layer Standard FR4)
 - **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
-- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (336 parts total / 324 POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, 91/91 hardware audit & 0 DRC errors/warnings)
+- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`336` BOM parts / `326` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `99/99` hardware audit & `0` DRC errors/warnings)
 - **1:1 Printable Fit-Check PDF:** `hardware/fab/jes16_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
 - **PCB Settings:**
   - Dimensions: `150.0 × 128.0 mm`
@@ -25,7 +25,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 
 ### B. `JES-DG64` Rev 0.1 Sega Genesis 64-Pin USB-C Dock (4-Layer Standard FR4)
 - **Gerbers & Drill ZIP:** `hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cart_dock_pcbway_gerbers.zip` (includes separate `-PTH.drl` and `-NPTH.drl` drills)
-- **Turnkey SMT BOM / CPL:** `hardware/cart_dock_genesis/fab/pcbway/jes_dg64_bom.csv` & `jes_dg64_cpl.csv` (66 footprints, single-sided Top SMT)
+- **Turnkey SMT BOM / CPL:** `hardware/cart_dock_genesis/fab/pcbway/jes_dg64_bom.csv` & `jes_dg64_cpl.csv` (`67` BOM parts / `65` POP single-sided Top SMT, `0` via-in-pad)
 - **1:1 Printable Fit-Check PDF:** `hardware/cart_dock_genesis/fab/jes_dg64_cart_dock_1to1_fitcheck.pdf`
 - **PCB Settings:** `118.0 × 68.0 mm`, **4 Layers** (`F.Cu` / `In1.Cu = GND` / `In2.Cu = +3V3` / `B.Cu`), `1.6 mm`, `4/4 mil` (`0.10 mm`), `0.20 mm` drill, ENIG.
 - **Hand-Solder Part:** `J_CART` — **EDAC `345-064-520-201`** (true vertical dip-solder 64-pin `2×32`, `2.54 mm` pitch × `5.08 mm` row spacing Sega Genesis card-edge connector).

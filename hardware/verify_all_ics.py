@@ -74,6 +74,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "LFE5U-85F-6BG381I": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
     "W9825G6KH-6": "TSOP-II-54_22.2x10.16mm_P0.8mm",
     "SN74LVCH16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
+    "SN74LVC16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74AHCT1G125DBVR": "SOT-23-5",
     "SN74AHCT1G32DBVR": "SOT-23-5",
     "MC74ACT138DTR2G": "TSSOP-16_4.4x5mm_P0.65mm",
@@ -229,11 +230,14 @@ def check_kicad_drc(pcb_path: str, label: str):
             check=False,
         )
         d = json.load(open(out_json))
-        errs = [x for x in d.get("violations", []) if x.get("severity") == "error"]
-        dangling_w = [x for x in d.get("violations", []) if x.get("type") in ("track_dangling", "via_dangling")]
-        silk_w = [x for x in d.get("violations", []) if x.get("type") in ("silk_over_copper", "silk_edge_clearance")]
+        all_v = d.get("violations", [])
+        errs = [x for x in all_v if x.get("severity") == "error"]
+        warns = [x for x in all_v if x.get("severity") == "warning"]
+        dangling_w = [x for x in all_v if x.get("type") in ("track_dangling", "via_dangling")]
+        silk_w = [x for x in all_v if x.get("type") in ("silk_over_copper", "silk_edge_clearance", "silk_overlap")]
         unconn = d.get("unconnected_items", [])
-        check(len(errs) == 0, f"{label}: KiCad 10 DRC reports 0 errors (found={len(errs)})")
+        check(len(errs) == 0 and len(warns) == 0,
+              f"{label}: KiCad 10 DRC (--severity-all) reports 0 errors & 0 warnings (errors={len(errs)}, warnings={len(warns)})")
         ses_path = pcb_path.replace(".kicad_pcb", ".ses")
         if os.path.exists(ses_path):
             check(len(unconn) == 0, f"{label}: 100% routed with 0 unconnected items (found={len(unconn)})")
@@ -244,9 +248,111 @@ def check_kicad_drc(pcb_path: str, label: str):
             os.remove(out_json)
 
 
-def verify_16t245_full(board, ref: str, vccb_rail: str, dir1: str, dir2: str, oe1: str, oe2: str, pairs: list, label: str):
+def verify_zero_via_in_smd_paste_pads(board, ep_refs_and_pins: set, label: str):
+    """
+    V4-CRIT-HW3: Permanent automated check verifying against exact KiCad F.Paste/B.Paste stencil polygons:
+      1) 0 vias placed inside or overlapping ANY non-EP SMD paste pad (checking via drill AND annular copper pad),
+      2) 0 EP thermal via drills intersecting ANY F.Paste/B.Paste stencil pane (IPC-7093 non-VIPPO safe!).
+    """
+    vias = [
+        (
+            v.GetPosition(),
+            pcbnew.ToMM(v.GetPosition().x),
+            pcbnew.ToMM(v.GetPosition().y),
+            0.5 * pcbnew.ToMM(v.GetDrillValue()),
+            0.5 * pcbnew.ToMM(v.GetWidth(pcbnew.F_Cu)),
+            v.GetNetname(),
+        )
+        for v in board.GetTracks()
+        if type(v).__name__ == "PCB_VIA"
+    ]
+    non_ep_hits = []
+    ep_paste_hits = []
+    for fp in board.GetFootprints():
+        ref = fp.GetReference()
+        for p in fp.Pads():
+            if p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD:
+                continue
+            has_fpaste = p.IsOnLayer(pcbnew.F_Paste)
+            has_bpaste = p.IsOnLayer(pcbnew.B_Paste)
+            if not (has_fpaste or has_bpaste):
+                continue
+            pnum = p.GetNumber()
+            paste_layer = pcbnew.F_Paste if has_fpaste else pcbnew.B_Paste
+            poly = p.GetEffectivePolygon(paste_layer)
+            pbb = poly.BBox()
+            bx0 = pcbnew.ToMM(pbb.GetLeft()) - 0.35
+            by0 = pcbnew.ToMM(pbb.GetTop()) - 0.35
+            bx1 = pcbnew.ToMM(pbb.GetRight()) + 0.35
+            by1 = pcbnew.ToMM(pbb.GetBottom()) + 0.35
+            is_ep_paste = ((ref, pnum) in ep_refs_and_pins) or (not pnum)
+            for vpt, vx, vy, r_drl, r_via, vnet in vias:
+                if vx < bx0 or vx > bx1 or vy < by0 or vy > by1:
+                    continue
+                dist = 0.0 if poly.Contains(vpt) else pcbnew.ToMM(poly.Distance(vpt))
+                if is_ep_paste:
+                    if dist < r_drl + 0.01:
+                        ep_paste_hits.append((ref, pnum, round(vx, 3), round(vy, 3)))
+                else:
+                    if dist < r_via - 0.005:
+                        non_ep_hits.append((ref, pnum, round(vx, 3), round(vy, 3), vnet))
+    check(
+        len(non_ep_hits) == 0 and len(ep_paste_hits) == 0,
+        f"{label}: V4-CRIT-HW3 0 vias inside non-EP SMD paste pads (found={len(non_ep_hits)}: {non_ep_hits[:4]}) "
+        f"& 0 EP via drills in F.Paste panes (found={len(ep_paste_hits)}: {ep_paste_hits[:4]})",
+    )
+
+
+def verify_ecp5_1v1_single_island(board):
+    """V4-H1: Verify B.Cu +1V1 flood forms 1 unbroken continuous island covering L2 and ALL 20 U2 VCC core vias."""
+    z11 = [z for z in board.Zones() if z.GetLayer() == pcbnew.B_Cu and z.GetNetname() == "+1V1"]
+    check(len(z11) == 1, f"JES-16 has dedicated B.Cu +1V1 flood zone (count={len(z11)})")
+    if not z11:
+        return
+    fp_poly = z11[0].GetFilledPolysList(pcbnew.B_Cu)
+    n_islands = fp_poly.OutlineCount()
+    u2 = board.FindFootprintByReference("U2")
+    ux, uy = pcbnew.ToMM(u2.GetPosition().x), pcbnew.ToMM(u2.GetPosition().y)
+    u2_1v1_vias = [
+        v for v in board.GetTracks()
+        if type(v).__name__ == "PCB_VIA" and v.GetNetname() == "+1V1"
+        and abs(pcbnew.ToMM(v.GetPosition().x) - ux) <= 3.5
+        and abs(pcbnew.ToMM(v.GetPosition().y) - uy) <= 3.5
+    ]
+    covered = sum(1 for v in u2_1v1_vias if fp_poly.Collide(v.GetPosition()))
+    l2_vias = [
+        v for v in board.GetTracks()
+        if type(v).__name__ == "PCB_VIA" and v.GetNetname() == "+1V1"
+        and pcbnew.ToMM(v.GetPosition().x) < 50.0
+    ]
+    l2_covered = sum(1 for v in l2_vias if fp_poly.Collide(v.GetPosition()))
+    check(
+        n_islands == 1 and len(u2_1v1_vias) == 20 and covered == 20 and l2_covered >= 4,
+        f"V4-H1: B.Cu +1V1 flood is 1 continuous unbroken island (islands={n_islands}) covering {covered}/20 U2 core vias & {l2_covered} L2 buck vias",
+    )
+
+
+def verify_silk_and_dsn_hygiene(board, dsn_path: str, label: str):
+    texts = [
+        t.GetText() for t in board.Drawings()
+        if hasattr(t, "GetText") and t.GetLayer() == pcbnew.F_SilkS
+    ]
+    has_url = any("https://tinycomputers.io/" in s for s in texts)
+    dsn_txt = open(dsn_path, "r", encoding="utf-8").read()
+    no_priv_path = ("/Users/" not in dsn_txt) and ("/home/" not in dsn_txt)
+    has_via_off = "(via_at_smd off)" in dsn_txt
+    check(
+        has_url and no_priv_path and has_via_off,
+        f"{label}: F.Silkscreen 'https://tinycomputers.io/'={has_url}, sanitized public DSN={no_priv_path}, (via_at_smd off)={has_via_off}",
+    )
+
+
+def verify_16t245_full(board, ref: str, vccb_rail: str, dir1: str, dir2: str, oe1: str, oe2: str, pairs: list, label: str, exp_mpn: str = "SN74LVCH16T245DGGR"):
     pm = pad_net_map(board, ref)
+    fp = board.FindFootprintByReference(ref)
     bad = []
+    if fp.GetValue() != exp_mpn:
+        bad.append(("VAL", fp.GetValue(), exp_mpn))
     if pm["31"] != "+3V3" or pm["42"] != "+3V3":
         bad.append(("VCCA", pm["31"], pm["42"]))
     if pm["7"] != vccb_rail or pm["18"] != vccb_rail:
@@ -260,7 +366,7 @@ def verify_16t245_full(board, ref: str, vccb_rail: str, dir1: str, dir2: str, oe
         exp_b, exp_a = pairs[idx]
         if pm[pb] != exp_b or pm[pa] != exp_a:
             bad.append((f"CH{idx}", (pm[pb], pm[pa]), (exp_b, exp_a)))
-    check(len(bad) == 0, f"{label} {ref} (SN74LVCH16T245DGGR): all 48 pins verified 1:1 (issues={bad[:3]})")
+    check(len(bad) == 0, f"{label} {ref} ({exp_mpn}): all 48 pins verified 1:1 (issues={bad[:3]})")
 
 
 def verify_rp2350_gpio_parity(board, ref: str, expected_gpio_map: dict, label: str):
@@ -429,6 +535,9 @@ def main():
     )
     check_courtyard_overlaps(board, "JES-16 Motherboard")
     check_kicad_drc(PCB_PATH, "JES-16 Motherboard")
+    verify_zero_via_in_smd_paste_pads(board, {("U_RP", "81"), ("U_ETH", "25"), ("U_ETH1", "25"), ("U_AMP", "17")}, "JES-16 Motherboard")
+    verify_ecp5_1v1_single_island(board)
+    verify_silk_and_dsn_hygiene(board, os.path.join(HW_DIR, "jes16_rev01.dsn"), "JES-16 Motherboard")
 
     # 1A. MC68030RC (U1) Complete 128-pin Motorola MC68030UM & Grid Geometry Audit
     u1 = pad_net_map(board, "U1")
@@ -483,7 +592,7 @@ def main():
         ("CPU_IPL0_N", "FPGA_IPL0_N"), ("CPU_IPL1_N", "FPGA_IPL1_N"), ("CPU_IPL2_N", "FPGA_IPL2_N"), ("CPU_BR_N", "FPGA_BR_N"),
         ("CPU_BGACK_N", "FPGA_BGACK_N"), ("CPU_AVEC_N", "FPGA_AVEC_N"), ("CPU_CIIN_N", "FPGA_CIIN_N"), ("CPU_CBACK_N", "FPGA_CBACK_N"),
         ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
-    ], "JES-16")
+    ], "JES-16", exp_mpn="SN74LVC16T245DGGR")
 
     # 1A2. MC68881RC / MC68882RC (U_FPU) Complete 68-Pin Motorola MC68881UM & 5V Coprocessor Glue Audit
     ufpu = pad_net_map(board, "U_FPU")
@@ -566,8 +675,12 @@ def main():
         and set(pad_net_map(board, "R_DS1_PU").values()) == {"DSACK1_FPGA_N", "+5V"}
         and set(pad_net_map(board, "R_BERR_PU").values()) == {"BERR_FPGA_N", "+5V"}
         and set(pad_net_map(board, "R_AS_PU").values()) == {"CPU_AS_N", "+5V"}
-        and all(board.FindFootprintByReference(r).GetValue() == "2.7K" for r in ("R_DS0_PU", "R_DS1_PU", "R_BERR_PU", "R_AS_PU")),
-        "U_FPU_COMB (MC74ACT08), U_FPU_CLKBUF (~OE=GND), & 2.7K fast pull-ups verified",
+        and all(board.FindFootprintByReference(r).GetValue() == "2.7K" for r in ("R_DS0_PU", "R_DS1_PU", "R_BERR_PU"))
+        and board.FindFootprintByReference("R_AS_PU").GetValue() == "1.5K"
+        and all(board.FindFootprintByReference(r).GetValue() == "4.7K" for r in (
+            "R_DATA_OE", "R_SD_CD", "R_SD_CMD", "R_SD_D0", "R_SD_D1", "R_SD_D2", "R_SD_D3",
+        )),
+        "V4-H4/H5: U_FPU_COMB, U_FPU_CLKBUF, R_AS_PU=1.5K, 2.7K DSACK/BERR pull-ups & 7x 4.7K ECP5 pre-config pull-ups verified",
     )
     # Unconfigured-FPGA MC68030 protection: FPGA_DONE=0 -> FPGA_NOT_DONE=+3V3 -> holds /RESET & /HALT LOW, U_LS6 Hi-Z; CLKBUFs always-on (~OE=GND)!
     check(
@@ -668,6 +781,7 @@ def main():
           and amp["16"] == aj["T"] == "HP_OUTL" and amp["5"] == aj["R"] == "HP_OUTR" and aj["S"] == "GND",
           "PCM5102A (SCK=GND) -> TPA6132A2 -> 3.5mm SJ-3523-SMT L/R/GND verified")
     check(amp["12"] == "AMP_HPVDD" and amp["14"] == "+3V3_ANA"
+          and amp["6"] == "+3V3_ANA" and amp["7"] == "GND"
           and set(c_hpvdd.values()) == {"AMP_HPVDD", "GND"}
           and amp["1"] == "AMP_INL" and amp["2"] == "GND" and amp["3"] == "GND" and amp["4"] == "AMP_INR"
           and set(pad_net_map(board, "R_AUD_SL").values()) == {"DAC_OUTL", "DAC_ATT_L"}
@@ -676,16 +790,33 @@ def main():
           and set(pad_net_map(board, "R_AUD_GR").values()) == {"DAC_ATT_R", "GND"}
           and set(pad_net_map(board, "C_AC_L").values()) == {"DAC_ATT_L", "AMP_INL"}
           and set(pad_net_map(board, "C_AC_R").values()) == {"DAC_ATT_R", "AMP_INR"},
-          "CRIT-3: PCM5102A -> 2:1 10K/10K attenuator -> TPA6132A2 (+-1.48Vpk <= +-1.8V abs max) & isolated HPVDD verified")
+          "CRIT-3 & V4-M1: PCM5102A -> 2:1 attenuator -> TPA6132A2 (G0=+3V3_ANA 0dB / 22mW headroom) & isolated HPVDD verified")
 
     hub = pad_net_map(board, "U_HUB")
     r_cca1 = board.FindFootprintByReference("R_CC_A1").GetValue()
     r_cca2 = board.FindFootprintByReference("R_CC_A2").GetValue()
+    hub_xin_vias = [t for t in board.GetTracks() if type(t).__name__ == "PCB_VIA" and t.GetNetname() in ("HUB_XIN", "HUB_XOUT")]
     check(hub["27"] == "NC" and hub["17"] == "HUB_RST_N" and hub["20"] == "+5V" and hub["21"] == "HUB_VD33"
           and r_cca1 == "56K" and r_cca2 == "56K"
+          and board.FindFootprintByReference("C_Y3A") is None
+          and board.FindFootprintByReference("C_Y3B") is None
+          and len(hub_xin_vias) == 0
           and set(pad_net_map(board, "R_HOST_DP_PD").values()) == {"RP_HOST_DP", "GND"}
           and set(pad_net_map(board, "R_HOST_DM_PD").values()) == {"RP_HOST_DM", "GND"},
-          "FE1.1s Pin 27 NC, J_ACC USB-C Rp=56K (valid DFP), & PIO-USB 15K host pull-downs verified")
+          "FE1.1s Pin 27 NC, J_ACC Rp=56K, V4-H3 0-via/0-stub Y3 crystal, & PIO-USB 15K host pull-downs verified")
+
+    # V4-CRIT-HW1: Verify 47K series CC ADC isolation resistors R_CC_ADC1 & R_CC_ADC2 while 5.1K Rd stays on PWR_CC1/2!
+    jpwr = pad_net_map(board, "J_PWR")
+    check(
+        jpwr["A5"] == "PWR_CC1" and jpwr["B5"] == "PWR_CC2"
+        and set(pad_net_map(board, "R_CC_P1").values()) == {"PWR_CC1", "GND"}
+        and set(pad_net_map(board, "R_CC_P2").values()) == {"PWR_CC2", "GND"}
+        and board.FindFootprintByReference("R_CC_ADC1").GetValue() == "47K"
+        and board.FindFootprintByReference("R_CC_ADC2").GetValue() == "47K"
+        and set(pad_net_map(board, "R_CC_ADC1").values()) == {"PWR_CC1", "PWR_CC1_ADC"}
+        and set(pad_net_map(board, "R_CC_ADC2").values()) == {"PWR_CC2", "PWR_CC2_ADC"},
+        "V4-CRIT-HW1: 47K R_CC_ADC1/2 isolate RP2350B ADC2/ADC3 ESD clamps from 5.1K Rd on PWR_CC1/2 (cold-socket 3A safe!)",
+    )
 
     # H6: Verify HDMI +5V 200mA reverse-blocking load switch (AP2331SA-7), 5V->3.3V HPD divider & BSS138 DDC/CEC isolation!
     jhdmi = pad_net_map(board, "J_HDMI")
@@ -769,7 +900,7 @@ def main():
         and ubt["12"] == "BT_WL_ON" and ubt["13"] == "BT_WL_ON"
         and ubt["14"] == "+3V3" and ubt["16"] == "+3V3"
         and all(ubt[g] == "GND" for g in ("1", "4", "7", "11", "15", "21"))
-        and board.FindFootprintByReference("R_BT_DO").GetValue() == "270R"
+        and board.FindFootprintByReference("R_BT_DO").GetValue() == "470R"
         and board.FindFootprintByReference("R_BT_IRQ").GetValue() == "4.7K"
         and set(pad_net_map(board, "R_BT_DO").values()) == {"BT_WL_DO", "BT_WL_DIO"}
         and set(pad_net_map(board, "R_BT_IRQ").values()) == {"BT_WL_IRQ", "BT_WL_DIO"}
@@ -833,8 +964,8 @@ def main():
         jh["JES16_PIN_BT_WL_CLK"]:     "BT_WL_CLK",
         jh["JES16_PIN_BT_WL_CS_N"]:    "BT_WL_CS_N",
         jh["JES16_PIN_LED_BT"]:        "LED_BT",
-        jh["JES16_PIN_PWR_CC1"]:       "PWR_CC1",
-        jh["JES16_PIN_PWR_CC2"]:       "PWR_CC2",
+        jh["JES16_PIN_PWR_CC1"]:       "PWR_CC1_ADC",
+        jh["JES16_PIN_PWR_CC2"]:       "PWR_CC2_ADC",
     }, "JES-16 U_RP <-> jes16_hw.h GPIO parity")
 
     # 1E. High-Speed Differential Pair Skew, Controlled-Impedance Width & Balanced Clock Audits
@@ -954,6 +1085,13 @@ def main():
         f"Balanced clocks: SDRAM_CLK T-tree skew={sdclk_skew:.3f}mm (SD0={sdclk_0:.2f}mm, SD1={sdclk_1:.2f}mm, <1.0mm); "
         f"CPU/FPU_CLK_5V skew={cf_skew:.3f}mm (~{cf_skew*6.7:.0f}ps, <10mm)",
     )
+    _, hp_l_minw = net_copper_len_and_min_w("HP_OUTL")
+    _, hp_r_minw = net_copper_len_and_min_w("HP_OUTR")
+    _, vbus_minw = net_copper_len_and_min_w("VBUS_RAW")
+    check(
+        0.25 <= hp_l_minw <= 0.31 and 0.25 <= hp_r_minw <= 0.31 and vbus_minw >= 0.55,
+        f"V4-H2 & V4-M1: HP_OUTL/R track widths={hp_l_minw:.2f}/{hp_r_minw:.2f}mm ([0.25..0.30mm]), VBUS_RAW min_w={vbus_minw:.2f}mm (>=0.55mm)",
+    )
 
     # Dangling net & BOM/CPL parity on JES-16
     net_pads = defaultdict(list)
@@ -985,6 +1123,8 @@ def main():
     verify_ep_gnd_vias(dock, [("U4", "81", 4)], "JES-DG64 Cart Dock")
     check_courtyard_overlaps(dock, "JES-DG64 Cart Dock")
     check_kicad_drc(DOCK_PCB_PATH, "JES-DG64 Cart Dock")
+    verify_zero_via_in_smd_paste_pads(dock, {("U4", "81")}, "JES-DG64 Cart Dock")
+    verify_silk_and_dsn_hygiene(dock, os.path.join(HW_DIR, "cart_dock_genesis", "jes_dg64_cart_dock.dsn"), "JES-DG64 Cart Dock")
 
     jcart = pad_net_map(dock, "J_CART")
     u4 = pad_net_map(dock, "U4")
@@ -1037,12 +1177,14 @@ def main():
         ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
         ("GND", "NC"), ("MD_DTACK_N", "MCU_DTACK_N"),
         ("GND", "NC"), ("GND", "NC"), ("GND", "NC"), ("GND", "NC"), ("GND", "NC"), ("GND", "NC"),
-    ], "JES-DG64")
+    ], "JES-DG64", exp_mpn="SN74LVC16T245DGGR")
     check(
         set(pad_net_map(dock, "R_CART_PROT").values()) == {"MD_CART_N", "MCU_CART_N"}
         and set(pad_net_map(dock, "R_CART_DET").values()) == {"MCU_CART_N", "+3V3"}
-        and set(pad_net_map(dock, "R_M3_PROT").values()) == {"MD_M3_N_DRV", "MD_M3_N"},
-        "JES-DG64 unpowered /CART detection (1K+10K->+3V3) & 1K /M3 (B30) short-circuit protection verified",
+        and set(pad_net_map(dock, "R_M3_PROT").values()) == {"MD_M3_N_DRV", "MD_M3_N"}
+        and dock.FindFootprintByReference("R_DTACK_PU").GetValue() == "10K"
+        and set(pad_net_map(dock, "R_DTACK_PU").values()) == {"MD_DTACK_N", "+5V_CART"},
+        "JES-DG64 /CART detection, 1K /M3 protection & V4-M5 10K R_DTACK_PU (B20 -> +5V_CART) verified",
     )
     verify_16t245_full(dock, "U_LS_D", "+5V_CART", "DATA_DIR", "DATA_DIR", "CART_OE_N", "CART_OE_N",
                        [(f"MD_VD{i}", f"MCU_D{i}") for i in range(16)], "JES-DG64")

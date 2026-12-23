@@ -12,7 +12,7 @@
  *   status                     - Show active mode, FPGA DONE, USB power/fault, BT, CRC32
  *   mode netbsd|mac|genesis|ti - Switch ECP5 bitstream from microSD (/JES16/BIT/<MODE>.BIT)
  *   usb on|off                 - Manually toggle J_USBA + J_ACC host power
- *   bt status|list|scan|pair|on|off|unpair - Manage built-in RM2 Bluetooth 5.2 (Classic+BLE)
+ *   bt status|list|scan|pair|on|off|clear|unpair - Manage built-in RM2 Bluetooth 5.2 (Classic+BLE)
  */
 
 int jes16_cli_exec(

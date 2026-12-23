@@ -448,3 +448,27 @@ size_t jes16_bt_format_devices(const jes16_bt_t *bt, char *dst, size_t cap) {
     }
     return pos;
 }
+
+/* Host / Emulator / QEMU Unit-Test Stubs when built without Pico CYW43439 BTstack */
+#if !defined(CYW43_ENABLE_BLUETOOTH)
+bool jes16_bt_cyw43_init(jes16_bt_t *bt) {
+    (void)bt;
+    return true;
+}
+
+void jes16_bt_cyw43_poll(void) {}
+
+void jes16_bt_cyw43_set_power(bool on) {
+    (void)on;
+}
+
+void jes16_bt_cyw43_start_pairing(void) {}
+
+void jes16_bt_cyw43_start_scan(void) {}
+
+void jes16_bt_cyw43_clear_bonds(void) {}
+
+void jes16_bt_cyw43_spp_putc(uint8_t ch) {
+    (void)ch;
+}
+#endif /* !CYW43_ENABLE_BLUETOOTH */

@@ -88,6 +88,7 @@ RP2350_MUX_NOTES = {
     32: "SPI0_RX (SD_D0)", 33: "SPI0_CSn (SD_D3)", 34: "SPI0_SCK (SD_CLK)", 35: "SPI0_TX (SD_CMD)",
     36: "GPIO SD_CD_N", 37: "RM2 WL_ON/BT_ON", 38: "RM2 gSPI DIO/IRQ",
     39: "RM2 gSPI SCLK", 40: "RM2 gSPI CS_N", 41: "GPIO LED_BT (Blue)",
+    42: "ADC2 PWR_CC1_ADC (47K)", 43: "ADC3 PWR_CC2_ADC (47K)",
 }
 
 
@@ -282,20 +283,20 @@ def build_page_1(data) -> str:
         "U_FPU_COMB (MC74ACT08 DSACK/BERR)",
         "U_CLKBUF + U_FPU_CLKBUF (AHCT1G125)",
         "Q_DONE/Q_RST_HOLD/Q_HALT_HOLD",
-        "2.7K Fast Pull-Ups: /AS /DSACK /BERR",
+        "1.5K /AS + 2.7K /DSACK /BERR",
     ], "#FFF7ED", C_AMBER, C_AMBER, 7.8)
 
     # Bidirectional Level Shifter Wall
     s += box(214, 114, 108, 154, [
-        "6x SN74LVCH16T245",
+        "5x LVCH + 1x LVC245",
         "U_LS4: A[31:16] 5->3",
         "U_LS3: A[15:0]  5->3",
         "U_LS2: D[31:16] BIDIR",
         "U_LS1: D[15:0]  BIDIR",
         "U_LS5: Ctrl Out 5->3",
-        "U_LS6: Ctrl In  3->5",
+        "U_LS6: LVC Ctrl 3->5",
         "(U_LS6 OE=NOT_DONE!)",
-        "Bus-Hold + Ioff DGGR",
+        "Ioff Partial-Pwr-Down",
         "5V(B) <-> 3.3V(A)",
     ], C_AMBER_BG, C_AMBER, C_AMBER, 7.6)
 
@@ -403,7 +404,7 @@ def build_page_1(data) -> str:
     # 3. Bottom Left: Power Delivery Tree Table
     s += card(26, 414, 598, 396, "3. POWER DELIVERY TREE, REGULATOR SPECS & BENCH PROBE POINTS", C_RED)
     pwr_rows = [
-        ["VBUS_RAW", "5.00 V", "3.5 A", "J_PWR (USB-C)", "F1.1 (1812L350SLPR)", "5.1K CC1/CC2 -> U_RP ADC2/3 + B.Cu Pour"],
+        ["VBUS_RAW", "5.00 V", "3.5 A", "J_PWR (USB-C)", "F1.1 (1812L350SLPR)", "5.1K CC1/2 + 47K -> U_RP ADC2/3 + B.Cu Pour"],
         ["+5V",      "5.00 V", "3.5 A", "F1 1812 Polyfuse", "C_5V_IN / U1.C6",  "1oz B.Cu Plane: F1->Bucks->USB->68030/FPU"],
         ["+3V3",     "3.33 V", "3.0 A", "U_BUCK33 AP63300", "C_B33_O1 / L1.2",  "SRP5030T 8.5A Isat; In4.Cu Solid Plane"],
         ["+1V1",     "1.099V", "2.0 A", "U_BUCK11 AP63200", "C_B11_O1 / L2.2",  "3.74K/10K+68pF, +3V3-sequenced EN; B.Cu Flood"],
@@ -451,7 +452,7 @@ def build_page_1(data) -> str:
         ["U2 -> FPU_CLK_5V",   "25-50 MHz",  "U_FPU_CLKBUF+33R", f"{nl['FPU_CLK_5V']:.2f} mm",  "U_FPU.C2 (skew " + f"{abs(nl['CPU_CLK_5V']-nl['FPU_CLK_5V']):.2f}mm)"],
         ["U2 -> SDRAM_CLK",    "50-100 MHz", "50R Symm. T-Tree", f"{sd0:.1f}/{sd1:.1f}mm",      f"SD0/SD1 skew={abs(sd0-sd1):.2f}mm!"],
         ["Y2 -> RP_XIN/XOUT",  "12.000 MHz", "R_RP_XOUT (1K)",   "Local 3225",                  "U_RP.30/31 + 2x 15pF"],
-        ["Y3 -> HUB_XIN/XOUT", "12.000 MHz", "Int. Load Caps",   "Local 3225",                  "U_HUB.3/2 (C_Y3A/B DNP)"],
+        ["Y3 -> HUB_XIN/XOUT", "12.000 MHz", "Int. Load Caps",   "Local 3225",                  "U_HUB.3/2 (0-via F.Cu, 0 stub)"],
     ]
     s += table(644, 442, [104, 58, 92, 70, 98],
                ["Clock Net", "Freq", "Driver / Term", "Length", "Destination / Skew"],
@@ -576,9 +577,9 @@ def build_page_2(data) -> str:
         "Y7 (p7) -> FPU_CS_RAW_N",
     ], "#FFFBEB", C_AMBER, C_AMBER, 7.2)
     s += box(884, 208, 180, 38, [
-        "U_FPU_CS_GATE (74LVC1G32)",
+        "U_FPU_CS_GATE (74AHCT1G32)",
         "FPU_CS_N = FPU_CS_RAW_N OR /AS",
-        "(Eliminates glitches when /AS=1)",
+        "(TTL V_IH=2.0V, 0 glitches /AS=1)",
     ], "#FFFFFF", C_RED, C_RED, 7.2)
     s += box(884, 254, 180, 48, [
         "U_FPU_DEC3 (MC74ACT138)",
@@ -597,15 +598,15 @@ def build_page_2(data) -> str:
     s.append('<text x="884" y="399" font-size="7.0" class="mono" fill="#B91C1C">EMPTY:  B4=+5V -&gt; /CS &amp; /AS -&gt; /BERR=0</text>')
     s.append('<text x="884" y="410" font-size="6.9" fill="#4B5563">Triggers standard 68030 Line-F trap (0 jumpers!)</text>')
 
-    # 4. Bottom Left: 6x SN74LVC16T245 Level Shifters Table
-    s += card(26, 560, 564, 250, "4. 6x TI SN74LVC16T245DGGR (TSSOP-48) 5V <-> 3.3V LEVEL TRANSLATOR MATRIX", C_BLUE)
+    # 4. Bottom Left: 6x SN74LVCH/LVC16T245 Level Shifters Table
+    s += card(26, 560, 564, 250, "4. 5x SN74LVCH16T245 + 1x SN74LVC16T245 (U_LS6 NON-BUS-HOLD) LEVEL TRANSLATOR MATRIX", C_BLUE)
     ls_rows = [
-        ["U_LS4", "GND (B->A)", "GND (ON)", "CPU_A[31:16] (5V)", "FPGA_A[31:16] (3.3V)", "Upper Address Bus -> ECP5 Bank 0/1"],
-        ["U_LS3", "GND (B->A)", "GND (ON)", "CPU_A[15:0]  (5V)", "FPGA_A[15:0]  (3.3V)", "Lower Address Bus -> ECP5 Bank 0/7"],
-        ["U_LS2", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "CPU_D[31:16] (5V)", "FPGA_D[31:16] (3.3V)", "Upper Data Bus (R_DATA_OE=10K Hi-Z POR)"],
+        ["U_LS4", "GND (B->A)", "GND (ON)", "CPU_A[31:16] (5V)", "FPGA_A[31:16] (3.3V)", "Upper Address Bus (LVCH Bus-Hold)"],
+        ["U_LS3", "GND (B->A)", "GND (ON)", "CPU_A[15:0]  (5V)", "FPGA_A[15:0]  (3.3V)", "Lower Address Bus (LVCH Bus-Hold)"],
+        ["U_LS2", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "CPU_D[31:16] (5V)", "FPGA_D[31:16] (3.3V)", "Upper Data Bus (R_DATA_OE=4.7K Hi-Z POR)"],
         ["U_LS1", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "CPU_D[15:0]  (5V)", "FPGA_D[15:0]  (3.3V)", "Lower Data Bus (Tri-state during FPU cyc)"],
-        ["U_LS5", "GND (B->A)", "GND (ON)", "RW,/AS,/DS,SIZ,FC..", "FPGA_RW..IPEND_N", "14x CPU->FPGA Controls (Ch14-15=GND/NC)"],
-        ["U_LS6", "+3V3 (A->B)", "FPGA_NOT_DONE!", "DSACK0/1,STERM,BERR", "FPGA_DSACK0..CBACK", "12x FPGA->CPU Controls (Hi-Z til DONE=1!)"],
+        ["U_LS5", "GND (B->A)", "GND (ON)", "RW,/AS,/DS,SIZ,FC..", "FPGA_RW..IPEND_N", "14x CPU->FPGA Controls (LVCH Bus-Hold)"],
+        ["U_LS6", "+3V3 (A->B)", "FPGA_NOT_DONE!", "DSACK0/1,STERM,BERR", "FPGA_DSACK0..CBACK", "Non-Bus-Hold SN74LVC16T245 (RN_LS6 10K!)"],
     ]
     s += table(34, 586, [44, 72, 78, 102, 104, 148],
                ["Ref", "DIR1/2", "~OE1/2", "B-Side (5V)", "A-Side (3.3V)", "Function & POR Safety"],
@@ -614,9 +615,9 @@ def build_page_2(data) -> str:
     s.append('<text x="34" y="724" font-size="7.8" class="bold" fill="#111827">UNCONFIGURED-FPGA MC68030 SAFETY GATING &amp; OPEN-DRAIN RESET/HALT DRIVERS:</text>')
     s.append('<text x="34" y="738" font-size="6.8" class="mono" fill="#1F2937">• Q_DONE (BSS138): Gate=FPGA_DONE -&gt; Drain=FPGA_NOT_DONE (10K R_DONE_N). Blank ECP5 -&gt; NOT_DONE=HIGH.</text>')
     s.append('<text x="34" y="751" font-size="6.8" class="mono" fill="#1F2937">• Q_RST_HOLD &amp; Q_HALT_HOLD: NOT_DONE=HIGH forces Q1/Q2 to hold 5V /RESET &amp; /HALT LOW during config.</text>')
-    s.append('<text x="34" y="764" font-size="6.8" class="mono" fill="#1F2937">• U_LS6 ~OE = FPGA_NOT_DONE: All 12 FPGA-&gt;CPU lines Hi-Z until DONE=1 (2.7K pulls hold /DSACK &amp; /BERR HIGH).</text>')
+    s.append('<text x="34" y="764" font-size="6.8" class="mono" fill="#1F2937">• U_LS6 (LVC, no bus-hold) ~OE = FPGA_NOT_DONE: All 12 lines Hi-Z til DONE=1 (2.7K/10K pulls hold HIGH).</text>')
     s.append('<text x="34" y="777" font-size="6.8" class="mono" fill="#1F2937">• U_CLKBUF &amp; U_FPU_CLKBUF (~OE=GND; R_CLK_PD=10K): Clean static LOW clock while blank, 0 floating inputs.</text>')
-    s.append('<text x="34" y="790" font-size="6.8" class="mono" fill="#1F2937">• 5V Pull-Ups: R_CDIS/R_MMUDIS (10K), R_AS_PU/R_DS0_PU/R_DS1_PU/R_BERR_PU (2.7K), R_FPU_DS0/1 (10K).</text>')
+    s.append('<text x="34" y="790" font-size="6.8" class="mono" fill="#1F2937">• 5V Pull-Ups: R_AS_PU (1.5K), R_DS0/1/BERR_PU &amp; R_FPU_DS0/1 (2.7K), R_CDIS/R_MMUDIS (4.7K), RN_LS6A/B (10K).</text>')
 
     # 5. Bottom Right: U1/U_FPU Control & Pull-Up Quick Reference Table
     s += card(602, 434, 472, 376, "5. 5V BUS CONTROL SIGNALS, OPEN-DRAIN DRIVERS & TERMINATION QUICK REF", C_HDR_BG)
@@ -625,7 +626,7 @@ def build_page_2(data) -> str:
         ["FPU_CLK_5V",     "U_FPU.C2", "U_FPU_CLKBUF+R_FPU_CLK(33R)", "Matched within <0.5mm of CPU_CLK"],
         ["CPU_RESET_5V_N", "U1.F12",   "Q1 (BSS138 OD) + R_OD1A/B",   "Shared w/ U_FPU.D1 & U_FPU_DEC2.6"],
         ["CPU_HALT_5V_N",  "U1.H2",    "Q2 (BSS138 OD) + R_OD2A/B",   "Held LOW by Q_HALT_HOLD til DONE"],
-        ["CPU_AS_N",       "U1.J2",    "U_LS5.3 + U_FPU.H1 + R_AS_PU","2.7K fast pull-up + CS_GATE input"],
+        ["CPU_AS_N",       "U1.J2",    "U_LS5.3 + U_FPU.H1 + R_AS_PU","1.5K fast pull-up + CS_GATE input"],
         ["CPU_DS_N",       "U1.K2",    "U_LS5.5 + U_FPU.G1",          "Data Strobe (5V bus)"],
         ["CPU_RW",         "U1.L3",    "U_LS5.2 + U_FPU.K2",          "1=Read, 0=Write"],
         ["CPU_DSACK0_N",   "U1.F1",    "U_FPU_COMB.3 (FPGA & FPU)",   "2.7K R_DS0_PU on DSACK0_FPGA_N"],
@@ -638,7 +639,7 @@ def build_page_2(data) -> str:
         ["FPU_CS_N",       "U_FPU.J3", "U_FPU_CS_GATE.4 (ACT138+OR)", "Asserted on FC=7,A19:13=0x11,/AS=0"],
         ["FPU_SENSE_N",    "U_FPU.B4", "R_FPU_SENSE (10K -> +5V)",    "0V=Seated, +5V=Empty socket"],
         ["CPU_BR/BG/BGACK","A1,B2,C3", "U_LS6.12/13 + U_LS5.16",      "Bus arbitration (ECP5 master)"],
-        ["CPU_CDIS/MMUDIS","H12, F13", "R_CDIS/R_MMUDIS (10K -> +5V)","Cache & MMU enabled (HIGH)"],
+        ["CPU_CDIS/MMUDIS","H12, F13", "R_CDIS/R_MMUDIS (4.7K -> +5V)","Cache & MMU enabled (HIGH)"],
         ["CPU_DBEN/OCS/ST","M1,D3,J12","Test/NC (4 single-pin nets)", "Status outputs (unused, OK)"],
     ]
     s += table(610, 460, [92, 62, 134, 168],
@@ -748,7 +749,7 @@ def build_page_3(data) -> str:
     s += card(598, 636, 476, 174, "ECP5-85F sysCONFIG, QSPI FLASH (U_FL_FPGA), JTAG & POWER BALLS", C_HDR_BG)
     cfg_rows = [
         ["Master QSPI Flash", "U3=CCLK, R2=CS#, W2=MOSI, V2=MISO, Y2=WP#, W1=HOLD#", "W25Q128JVSIQ + 10K pulls"],
-        ["Config Straps",     "CFG0(R3)=GND, CFG1(T3)=+3V3, CFG2(U2)=GND (Master SPI)", "4.7K R_CFG0/1/2"],
+        ["Config Straps",     "CFG0(U4)=GND, CFG1(T4)=+3V3, CFG2(R4)=GND (Master SPI)", "4.7K R_CFG0/1/2"],
         ["Config Control",    "PROGRAMN(W3), INITN(Y3), DONE(G3) -> 4.7K PU -> U_RP", "Shared w/ RP2350B"],
         ["JTAG (Bank 0)",     "TCK(T5), TMS(U5), TDI(R5), TDO(V4) -> J_JTAG (2x5)", "4.7K R_TCK_PD to GND"],
         ["BGA Power / GND",   "VCC(1V1):14 | VCCAUX(2V5):8 | VCCIO:28 | GND:94", "0.025mm mask dam >=0.11mm"],
@@ -856,7 +857,7 @@ def build_page_4(data) -> str:
         ["I2S Input",   "U2 D13/14/15", "I2S_BCK(p13), LRCK(p15), DATA(p14)", "SCK(p12)=GND -> Internal PLL!"],
         ["Audio Mute",  "U2 D16",       "AUDIO_MUTE_N -> U_DAC.17 & U_AMP.13","R_MUTE_PD 10K -> Clickless POR"],
         ["DAC Out",     "U_DAC p6, p7", "2:1 10K/10K Atten -> 1uF C_AC -> AMP","Scales +-2.97Vpk -> +-1.48Vpk!"],
-        ["Amp Output",  "U_AMP p16, p5","HP_OUTL -> J_AUDIO.T | OUTR -> .R",  "SJ-3523-SMT (S=GND), 0 DC block cap"],
+        ["Amp Output",  "U_AMP p16, p5","HP_OUTL -> J_AUDIO.T | OUTR -> .R",  "G0=+3V3_ANA (0dB, 22mW); 0.26mm trk"],
         ["Analog Rail", "+3V3_ANA",     "U_LDO33A Dedicated Audio LDO",       "U_AMP.12 HPVDD = 2.2uF GND ONLY!"],
     ]
     s += table(34, 624, [72, 74, 186, 170],
@@ -871,7 +872,7 @@ def build_page_4(data) -> str:
     s += card(556, 482, 518, 328, "4. USB 2.0 SUBSYSTEM (FE1.1s HUB, DUAL USB-A, USB-C J_ACC & USB-C J_PWR)", C_TEAL)
     usb_rows = [
         ["J_PWR (USB-C)", "USB_DBG_DP/DM", "D_ESD_PWR (USBLC6) -> 27R R_RP_U1/U2", "U_RP p67/66 (Native USB UF2/CDC)"],
-        ["J_PWR CC",      "PWR_CC1/CC2",   "R_CC_P1/P2 = 5.1K to GND (UFP Sink)",  "Requests 5V/3A from USB-C PSU"],
+        ["J_PWR CC",      "PWR_CC1/CC2",   "5.1K Rd to GND + 47K R_CC_ADC1/2",     "Cold-socket 3A safe -> U_RP ADC2/3"],
         ["RP Host Up",    "RP_HOST_DP/DM", "U_RP p38/39 -> 27R + 15K PD -> U_HUB", "Pico-PIO-USB 12Mbps Hub Upstream"],
         ["J_USBA Port 1", "USB_P1_DP/DM",  "U_HUB p11/10 -> D_ESD_UA1 -> J_USBA",  "AP2151 U_SW_UA1 (500mA) + 47uF"],
         ["J_USBA Port 2", "USB_P2_DP/DM",  "U_HUB p9/8   -> D_ESD_UA2 -> J_USBA",  "AP2151 U_SW_UA2 (500mA) + 47uF"],
@@ -888,7 +889,7 @@ def build_page_4(data) -> str:
     s.append('<text x="564" y="726" font-size="7.4" class="mono" fill="#1F2937">• J_PWR &amp; J_ACC reversible A6/B6 (DP) and A7/B7 (DM) bridged with zero vias directly at the USB-C pads.</text>')
     s.append('<text x="564" y="740" font-size="7.4" class="mono" fill="#1F2937">• All 4 USBLC6-2SC6 ESD arrays use flow-through pins 1&lt;-&gt;6 (DM) and 3&lt;-&gt;4 (DP) with local VBUS clamp.</text>')
     s.append('<text x="564" y="754" font-size="7.4" class="mono" fill="#1F2937">• R_HOST_DP_PD &amp; R_HOST_DM_PD (15K) provide mandatory USB 2.0 Host pull-downs for Pico-PIO-USB upstream.</text>')
-    s.append('<text x="564" y="768" font-size="7.4" class="mono" fill="#1F2937">• U_HUB Pin 27 (TESTJ, active-low) verified NC; C_Y3A/C_Y3B intentionally DNP (FE1.1s internal ~16pF caps).</text>')
+    s.append('<text x="564" y="768" font-size="7.4" class="mono" fill="#1F2937">• U_HUB Pin 27 (TESTJ, active-low) verified NC; Y3 18pF crystal routed &lt;=3.5mm F.Cu w/ 0 vias &amp; 0 DNP stubs.</text>')
     s.append('<text x="564" y="782" font-size="7.4" class="mono" fill="#374151">• USB-A ports support HID keyboard, mouse, gamepads, and mass storage via RP2350B TinyUSB host stack.</text>')
 
     s.append("</svg>")
@@ -900,12 +901,12 @@ def build_page_5(data) -> str:
     s = svg_header(5, 5, "RP2350B SYSTEM CONTROLLER GPIO MAP, DEBUG HEADERS & BENCH PROBE LOCATOR",
                    "100% Firmware jes16_hw.h <-> Copper Parity • JTAG/SWD/UART/BOOTSEL/SD Pinouts • Scaled 150x128mm Board Locator")
 
-    # 1. Left: RP2350B GPIO0..GPIO41 active table
-    s += card(26, 64, 488, 560, "1. U_RP: RP2350B (SC1510-A4, QFN-80) LIVE GPIO & RM2 BT 5.2 MUX MAP", C_PURPLE)
+    # 1. Left: RP2350B GPIO0..GPIO43 active table
+    s += card(26, 64, 488, 560, "1. U_RP: RP2350B (SC1510-A4, QFN-80) LIVE GPIO, RM2 BT 5.2 & CC ADC MUX MAP", C_PURPLE)
     urp_pads = data["pads"]["U_RP"]
     pin_by_gpio = {g: p for p, g in RP2350B_PIN_TO_GPIO.items()}
     rp_rows = []
-    for g in range(42):
+    for g in range(48):
         pnum = pin_by_gpio[g]
         net = urp_pads.get(pnum, "NC")
         if net == "NC":
@@ -917,8 +918,8 @@ def build_page_5(data) -> str:
         rp_rows.append([f"GPIO{g:02d}", f"p{pnum}", net, mux, dest_str])
     s += table(34, 88, [46, 30, 108, 134, 154],
                ["GPIO", "Pin", "PCB Net Name", "RP2350 Hardware Mux", "Destination(s)"],
-               rp_rows, row_h=12.4, font_sz=6.7, mono_cols={0, 1, 2, 4})
-    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC GPIOs: GPIO24, 25, 27, 42..47 | RM2 BT5.2: G37..40 (gSPI+470R/10K), G41=D_BT (Blue LED)</text>')
+               rp_rows, row_h=11.8, font_sz=6.6, mono_cols={0, 1, 2, 4})
+    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC: GPIO24,25,27,44..47 | RM2 BT5.2: G37..40 (gSPI+470R R_BT_DO/4.7K IRQ) | USB-C CC ADC: G42/43 (2x47K)</text>')
     s.append('<text x="34" y="616" font-size="6.8" class="mono" fill="#4B5563">Native USB: p66/67 (27R R_RP_U1/U2 -&gt; J_PWR) | QSPI Flash: p70..75 (U_FL_RP + J_BOOT 1K) | EP p81: 4x GND vias</text>')
 
     # 2. Bottom Left: Debug, Recovery & Front-Panel Headers
@@ -947,10 +948,10 @@ def build_page_5(data) -> str:
         ], C_TEAL_BG, C_TEAL),
         (388, 660, 118, 140, [
             "J_SD (microSD)", "4-bit SDIO/SPI0",
-            "1: SD_D2 (10K)", "2: SD_D3/CS",
-            "3: SD_CMD/MOSI", "4: +3V3 (10uF)",
+            "1: SD_D2 (4.7K)", "2: SD_D3/CS(4.7K)",
+            "3: SD_CMD (4.7K)", "4: +3V3 (10uF)",
             "5: SD_CLK", "6: GND",
-            "7: SD_D0/MISO", "8: D1 | 9: CD#",
+            "7: SD_D0 (4.7K)", "8: D1 | 9: CD#(4.7K)",
         ], C_AMBER_BG, C_AMBER),
     ]
     for bx, by, bw, bh, blines, bfill, bcol in hdr_boxes:
@@ -1080,9 +1081,9 @@ def build_page_5(data) -> str:
     led_rows = [
         ["D_PWR (Green)",  "X=28.0 mm", "+3V3 Always-On",      "R_D_PWR (470R)", "3.3V Buck Power Good"],
         ["D_68K (Amber)",  "X=35.0 mm", "ECP5 Bank 3 LED_68K", "R_D_68K (470R)", "MC68030 Bus Activity"],
-        ["D_Z80 (Blue)",   "X=42.0 mm", "ECP5 Bank 3 LED_Z80", "R_D_Z80 (470R)", "Genesis / TI / Alt Mode"],
-        ["D_ETH (Green)",  "X=49.0 mm", "ECP5 Bank 2 LED_ETH", "R_D_ETH (470R)", "LAN / microSD Activity"],
-        ["D_BT  (Blue)",   "X=70.0 mm", "RP2350B GPIO41",      "R_D_BT  (330R)", "Bluetooth 5.2 Classic/BLE"],
+        ["D_Z80 (Blue)",   "X=42.0 mm", "ECP5 Bank 3 + BSS138","R_D_Z80 (1K->+5V)","Genesis / TI / Alt Mode"],
+        ["D_ETH (Green)",  "X=49.0 mm", "ECP5 Bank 3 LED_ETH", "R_D_ETH (470R)", "LAN / microSD Activity"],
+        ["D_BT  (Blue)",   "X=70.0 mm", "RP2350B G41 + BSS138","R_D_BT  (1K->+5V)","Bluetooth 5.2 Classic/BLE"],
     ]
     s += table(536, 686, [84, 62, 114, 92, 176],
                ["LED (Color)", "Front X", "Driver", "Series R", "Function"],

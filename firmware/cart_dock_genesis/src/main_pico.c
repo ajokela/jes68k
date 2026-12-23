@@ -49,14 +49,51 @@ static void write_data16(uint16_t v) {
     }
 }
 
+/* V4-M5: 45 cycles = 300 ns @ 150 MHz (bumped from 30 cycles = 200 ns) so 200 ns vintage
+ * Genesis Mask ROMs & CMOS SRAMs + dual SN74LVC16T245 propagation delays settle with full margin! */
+static inline void hw_delay_ns_250(void) {
+    busy_wait_at_least_cycles(45);
+}
+
+static void hw_latch_mid(uint8_t va16_9) {
+    set_addr_low(va16_9);
+    busy_wait_at_least_cycles(4);
+    gpio_put(DG64_PIN_LCLK_M, 1);
+    busy_wait_at_least_cycles(4);
+    gpio_put(DG64_PIN_LCLK_M, 0);
+}
+
+static void hw_latch_hi(uint8_t va23_17_m3) {
+    set_addr_low(va23_17_m3);
+    busy_wait_at_least_cycles(4);
+    gpio_put(DG64_PIN_LCLK_H, 1);
+    busy_wait_at_least_cycles(4);
+    gpio_put(DG64_PIN_LCLK_H, 0);
+}
+
 static bool hw_power_set(bool enable) {
     if (!enable) {
-        /* Strictly zero all signals feeding 5V SN74AHCT574PW latches BEFORE cutting +5V_CART
-         * so zero clamp-diode current can ever back-power unpowered latches or cart SRAM! */
+        /* V4-H8: Isolate level shifters & latch /OE first, park all strobes & float D[15:0],
+         * then actively CLOCK 0x00 into U_LATCH_M and U_LATCH_H while +5V_CART is still live
+         * BEFORE cutting +5V_CART — ensuring zero residual Q=1 states or back-power glitches
+         * during capacitor supply decay across battery-backed SRAM cartridges! */
         gpio_put(DG64_PIN_CART_OE_N, 1);
         gpio_put(DG64_PIN_LATCH_OE_N_3V, 1);
         set_data_dir(false);
-        set_addr_low(0u);
+        gpio_put(DG64_PIN_AS_N,   1);
+        gpio_put(DG64_PIN_CAS0_N, 1);
+        gpio_put(DG64_PIN_CAS2_N, 1);
+        gpio_put(DG64_PIN_CE0_N,  1);
+        gpio_put(DG64_PIN_LWR_N,  1);
+        gpio_put(DG64_PIN_UWR_N,  1);
+        gpio_put(DG64_PIN_TIME_N, 1);
+        gpio_put(DG64_PIN_ASEL_N, 1);
+        gpio_put(DG64_PIN_VRES_N, 0);
+        gpio_put(DG64_PIN_MRES_N, 0);
+        gpio_put(DG64_PIN_VCLK,   0);
+        hw_latch_mid(0x00u);
+        hw_latch_hi(0x00u);
+        set_addr_low(0x00u);
         gpio_put(DG64_PIN_LCLK_M, 0);
         gpio_put(DG64_PIN_LCLK_H, 0);
         gpio_put(DG64_PIN_CART_PWR_EN, 0);
@@ -66,6 +103,9 @@ static bool hw_power_set(bool enable) {
     gpio_put(DG64_PIN_CART_PWR_EN, 1);
     sleep_ms(15); /* Soft-start AP2171 + bulk cap stabilization */
     if (!gpio_get(DG64_PIN_CART_FAULT_N)) {
+        hw_latch_mid(0x00u);
+        hw_latch_hi(0x00u);
+        set_addr_low(0x00u);
         gpio_put(DG64_PIN_CART_PWR_EN, 0);
         g_powered = false;
         return false;
@@ -88,22 +128,6 @@ static void hw_set_reset_n(bool high) {
     gpio_put(DG64_PIN_MRES_N, high ? 1 : 0);
 }
 
-static void hw_latch_mid(uint8_t va16_9) {
-    set_addr_low(va16_9);
-    busy_wait_at_least_cycles(4);
-    gpio_put(DG64_PIN_LCLK_M, 1);
-    busy_wait_at_least_cycles(4);
-    gpio_put(DG64_PIN_LCLK_M, 0);
-}
-
-static void hw_latch_hi(uint8_t va23_17_m3) {
-    set_addr_low(va23_17_m3);
-    busy_wait_at_least_cycles(4);
-    gpio_put(DG64_PIN_LCLK_H, 1);
-    busy_wait_at_least_cycles(4);
-    gpio_put(DG64_PIN_LCLK_H, 0);
-}
-
 static uint16_t hw_rom_read_word(uint8_t va8_1) {
     set_data_dir(false);
     set_addr_low(va8_1);
@@ -111,7 +135,7 @@ static uint16_t hw_rom_read_word(uint8_t va8_1) {
     gpio_put(DG64_PIN_CE0_N,  0);
     gpio_put(DG64_PIN_CAS0_N, 0);
     gpio_put(DG64_PIN_AS_N,   0);
-    busy_wait_at_least_cycles(30); /* >= 200 ns access time for 150ns vintage Mask ROMs */
+    hw_delay_ns_250(); /* 45 cycles = 300 ns @ 150 MHz for 200ns vintage Mask ROMs + level shifters */
     uint16_t w = read_data16();
     gpio_put(DG64_PIN_AS_N,   1);
     gpio_put(DG64_PIN_CAS0_N, 1);
@@ -130,7 +154,7 @@ static void hw_time_write_byte(uint8_t reg_offset_va7_1, uint8_t val) {
     gpio_put(DG64_PIN_AS_N,   0);
     gpio_put(DG64_PIN_TIME_N, 0);
     gpio_put(DG64_PIN_LWR_N,  0);
-    busy_wait_at_least_cycles(24);
+    hw_delay_ns_250();
     gpio_put(DG64_PIN_LWR_N,  1);
     gpio_put(DG64_PIN_TIME_N, 1);
     gpio_put(DG64_PIN_AS_N,   1);
@@ -150,7 +174,7 @@ static void hw_sram_write_byte(uint8_t va8_1, uint8_t val, bool odd_byte) {
     gpio_put(DG64_PIN_CE0_N,  0);
     gpio_put(DG64_PIN_AS_N,   0);
     gpio_put(odd_byte ? DG64_PIN_LWR_N : DG64_PIN_UWR_N, 0);
-    busy_wait_at_least_cycles(30);
+    hw_delay_ns_250();
     gpio_put(odd_byte ? DG64_PIN_LWR_N : DG64_PIN_UWR_N, 1);
     gpio_put(DG64_PIN_AS_N,   1);
     gpio_put(DG64_PIN_CE0_N,  1);

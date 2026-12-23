@@ -30,6 +30,10 @@ typedef struct {
     bool     ipc_cpu_hold;
     bool     contention_detected;
     bool     corrupt_bitstream;
+    bool     missing_mode_file;
+    bool     core1_started;
+    uint32_t prog_n_low_pulses;
+    uint32_t delay_ms_total;
     uint32_t flash_writes;
     uint8_t  flashed[4096];
     uint32_t flashed_len;
@@ -41,6 +45,9 @@ static void m_prog_n(bool hi) {
     if (hi && g_m.sd_claimed) {
         /* FATAL HARDWARE CONTENTION: released FPGA before RP2350B tri-stated SD SPI0! */
         g_m.contention_detected = true;
+    }
+    if (!hi && g_m.fpga_prog_n) {
+        g_m.prog_n_low_pulses++;
     }
     g_m.fpga_prog_n = hi;
 }
@@ -77,6 +84,9 @@ static int m_flash_prog(const uint8_t *buf, uint32_t len) {
 static void m_usb_pwr(bool en)  { g_m.usb_pwr = en; }
 static bool m_usb_flt_n(void)   { return g_m.usb_fault_n; }
 static void m_hub_rst(bool hi)  { g_m.hub_rst_n = hi; }
+static void m_delay_ms(uint32_t ms) { g_m.delay_ms_total += ms; }
+static int  m_validate_sd(jes16_mode_t mode) { (void)mode; return g_m.missing_mode_file ? -13 : 0; }
+static void m_start_core1(void) { g_m.core1_started = true; }
 
 static const jes16_sys_hal_t MOCK_HAL = {
     .set_fpga_prog_n         = m_prog_n,
@@ -89,6 +99,9 @@ static const jes16_sys_hal_t MOCK_HAL = {
     .set_usb_host_pwr        = m_usb_pwr,
     .get_usb_fault_n         = m_usb_flt_n,
     .set_hub_reset_n         = m_hub_rst,
+    .delay_ms                = m_delay_ms,
+    .validate_sd_bitstream   = m_validate_sd,
+    .start_usb_host_core     = m_start_core1,
 };
 
 static void reset_mock(void) {
@@ -269,6 +282,8 @@ static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
         uint8_t r = 0xFFu;
         if (s->phase == 0u) {
             s->cmd = b;
+            /* Byte 0 MISO returns live status_byte cleanly (V4-M5 Byte-0 MISO parity!) */
+            r = (uint8_t)(0xAEu | (s->cpu_hold ? 1u : 0u));
         } else if (s->cmd == JES16_IPC_CMD_STATUS) {
             r = (uint8_t)(0xAEu | (s->cpu_hold ? 1u : 0u));
         } else if (s->cmd == JES16_IPC_CMD_CPU_HOLD) {
@@ -370,7 +385,8 @@ int main(void) {
         assert(st.last_bitstream_crc32 != 0u);
     }
     assert(g_m.flash_writes == 4u);
-    printf("  [PASS] All 4 modes (virt68k, Mac System 7, Genesis, TI-68k) loaded with 0 SD/Flash contention\n");
+    assert(g_m.delay_ms_total >= 20u); /* >= 5 ms post-FPGA_DONE por_cnt wait per load! */
+    printf("  [PASS] All 4 modes (virt68k, Mac System 7, Genesis, TI-68k) loaded with >=5ms por_cnt wait & 0 contention\n");
 
     /* Test 2: Corrupt bitstream rejected BEFORE erasing/programming flash */
     reset_mock();
@@ -381,13 +397,21 @@ int main(void) {
     assert(!g_m.sd_claimed && !g_m.contention_detected);
     printf("  [PASS] Corrupt bitstream missing ECP5 0xBDB3 sync rejected prior to flash write\n");
 
-    /* Test 3: Missing microSD handled safely */
+    /* Test 3: Missing microSD or missing .BIT file handled safely WITHOUT pulling FPGA_PROG_N=0! */
     reset_mock();
     g_m.sd_present = false;
     jes16_sys_init(&st, &MOCK_HAL);
+    assert(st.fpga_configured);
     assert(jes16_sys_load_mode_from_sd(&st, &MOCK_HAL, JES16_MODE_NETBSD_VIRT68K) == -2);
+    assert(g_m.prog_n_low_pulses == 0u && st.fpga_configured); /* Running FPGA NOT wiped! */
     assert(!g_m.sd_claimed && !g_m.contention_detected);
-    printf("  [PASS] Missing microSD handled cleanly without bus lock\n");
+
+    reset_mock();
+    g_m.missing_mode_file = true;
+    jes16_sys_init(&st, &MOCK_HAL);
+    assert(jes16_sys_load_mode_from_sd(&st, &MOCK_HAL, JES16_MODE_MAC_SYSTEM7) == -13);
+    assert(g_m.prog_n_low_pulses == 0u && st.fpga_configured); /* Running FPGA NOT wiped! */
+    printf("  [PASS] Missing microSD or missing .BIT file aborted BEFORE pulling FPGA_PROG_N=0\n");
 
     /* Test 4: AP2171 USB overcurrent fault immediately cuts host power & resets FE1.1s hub */
     reset_mock();
@@ -462,8 +486,9 @@ int main(void) {
     assert(jes16_cli_exec(&st, &MOCK_HAL, "mode genesis", resp, sizeof(resp)) == 0 && st.active_mode == JES16_MODE_SEGA_GENESIS);
     assert(jes16_cli_exec(&st, &MOCK_HAL, "status", resp, sizeof(resp)) == 0 && strstr(resp, "Sega Genesis") != NULL);
     assert(jes16_cli_exec(&st, &MOCK_HAL, "usb off", resp, sizeof(resp)) == 0 && !st.usb_power_enabled);
-    assert(jes16_cli_exec(&st, &MOCK_HAL, "usb on", resp, sizeof(resp)) == 0 && st.usb_power_enabled);
-    printf("  [PASS] USB-CDC1 System Controller CLI (help/status/mode/usb) verified\n");
+    assert(!g_m.core1_started);
+    assert(jes16_cli_exec(&st, &MOCK_HAL, "usb on", resp, sizeof(resp)) == 0 && st.usb_power_enabled && g_m.core1_started);
+    printf("  [PASS] USB-CDC1 System Controller CLI (help/status/mode/usb + Core 1 launch) verified\n");
 
     /* Test 9: MicroSD On-Screen Boot Menu + FAT32 listdir + Virtual ECP5 SPI IPC SDRAM Loader */
     {
@@ -639,6 +664,8 @@ int main(void) {
         jes16_bt_set_radio(&bt, true, true);
         assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt status", bt_resp, sizeof(bt_resp)) == 0 && strstr(bt_resp, "bt_radio=ON") != NULL);
         assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt pair", bt_resp, sizeof(bt_resp)) == 0 && bt.scanning && bt.discoverable);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt scan", bt_resp, sizeof(bt_resp)) == 0 && bt.scanning);
+        assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt clear", bt_resp, sizeof(bt_resp)) == 0 && jes16_bt_connected_count(&bt) == 0u);
         assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt list", bt_resp, sizeof(bt_resp)) == 0 && strstr(bt_resp, "no paired") != NULL);
         assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt off", bt_resp, sizeof(bt_resp)) == 0 && !bt.radio_enabled);
         assert(jes16_cli_exec_ext(&st, &MOCK_HAL, &bt, "bt on", bt_resp, sizeof(bt_resp)) == 0 && bt.radio_enabled);

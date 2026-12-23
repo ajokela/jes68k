@@ -76,8 +76,8 @@ module rear_io_cutouts() {
     // 8 Rear-Panel Ports across 150mm PCB (x_case = center_x_pcb - 25.0)
     // All inter-port pillars >= 1.5 mm (FDM-safe); local 1.4 mm fascia for 100% flush seating!
 
-    // 1 & 2. Unified Dual USB-C Recessed Bay (J_PWR @ 15.2, J_ACC @ 27.1; 2.1mm center divider, 1.5mm pillar to J_USBA)
-    translate([OX + 9.2, CASE_D - 1.2, PCB_TOP - 1.2]) cube([23.6, 2.0, 7.6]);
+    // 1 & 2. Unified Dual USB-C Recessed Bay (J_PWR @ 15.2, J_ACC @ 27.1; <=0.65mm plug setback + full 12.35x6.50mm boot clearance!)
+    translate([OX + 8.7, CASE_D - 2.65, PCB_TOP - 1.9]) cube([24.9, 3.4, 8.3]);
     translate([OX + 15.2 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
     translate([OX + 27.1 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
 
@@ -93,9 +93,8 @@ module rear_io_cutouts() {
     // 6. J_CON (RJ45 Cisco RS-232 Dedicated Console @ true shell center x_case=101.45)
     translate([OX + 101.45 - 8.0, y_back, PCB_TOP - 0.4]) cube([16.0, d_cut, 14.2]);
 
-    // 7. J_AUDIO (3.5mm SJ-3523-SMT Stereo Jack @ x_case=116.6, exact barrel center z=PCB_TOP+2.5)
-    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 7.4, h = d_cut + 2.0);
-    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 9.4, h = 2.2);
+    // 7. J_AUDIO (3.5mm SJ-3523-SMT Stereo Jack @ x_case=116.6, full through-wall d=9.4mm bore for studio 3.5mm plugs!)
+    translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 9.4, h = d_cut + 2.0);
 
     // 8. J_HDMI (HDMI Type-A @ x_case=131.8, +0.5mm M6 headroom, local 1.4mm fascia for flush boot)
     translate([OX + 131.8 - 7.9, y_back, PCB_TOP - 0.5]) cube([15.8, d_cut, 7.3]);
@@ -108,10 +107,12 @@ module front_panel_cutouts() {
     translate([OX + 124.0 - 14.0, -0.5, PCB_TOP - 0.6]) cube([28.0, 2.1, 6.4]);
     translate([OX + 124.0 - 8.5, -0.5, PCB_TOP + 0.3])  cube([17.0, WALL + 2.5, 4.0]);
 
-    // 5x 3.2mm Light-Pipe holes (D_PWR=28, D_68K=35, D_Z80=42, D_ETH=49, D_BT=70)
+    // 5x 3.2mm Light-Pipe holes + inner 4.8mm counterbores for captive flanged retention collars
     for (lx = [28.0, 35.0, 42.0, 49.0, 70.0]) {
         translate([OX + lx, WALL + 1.5, PCB_TOP + 1.8])
             rotate([90, 0, 0]) cylinder(d = 3.2, h = WALL + 3.0);
+        translate([OX + lx, WALL + 0.1, PCB_TOP + 1.8])
+            rotate([90, 0, 0]) cylinder(d = 4.8, h = 0.9);
     }
 
     // Front Reset (x_case=17.0) & Mode (x_case=59.0) bores + inner retention counterbores for captive plungers
@@ -148,6 +149,9 @@ module bottom_tray() {
                 translate([OX + sx, OY + sy, FLOOR_T])
                     cylinder(d = 7.4, h = STAND_H);
             }
+            // Local 0.65mm internal rear USB-C bezel backing boss (0.05mm clear of PCB rear edge @ y=131.30!)
+            translate([OX + 8.0, CASE_D - WALL - 0.65, FLOOR_T])
+                cube([26.2, 0.80, SPLIT_Z - FLOOR_T]);
         }
         // Through-bolted M3 screw clearance holes (3.4mm) + bottom socket-head counterbores (6.2mm x 2.4mm)
         for (sx = [5.5, PCB_W - 5.5], sy = [5.5, PCB_D - 5.5]) {
@@ -185,9 +189,13 @@ module top_shell() {
             translate([OX + sx, OY + sy, PCB_TOP - 0.2])
                 cylinder(d = 4.2, h = 7.0);
         }
-        // Matching interlocking inner rabbet (0.2mm print clearance) at SPLIT_Z
-        translate([WALL - 1.3, WALL - 1.3, SPLIT_Z - 0.1])
-            rbox(CASE_W - 2 * (WALL - 1.3), CASE_D - 2 * (WALL - 1.3), 1.5, max(0.8, RAD - 0.7));
+        // Matching interlocking hollow perimeter rabbet ring (0.2mm print clearance) at SPLIT_Z
+        difference() {
+            translate([WALL - 1.3, WALL - 1.3, SPLIT_Z - 0.1])
+                rbox(CASE_W - 2 * (WALL - 1.3), CASE_D - 2 * (WALL - 1.3), 1.5, max(0.8, RAD - 0.7));
+            translate([WALL + 0.1, WALL + 0.1, SPLIT_Z - 0.5])
+                rbox(CASE_W - 2 * (WALL + 0.1), CASE_D - 2 * (WALL + 0.1), 2.3, max(0.8, RAD - 1.3));
+        }
         // Unbroken 360-deg perimeter recess for snap-in charcoal accent band (above ALL ports!)
         difference() {
             translate([-0.5, -0.5, TRIM_Z - 0.1]) cube([CASE_W + 1.0, CASE_D + 1.0, TRIM_H + 0.2]);
@@ -201,22 +209,33 @@ module top_shell() {
 }
 
 module waist_trim() {
-    // 100% unbroken 1-piece 360-deg charcoal shadow-reveal accent band (sits above ALL rear/front cutouts!)
+    // V4-H6 & V5-MECH-M1: 1-piece C-spring charcoal shadow-reveal accent band with 0.8mm rear split kerf
+    // and concentric +0.15mm radial inner clearance (inset 1.15mm vs 1.30mm groove floor -> 0 mesh overlap!)
     difference() {
         translate([0.2, 0.2, TRIM_Z + 0.05])
-            rbox(CASE_W - 0.4, CASE_D - 0.4, TRIM_H - 0.1, RAD - 0.15);
-        translate([1.45, 1.45, TRIM_Z - 0.5])
-            rbox(CASE_W - 2.9, CASE_D - 2.9, TRIM_H + 1.0, max(0.8, RAD - 1.2));
+            rbox(CASE_W - 0.4, CASE_D - 0.4, TRIM_H - 0.1, RAD - 0.10);
+        translate([1.15, 1.15, TRIM_Z - 0.5])
+            rbox(CASE_W - 2.3, CASE_D - 2.3, TRIM_H + 1.0, max(0.8, RAD - 1.05));
+        translate([CASE_W / 2 - 0.4, CASE_D - 3.0, TRIM_Z - 0.5])
+            cube([0.8, 4.0, TRIM_H + 1.0]);
     }
 }
 
 module lightpipes() {
-    // M6: 5x 45-deg right-angle acrylic optical lightpipes directly over top-emitting 0603 LEDs (y = OY + 3.5)!
+    // M6, V4-H6 & V5-MECH-M2: 5x 45-deg right-angle acrylic optical lightpipes with flanged positive retention collars!
+    // Horizontal barrel terminates at Y = OY + 2.3 (0.80mm forward of 0603 LEDs) with Z_min >= PCB_TOP + 0.70 over PCB!
     for (lx = [28.0, 35.0, 42.0, 49.0, 70.0]) {
         union() {
-            // Horizontal barrel exiting front fascia cleanly (y = -0.1 .. OY + 3.5)
-            translate([OX + lx, OY + 3.5, PCB_TOP + 1.8])
-                rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 3.6);
+            // Horizontal barrel exiting front fascia cleanly (y = -0.1 .. OY + 2.3, D-flatted >= PCB_TOP + 0.70 over PCB!)
+            difference() {
+                translate([OX + lx, OY + 2.3, PCB_TOP + 1.8])
+                    rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 2.4);
+                translate([OX + lx - 2.0, OY - 0.15, PCB_TOP - 0.5])
+                    cube([4.0, 3.0, 1.20]);
+            }
+            // Captive positive retention collar riding inside front-wall 4.8mm counterbore (y = 2.00..2.85, clear of PCB @ 3.30!)
+            translate([OX + lx, 2.85, PCB_TOP + 1.8])
+                rotate([90, 0, 0]) cylinder(d = 4.4, h = 0.85);
             // Vertical collector prism directly above 0603 LED package (z = PCB_TOP + 0.7 .. PCB_TOP + 3.2) w/ 45-deg reflector top!
             difference() {
                 translate([OX + lx, OY + 3.5, PCB_TOP + 0.7])

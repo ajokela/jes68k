@@ -55,7 +55,7 @@ module tb_jes16_bootrom;
         .clk_50m(clk_50m), .clk_periph_tick(1'b1), .rst_n(rst_n), .cpu_isolate(1'b0),
         .fpga_a(fpga_a), .fpga_d_in(fpga_d_in), .fpga_d_out(fpga_d_out), .fpga_d_oe(fpga_d_oe),
         .fpga_rw(fpga_rw), .fpga_as_n(fpga_as_n), .fpga_ds_n(fpga_ds_n),
-        .fpga_siz(2'b00), .fpga_fc(3'b101),
+        .fpga_siz(2'b00), .fpga_fc(3'b101), .fpga_rmc_n(1'b1),
         .fpga_data_dir(), .fpga_data_oe_n(),
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
         .fpga_ciin_n(), .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(fpga_cpu_halt_n), .fpga_avec_n(),
@@ -145,16 +145,22 @@ module tb_jes16_bootrom;
         end else
             $display("  [PASS] Write-through SDRAM vector staging + CTRL_CLEAR_OVERLAY (0xFF009000) verified");
 
-        // 4. CTRL_RESET re-arms overlay AND pulses cpu_sw_rst_n LOW; CTRL_HALT asserts /HALT
+        // 4. CTRL_RESET re-arms overlay AND pulses cpu_sw_rst_n LOW for >= 2400 clocks (>= 600 CPU clks >= Spec 59 520 min); CTRL_HALT asserts /HALT
         cpu_write32(32'hFF00_9000, 32'd2); // CTRL_RESET
         if (cpu_sw_rst_n !== 1'b0) begin $display("  [FAIL] CTRL_RESET did not pulse cpu_sw_rst_n LOW"); errors = errors + 1; end
+        repeat (2390) @(posedge clk_50m);
+        #1;
+        if (cpu_sw_rst_n !== 1'b0) begin $display("  [FAIL] CTRL_RESET sw_rst_cnt < 2400 clocks (Spec 59 violation!)"); errors = errors + 1; end
+        repeat (20) @(posedge clk_50m);
+        #1;
+        if (cpu_sw_rst_n !== 1'b1) begin $display("  [FAIL] CTRL_RESET cpu_sw_rst_n did not release HIGH after 2400 clocks"); errors = errors + 1; end
         cpu_read32(32'h0000_0000, v0);
         if (v0 !== 32'h03FF_FFF0) begin $display("  [FAIL] CTRL_RESET did not re-arm overlay"); errors = errors + 1; end
         cpu_write32(32'hFF00_9000, 32'd3); // CTRL_HALT
         @(posedge clk_50m); #1;
         if (fpga_cpu_halt_n !== 1'b0) begin $display("  [FAIL] CTRL_HALT did not assert /HALT"); errors = errors + 1; end
         else
-            $display("  [PASS] BI_VIRT_CTRL_BASE (0xFF009000) CTRL_RESET & CTRL_HALT verified");
+            $display("  [PASS] BI_VIRT_CTRL_BASE (0xFF009000) CTRL_RESET (2400-clk Spec 59 pulse) & CTRL_HALT verified");
 
         if (errors == 0) begin
             $display("ALL JES-16 BOOT ROM OVERLAY & SYSTEM CONTROL TESTS PASSED!");

@@ -28,7 +28,7 @@ Model JES-68K solves a classic retro-workstation engineering problem: **how to r
 
 Its architecture is partitioned into **three cleanly isolated compute planes**:
 
-1. **5 V Vintage Silicon Bay:** Socketed `MC68030RC` (PGA-128, 25 MHz) + socketed `MC68881RC`/`MC68882RC` FPU (PGA-68, CpID=1) running natively at 5 V with hardware-decoded FPU auto-detection (`~SENSE`) and zero-contention dual-rail `Ioff` level translation (`6× SN74LVCH16T245DGG`).
+1. **5 V Vintage Silicon Bay:** Socketed `MC68030RC` (PGA-128, 25 MHz) + socketed `MC68881RC`/`MC68882RC` FPU (PGA-68, CpID=1) running natively at 5 V with hardware-decoded FPU auto-detection (`~SENSE`) and zero-contention dual-rail `Ioff` level translation (`5× SN74LVCH16T245DGGR` + `1× SN74LVC16T245DGGR` on `U_LS6`).
 2. **3.3 V Lattice ECP5-85F Reconfigurable SoC:** Implements the 64 MB 32-bit SDRAM controller, 5-port DMA arbiter, 100 MHz oversampled `MC68030` bus bridge, Goldfish PIC/RTC/TTY peripherals, VirtIO-MMIO v2 block and dual 100BASE-TX RMII Ethernet engines, `640×480@60` HDMI VT100/framebuffer video, I2S audio, and mode-specific retro chipsets.
 3. **3.3 V RP2350B Management, USB Host & Wireless Plane:** Dual-core ARM Cortex-M33 microcontroller paired with an onboard **Raspberry Pi Radio Module 2 (`CYW43439`)** for built-in Bluetooth 5.2 (Classic BR/EDR + BLE) and Wi-Fi 4, plus an `FE1.1s` 4-port USB 2.0 host hub. It handles unbrickable FPGA bitstream flashing, interactive MicroSD Boot Menu loading, seamless OS-agnostic Bluetooth/USB HID translation, and `JES-DG64` cartridge dock communication.
 
@@ -40,7 +40,7 @@ flowchart LR
         CPU <-->|"Direct 5 V D[31:0], A[4:1], FC, /AS, /DS"| FPU
     end
 
-    LS["6x SN74LVCH16T245DGG (Ioff Dual-Rail Shifters) + 2x SN74AHCT1G125 + BSS138 Open-Drain"]
+    LS["5x SN74LVCH16T245 + 1x SN74LVC16T245 (Ioff Dual-Rail Shifters) + 2x SN74AHCT1G125 + BSS138 Open-Drain"]
 
     subgraph FPGA["3.3 V Lattice ECP5-85F SoC (LFE5U-85F-6BG381I · 205/205 I/Os)"]
         BRIDGE["MC68030 Bus Bridge (100 MHz 2x) + 6x Goldfish PIC + 2x RTC + TTY"]
@@ -105,7 +105,7 @@ The mainboard (`hardware/jes16_rev01.kicad_pcb`, generated programmatically by [
 | Parameter | Specification |
 |---|---|
 | **Dimensions** | `150.0 × 128.0 mm`, `1.6 mm` FR-4, `3.0 mm` corner radius, 4× M3 mounting holes (`H1..H4` at `5.5 mm` corner insets) |
-| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`336` BOM parts / `324` POP SMT, `483` nets, `91/91` automated audit) |
+| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`336` BOM parts / `326` POP SMT, `485` nets, `0` non-EP via-in-SMD-pad, `99/99` automated audit) |
 | **ECP5 User I/O Allocation** | `205 / 205` pins 100% locked across 7 banks (`hardware/jes16_rev01.lpf` & `hardware/jes16_rev01_pinout.json`) |
 | **RF Keepout Zone** | All 6 copper layers cleared underneath the Raspberry Pi RM2 PCB antenna tip while preserving a solid GND return under the shielded `CYW43439` RF can |
 
@@ -135,7 +135,7 @@ Both the `MC68030RC` (128-pin PGA, Case `789C-01`) and `MC68881RC`/`MC68882RC` (
 
 | Face | Interface / Indicator (Left → Right) | Implementation |
 |---|---|---|
-| **Rear Panel** | 1. `J_PWR` USB-C 5 V Power Input | `5.1 kΩ` CC1/CC2 Rd (sensed via RP2350B ADC2/3), `1812` `3.5 A` PPTC + TVS |
+| **Rear Panel** | 1. `J_PWR` USB-C 5 V Power Input | `5.1 kΩ` CC1/CC2 Rd (sensed via `47 kΩ` cold-socket-safe `R_CC_ADC1/2` → RP2350B ADC2/3), `1812` `3.5 A` PPTC + TVS |
 | | 2. `J_ACC` USB-C Accessory Host Port | Dedicated `AP2171WG-7` 1 A switch + `47 µF` reservoir + `56 kΩ` DFP Rp; connects `JES-DG64` dock |
 | | 3. `J_USBA` Dual Stacked USB-A Host | Downstream of `FE1.1s` hub, two individual `AP2151WG-7` 500 mA switches + `47 µF` reservoirs |
 | | 4. `J_ETH` RJ45 100BASE-TX (`vioif0`) | `LAN8720A` (`PHYAD=0`) + integrated magnetics MagJack |
@@ -174,9 +174,9 @@ flowchart LR
 ```
 
 **Key Electrical Protections:**
-* **Zero Back-Powering (`Ioff` + Bus-Hold):** All six `SN74LVCH16T245DGGR` 16-bit bus transceivers feature partial-power-down `Ioff` circuitry and integrated bus-hold, eliminating floating CMOS shoot-through during MC68030 reset and asymmetric rail ramps.
-* **Audio / Ethernet Rail Separation:** The dual `LAN8720A` PHYs (~180 mA combined) draw from a dedicated ferrite-filtered `+3V3_ETH` branch off the 3 A `+3V3` buck, keeping `U_LDO33A` cool (~55 mA) and completely free of Ethernet switching noise.
-* **USB Source-Current Sensing & Fault Protection:** `PWR_CC1/2` are sampled by RP2350B `ADC2`/`ADC3` (`GPIO42`/`GPIO43`) so downstream USB host switches (`AP2171WG-7` 1 A on `J_ACC`, `AP2151WG-7` 500 mA on `USB-A1`/`USB-A2`) stay OFF on 500 mA PC debug connections and enable cleanly on `≥ 1.5 A / 3.0 A` USB-C supplies, with 15 ms software debounce on `USB_FLG_N`.
+* **Zero Back-Powering (`Ioff`):** All six 16-bit bus transceivers (`U_LS1..U_LS5` `SN74LVCH16T245DGGR` with bus-hold; `U_LS6` non-bus-hold `SN74LVC16T245DGGR` so pull-ups never fight bus-hold) feature partial-power-down `Ioff` circuitry, eliminating floating CMOS shoot-through during MC68030 reset and asymmetric rail ramps.
+* **Audio / Ethernet Rail Separation:** The dual `LAN8720A` PHYs (~180 mA combined) draw from a dedicated ferrite-filtered `+3V3_ETH` branch off the 3 A `+3V3` buck, keeping `U_LDO33A` cool (~55 mA) and completely free of Ethernet switching noise (`TPA6132A2` strapped `G0=+3V3_ANA, G1=GND` for `0 dB` gain / `22 mW` headroom).
+* **USB Source-Current Sensing & Fault Protection:** `PWR_CC1/2` are sampled through `47 kΩ` series isolation resistors (`R_CC_ADC1/2`, preserving cold-socket `vRd-3.0` on unpowered plug-in!) by RP2350B `ADC2`/`ADC3` (`GPIO42`/`GPIO43`) so downstream USB host switches (`AP2171WG-7` 1 A on `J_ACC`, `AP2151WG-7` 500 mA on `USB-A1`/`USB-A2`) stay OFF on 500 mA PC debug connections and enable cleanly on `≥ 1.5 A / 3.0 A` USB-C supplies, with 15 ms software debounce on `USB_FLG_N`.
 
 ---
 
@@ -386,7 +386,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 |---|---|
 | **PCB** | `118.0 × 68.0 mm`, 4-layer FR-4, EDAC `345-064-520-201` 64-pin edge connector (`2.54 mm` pitch) |
 | **Controller** | `RP2350B` (QFN-80) speaking USB CDC/Vendor over rear USB-C to mainboard `J_ACC` |
-| **5 V / 3.3 V Translation** | `3× SN74LVCH16T245` (`Ioff` protected) + `2× SN74AHCT574` address latches for full 24-bit word-addressed Genesis ROM (`A[23:1]`) + 16-bit data (`D[15:0]`) |
+| **5 V / 3.3 V Translation** | `2× SN74LVCH16T245` (`U_LS_A`/`U_LS_D`) + `1× SN74LVC16T245` (`U_LS_AUX`, non-bus-hold, all `Ioff` protected) + `2× SN74AHCT574` address latches for full 24-bit word-addressed Genesis ROM (`A[23:1]`) + 16-bit data (`D[15:0]`) |
 | **SRAM-Safe Power Gating** | Software-switched `AP2171WG-7` 5 V cartridge rail prevents battery-backed SRAM corruption on hot insertion/removal (`JECD_CMD_POWER_OFF` cuts power cleanly before eject) |
 | **Framing Protocol (`JECD`)** | Shared across the JES family (`0x01=NES72`, `0x02=SMS50`, `0x03=GENESIS64`): `[0..3]="JECD"`, `[4]=cmd`, `[5]=status`, `[6..7]=len (LE <= 1024)`, `[8..N]=payload`, `[N+1..N+2]=CRC-16/CCITT-FALSE` |
 | **Supported Commands** | `0x01 PING`, `0x02 PROBE_CART` (parses `$0100` Sega header/checksum/SRAM range), `0x03 READ_ROM`, `0x04 READ_SRAM`, `0x05 WRITE_SRAM`, `0x06 POWER_OFF` |

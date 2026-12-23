@@ -27,6 +27,27 @@ void jes16_ipc_set_cpu_hold(const jes16_ipc_hal_t *ipc, bool hold) {
     ipc->cs_set(ipc->ctx, false);
 }
 
+bool jes16_ipc_acquire_cpu_hold(
+    const jes16_ipc_hal_t *ipc,
+    void                 (*delay_ms)(uint32_t ms),
+    uint32_t               timeout_ms
+) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return false;
+    uint32_t tries = (delay_ms && timeout_ms > 0u) ? (timeout_ms + 1u) : 4u;
+    for (uint32_t t = 0u; t < tries; t++) {
+        jes16_ipc_set_cpu_hold(ipc, true);
+        uint8_t st = jes16_ipc_get_status(ipc);
+        if ((st & (JES16_IPC_STAT_MAGIC_MASK | JES16_IPC_STAT_HOLD_ACTIVE)) ==
+            (JES16_IPC_STAT_MAGIC | JES16_IPC_STAT_HOLD_ACTIVE)) {
+            return true;
+        }
+        if (delay_ms && (t + 1u) < tries) {
+            delay_ms(1u);
+        }
+    }
+    return false;
+}
+
 void jes16_ipc_set_addr(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr) {
     if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
     uint8_t tx[5] = {
@@ -529,10 +550,17 @@ int jes16_menu_boot_item(
     if (!sys->fpga_configured || sys->active_mode != item->mode) {
         int brc = jes16_sys_load_mode_from_sd(sys, sys_hal, item->mode);
         if (brc != 0) return -10 + brc;
+    } else if (sys_hal->delay_ms &&
+               (jes16_ipc_get_status(ipc) & JES16_IPC_STAT_MAGIC_MASK) != JES16_IPC_STAT_MAGIC) {
+        /* V4-CRIT-FW2: Ensure >= 5 ms post-FPGA_DONE por_cnt settle if FPGA just came out of config */
+        sys_hal->delay_ms(5u);
     }
 
-    /* Step 2: Hold MC68030 in /RESET+/HALT AND tri-state ECP5 microSD pins via IPC! */
-    jes16_ipc_set_cpu_hold(ipc, true);
+    /* Step 2: Hold MC68030 in /RESET+/HALT AND confirm JES16_IPC_STAT_HOLD_ACTIVE (ECP5 SD_* Hi-Z)
+     * BEFORE claiming RP2350B SPI0 on shared microSD pins (zero push-pull bus contention)! */
+    if (!jes16_ipc_acquire_cpu_hold(ipc, sys_hal->delay_ms, 25u)) {
+        return -18;
+    }
     jes16_ipc_tty_puts(ipc, "\r\n\x1B[1;32m[JES-16] Loading: ");
     jes16_ipc_tty_puts(ipc, item->title);
     jes16_ipc_tty_puts(ipc, "...\x1B[0m\r\n");

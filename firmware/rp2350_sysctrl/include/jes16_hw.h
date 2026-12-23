@@ -96,6 +96,10 @@ typedef struct {
     int  (*sd_reinit)(void);
     /* Optional USB-C source-current check (returns true if >= 1.5A wall brick, false on 500mA PC port) */
     bool (*usb_source_allows_host_pwr)(void);
+    /* Optional pre-flight SD mount & target bitstream file validator BEFORE pulling FPGA_PROG_N=0 */
+    int  (*validate_sd_bitstream)(jes16_mode_t mode);
+    /* Optional Core 1 PIO-USB Host launcher invoked when USB host power is dynamically enabled */
+    void (*start_usb_host_core)(void);
 } jes16_sys_hal_t;
 
 typedef struct {

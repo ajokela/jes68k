@@ -111,11 +111,13 @@ module tb_jes16_ipc_loader;
         if (!cpu_hold_req) begin $display("  [FAIL] cpu_hold_req did not assert"); errors = errors + 1; end
 
         ipc_cs_n = 1'b0; #100;
-        spi_xfer(8'h01, r0); // CMD_STATUS
+        spi_xfer(8'h01, r0); // CMD_STATUS (Byte 0 MISO also shifts out live status_byte!)
         spi_xfer(8'h00, r1);
         #100; ipc_cs_n = 1'b1; #200;
-        if (r1 !== 8'hAF) begin $display("  [FAIL] CMD_STATUS expected 0xAF, got 0x%02x", r1); errors = errors + 1; end
-        else $display("  [PASS] IPC CMD_CPU_HOLD & CMD_STATUS (0xAF) verified");
+        if (r0 !== 8'hAF || r1 !== 8'hAF) begin
+            $display("  [FAIL] CMD_STATUS expected Byte0=0xAF & Byte1=0xAF, got r0=0x%02x r1=0x%02x", r0, r1);
+            errors = errors + 1;
+        end else $display("  [PASS] IPC CMD_CPU_HOLD & CMD_STATUS (Byte0=0xAF, Byte1=0xAF) verified");
 
         // 2. CMD_SET_ADDR (0x0000_0080) + CMD_WRITE_STREAM (2 words = 8 bytes)
         ipc_cs_n = 1'b0; #100;

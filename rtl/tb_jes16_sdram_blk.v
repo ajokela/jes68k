@@ -63,7 +63,10 @@ module tb_jes16_sdram_blk;
     reg [12:0] open_row [0:3];
     reg        bank_open [0:3];
     reg [31:0] dram_mem [0:4095]; // Keyed by {bank[1:0], row[3:0], col[5:0]}
-    reg [31:0] cas_pipe1;
+    reg [31:0] cas_pipe1 = 32'h0;
+    reg [31:0] cas_pipe2 = 32'h0;
+    reg        cas_valid1 = 1'b0;
+    reg        cas_valid2 = 1'b0;
     reg        mrs_seen = 1'b0;
     reg [12:0] mrs_latched = 13'd0;
 
@@ -72,11 +75,21 @@ module tb_jes16_sdram_blk;
 
     integer di;
     always @(posedge sdram_clk) begin
-        // Exact JEDEC CAS=2 pipeline on inverted sdram_clk:
-        // READ sampled at T=10ns -> cas_pipe1 updated at T=10ns -> DQ driven at T=30ns + 5.4ns tAC = 35.4ns!
-        // Controller samples at T=40ns (4.6ns setup margin, 13.0ns hold margin!)
-        sdram_dq_i <= #5.4 cas_pipe1;
+        // True JEDEC CAS=2 (AS4C16M16SA / IS42S16160J / W9825G6KH-6) pipeline on inverted sdram_clk:
+        //   T=10ns (sdram_clk #0): CMD_READ sampled -> cas_pipe1 / cas_valid1
+        //   T=30ns (sdram_clk #1): shift -> cas_pipe2 / cas_valid2 (DQ still Hi-Z at T=40ns!)
+        //   T=50ns (sdram_clk #2): drive DQ valid at T=50ns + 5.4ns tAC2 = 55.4ns
+        //   T=60ns (clk #3):       controller samples DQ (+4.6ns setup / +13.0ns hold)
+        //   T=70ns (sdram_clk #3): release DQ to Hi-Z after 3.0ns tOH = 73.0ns
+        if (cas_valid2)
+            sdram_dq_i <= #5.4 cas_pipe2;
+        else
+            sdram_dq_i <= #3.0 32'hZZZZ_ZZZZ;
+
+        cas_pipe2  <= cas_pipe1;
+        cas_valid2 <= cas_valid1;
         cas_pipe1  <= 32'h0;
+        cas_valid1 <= 1'b0;
 
         if (sdram_cke) begin
             case (sdram_cmd)
@@ -106,7 +119,8 @@ module tb_jes16_sdram_blk;
                 end
                 4'b0101: begin // READ
                     if (!bank_open[sdram_ba]) fail("SDRAM READ from closed bank!");
-                    cas_pipe1 <= dram_mem[dram_idx];
+                    cas_pipe1  <= dram_mem[dram_idx];
+                    cas_valid1 <= 1'b1;
                     if (sdram_a[10]) bank_open[sdram_ba] <= 1'b0; // Auto-Precharge
                 end
                 default: ;

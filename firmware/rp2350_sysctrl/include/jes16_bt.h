@@ -175,6 +175,15 @@ bool jes16_bt_led_state(const jes16_bt_t *bt, uint32_t uptime_ms);
 size_t jes16_bt_format_status(const jes16_bt_t *bt, char *dst, size_t cap);
 size_t jes16_bt_format_devices(const jes16_bt_t *bt, char *dst, size_t cap);
 
+/* CYW43439 / RM2 BTstack Hardware Controller Backend (real CYW43 on RP2350B, #ifdef stubs on host) */
+bool jes16_bt_cyw43_init(jes16_bt_t *bt);
+void jes16_bt_cyw43_poll(void);
+void jes16_bt_cyw43_set_power(bool on);
+void jes16_bt_cyw43_start_pairing(void);
+void jes16_bt_cyw43_start_scan(void);
+void jes16_bt_cyw43_clear_bonds(void);
+void jes16_bt_cyw43_spp_putc(uint8_t ch);
+
 #ifdef __cplusplus
 }
 #endif
