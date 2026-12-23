@@ -23,6 +23,7 @@
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "pico/util/queue.h"
+#include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
 #include "hardware/spi.h"
@@ -197,13 +198,46 @@ static int hw_stream_sd_to_flash(jes16_mode_t mode, uint32_t *out_bytes, uint32_
     fat32_stream_ctx_t sctx = { .fs = &fs, .file = &file };
     int rc = jes16_w25q_stream_program_ecp5(&fhal, fat32_stream_cb, &sctx, out_bytes, out_crc32);
 
-    /* Release SPI1 pins to Hi-Z so ECP5 Master SPI boots directly from W25Q128 */
+    /* Release SPI1 pins to Hi-Z (pulls off) so ECP5 Master SPI boots directly from W25Q128 */
     spi_deinit(spi1);
-    gpio_init(JES16_PIN_FPGA_CCLK);    gpio_set_dir(JES16_PIN_FPGA_CCLK,    GPIO_IN);
-    gpio_init(JES16_PIN_FPGA_FL_MOSI); gpio_set_dir(JES16_PIN_FPGA_FL_MOSI, GPIO_IN);
-    gpio_init(JES16_PIN_FPGA_FL_MISO); gpio_set_dir(JES16_PIN_FPGA_FL_MISO, GPIO_IN);
-    gpio_init(JES16_PIN_FPGA_FL_CS_N); gpio_set_dir(JES16_PIN_FPGA_FL_CS_N, GPIO_IN);
+    gpio_init(JES16_PIN_FPGA_CCLK);    gpio_set_dir(JES16_PIN_FPGA_CCLK,    GPIO_IN); gpio_disable_pulls(JES16_PIN_FPGA_CCLK);
+    gpio_init(JES16_PIN_FPGA_FL_MOSI); gpio_set_dir(JES16_PIN_FPGA_FL_MOSI, GPIO_IN); gpio_disable_pulls(JES16_PIN_FPGA_FL_MOSI);
+    gpio_init(JES16_PIN_FPGA_FL_MISO); gpio_set_dir(JES16_PIN_FPGA_FL_MISO, GPIO_IN); gpio_disable_pulls(JES16_PIN_FPGA_FL_MISO);
+    gpio_init(JES16_PIN_FPGA_FL_CS_N); gpio_set_dir(JES16_PIN_FPGA_FL_CS_N, GPIO_IN); gpio_disable_pulls(JES16_PIN_FPGA_FL_CS_N);
     return rc;
+}
+
+/* Shared SD context re-initialized by jes16_menu_boot_item() after FPGA releases SD bus */
+static rp_sd_ctx_t g_menu_sd;
+static int hw_sd_reinit(void) {
+    return rp_sd_init(&g_menu_sd);
+}
+
+/* CRIT-2: Read USB-C J_PWR CC1/CC2 (GPIO42=ADC2, GPIO43=ADC3 on RP2350B) to verify >= 1.5A source.
+ * Standard USB-C Rp + 5.1K Rd voltages: 500mA=~0.41V, 1.5A=~0.92V, 3.0A=~1.68V.
+ * Threshold 0.70V (ADC raw ~868 / 4095 @ 3.3V ref) safely gates host ports OFF on 500mA PC debug ports! */
+static bool hw_usb_source_allows_host_pwr(void) {
+    adc_select_input(JES16_PIN_PWR_CC1 - 40u);
+    uint16_t cc1 = adc_read();
+    adc_select_input(JES16_PIN_PWR_CC2 - 40u);
+    uint16_t cc2 = adc_read();
+    uint16_t vmax = (cc1 > cc2) ? cc1 : cc2;
+    return vmax >= 868u; /* >= ~0.70 V -> 1.5A or 3.0A USB-C power brick */
+}
+
+/* H5: 15 ms continuous low debounce on USB_FLG_N so JES-DG64 hot-plug inrush never false-latches */
+static uint32_t g_usb_flt_start_ms = 0u;
+static bool hw_get_usb_fault_n_debounced(void) {
+    if (gpio_get(JES16_PIN_USB_FLG_N)) {
+        g_usb_flt_start_ms = 0u;
+        return true; /* No fault */
+    }
+    uint32_t now = to_ms_since_boot(get_absolute_time());
+    if (g_usb_flt_start_ms == 0u) {
+        g_usb_flt_start_ms = now ? now : 1u;
+        return true; /* Debouncing transient inrush */
+    }
+    return (now - g_usb_flt_start_ms) < 15u;
 }
 
 /* -------------------------------------------------------------------------
@@ -214,7 +248,6 @@ static bool hw_get_fpga_init_n(void)      { return gpio_get(JES16_PIN_FPGA_INIT_
 static bool hw_get_fpga_done(void)        { return gpio_get(JES16_PIN_FPGA_DONE); }
 static bool hw_sd_card_present(void)      { return !gpio_get(JES16_PIN_SD_CD_N); }
 static void hw_set_usb_host_pwr(bool en)  { gpio_put(JES16_PIN_USB_PWR_EN, en ? 1 : 0); }
-static bool hw_get_usb_fault_n(void)      { return gpio_get(JES16_PIN_USB_FLG_N); }
 static void hw_set_hub_reset_n(bool high) { gpio_put(JES16_PIN_HUB_RST_N, high ? 1 : 0); }
 static void hw_delay_ms(uint32_t ms)      { sleep_ms(ms); }
 
@@ -246,10 +279,12 @@ static const jes16_sys_hal_t g_hal = {
     .sd_read_bitstream       = NULL,
     .flash_program_bitstream = NULL,
     .stream_sd_to_flash      = hw_stream_sd_to_flash,
-    .set_usb_host_pwr        = hw_set_usb_host_pwr,
-    .get_usb_fault_n         = hw_get_usb_fault_n,
-    .set_hub_reset_n         = hw_set_hub_reset_n,
-    .delay_ms                = hw_delay_ms,
+    .set_usb_host_pwr           = hw_set_usb_host_pwr,
+    .get_usb_fault_n            = hw_get_usb_fault_n_debounced,
+    .set_hub_reset_n            = hw_set_hub_reset_n,
+    .delay_ms                   = hw_delay_ms,
+    .sd_reinit                  = hw_sd_reinit,
+    .usb_source_allows_host_pwr = hw_usb_source_allows_host_pwr,
 };
 
 static jes16_hid_kbd_t g_hid_kbd;
@@ -258,10 +293,15 @@ static jes16_hid_kbd_t g_hid_kbd;
  * 4. Hardware GPIO SPI Mode-0 Master for RP2350B <-> ECP5 Bank 8 IPC Loader
  *    (GPIO0=IPC_CLK, GPIO1=IPC_CS_N, GPIO2=IPC_D0/MOSI, GPIO3=IPC_D1/MISO)
  * ------------------------------------------------------------------------- */
+static inline void ipc_half_period_delay(void) {
+    /* ~200 ns half-period at 120 MHz (~2.5 MHz SPI0 -> 5x faster kernel load, 20x below 50 MHz ECP5 clk!) */
+    for (volatile int d = 0; d < 6; d++) { __asm volatile ("nop"); }
+}
+
 static void hw_ipc_cs(void *ctx, bool active) {
     (void)ctx;
     gpio_put(JES16_PIN_IPC_CS_N, active ? 0 : 1);
-    busy_wait_us(1);
+    ipc_half_period_delay();
 }
 
 static void hw_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
@@ -271,10 +311,10 @@ static void hw_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len)
         uint8_t ib = 0u;
         for (int b = 7; b >= 0; b--) {
             gpio_put(JES16_PIN_IPC_D0, (ob >> b) & 1u);
-            busy_wait_us(1);
+            ipc_half_period_delay();
             gpio_put(JES16_PIN_IPC_CLK, 1);
             ib = (uint8_t)((ib << 1) | (gpio_get(JES16_PIN_IPC_D1) ? 1u : 0u));
-            busy_wait_us(1);
+            ipc_half_period_delay();
             gpio_put(JES16_PIN_IPC_CLK, 0);
         }
         if (rx) rx[i] = ib;
@@ -332,6 +372,8 @@ static void core1_usb_host_main(void) {
     pio_usb_configuration_t pio_cfg = PIO_USB_DEFAULT_CONFIG;
     pio_cfg.pin_dp = JES16_PIN_PIO_USB_DP; /* GPIO30 = DP, GPIO31 = DM */
     pio_cfg.pinout = PIO_USB_PINOUT_DPDM;
+    /* CRIT-7: cyw43_arch_init() claims DMA ch 0 & 1; use unclaimed DMA ch 4 for PIO-USB TX! */
+    pio_cfg.tx_ch  = 4;
     tuh_configure(1, TUH_CFGID_RPI_PIO_USB_CONFIGURATION, &pio_cfg);
     tuh_init(1);
 
@@ -420,9 +462,8 @@ static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t a
         jes16_menu_render(&g_menu, &g_ipc_hal);
     } else if (act == JES16_MENU_ACT_BOOT && g_menu.selected < g_menu.count) {
         hw_sd_spi_claim(true);
-        rp_sd_ctx_t sd;
         jes16_fat32_t fs;
-        if (rp_sd_init(&sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) == 0) {
+        if (rp_sd_init(&g_menu_sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &g_menu_sd) == 0) {
             hw_sd_spi_claim(false);
             uint32_t loaded = 0u;
             int rc = jes16_menu_boot_item(&g_menu.items[g_menu.selected], st, &g_hal, &g_ipc_hal, &fs, &loaded);
@@ -510,6 +551,11 @@ int main(void) {
     gpio_init(JES16_PIN_SD_CD_N);     gpio_set_dir(JES16_PIN_SD_CD_N,     GPIO_IN);
     gpio_init(JES16_PIN_LED_BT);      gpio_set_dir(JES16_PIN_LED_BT,      GPIO_OUT); gpio_put(JES16_PIN_LED_BT, 0);
 
+    /* CRIT-2: Initialize RP2350B ADC for J_PWR USB-C CC1/CC2 source-current sensing */
+    adc_init();
+    adc_gpio_init(JES16_PIN_PWR_CC1);
+    adc_gpio_init(JES16_PIN_PWR_CC2);
+
     /* Bank 8 IPC SPI Master pins to ECP5 jes16_ipc_sdram_loader */
     gpio_init(JES16_PIN_IPC_CLK);     gpio_set_dir(JES16_PIN_IPC_CLK,     GPIO_OUT); gpio_put(JES16_PIN_IPC_CLK, 0);
     gpio_init(JES16_PIN_IPC_CS_N);    gpio_set_dir(JES16_PIN_IPC_CS_N,    GPIO_OUT); gpio_put(JES16_PIN_IPC_CS_N, 1);
@@ -528,12 +574,21 @@ int main(void) {
     /* Bring up Built-In Raspberry Pi RM2 (CYW43439 BT 5.2 Classic + BLE) via BTstack on GPIO37..40 */
     g_cyw43_ok = jes16_bt_cyw43_init(&g_bt);
 
-    /* Start Core 1 PIO-USB Host after USB host power & FE1.1s hub reset are enabled */
-    multicore_reset_core1();
-    multicore_launch_core1(core1_usb_host_main);
+    /* Start Core 1 PIO-USB Host only when USB host power is enabled (>= 1.5A USB-C source) */
+    if (state.usb_power_enabled) {
+        multicore_reset_core1();
+        multicore_launch_core1(core1_usb_host_main);
+    } else {
+        dbg_uart_puts("[JES-68K] 500mA USB-C debug source detected -> host ports kept OFF (use 5V/3A brick)\r\n");
+    }
 
-    /* Launch MicroSD On-Screen Boot Menu automatically on power-up if card is inserted */
+    /* CRIT-9: Day-1 blank-flash auto-recovery + automatic MicroSD On-Screen Boot Menu */
     sleep_ms(120);
+    if (!hw_get_fpga_done() && hw_sd_card_present()) {
+        dbg_uart_puts("[JES-68K] Blank ECP5 flash detected -> auto-flashing /JES16/BIT/VIRT68K.BIT...\r\n");
+        (void)jes16_sys_load_mode_from_sd(&state, &g_hal, JES16_MODE_NETBSD_VIRT68K);
+        sleep_ms(120);
+    }
     if (hw_get_fpga_done() && hw_sd_card_present()) {
         enter_microsd_boot_menu(&state);
     }
@@ -580,7 +635,9 @@ int main(void) {
             sleep_ms(10);
             hw_set_fpga_prog_n(true);
             sleep_ms(200);
-            enter_microsd_boot_menu(&state);
+            if (hw_get_fpga_done()) {
+                enter_microsd_boot_menu(&state);
+            }
         }
         prev_rst_btn = cur_rst_btn;
 

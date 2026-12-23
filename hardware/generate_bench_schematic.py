@@ -278,7 +278,7 @@ def build_page_1(data) -> str:
     s += box(48, 286, 208, 92, [
         "5V Fast Coprocessor & Reset Glue",
         "U_FPU_DEC1/2/3 (3x MC74ACT138)",
-        "U_FPU_CS_GATE (SN74LVC1G32 /AS)",
+        "U_FPU_CS_GATE (SN74AHCT1G32 TTL /AS)",
         "U_FPU_COMB (MC74ACT08 DSACK/BERR)",
         "U_CLKBUF + U_FPU_CLKBUF (AHCT1G125)",
         "Q_DONE/Q_RST_HOLD/Q_HALT_HOLD",
@@ -287,7 +287,7 @@ def build_page_1(data) -> str:
 
     # Bidirectional Level Shifter Wall
     s += box(214, 114, 108, 154, [
-        "6x SN74LVC16T245",
+        "6x SN74LVCH16T245",
         "U_LS4: A[31:16] 5->3",
         "U_LS3: A[15:0]  5->3",
         "U_LS2: D[31:16] BIDIR",
@@ -295,7 +295,7 @@ def build_page_1(data) -> str:
         "U_LS5: Ctrl Out 5->3",
         "U_LS6: Ctrl In  3->5",
         "(U_LS6 OE=NOT_DONE!)",
-        "Non-Bus-Hold DGGR",
+        "Bus-Hold + Ioff DGGR",
         "5V(B) <-> 3.3V(A)",
     ], C_AMBER_BG, C_AMBER, C_AMBER, 7.6)
 
@@ -303,7 +303,7 @@ def build_page_1(data) -> str:
     s.append(f'<rect x="332" y="92" width="334" height="298" rx="4" fill="#EFF6FF" stroke="{C_BLUE}" stroke-dasharray="4,3" stroke-width="1"/>')
     s.append(f'<text x="340" y="105" font-size="8.5" class="bold" fill="{C_BLUE}">3.3V / 2.5V / 1.1V DIGITAL FPGA + SYSTEM CONTROLLER DOMAIN</text>')
     s += box(344, 116, 152, 118, [
-        "U2: LFE5U-85F-6BG381C",
+        "U2: LFE5U-85F-6BG381I",
         "Lattice ECP5-85F caBGA-381",
         "205 / 205 User I/Os Used",
         "VCC=+1.1V  VCCAUX=+2.5V",
@@ -326,7 +326,7 @@ def build_page_1(data) -> str:
         "Rear High-Speed I/O",
         "J_HDMI: 4x TMDS + CEC/DDC",
         "J_ETH/ETH1: 2x LAN8720A",
-        "J_CON: Cisco MAX3232",
+        "J_CON: Cisco MAX3232E",
         "J_AUDIO: PCM5102+TPA6132",
         "J_SD: 4-bit SDIO / SPI0",
     ], C_TEAL_BG, C_TEAL, C_TEAL, 7.6)
@@ -350,7 +350,7 @@ def build_page_1(data) -> str:
         "J_USBA: Dual USB-A Host",
         "J_ACC: USB-C JES-DG64",
         "  (64-Pin Genesis Dock)",
-        "3x AP2171 1A Switches",
+        "1x AP2171 + 2x AP2151",
         "J_PWR: 5V/3A + Debug",
     ], C_TEAL_BG, C_TEAL, C_TEAL, 7.6)
 
@@ -374,10 +374,10 @@ def build_page_1(data) -> str:
          "Leave U1 (68030) & U_FPU sockets EMPTY for first power-on!",
          "Verify green D_PWR LED lights. Expected idle current ~120-180 mA."),
         ("STEP 3: Verify All 7 Power Rails (within +/- 3%)",
-         "Probe output caps: C_5V_IN=5.00V, C_B33_O1=3.30V, C_B11_O1=1.10V,",
-         "C_L25_O=2.50V, C_L33A_O=3.30V, C_ETH_BULK=3.30V, D_HDMI_5V=4.72V."),
+         "Probe output caps: C_5V_IN=5.00V, C_B33_O1=3.33V, C_B11_O1=1.10V,",
+         "C_L25_O=2.50V, C_L33A_O=3.30V, C_ETH_BULK=3.30V, U_HDMI_5V=4.99V."),
         ("STEP 4: Verify Clocks & Safe Unconfigured-FPGA Reset Hold",
-         "Scope Y1.3=50.00MHz, U2.G2=50MHz, U_ETH.5/U_ETH1.5=50MHz.",
+         "Scope Y1.3/U_CLK50=50.00MHz, U2.G2=50MHz, U_ETH.5/U_ETH1.5=50MHz.",
          "With ECP5 blank: FPGA_DONE=0 -> CPU_RESET_5V_N=LOW & CPU_HALT=LOW!"),
         ("STEP 5: Flash RP2350B Firmware via J_PWR USB UF2 or J_SWD",
          "Short J_BOOT (pins 1-2) while plugging J_PWR -> RPI-RP2 drive mounts.",
@@ -403,18 +403,18 @@ def build_page_1(data) -> str:
     # 3. Bottom Left: Power Delivery Tree Table
     s += card(26, 414, 598, 396, "3. POWER DELIVERY TREE, REGULATOR SPECS & BENCH PROBE POINTS", C_RED)
     pwr_rows = [
-        ["VBUS_RAW", "5.00 V", "3.0 A", "J_PWR (USB-C)", "F1.1 (0805L300SLWR)", "5.1K CC1/CC2 Rd (UFP 3A)"],
-        ["+5V",      "5.00 V", "3.0 A", "F1 3A Polyfuse", "C_5V_IN / U1.C6",    "MC68030 + MC68882 + Bucks + B.Cu Flood"],
-        ["+3V3",     "3.30 V", "2.0 A", "U_BUCK33 AP63203", "C_B33_O1 / L1.2",  "In4.Cu Solid Plane; ECP5 IO, SDRAM, RP2350B"],
-        ["+1V1",     "1.099V", "2.0 A", "U_BUCK11 AP63200", "C_B11_O1 / L2.2",  "3.74K/10K FB (1.045-1.155V); B.Cu L-Flood"],
+        ["VBUS_RAW", "5.00 V", "3.5 A", "J_PWR (USB-C)", "F1.1 (1812L350SLPR)", "5.1K CC1/CC2 -> U_RP ADC2/3 + B.Cu Pour"],
+        ["+5V",      "5.00 V", "3.5 A", "F1 1812 Polyfuse", "C_5V_IN / U1.C6",  "1oz B.Cu Plane: F1->Bucks->USB->68030/FPU"],
+        ["+3V3",     "3.33 V", "3.0 A", "U_BUCK33 AP63300", "C_B33_O1 / L1.2",  "SRP5030T 8.5A Isat; In4.Cu Solid Plane"],
+        ["+1V1",     "1.099V", "2.0 A", "U_BUCK11 AP63200", "C_B11_O1 / L2.2",  "3.74K/10K+68pF, +3V3-sequenced EN; B.Cu Flood"],
         ["+2V5",     "2.50 V", "600mA", "U_LDO25 AP2112K",  "C_L25_O.1",        "ECP5 VCCAUX (8 balls on caBGA-381)"],
         ["+3V3_ANA", "3.30 V", "600mA", "U_LDO33A AP2112K", "C_L33A_O.1",       "Audio ONLY (~55mA cool): PCM5102 + TPA6132"],
         ["+3V3_ETH", "3.30 V", "2.0 A", "FB_ETH 120R FB",   "C_ETH_BULK.1",     "Dual LAN8720A VDD2A + MagJack CTs (ramp lock)"],
-        ["+5V_HDMI", "4.72 V", "55 mA", "D_HDMI_5V MBR0520","D_HDMI_5V.1",      "Reverse-blocking Schottky (0 TV back-power)"],
-        ["VBUS_ACC", "5.00 V", "1.0 A", "U_SW_ACC AP2171",  "C_VACC.1",         "J_ACC USB-C (56K Rp, RP_USB_PWR_EN gated)"],
-        ["VBUS_UA1", "5.00 V", "1.0 A", "U_SW_UA1 AP2171",  "C_VUA1.1",         "J_USBA Port 1 (RP_USB_PWR_EN gated, FLG_N)"],
-        ["VBUS_UA2", "5.00 V", "1.0 A", "U_SW_UA2 AP2171",  "C_VUA2.1",         "J_USBA Port 2 (RP_USB_PWR_EN gated, FLG_N)"],
-        ["RP_DVDD",  "1.10 V", "200mA", "U_RP Int. Buck",   "C_RP_DV.1 / L_RP", "Official Pico 2 3.3uH 2.4A AOTA-B201610"],
+        ["+5V_HDMI", "4.99 V", "200mA", "U_HDMI_5V AP2331", "C_HDMI_5V.1",      "Reverse-blocking 200mA switch (4mV drop!)"],
+        ["VBUS_ACC", "5.00 V", "1.0 A", "U_SW_ACC AP2171",  "C_VACC.1 (47uF)",  "J_ACC USB-C (56K Rp, CC-gated RP_USB_PWR_EN)"],
+        ["VBUS_UA1", "5.00 V", "500mA", "U_SW_UA1 AP2151",  "C_VUA1.1 (47uF)",  "J_USBA Port 1 (500mA limit, FLG_N debounced)"],
+        ["VBUS_UA2", "5.00 V", "500mA", "U_SW_UA2 AP2151",  "C_VUA2.1 (47uF)",  "J_USBA Port 2 (500mA limit, FLG_N debounced)"],
+        ["RP_DVDD",  "1.10 V", "200mA", "U_RP Int. Buck",   "C_RP_DV.1 / L_RP", "Polarized AOTA-B201610 + 33R/4.7uF VREG_AVDD"],
         ["HUB_VD33", "3.30 V", "100mA", "U_HUB Int. LDO",   "C_HUB_33.1",       "FE1.1s Internal 3.3V from +5V (Pin 20)"],
         ["HUB_VD18", "1.80 V", "100mA", "U_HUB Int. LDO",   "C_HUB_18.1",       "FE1.1s Internal 1.8V Core (Pins 12 & 28)"],
         ["AMP_HPVDD","+3.3/-3","Int.",  "U_AMP Charge Pump","C_AMP_HPVDD.1",    "INTERNAL ONLY (2.2uF to GND; NEVER tie VDD!)"],
@@ -444,9 +444,9 @@ def build_page_1(data) -> str:
     # 4. Bottom Right: Clock Distribution & High-Speed Signal Integrity Table
     s += card(636, 414, 438, 396, "4. CLOCK DISTRIBUTION TREE & VERIFIED COPPER TIMING BUDGETS", C_AMBER)
     clk_rows = [
-        ["Y1 -> CLK_50M",      "50.000 MHz", "R_OSC_FPGA (33R)", f"{nl['CLK_50M']:.1f} mm",     "U2.G2 (ECP5 PCLK)"],
-        ["Y1 -> ETH_REFCLK",   "50.000 MHz", "R_OSC_ETH (33R)",  f"{nl['ETH_REFCLK']:.1f} mm",  "U_ETH.5 (RMII PHY0)"],
-        ["Y1 -> ETH1_REFCLK",  "50.000 MHz", "R_OSC_ETH1 (33R)", f"{nl['ETH1_REFCLK']:.1f} mm", "U_ETH1.5 (RMII PHY1)"],
+        ["U_CLK50 -> CLK_50M", "50.000 MHz", "NB3L553 + 33R",    f"{nl['CLK_50M']:.1f} mm",     "U2.G2 (ECP5 PCLK)"],
+        ["U_CLK50 -> ETH0",    "50.000 MHz", "NB3L553 + 33R",    f"{nl['ETH_REFCLK']:.1f} mm",  "U_ETH.5 (RMII PHY0)"],
+        ["U_CLK50 -> ETH1",    "50.000 MHz", "NB3L553 + 33R",    f"{nl['ETH1_REFCLK']:.1f} mm", "U_ETH1.5 (RMII PHY1)"],
         ["U2 -> CPU_CLK_5V",   "25-50 MHz",  "U_CLKBUF + 33R",   f"{nl['CPU_CLK_5V']:.2f} mm",  "U1.E1 (MC68030 CLK)"],
         ["U2 -> FPU_CLK_5V",   "25-50 MHz",  "U_FPU_CLKBUF+33R", f"{nl['FPU_CLK_5V']:.2f} mm",  "U_FPU.C2 (skew " + f"{abs(nl['CPU_CLK_5V']-nl['FPU_CLK_5V']):.2f}mm)"],
         ["U2 -> SDRAM_CLK",    "50-100 MHz", "50R Symm. T-Tree", f"{sd0:.1f}/{sd1:.1f}mm",      f"SD0/SD1 skew={abs(sd0-sd1):.2f}mm!"],
@@ -799,7 +799,7 @@ def build_page_4(data) -> str:
         ["DDC SCL",     "U_RP p17 (G17)","Q_DDC_SCL (BSS138)",    "D_ESD_H2 p1",   "J_HDMI 15 (+4.7K 5V/3V)"],
         ["DDC SDA",     "U_RP p16 (G16)","Q_DDC_SDA (BSS138)",    "D_ESD_H2 p3",   "J_HDMI 16 (+4.7K 5V/3V)"],
         ["HDMI CEC",    "U_RP p18 (G18)","Q_HDMI_CEC+D_CEC_ISO",  "D_ESD_H2 p4",   "J_HDMI 13 (2x 27K PU)"],
-        ["HDMI +5V",    "+5V Main Rail", "D_HDMI_5V (MBR0520)",   "Reverse Block", "J_HDMI 18 (~4.72V)"],
+        ["HDMI +5V",    "+5V Main Rail", "U_HDMI_5V (AP2331SA)",  "200mA Rev-Blk", "J_HDMI 18 (~4.99V + 1uF)"],
         ["HDMI HPD",    "U_RP p19 (G19)","R_HPD_T 4.7K / B 10K",  "D_ESD_H2 p6",   "J_HDMI 19 (5V->3.3V)"],
     ]
     s += table(34, 176, [66, 84, 118, 86, 148],
@@ -824,7 +824,7 @@ def build_page_4(data) -> str:
         ["RMII #0 Bus",   "ECP5 Bank 1",          "TXD0/1, TXEN",      "RXD0/1, CRS_DV",    "RXER + 50MHz ETH_REFCLK"],
         ["RMII #1 Bus",   "ECP5 Bank 1",          "TXD0/1, TXEN",      "RXD0/1, CRS_DV",    "50MHz ETH1_REFCLK"],
         ["Shared Mgmt",   "MDIO / MDC / ~RST",    "4.7K PU on MDIO",   "4.7K PD on RST_N",  "Holds PHYs in reset til Boot"],
-        ["Power & Bias",  "FB_ETH 120R 2A",       "VDD2A=+3V3_ETH",    "RBIAS=12.1K 1%",    "VDDCR=1uF+100nF (Int 1.2V)"],
+        ["Power & Bias",  "FB_ETH 120R 2A",       "VDD2A=+3V3_ETH",    "RBIAS=12.1K 1%",    "VDDCR=1uF+470pF (0-via!)"],
         ["Straps (POR)",  "MODE[2:0] = 111",      "ECP5 PULLMODE=UP",  "nINTSEL=1 (10K PU)","External 50MHz REF_CLK In"],
     ]
     s += table(564, 176, [84, 102, 102, 100, 114],
@@ -848,14 +848,14 @@ def build_page_4(data) -> str:
         ["D_UART_OR","BAT54A Wired-AND","p1=RS232_RX, p2=RP_UART1_TX -> p3=IPC_RX", "4.7K PU: RS232+USB Kbd co-exist!"],
     ]
     s += table(34, 520, [68, 86, 206, 142],
-               ["Pin / Ref", "Net / Function", "MAX3232CSE (+3V3, 4x 100nF) Path", "Destination / Behavior"],
+               ["Pin / Ref", "Net / Function", "MAX3232ECSE (+-15kV ESD, +3V3) Path", "Destination / Behavior"],
                con_rows, row_h=16.0, font_sz=7.1, mono_cols={0, 1})
 
     s.append('<text x="34" y="618" font-size="8.2" class="bold" fill="#B45309">B. 32-Bit Stereo I2S DAC (PCM5102A) + DirectPath Headphone/Line Amp (TPA6132A2RTE)</text>')
     aud_rows = [
         ["I2S Input",   "U2 D13/14/15", "I2S_BCK(p13), LRCK(p15), DATA(p14)", "SCK(p12)=GND -> Internal PLL!"],
         ["Audio Mute",  "U2 D16",       "AUDIO_MUTE_N -> U_DAC.17 & U_AMP.13","R_MUTE_PD 10K -> Clickless POR"],
-        ["DAC Out",     "U_DAC p6, p7", "DAC_OUTL/R -> 1uF C_AC_L/R -> AMP",  "Single-ended: INL+(2)/INR+(3)=GND"],
+        ["DAC Out",     "U_DAC p6, p7", "2:1 10K/10K Atten -> 1uF C_AC -> AMP","Scales +-2.97Vpk -> +-1.48Vpk!"],
         ["Amp Output",  "U_AMP p16, p5","HP_OUTL -> J_AUDIO.T | OUTR -> .R",  "SJ-3523-SMT (S=GND), 0 DC block cap"],
         ["Analog Rail", "+3V3_ANA",     "U_LDO33A Dedicated Audio LDO",       "U_AMP.12 HPVDD = 2.2uF GND ONLY!"],
     ]
@@ -873,11 +873,11 @@ def build_page_4(data) -> str:
         ["J_PWR (USB-C)", "USB_DBG_DP/DM", "D_ESD_PWR (USBLC6) -> 27R R_RP_U1/U2", "U_RP p67/66 (Native USB UF2/CDC)"],
         ["J_PWR CC",      "PWR_CC1/CC2",   "R_CC_P1/P2 = 5.1K to GND (UFP Sink)",  "Requests 5V/3A from USB-C PSU"],
         ["RP Host Up",    "RP_HOST_DP/DM", "U_RP p38/39 -> 27R + 15K PD -> U_HUB", "Pico-PIO-USB 12Mbps Hub Upstream"],
-        ["J_USBA Port 1", "USB_P1_DP/DM",  "U_HUB p11/10 -> D_ESD_UA1 -> J_USBA",  "AP2171 U_SW_UA1 (1A) + 10uF"],
-        ["J_USBA Port 2", "USB_P2_DP/DM",  "U_HUB p9/8   -> D_ESD_UA2 -> J_USBA",  "AP2171 U_SW_UA2 (1A) + 10uF"],
+        ["J_USBA Port 1", "USB_P1_DP/DM",  "U_HUB p11/10 -> D_ESD_UA1 -> J_USBA",  "AP2151 U_SW_UA1 (500mA) + 47uF"],
+        ["J_USBA Port 2", "USB_P2_DP/DM",  "U_HUB p9/8   -> D_ESD_UA2 -> J_USBA",  "AP2151 U_SW_UA2 (500mA) + 47uF"],
         ["J_ACC (USB-C)", "USB_P3_DP/DM",  "U_HUB p7/6   -> D_ESD_ACC -> J_ACC",   "JES-DG64 64-Pin Genesis Cart Dock"],
-        ["J_ACC CC",      "ACC_CC1/CC2",   "R_CC_A1/A2 = 56K to VBUS_ACC (DFP)",   "AP2171 U_SW_ACC (1A) + 10uF"],
-        ["FE1.1s Ctrl",   "U_HUB SSOP-28", "R_HUB_EXT=2.7K, R_HUB_RST=10K -> U_RP","Pin 27 TESTJ=NC! Y3=12MHz (DNP C)"],
+        ["J_ACC CC",      "ACC_CC1/CC2",   "R_CC_A1/A2 = 56K to VBUS_ACC (DFP)",   "AP2171 U_SW_ACC (1A) + 47uF"],
+        ["FE1.1s Ctrl",   "U_HUB SSOP-28", "R_HUB_EXT=2.7K, R_HUB_RST=10K -> U_RP","Pin 27 TESTJ=NC! Y3=18pF (<=3.5mm)"],
         ["Power Gating",  "RP_USB_PWR_EN", "R_USB_EN=10K PD (Safe OFF at POR!)",   "USB_FLG_N=10K PU (Open-Drain Fault)"],
     ]
     s += table(564, 508, [78, 86, 178, 160],

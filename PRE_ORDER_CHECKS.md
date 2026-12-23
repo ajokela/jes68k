@@ -1,4 +1,4 @@
-# JES-16 & JES-DG64 — Pre-Order Physical Verification Checklist
+# Model JES-68K (`jes68k`) & `JES-DG64` — Pre-Order Physical Verification Checklist
 
 Run through these quick physical checks **before clicking "Approve"** on your PCBWay PCB + Turnkey SMT order.
 
@@ -26,13 +26,13 @@ Print both files with printer scaling set strictly to **100% / Actual Size** (di
 
 Before approving PCBWay SMT assembly, inspect the component overlay proof they send for **both** boards:
 
-- [ ] **Pin-1 orientation on leadless / BGA ICs:**
-  - `JES-16`: `U2` (`LFE5U-85F-6BG381C` `caBGA-381`), `U_RP` (`SC1510-A4` `RP2350B` `QFN-80`), `U_ETH` & `U_ETH1` (`LAN8720A` `QFN-24`), `U_AMP` (`TPA6132A2RTE` `WQFN-16`).
+- [ ] **Pin-1 orientation on leadless / BGA / RF modules:**
+  - `JES-68K`: `U2` (`LFE5U-85F-6BG381I` `caBGA-381`, drop-in compatible with `-6BG381C`/`-8BG381C`/`-8BG381I`), `U_RP` (`SC1510-A4` `RP2350B` `QFN-80`), `U_BT` (Raspberry Pi RM2 `SC1169` / `RMC20452T` — verify against Pin-1 silkscreen triangle and Top Assembly PDF), `U_ETH` & `U_ETH1` (`LAN8720A` `QFN-24`), `U_AMP` (`TPA6132A2RTE` `WQFN-16`).
   - `JES-DG64`: `U4` (`SC1510-A4` `RP2350B` `QFN-80`).
-- [ ] **Pin-1 orientation on leaded ICs:**
-  - `U_LS1`–`U_LS6` & `U_LS_A`/`U_LS_AUX`/`U_LS_D` (`SN74LVC16T245DGGR` non-bus-hold T&R), `U_FPU_DEC1`–`U_FPU_DEC3` (`MC74ACT138DTR2G`), `U_FPU_COMB` (`MC74ACT08DTR2G`), `U_FPU_CS_GATE` (`SN74LVC1G32DBVR`), `U_SDRAM0`/`U_SDRAM1` (`W9825G6KH-6`), `U_HUB` (`FE1.1S-BSOP28BCN`), `U_DAC` (`PCM5102APWR`), `U_RS232` (`MAX3232CSE+T`), `U_FL_FPGA`/`U_FL_RP` (`W25Q128JVSIQ`), `U5` (`W25Q32JVSSIQ`), `U_LATCH_M`/`U_LATCH_H` (`SN74AHCT574PWR` T&R).
-- [ ] **Polarized diodes, MOSFETs, TVS & LEDs:**
-  - `D_HDMI_5V` & `D_CEC_ISO` (`MBR0520LT1G` cathode bar toward `J_HDMI`/`HDMI_CEC_V`), `D_UART_OR` (`BAT54A,215` common anode), `Q_DDC_SCL`/`Q_DDC_SDA`/`Q_HDMI_CEC` (`BSS138LT1G` HDMI DDC/CEC isolation), `D_ESD_H0`/`D_ESD_H1`/`D_ESD_H2` (`PRTR5V0U4D,125`), `D_ESD_PWR`/`ACC`/`UA1`/`UA2` & `U3` (`USBLC6-2SC6`), and front/dock LEDs (`D_PWR`, `D_68K`, `D_Z80`, `D_ETH`, `D1–D3`).
+- [ ] **Pin-1 orientation on leaded ICs & polarized buck inductors:**
+  - `U_LS1`–`U_LS6` & `U_LS_A`/`U_LS_AUX`/`U_LS_D` (`SN74LVCH16T245DGGR` bus-hold T&R), `U_FPU_DEC1`–`U_FPU_DEC3` (`MC74ACT138DTR2G`), `U_FPU_COMB` (`MC74ACT08DTR2G`), `U_FPU_CS_GATE` (`SN74AHCT1G32DBVR`), `U_CLK50` (`NB3L553DG` 1:4 50 MHz buffer), `U_SDRAM0`/`U_SDRAM1` (`W9825G6KH-6`), `U_HUB` (`FE1.1S-BSOP28BCN`), `U_DAC` (`PCM5102APWR` + 2:1 attenuator `R_AUD_SL/SR/GL/GR`), `U_RS232` (`MAX3232ECSE+T` ±15 kV), `U_FL_FPGA`/`U_FL_RP` (**`W25Q128JVSIQ` — flag NO-SUBSTITUTE** for factory `QE=1`), `U5` (`W25Q32JVSSIQ`), `U_LATCH_M`/`U_LATCH_H` (`SN74AHCT574PWR` T&R), and polarized `AOTA-B201610S3R3-101-T` (`L_RP` on `JES-68K`, `L1` on `JES-DG64` — **Pin 1 dot MUST connect to `VREG_LX`**).
+- [ ] **Power switches, diodes, MOSFETs, TVS & LEDs:**
+  - `U_BUCK33` (`AP63300WU-7` 3 A + `SRP5030T-3R3M` `8.5 A Isat`), `F1` (`1812L350SLPR` `3.5 A` 1812 PPTC), `U_HDMI_5V` (`AP2331SA-7` `200 mA` reverse-blocking switch), `U_SW_UA1`/`U_SW_UA2` (`AP2151WG-7` `500 mA`), `D_CEC_ISO` (`MBR0520LT1G`), `D_UART_OR` (`BAT54A,215`), `Q_DDC_SCL`/`Q_DDC_SDA`/`Q_HDMI_CEC` & Blue LED drivers `Q_LED_Z80`/`Q_LED_BT`/`Q_D2` (`BSS138LT1G`), `D_ESD_H0`–`D_ESD_H2` (`PRTR5V0U4D,125`), `D_ESD_PWR`/`ACC`/`UA1`/`UA2` & `U3` (`USBLC6-2SC6`), and front/dock LEDs (`D_PWR`, `D_68K`, `D_Z80`, `D_ETH`, `D_BT`, `D1–D3`).
 - [ ] **Side-push tactile buttons (`EVQ-P7A01P`):** Confirm plunger faces **outward** over the board edge on `SW_RST`/`SW_MODE` (`JES-16` front edge) and `SW1`/`SW2` (`JES-DG64` rear edge).
 - [ ] **High-Speed Controlled-Impedance Verification:** All 13 high-speed differential pairs (`4×` HDMI 100 Ω TMDS, `4×` 100BASE-TX Ethernet 100 Ω MDI, `5×` USB 2.0 90 Ω) and the symmetric `50 Ω` `SDRAM_CLK` T-tree are locked on `In2.Cu`/`In3.Cu` stripline (`< 0.25 mm` intra-pair skew, `< 0.50 mm` HDMI inter-pair spread, `0.00 mm` `SDRAM_CLK` branch skew) and verified automatically by `make test-hw`.
 - [ ] **PCBWay Fab Options & Tented Vias:** Select **Tenting Vias** (default PCBWay solder-mask tented vias — zero VIPPO resin-fill surcharge required! All QFN EP GND vias sit strictly in solder-paste-free cross channels, and `U2` caBGA-381 uses `0.025 mm` solder-mask expansion for `>= 0.095 mm` diff-net mask dams).
@@ -45,11 +45,11 @@ Before approving PCBWay SMT assembly, inspect the component overlay proof they s
 Before soldering `J_CART` (`EDAC 345-064-520-201`) onto `JES-DG64`, confirm cartridge pinout chirality directly on a real Sega Genesis cartridge:
 
 - [ ] Hold a real Genesis cartridge with the **front label facing you** and edge fingers pointing down:
-  - **Front row (label side):** `B1` is on the **left**, **`B32` (`/CART`)** is on the **far right**.
-  - **Rear row (back side):** **`A1` (`GND`)** is on the **far left**, `A18` (`GND`) is near center, **`A32` (`GND`)** is on the **far right**.
-- [ ] Touch a multimeter in continuity mode between **`A1` (`GND`)** and **`B32` (`/CART`)** on the cartridge edge connector:
-  - Standard Genesis/Mega Drive carts tie `/CART` (`B32`) directly to `GND` (`A1`/`A18`/`A32`) so it should **beep** (0 Ω).
-- [ ] Confirm **`B32` on the `JES-DG64` PCB** sits at the **front-right** corner of `J_CART` (matching silkscreen `CART FRONT LABEL FACING THIS EDGE (B1 LEFT -> B32 RIGHT)`).
+  - **Front row (label side):** **`B32` (`/CART`)** is on the **far left**, **`B1`** is on the **far right** (matching Sega Mega Drive / PlutieDev slot view).
+  - **Rear row (back side):** **`A32` (`GND`)** is on the **far left**, `A18` (`GND`) is near center, **`A1` (`GND`)** is on the **far right**.
+- [ ] Touch a multimeter in continuity mode between **`A1`/`A18`/`A32` (`GND`)** and **`B32` (`/CART`, leftmost front contact)** on the cartridge edge connector:
+  - Standard Genesis/Mega Drive carts tie `/CART` (`B32`) directly to `GND` so it should **beep** (0 Ω).
+- [ ] Confirm **`B32` on the `JES-DG64` PCB** sits at the **front-left** corner of `J_CART` (matching silkscreen `CART FRONT LABEL FACING THIS EDGE (B32 LEFT -> B1 RIGHT)`).
 
 ---
 
@@ -57,5 +57,5 @@ Before soldering `J_CART` (`EDAC 345-064-520-201`) onto `JES-DG64`, confirm cart
 
 | Board | Gerbers + Separate PTH/NPTH Drills | Turnkey BOM | Turnkey CPL | PCBWay Specs |
 |---|---|---|---|---|
-| **JES-16 Motherboard** | [`hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip`](hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip) | [`jes16_rev01_bom.csv`](hardware/fab/pcbway/jes16_rev01_bom.csv) | [`jes16_rev01_cpl.csv`](hardware/fab/pcbway/jes16_rev01_cpl.csv) | 6-layer, `150 × 128 mm`, `1.6 mm`, 4/4 mil, `0.20 mm` drill, ENIG, single-sided Top SMT |
-| **JES-DG64 Cart Dock** | [`hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cart_dock_pcbway_gerbers.zip`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cart_dock_pcbway_gerbers.zip) | [`jes_dg64_bom.csv`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_bom.csv) | [`jes_dg64_cpl.csv`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cpl.csv) | 4-layer, `118 × 68 mm`, `1.6 mm`, 4/4 mil, `0.20 mm` drill, ENIG, single-sided Top SMT |
+| **JES-68K Motherboard** | [`jes16_rev01_pcbway_gerbers.zip`](hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip) (+ `F.Fab` & [`top_assembly.pdf`](hardware/fab/pcbway/jes16_rev01_top_assembly.pdf)) | [`jes16_rev01_bom.csv`](hardware/fab/pcbway/jes16_rev01_bom.csv) | [`jes16_rev01_cpl.csv`](hardware/fab/pcbway/jes16_rev01_cpl.csv) | 6-layer, `150 × 128 mm`, `1.6 mm`, 4/4 mil, `0.20 mm` drill, ENIG, single-sided Top SMT (336 parts, 91/91 audit) |
+| **JES-DG64 Cart Dock** | [`jes_dg64_cart_dock_pcbway_gerbers.zip`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cart_dock_pcbway_gerbers.zip) (+ `F.Fab` & [`top_assembly.pdf`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cart_dock_top_assembly.pdf)) | [`jes_dg64_bom.csv`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_bom.csv) | [`jes_dg64_cpl.csv`](hardware/cart_dock_genesis/fab/pcbway/jes_dg64_cpl.csv) | 4-layer, `118 × 68 mm`, `1.6 mm`, 4/4 mil, `0.20 mm` drill, ENIG, single-sided Top SMT (66 parts) |

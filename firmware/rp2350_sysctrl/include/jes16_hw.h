@@ -60,10 +60,14 @@
 
 /* Built-In Bluetooth 5.2 (Classic BR/EDR + BLE) + Wi-Fi 4: Raspberry Pi RM2 (CYW43439) */
 #define JES16_PIN_BT_WL_ON      37u  /* RM2 Pins 12+13 (WL_ON + BT_ON, 10K PD) */
-#define JES16_PIN_BT_WL_DIO     38u  /* RM2 Pin 5 DI direct, Pin 6 DO via 470R, Pin 10 nIRQ via 10K */
+#define JES16_PIN_BT_WL_DIO     38u  /* RM2 Pin 5 DI direct, Pin 6 DO via 270R, Pin 10 nIRQ via 10K */
 #define JES16_PIN_BT_WL_CLK     39u  /* RM2 Pin 3 gSPI SCLK (PIO GPIOBASE=16) */
 #define JES16_PIN_BT_WL_CS_N    40u  /* RM2 Pin 9 gSPI CS */
-#define JES16_PIN_LED_BT        41u  /* Front-Panel Blue Bluetooth 5.2 Activity LED (D_BT via 330R) */
+#define JES16_PIN_LED_BT        41u  /* Front-Panel Blue Bluetooth 5.2 Activity LED (Q_LED_BT -> +5V) */
+
+/* USB-C J_PWR CC1/CC2 Source-Current Sensing (RP2350B ADC2/ADC3, 5.1K Rd to GND) */
+#define JES16_PIN_PWR_CC1       42u  /* ADC2: <0.7V=500mA PC debug, 0.7..1.3V=1.5A, >1.3V=3.0A */
+#define JES16_PIN_PWR_CC2       43u  /* ADC3: paired USB-C CC sense */
 
 typedef enum {
     JES16_MODE_NETBSD_VIRT68K = 0,
@@ -88,6 +92,10 @@ typedef struct {
     void (*set_hub_reset_n)(bool high);
     /* Optional millisecond sleep used while polling ECP5 INIT_N & DONE (~20-50 ms boot) */
     void (*delay_ms)(uint32_t ms);
+    /* Optional SD SPI re-init callback invoked after claiming SPI0 (restores 12 MHz & clean card state) */
+    int  (*sd_reinit)(void);
+    /* Optional USB-C source-current check (returns true if >= 1.5A wall brick, false on 500mA PC port) */
+    bool (*usb_source_allows_host_pwr)(void);
 } jes16_sys_hal_t;
 
 typedef struct {

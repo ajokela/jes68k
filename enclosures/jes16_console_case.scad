@@ -81,8 +81,8 @@ module rear_io_cutouts() {
     translate([OX + 15.2 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
     translate([OX + 27.1 - 4.9, y_back, PCB_TOP - 0.5]) cube([9.8, d_cut, 4.6]);
 
-    // 3. J_USBA (Dual Stacked USB-A Host @ x_case=42.5 -> top at z=25.0 mm)
-    translate([OX + 42.5 - 8.2, y_back, PCB_TOP - 0.4]) cube([16.4, d_cut, 16.8]);
+    // 3. J_USBA (Dual Stacked USB-A Host @ x_case=42.5 -> +0.5mm M6 headroom, top at z=25.5mm < TRIM_Z=26.2)
+    translate([OX + 42.5 - 8.2, y_back, PCB_TOP - 0.4]) cube([16.4, d_cut, 17.3]);
 
     // 4. J_ETH (RJ45 #1 100Mbit Ethernet vioif0 @ x_case=62.16)
     translate([OX + 62.16 - 8.6, y_back, PCB_TOP - 0.4]) cube([17.2, d_cut, 14.8]);
@@ -97,9 +97,9 @@ module rear_io_cutouts() {
     translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 7.4, h = d_cut + 2.0);
     translate([OX + 116.6, CASE_D + 1.0, PCB_TOP + 2.5]) rotate([90, 0, 0]) cylinder(d = 9.4, h = 2.2);
 
-    // 8. J_HDMI (HDMI Type-A @ x_case=131.8, 1.8mm pillar from J_AUDIO, local 1.4mm fascia for flush boot)
-    translate([OX + 131.8 - 7.9, y_back, PCB_TOP - 0.5]) cube([15.8, d_cut, 6.8]);
-    translate([OX + 131.8 - 8.7, CASE_D - 1.2, PCB_TOP - 1.3]) cube([17.4, 2.0, 8.8]);
+    // 8. J_HDMI (HDMI Type-A @ x_case=131.8, +0.5mm M6 headroom, local 1.4mm fascia for flush boot)
+    translate([OX + 131.8 - 7.9, y_back, PCB_TOP - 0.5]) cube([15.8, d_cut, 7.3]);
+    translate([OX + 131.8 - 8.7, CASE_D - 1.2, PCB_TOP - 1.3]) cube([17.4, 2.0, 9.3]);
 }
 
 module front_panel_cutouts() {
@@ -115,11 +115,12 @@ module front_panel_cutouts() {
     }
 
     // Front Reset (x_case=17.0) & Mode (x_case=59.0) bores + inner retention counterbores for captive plungers
+    // Counterbore spans y = 1.4..WALL (inside front wall, strictly clear of PCB at y = OY = 3.3!)
     for (bx = [17.0, 59.0]) {
-        translate([OX + bx, WALL + 1.5, PCB_TOP + 1.1])
+        translate([OX + bx, WALL + 1.5, PCB_TOP + 1.15])
             rotate([90, 0, 0]) cylinder(d = 4.6, h = WALL + 3.0);
-        translate([OX + bx, WALL + 0.5, PCB_TOP + 1.1])
-            rotate([90, 0, 0]) cylinder(d = 6.8, h = 1.6);
+        translate([OX + bx, WALL + 0.1, PCB_TOP + 1.15])
+            rotate([90, 0, 0]) cylinder(d = 6.8, h = 1.3);
     }
 
     // 0.6mm recessed Frog Design front badge pocket (below unbroken TRIM_Z=26.2!)
@@ -210,20 +211,40 @@ module waist_trim() {
 }
 
 module lightpipes() {
+    // M6: 5x 45-deg right-angle acrylic optical lightpipes directly over top-emitting 0603 LEDs (y = OY + 3.5)!
     for (lx = [28.0, 35.0, 42.0, 49.0, 70.0]) {
-        translate([OX + lx, OY + 2.4, PCB_TOP + 1.8])
-            rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 2.5);
+        union() {
+            // Horizontal barrel exiting front fascia cleanly (y = -0.1 .. OY + 3.5)
+            translate([OX + lx, OY + 3.5, PCB_TOP + 1.8])
+                rotate([90, 0, 0]) cylinder(d = 2.8, h = OY + 3.6);
+            // Vertical collector prism directly above 0603 LED package (z = PCB_TOP + 0.7 .. PCB_TOP + 3.2) w/ 45-deg reflector top!
+            difference() {
+                translate([OX + lx, OY + 3.5, PCB_TOP + 0.7])
+                    cylinder(d = 2.8, h = 2.5);
+                translate([OX + lx - 2.0, OY + 3.5, PCB_TOP + 3.2])
+                    rotate([45, 0, 0]) cube([4.0, 4.0, 4.0]);
+            }
+        }
     }
 }
 
 module button_plungers() {
-    // 2x captive printable Snow White plungers for front Reset & Mode EVQ-P7A01P side-actuated switches
+    // CRIT-6 FIXED: 2x captive printable Snow White plungers for front Reset & Mode EVQ-P7A01P side-actuated switches:
+    //   - Front cap (d=4.1mm) spans y = -0.4..2.60mm (protrudes 0.4mm proud; stays strictly forward of PCB @ y=OY=3.3)
+    //   - Retention flange (d=6.2mm, h=0.85mm) rides strictly inside front-wall counterbore (y = 1.65..2.50mm -> 0.25mm travel!)
+    //   - Stepped D-cut actuator nose spans y = 2.50..OY-0.15 (3.15mm): 0.15mm clear of unpressed EVQ-P7A01P actuator
+    //     AND strictly above Z = PCB_TOP + 0.15 (8.75mm) -> ZERO PCB collision & ZERO switch pre-load!
     for (bx = [17.0, 59.0]) {
-        translate([OX + bx, OY + 1.2, PCB_TOP + 1.1]) rotate([90, 0, 0]) {
-            // Actuator stem + front cap (protrudes 0.4mm past fascia)
-            cylinder(d = 4.1, h = OY + 1.6);
-            // Retention flange riding inside inner 6.8mm counterbore (y = 1.4..2.8)
-            translate([0, 0, OY - 1.2]) cylinder(d = 6.2, h = 1.2);
+        union() {
+            // Front cap + barrel strictly forward of PCB edge (y = -0.4 .. WALL)
+            translate([OX + bx, WALL, PCB_TOP + 1.15]) rotate([90, 0, 0])
+                cylinder(d = 4.1, h = WALL + 0.4);
+            // Captive retention flange riding cleanly inside 6.8mm counterbore (y = 1.65 .. 2.50)
+            translate([OX + bx, 2.50, PCB_TOP + 1.15]) rotate([90, 0, 0])
+                cylinder(d = 6.2, h = 0.85);
+            // Stepped actuator pusher nose clearing PCB_TOP + 0.15mm and stopping 0.15mm clear of EVQ-P7A01P face!
+            translate([OX + bx - 1.3, 2.50, PCB_TOP + 0.15])
+                cube([2.6, (OY - 0.15) - 2.50, 1.80]);
         }
     }
 }

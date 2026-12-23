@@ -1,9 +1,9 @@
-# JES-16 (`jes68k`) — JTAG & SWD Programming Reference
+# Model JES-68K (`jes68k`) — JTAG & SWD Programming Reference
 
 ## Compatible JTAG Programmer
 
 - **Tested / Recommended:** FT2232H-based Lattice **`HW-USBN-2B`** USB JTAG/SPI programmer (`30 Mb/s`, e.g., Amazon ASIN [`B0BKPZNGNW`](https://www.amazon.com/dp/B0BKPZNGNW), Tigard, or Sipeed FT2232D).
-- **Target FPGA:** Lattice ECP5 **`LFE5U-85F-6BG381C`** (expected JTAG IDCODE: **`0x41113043`**).
+- **Target FPGA:** Lattice ECP5 **`LFE5U-85F-6BG381I`** (pin-compatible with `-6BG381C`/`-8BG381C`/`-8BG381I`, expected JTAG IDCODE: **`0x41113043`**).
 - **Configuration Flash:** Winbond **`W25Q128JVSIQ`** (`U_FL_FPGA`, 16 MB QSPI).
 
 > **Note:** JTAG is only needed for Day-1 bring-up and RTL debugging. Once `RP2350B` (`U_RP`) is flashed with `jes16_sysctrl.uf2`, normal operation loads ECP5 bitstreams automatically from the front microSD card (`J_SD`).

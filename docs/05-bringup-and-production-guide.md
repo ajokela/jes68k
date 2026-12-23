@@ -1,4 +1,4 @@
-# 05 — JES-16 (`jes68k`) & `JES-DG64` Production, Enclosure Printing & Staged Bring-Up Guide
+# 05 — Model JES-68K (`jes68k`) & `JES-DG64` Production, Enclosure Printing & Staged Bring-Up Guide
 
 This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "Snow White" enclosures, building the ECP5 bitstream and `RP2350B` `.uf2` images, preparing the microSD card, and bringing up physical silicon safely stage-by-stage.
 
@@ -6,9 +6,9 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 
 ## 1. PCBWay Ordering Parameters
 
-### A. `JES-16` Rev 0.1 Motherboard (6-Layer Standard FR4)
-- **Gerbers & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (includes separate `-PTH.drl` and `-NPTH.drl` Excellon drill files)
-- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (293 footprints, single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations)
+### A. Model JES-68K Rev 0.1 Motherboard (6-Layer Standard FR4)
+- **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
+- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (336 parts total / 324 POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, 91/91 hardware audit & 0 DRC errors/warnings)
 - **1:1 Printable Fit-Check PDF:** `hardware/fab/jes16_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
 - **PCB Settings:**
   - Dimensions: `150.0 × 128.0 mm`
@@ -16,7 +16,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
   - Thickness: `1.6 mm`, 1 oz outer / 0.5 oz inner, FR4 TG150–170
   - Min Track / Spacing: **`4/4 mil` (`0.10 / 0.10 mm`)**
   - Min Hole Size: **`0.20 mm` drill / `0.40 mm` pad** (no blind/buried microvias required)
-  - Surface Finish: **ENIG (Immersion Gold)** — strongly recommended for the `0.80 mm` pitch `caBGA-381` (`LFE5U-85F-6BG381C`) and QFN-80 (`RP2350B`)
+  - Surface Finish: **ENIG (Immersion Gold)** — strongly recommended for the `0.80 mm` pitch `caBGA-381` (`LFE5U-85F-6BG381I`) and QFN-80 (`RP2350B`)
   - Solder Mask: Classic Mac/SGI Dark Green or Matte Black, White Silkscreen
 - **Through-Hole / Hand-Solder Parts (after SMT):**
   - `U1`: 128-pin `13×13` `2.54 mm` PGA socket (Mill-Max or machined-pin PGA-128 socket) for physical **Motorola `MC68030RC`** (`25`, `33`, `40`, or `50 MHz` — **verify `A1` beveled corner faces Top-Left!**)
@@ -53,7 +53,7 @@ Hardware fasteners: `8× M3 × 8 mm` countersunk or pan-head machine screws + `8
 ```bash
 # Requires yosys, nextpnr-ecp5, and prjtrellis (ecppack)
 make bitstream
-# Produces: build/jes16_virt68k.bit (target: LFE5U-85F-6BG381C, 205/205 LPF pins)
+# Produces: build/jes16_virt68k.bit (target: LFE5U-85F-6BG381I, 205/205 LPF pins)
 ```
 
 ### B. `RP2350B` Firmware Images (`.uf2`)

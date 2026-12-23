@@ -541,6 +541,13 @@ int jes16_menu_boot_item(
     sys_hal->sd_spi_claim(true);
     sys->sd_bus_owned_by_rp = true;
 
+    /* CRIT-9: Re-initialize SD card in SPI mode & ramp SPI0 to 12 MHz after ECP5 release */
+    if (sys_hal->sd_reinit && sys_hal->sd_reinit() != 0) {
+        sys_hal->sd_spi_claim(false);
+        sys->sd_bus_owned_by_rp = false;
+        return -19;
+    }
+
     uint32_t total_loaded = 0u;
     int rc = 0;
 

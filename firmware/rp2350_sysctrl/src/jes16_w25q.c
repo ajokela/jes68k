@@ -125,6 +125,23 @@ int jes16_w25q_stream_program_ecp5(
     /* Step 2: Verify W25Q128JVSIQ JEDEC ID */
     if (!jes16_w25q_check_jedec(hal, NULL)) return -4;
 
+    /* M4: Ensure Quad Enable (SR2 bit 1, QE=1) is set so ECP5 QSPI boot works even on -IM flash */
+    {
+        uint8_t sr2_tx[2] = { 0x35u, 0xFFu };
+        uint8_t sr2_rx[2] = { 0u, 0u };
+        hal->cs_set(hal->ctx, true);
+        hal->spi_txrx(hal->ctx, sr2_tx, sr2_rx, 2u);
+        hal->cs_set(hal->ctx, false);
+        if ((sr2_rx[1] & 0x02u) == 0u) {
+            uint8_t wr_sr2[2] = { 0x31u, (uint8_t)(sr2_rx[1] | 0x02u) };
+            w25q_wren(hal);
+            hal->cs_set(hal->ctx, true);
+            hal->spi_txrx(hal->ctx, wr_sr2, NULL, 2u);
+            hal->cs_set(hal->ctx, false);
+            (void)jes16_w25q_wait_ready(hal, 100000u);
+        }
+    }
+
     /* Step 3: Stream 4 KB sectors: Erase -> Program 16x 256B pages -> Readback Verify */
     while (n > 0) {
         uint32_t ulen = (uint32_t)n;

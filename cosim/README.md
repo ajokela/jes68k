@@ -12,7 +12,7 @@ make test-cosim
 
 Instantiates the **100% unmodified** synthesized Lattice ECP5-85F top-level SoC (`rtl/jes16_ecp5_top.v`) wired at the physical pin level to behavioral IC models of every external motherboard component:
 
-- **MC68030RC + PMMU + MC68882** (Musashi driving real `/AS`, `/DS`, `R/W`, `SIZ`, `FC`, `A[31:0]`, `D[31:0]`, `/DSACK[1:0]`, `/BERR`, `/IPL[2:0]`, `/AVEC`, `/RESET`, `/HALT`, and verifying `SN74LVC16T245` `DIR`/`/OE`)
+- **MC68030RC + PMMU + MC68882** (Musashi driving real `/AS`, `/DS`, `R/W`, `SIZ`, `FC`, `A[31:0]`, `D[31:0]`, `/DSACK[1:0]`, `/BERR`, `/IPL[2:0]`, `/AVEC`, `/RESET`, `/HALT`, and verifying `SN74LVCH16T245` `DIR`/`/OE`)
 - **2× Winbond W9825G6KH-6 64 MB 32-bit SDRAM** (JEDEC `PALL` + `2× REF` + `MRS` `CL=2` init, 4-bank × 8192-row `ACT`/`READ`/`WRITE`, active-high `DQM` byte masks, continuous refresh)
 - **Real RP2350B C11 firmware** (`jes16_boot.c`, `jes16_fat32.c`, `jes16_w25q.c`, `jes16_hid_kbd.c`, `jes16_menu.c`) driving Bank 8 IPC SPI & shared microSD SPI pins
 - **Shared Hirose microSD SPI SDHC card** (`CMD0`/`8`/`55`/`41`/`58`/`17`/`24`) with live contention checks against ECP5 Bank 3

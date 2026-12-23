@@ -1,7 +1,7 @@
-# 04 — JES-16 (`jes68k`) Rev 0.1 Hardware Architecture, Pinout & Turnkey BOM
+# 04 — Model JES-68K (`jes68k`) Rev 0.1 Hardware Architecture, Pinout & Turnkey BOM
 
 **Target Form Factor:** Form Factor A — Mini **Macintosh IIci** horizontal desktop (`150.0 × 128.0 mm` 6-layer PCB inside `~160 × 138 × 38 mm` Frog Design Snow White shell)  
-**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Motorola `MC68881RC` / `MC68882RC` FPU (PGA-68)** + **Lattice ECP5 `LFE5U-85F-6BG381C`** (`caBGA-381`, 0.8 mm pitch) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor  
+**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Motorola `MC68881RC` / `MC68882RC` FPU (PGA-68)** + **Lattice ECP5 `LFE5U-85F-6BG381I`** (`caBGA-381`, 0.8 mm pitch, drop-in compatible with `-6BG381C`/`-8BG381C`/`-8BG381I`) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor + **Raspberry Pi RM2 (`CYW43439`) Bluetooth 5.2**  
 **Primary OS & Retro Modes (Bitstream-Selectable from microSD):**
 1. **`NetBSD/virt68k` (NetBSD 11 `M68030`):** Physical `MC68030RC` + real 68030 MMU running Goldfish PIC/TTY/RTC + VirtIO-MMIO (`virtio-blk` microSD, `virtio-net` 100 Mbit RMII Ethernet, `virtio-input` USB HID, HDMI framebuffer).
 2. **Classic Macintosh (`System 7.1–7.5.5` / `Mac OS 8.1` + `NetBSD/mac68k`):** Physical `MC68030RC` + real 68030 MMU running a Macintosh II / SE/30 memory map (VIA, SCC, SCSI-over-SD, 256-color `640×480` QuickDraw on HDMI, ASC audio on HDMI + 3.5 mm jack, NuBus/SONIC Ethernet on RJ45).
@@ -23,9 +23,9 @@ flowchart TB
   end
 
   subgraph CORE["3.3V Gate-Level Core (Center + Right)"]
-    FPGA["Lattice LFE5U-85F-6BG381C\n(caBGA-381, 0.8mm, 205 User I/Os)"]
+    FPGA["Lattice LFE5U-85F-6BG381I\n(caBGA-381, 0.8mm, 205 User I/Os)"]
     SDRAM["2x W9825G6KH-6 (TSOP-54)\n64 MB 32-Bit SDRAM @ 100–133 MHz"]
-    OSC["ASE-50.000MHZ\n50 MHz Master / RMII Clock"]
+    OSC["ASE-50.000MHZ + NB3L553DG\n1:4 50 MHz Master / RMII Clock"]
     FLASH["W25Q128JVSIQ\n16 MB QSPI Config Flash"]
     FPGA <--> SDRAM
     OSC --> FPGA
@@ -84,13 +84,13 @@ Using a **standard PCBWay 6-layer FR4 stackup** (`1.6 mm` total thickness, `0.10
 
 ## 3. Power Distribution Tree (5 V / 3 A USB-C Input)
 
-Power enters through `J_PWR` (Rear USB-C, `5.1 kΩ` CC1/CC2 pull-downs enforcing strict `5.0 V` up to `3.0 A` = `15 W`, zero risk of negotiating 12V/20V into the 5V `MC68030RC`) via a resettable polyfuse (`F1`, 3A) and TVS protection:
+Power enters through `J_PWR` (Rear USB-C, `5.1 kΩ` CC1/CC2 pull-downs routed to `RP2350B` `GPIO42`/`GPIO43` ADCs for source-current sensing, enforcing strict `5.0 V` up to `3.0 A` = `15 W`) via a `3.5 A` `1812` resettable polyfuse (`F1`, `1812L350SLPR`), pre-fuse TVS (`D_ESD_PWR`), and continuous 1 oz `B.Cu` `VBUS_RAW`/`+5V` copper pours:
 
 | Rail | Regulator | Package | Target Load | Notes |
 |---|---|---|---|---|
-| **`+5V`** | Direct USB-C VBUS (fused) | — | `MC68030RC` (~1.3 W), `MC68882RC` FPU (~0.75 W), `SN74LVCH16T245` `VCCB`, FPU 74AHCT glue, 3× `AP2171` USB switches, `HDMI_5V` | Verified 5 V rail for vintage 68030 + 68882 |
-| **`+3V3`** | `AP63203WU-7` (Fixed 3.3 V / 2 A Buck) | `TSOT-23-6` | ECP5 `VCCIO0..8`, 2× SDRAM, `RP2350B` (`SC1510-A4`), `LAN8720A` digital, `W25Q128`, microSD, `SN74LVCH16T245` `VCCA` | `3.3 µH` Bourns `SRN4018-3R3M` (`2.3 A` $I_{\text{sat}}$) |
-| **`+1V1`** | `AP63200WU-7` (Adj. 1.10 V / 2 A Buck) | `TSOT-23-6` | ECP5 `VCC` core (20 balls, `1.045–1.155 V`) | `R_FB_TOP = 3.74 kΩ`, `R_FB_BOT = 10.0 kΩ` → `1.0992 V` (`V_FB = 0.800 V`), `3.3 µH` `SRN4018-3R3M`, `B.Cu` `1 oz` flood |
+| **`+5V`** | Direct USB-C VBUS (`1812L350SLPR` `3.5 A` fused, 1 oz `B.Cu` pour) | — | `MC68030RC` (~1.3 W), `MC68882RC` FPU (~0.75 W), `SN74LVCH16T245` `VCCB`, FPU 74AHCT glue, `AP2171` (`J_ACC`) + 2× `AP2151` (`500 mA` USB-A), `AP2331SA-7` (`HDMI_5V`) | Continuous 1 oz `B.Cu` pour from `J_PWR` → `F1` → bucks → `U1`/`U_FPU` |
+| **`+3V3`** | `AP63300WU-7` (3.0 A Adj. Buck, `31.6 kΩ / 10 kΩ = 3.328 V`, `47 pF` `Cff`) | `TSOT-23-6` | ECP5 `VCCIO0..8`, 2× SDRAM, `RP2350B` (`SC1510-A4`), `RM2` BT 5.2, `LAN8720A` digital, `W25Q128`, microSD, `SN74LVCH16T245` `VCCA` | `3.3 µH` Bourns `SRP5030T-3R3M` (`8.5 A` $I_{\text{sat}}$, 0 vias on `SW_3V3`) |
+| **`+1V1`** | `AP63200WU-7` (Adj. 1.10 V / 2 A Buck, `+3V3`-sequenced `EN`, `68 pF` `Cff`) | `TSOT-23-6` | ECP5 `VCC` core (20 balls, `1.045–1.155 V`) | `R_FB_TOP = 3.74 kΩ`, `R_FB_BOT = 10.0 kΩ` → `1.0992 V` (`V_FB = 0.800 V`), `3.3 µH` `SRN4018-3R3M`, `B.Cu` `1 oz` flood |
 | **`+2V5`** | `AP2112K-2.5TRG1` (2.5 V / 600 mA LDO) | `SOT-23-5` | ECP5 `VCCAUX` (4 balls, PLLs & config) | Fed from `+3V3` with `1 µF` input/output caps |
 | **`+3V3_ETH`** | `FB_ETH` (`BLM18PG121SN1D`, `120 Ω / 2 A`) | `0603` | Dual `LAN8720A` (`VDD1A`/`VDD2A`) + dual `HR911105A` (`TCT`/`RCT` + green LEDs) | Ferrite-filtered from `+3V3` (`10 µF` `C_ETH_BULK`); tracks `VDDIO` ramp for `nINTSEL` and keeps `U_LDO33A` cool |
 | **`+3V3_ANA`** | `AP2112K-3.3TRG1` (3.3 V / 600 mA LDO) | `SOT-23-5` | `PCM5102A` (`AVDD`/`CPVDD`), `TPA6132A2` (`VDD`) (~55 mA audio-only) | Fed from `+5V` for clean PSRR isolation from digital buck noise |
@@ -127,7 +127,7 @@ Each `SN74LVCH16T245DGG` ties **`VCCA = +3V3`** (FPGA Port A + control pins `1DI
 
 ---
 
-## 5. Lattice ECP5 `LFE5U-85F-6BG381C` Bank & Floorplan Allocation
+## 5. Lattice ECP5 `LFE5U-85F-6BG381I` Bank & Floorplan Allocation
 
 Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits the physical side of the BGA facing its destination chips:
 
@@ -149,16 +149,17 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 ### Rear Panel Edge (`y = BY0`, 8 ports left-to-right viewing from rear / top edge on PCB)
 1. **`J_PWR`** — USB-C (`GCT USB4105-GF-A`): 5 V / 3 A Power + `RP2350B` native USB CDC serial console & UF2/bitstream flashing
 2. **`J_ACC`** — USB-C (`GCT USB4105-GF-A`): Host port for `JES-DG64` 64-pin Sega Genesis Cart Dock (`AP2171` 5 V switch + `56 kΩ` Default-Current DFP Rp CC pull-ups + `USBLC6-2SC6`)
-3. **`J_USBA`** — Dual Stacked USB-A (`CUI UJ2-ADH-TH`): 2× USB Host ports for keyboard, mouse, and USB storage (`FE1.1s` ports 1 & 2, 2× `AP2171` switches + 2× `USBLC6-2SC6`)
+3. **`J_USBA`** — Dual Stacked USB-A (`CUI UJ2-ADH-TH`): 2× USB Host ports for keyboard, mouse, and USB storage (`FE1.1s` ports 1 & 2, 2× `AP2151WG-7` `500 mA` switches + `47 µF` `1206` bulk caps + 2× `USBLC6-2SC6`)
 4. **`J_ETH`** — RJ45 #1 100 Mbit/s MagJack (`HanRun HR911105A`): Driven by `U_ETH` (`LAN8720A` `PHYAD=0`, **`vioif0`** @ `0xFF01_0200`)
-5. **`J_ETH1`** — RJ45 #2 100 Mbit/s MagJack (`HanRun HR911105A`): Driven by `U_ETH1` (`LAN8720A` `PHYAD=1` via `10 kΩ` pull-up on `PHYAD0`, **`vioif1`** @ `0xFF01_0400`, sharing `50 MHz` `Y1`, `ETH_MDC`/`ETH_MDIO`, and `ETH_RST_N` for dual-NIC NetBSD router/firewall/bridge operation!)
-6. **`J_CON`** — Dedicated Cisco-Pinout RJ45 RS-232 Serial Console (`Amphenol 54602-908LF` + **`MAX3232CSE+T`** @ `+3V3`): Plug-and-play `115200 8N1` Goldfish TTY console (Pin 3=`TXD`, Pins 4/5=`GND`, Pin 6=`RXD`, zero jumpers required even when powered from a wall brick!)
-7. **`J_AUDIO`** — 3.5 mm Stereo Audio Jack (`CUI SJ-3523-SMT`): Driven by `PCM5102A` 32-bit I2S DAC + `TPA6132A2RTE` DirectPath headphone/line amplifier
-8. **`J_HDMI`** — HDMI Type-A (`Molex 208658-1001`): Full video + embedded digital audio from ECP5 Bank 1 (`270 Ω` TMDS series resistors + 2× 4-channel `1.0 pF` `PRTR5V0U4D` ESD arrays + `RP2350B` EDID/DDC)
+5. **`J_ETH1`** — RJ45 #2 100 Mbit/s MagJack (`HanRun HR911105A`): Driven by `U_ETH1` (`LAN8720A` `PHYAD=1` via `10 kΩ` pull-up on `PHYAD0`, **`vioif1`** @ `0xFF01_0400`, fed by dedicated `NB3L553DG` 1:4 50 MHz clock fanout outputs with shared `ETH_MDC`/`ETH_MDIO` and `ETH_RST_N`!)
+6. **`J_CON`** — Dedicated Cisco-Pinout RJ45 RS-232 Serial Console (`Amphenol 54602-908LF` + **`MAX3232ECSE+T`** `±15 kV` ESD @ `+3V3`): Plug-and-play `115200 8N1` Goldfish TTY console (Pin 3=`TXD`, Pins 4/5=`GND`, Pin 6=`RXD`, zero jumpers required even when powered from a wall brick!)
+7. **`J_AUDIO`** — 3.5 mm Stereo Audio Jack (`CUI SJ-3523-SMT`): Driven by `PCM5102A` 32-bit I2S DAC → 2:1 resistive attenuator (`10 kΩ / 10 kΩ`, scaling `±2.97 Vpk` to `±1.48 Vpk`) → `TPA6132A2RTE` DirectPath headphone/line amplifier
+8. **`J_HDMI`** — HDMI Type-A (`Molex 208658-1001`): Full video + embedded digital audio from ECP5 Bank 1 (`SLEWRATE=FAST`, `270 Ω` TMDS series resistors + 2× 4-channel `1.0 pF` `PRTR5V0U4D` ESD arrays + `AP2331SA-7` `200 mA` `+5V_HDMI` switch + `RP2350B` EDID/DDC)
 
 ### Front Panel Edge (`y = BY1`, styled behind the Snow White Mini IIci fascia)
 - **`J_SD`** — Hirose `DM3AT-SF-PEJM5` push-push microSD card slot (concealed inside the miniature 3.5" floppy slot recess): full **4-bit SDIO** directly to ECP5 Bank 3 (`SD_CLK`, `SD_CMD`, `SD_D[3:0]`, `SD_CD_N`) with **6× external `10 kΩ` pull-ups** (`CMD`, `D0–D3`, `CD_N`), plus a **parallel `RP2350B` hardware `SPI0` tap** (`GPIO32–36` → pins `40, 42, 43, 44, 45`) so `RP2350B` can load `.bit` FPGA bitstreams straight from microSD while holding `~PROGRAM` low (unbrickable recovery even with blank config flash).
-- **4× Front Light-Pipe LEDs (`0603`):** `D_PWR` (Green), `D_68K` (Amber), `D_Z80` (Blue), `D_ETH` (Green)
+- **`U_BT`** — Raspberry Pi Radio Module 2 (`RM2`, `SC1169` / `RMC20452T`, `CYW43439` Bluetooth 5.2 Classic + BLE) mounted at the front edge with full 6-layer RF copper keepout around the PCB meander antenna and `270 Ω` / `4.7 kΩ` gSPI link to `RP2350B`.
+- **5× Front Light-Pipe LEDs (`0603`):** `D_PWR` (Green), `D_68K` (Amber), `D_Z80` (Blue, `+5V` `BSS138` driver), `D_ETH` (Green), `D_BT` (Royal Blue, `+5V` `BSS138` driver)
 - **2× Side-Push Tactile Switches (Panasonic `EVQ-P7A01P`):** `SW_RST` (System Reset) & `SW_MODE` (Mode / Bootloader Select)
 - **Internal Debug Headers (Würth `6130xx11121`):** `J_JTAG` (`2×5` Lattice JTAG), `J_SWD` (`1×4` RP2350B SWD), `J_UART` (`1×4` TTL console), `J_BOOT` (`1×2` RP2350B BOOTSEL jumper)
 
@@ -169,7 +170,7 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 Following the exact modular `J_ACC` USB-C dock standard established by JES-01's `JES-DN72` (NES) and `JES-DS50` (SMS):
 
 - **Board & Stackup:** `118.0 × 68.0 mm`, **4-layer PCBWay FR4** (`F.Cu`, `In1.Cu = GND`, `In2.Cu = +3V3`, `B.Cu` with `+5V_CART` `1 oz` copper flood), single-sided top-only turnkey SMD + 1 hand-soldered 64-pin (`2×32`, `2.54 mm` pitch, `5.08 mm` row spacing) vertical Sega Genesis card-edge slot (**EDAC `345-064-520-201`**).
-- **Verified Slot Orientation (`PlutieDev` / Sega Mega Drive Service Manual):** Cartridge front label faces the user (`y = BY1`, bottom edge), USB-C exits rear (`y = BY0`, top edge); Rear row = **`A1` (Left) → `A32` (Right)**, Front row = **`B1` (Left) → `B32` (Right)**.
+- **Verified Slot Orientation (`PlutieDev` / Sega Mega Drive Service Manual):** Cartridge front label faces the user (`y = BY1`, bottom edge), USB-C exits rear (`y = BY0`, top edge); Rear row = **`A32` (Left) → `A1` (Right)**, Front row = **`B32` (Left) → `B1` (Right)**.
 - **Full 64-Pin Bus Coverage (`47 / 48` `RP2350B` GPIOs):**
   - **`U_LS_D` (`SN74LVCH16T245DGG`):** Full 16-bit bidirectional data bus `VD[15:0]`.
   - **`U_LS_A` (`SN74LVCH16T245DGG`):** Direct `VA[8:1]` + 8 primary controls (`/CE0`, `/CAS0`, `/AS`, `/LWR`, `/UWR`, `/TIME`, `/VRES`, `/ASEL`).

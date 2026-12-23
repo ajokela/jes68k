@@ -59,17 +59,18 @@ module dock_cutouts() {
         cube([10.0, WALL + 3.5, 4.6]);
 
     // Rear-Left BOOTSEL (x_case=19.0) & Rear-Right ACTION (x_case=99.0) bores + inner plunger counterbores
+    // Counterbore sits strictly inside rear wall (y = CASE_D - WALL .. CASE_D - 1.3 -> clear of PCB @ CASE_D - OY!)
     for (bx = [19.0, 99.0]) {
-        translate([OX + bx, CASE_D + 1.0, PCB_TOP + 1.1])
+        translate([OX + bx, CASE_D + 1.0, PCB_TOP + 1.15])
             rotate([90, 0, 0]) cylinder(d = (bx < 50 ? 3.6 : 4.6), h = WALL + 3.0);
-        translate([OX + bx, CASE_D - 1.2, PCB_TOP + 1.1])
-            rotate([90, 0, 0]) cylinder(d = 6.6, h = 1.8);
+        translate([OX + bx, CASE_D - 1.3, PCB_TOP + 1.15])
+            rotate([90, 0, 0]) cylinder(d = 6.6, h = 1.4);
     }
 
-    // Top Sega Genesis Cartridge Well (J_CART @ x_case=59.0, y_case=12.0 -> EDAC top = 23.44mm)
-    // Lowered well floor to z = 12.2 mm (MECH-M4: +2.5mm margin for deep-skirt EA/Genesis carts!)
-    translate([OX + 59.0 - 55.5, OY + 12.0 - 9.5, 12.2])
-        cube([111.0, 19.0, CASE_H - 10.0]);
+    // M6: Widened Top Sega Genesis Cartridge Well (112.0 x 19.8 mm clears all Sega/EA/Codemasters/flash-cart shells!)
+    // Lowered well floor to z = 12.2 mm (+2.5mm margin for deep-skirt EA/Genesis carts!)
+    translate([OX + 59.0 - 56.0, OY + 12.0 - 9.9, 12.2])
+        cube([112.0, 19.8, CASE_H - 10.0]);
     translate([OX + 59.0 - 46.0, OY + 12.0 - 5.5, PCB_TOP + 1.5])
         cube([92.0, 11.0, CASE_H]);
 
@@ -134,8 +135,8 @@ module top_shell() {
                     rbox(CASE_W - 2 * WALL, CASE_D - 2 * WALL, CASE_H - SPLIT_Z - WALL + 0.5, max(0.8, RAD - 1.2));
             }
             // Molded internal Sega Genesis cartridge guide chute descending from top roof to z = 12.2 mm
-            translate([OX + 59.0 - 58.0, OY + 12.0 - 11.6, 12.2])
-                cube([116.0, 23.2, CASE_H - 12.2]);
+            translate([OX + 59.0 - 58.5, OY + 12.0 - 12.0, 12.2])
+                cube([117.0, 24.0, CASE_H - 12.2]);
             // 2x Rear descending M3 bosses over H1/H2 (clear of cart chute)
             for (sx = [4.8, PCB_W - 4.8]) {
                 translate([OX + sx, OY + PCB_D - 4.8, PCB_TOP + 0.3])
@@ -190,14 +191,25 @@ module lightpipes() {
 }
 
 module button_plungers() {
-    // 2x captive printable plungers for Rear BOOTSEL (recessed flush) & ACTION (proud 0.4mm)
+    // CRIT-6 FIXED: 2x captive printable plungers for Rear BOOTSEL (recessed -0.1mm) & ACTION (proud +0.4mm):
+    //   - Exterior barrel stays strictly rearward of PCB edge (y = CASE_D - WALL .. CASE_D + ext)
+    //   - Retention flange (d=6.0mm, h=0.85mm) rides cleanly inside rear-wall counterbore (y = CASE_D - 2.50 .. CASE_D - 1.65)
+    //   - Stepped D-cut pusher nose stops at y = CASE_D - OY + 0.15 (0.15mm clear of unpressed EVQ-P7A01P ->
+    //     NEVER traps JES-DG64 in BOOTSEL!) and clears Z >= PCB_TOP + 0.15 -> ZERO PCB collision!
     for (spec = [[19.0, 3.1, -0.1], [99.0, 4.1, 0.4]]) {
         bx = spec[0];
         bd = spec[1];
         ext = spec[2];
-        translate([OX + bx, CASE_D - (OY + 1.2), PCB_TOP + 1.1]) rotate([-90, 0, 0]) {
-            cylinder(d = bd, h = OY + 1.2 + ext);
-            translate([0, 0, OY - 1.2]) cylinder(d = 6.0, h = 1.2);
+        union() {
+            // Exterior cap + barrel inside rear wall (y = CASE_D - WALL .. CASE_D + ext)
+            translate([OX + bx, CASE_D - WALL, PCB_TOP + 1.15]) rotate([-90, 0, 0])
+                cylinder(d = bd, h = WALL + ext);
+            // Retention flange riding inside 6.6mm counterbore (y = CASE_D - 2.50 .. CASE_D - 1.65)
+            translate([OX + bx, CASE_D - 2.50, PCB_TOP + 1.15]) rotate([-90, 0, 0])
+                cylinder(d = 6.0, h = 0.85);
+            // Stepped pusher nose clearing PCB_TOP + 0.15mm & stopping 0.15mm clear of EVQ-P7A01P actuator!
+            translate([OX + bx - 1.2, CASE_D - OY + 0.15, PCB_TOP + 0.15])
+                cube([2.4, (CASE_D - 2.50) - (CASE_D - OY + 0.15), 1.80]);
         }
     }
 }

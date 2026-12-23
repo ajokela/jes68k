@@ -1236,7 +1236,7 @@ async def _run_selftest() -> None:
         await w.drain()
         resp = await r.read()
         w.close()
-        assert b"200 OK" in resp and b"MODEL JES-16" in resp, "HTTP index.html serve failed"
+        assert b"200 OK" in resp and (b"MODEL JES-68K" in resp or b"MODEL JES-16" in resp), "HTTP index.html serve failed"
 
         # 2. Verify WebSocket /net handshake + DNS + TCP NAT over raw Ethernet frames!
         r, w = await asyncio.open_connection("127.0.0.1", port)

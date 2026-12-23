@@ -13,6 +13,7 @@ __pycache__/
 # Build & CAD Outputs
 build/
 dist/
+promo/
 *.uf2
 *.elf
 *.bin

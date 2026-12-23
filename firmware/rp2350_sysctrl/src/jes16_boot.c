@@ -26,7 +26,7 @@ const char *jes16_mode_name(jes16_mode_t mode) {
 
 void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
     st->active_mode = JES16_MODE_NETBSD_VIRT68K;
-    st->fpga_configured = false;
+    st->fpga_configured = (hal->get_fpga_done != NULL) ? hal->get_fpga_done() : false;
     st->usb_power_enabled = false;
     st->usb_fault_latched = false;
     st->sd_bus_owned_by_rp = false;
@@ -35,6 +35,13 @@ void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
     /* Safe power-on defaults: release SD bus, keep hub reset until power OK */
     hal->sd_spi_claim(false);
     hal->set_hub_reset_n(false);
+
+    /* CRIT-2: If USB-C CC sense reports a 500 mA PC debug port, keep host ports OFF */
+    if (hal->usb_source_allows_host_pwr && !hal->usb_source_allows_host_pwr()) {
+        hal->set_usb_host_pwr(false);
+        return;
+    }
+
     hal->set_usb_host_pwr(true);
     if (!hal->get_usb_fault_n()) {
         hal->set_usb_host_pwr(false);
@@ -67,6 +74,8 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
     if (!hal->sd_card_present()) {
         hal->sd_spi_claim(false);
         st->sd_bus_owned_by_rp = false;
+        /* CRIT-9: Always release FPGA_PROG_N HIGH on abort so ECP5 isn't left stuck in reset */
+        hal->set_fpga_prog_n(true);
         return -2;
     }
 
@@ -79,7 +88,10 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         rc = hal->stream_sd_to_flash(mode, &total_bytes, &crc32);
         hal->sd_spi_claim(false);
         st->sd_bus_owned_by_rp = false;
-        if (rc != 0) return rc;
+        if (rc != 0) {
+            hal->set_fpga_prog_n(true);
+            return rc;
+        }
     } else {
         uint8_t buf[4096];
         uint32_t blen = 0;
@@ -87,6 +99,7 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         if (rc != 0 || blen < 16u) {
             hal->sd_spi_claim(false);
             st->sd_bus_owned_by_rp = false;
+            hal->set_fpga_prog_n(true);
             return -3;
         }
 
@@ -101,6 +114,7 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         if (!sync_ok) {
             hal->sd_spi_claim(false);
             st->sd_bus_owned_by_rp = false;
+            hal->set_fpga_prog_n(true);
             return -4;
         }
 
@@ -110,7 +124,10 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         /* Step 4: ALWAYS release RP2350B SPI0 to Hi-Z BEFORE releasing FPGA_PROGRAM_N! */
         hal->sd_spi_claim(false);
         st->sd_bus_owned_by_rp = false;
-        if (rc != 0) return -5;
+        if (rc != 0) {
+            hal->set_fpga_prog_n(true);
+            return -5;
+        }
         crc32 = jes16_crc32(buf, blen);
     }
 

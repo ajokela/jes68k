@@ -61,6 +61,7 @@ target_compile_definitions(jes16_sysctrl PRIVATE
     PIO_USB_USE_TINYUSB
     CYW43_ENABLE_BLUETOOTH=1
     CYW43_LWIP=0
+    CYW43_PIO_CLOCK_DIV_INT=4
 )
 
 target_include_directories(jes16_sysctrl PRIVATE
@@ -77,6 +78,7 @@ target_link_libraries(jes16_sysctrl
     pico_btstack_classic
     pico_btstack_ble
     pico_btstack_cyw43
+    hardware_adc
     hardware_clocks
     hardware_gpio
     hardware_spi

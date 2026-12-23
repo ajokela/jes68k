@@ -1,12 +1,12 @@
 {
-  "board": "JES-16 Rev 0.1",
+  "board": "Model JES-68K Rev 0.1",
   "size_mm": [
     150.0,
     128.0
   ],
   "layers": 6,
-  "component_count": 316,
-  "net_count": 473,
+  "component_count": 340,
+  "net_count": 483,
   "fpga_io_used": 205,
   "fpga_lpf": [
     {
@@ -1088,8 +1088,8 @@
       "ref": "U1",
       "value": "MC68030RC_PGA128_Socket",
       "footprint": "Motorola_PGA-128_13x13_P2.54mm_Socket",
-      "mpn": "PGA-128-13X13-MC68030",
-      "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, DNP for SMT)",
+      "mpn": "NO SOURCE \u2014 USER HAND-SOLDER",
+      "description": "128-Pin Machined PGA Socket for Motorola MC68030RC (Through-Hole, User Hand-Solder, DNP)",
       "dnp": "DNP",
       "mount": "THT",
       "x": 46.0,
@@ -1128,8 +1128,8 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 52.0,
-      "y": 76.0,
+      "x": 50.5,
+      "y": 76.8,
       "rot": 0.0
     },
     {
@@ -1141,7 +1141,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 61.0,
-      "y": 76.0,
+      "y": 76.8,
       "rot": 0.0
     },
     {
@@ -1218,9 +1218,9 @@
     },
     {
       "ref": "U_LS4",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 A[31:16] 5V->3.3V",
       "dnp": "POP",
       "mount": "SMT",
@@ -1254,9 +1254,9 @@
     },
     {
       "ref": "U_LS3",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 A[15:0] 5V->3.3V",
       "dnp": "POP",
       "mount": "SMT",
@@ -1290,9 +1290,9 @@
     },
     {
       "ref": "U_LS2",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 D[31:16] Bidirectional 5V<->3.3V",
       "dnp": "POP",
       "mount": "SMT",
@@ -1326,9 +1326,9 @@
     },
     {
       "ref": "U_LS1",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 D[15:0] Bidirectional 5V<->3.3V",
       "dnp": "POP",
       "mount": "SMT",
@@ -1362,9 +1362,9 @@
     },
     {
       "ref": "U_LS5",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 CPU->FPGA Ctrl 5V->3.3V",
       "dnp": "POP",
       "mount": "SMT",
@@ -1398,9 +1398,9 @@
     },
     {
       "ref": "U_LS6",
-      "value": "SN74LVC16T245DGGR",
+      "value": "SN74LVCH16T245DGGR",
       "footprint": "TSSOP-48_6.1x12.5mm_P0.5mm",
-      "mpn": "SN74LVC16T245DGGR",
+      "mpn": "SN74LVCH16T245DGGR",
       "description": "MC68030 FPGA->CPU Ctrl 3.3V->5V (DSACK0/1 & BERR combine cleanly with FPU via U_FPU_COMB)",
       "dnp": "POP",
       "mount": "SMT",
@@ -1430,6 +1430,42 @@
       "mount": "SMT",
       "x": 81.5,
       "y": 90.7,
+      "rot": 0.0
+    },
+    {
+      "ref": "RN_LS6A",
+      "value": "10K",
+      "footprint": "R_Array_Convex_4x0603",
+      "mpn": "YC164-JR-0710KL",
+      "description": "4x10K Resistor Array (0603x4 Convex)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 91.0,
+      "y": 99.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "RN_LS6B",
+      "value": "10K",
+      "footprint": "R_Array_Convex_4x0603",
+      "mpn": "YC164-JR-0710KL",
+      "description": "4x10K Resistor Array (0603x4 Convex)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 91.0,
+      "y": 103.2,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_CBACK_PU",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 92.6,
+      "y": 106.5,
       "rot": 0.0
     },
     {
@@ -1616,8 +1652,8 @@
       "ref": "U_FPU",
       "value": "MC68882RC_PGA68_Socket",
       "footprint": "Motorola_PGA-68_10x10_P2.54mm_Socket",
-      "mpn": "PGA-68-10X10-MC68882",
-      "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, DNP for SMT)",
+      "mpn": "NO SOURCE \u2014 USER HAND-SOLDER",
+      "description": "68-Pin Machined PGA Socket for Motorola MC68881RC / MC68882RC FPU (Through-Hole, User Hand-Solder, DNP)",
       "dnp": "DNP",
       "mount": "THT",
       "x": 46.0,
@@ -1734,10 +1770,10 @@
     },
     {
       "ref": "U_FPU_CS_GATE",
-      "value": "SN74LVC1G32DBVR",
+      "value": "SN74AHCT1G32DBVR",
       "footprint": "SOT-23-5",
-      "mpn": "SN74LVC1G32DBVR",
-      "description": "5V Single OR Gate Qualifying FPU_CS_N with CPU_AS_N",
+      "mpn": "SN74AHCT1G32DBVR",
+      "description": "5V TTL-Input Single OR Gate Qualifying FPU_CS_N with CPU_AS_N",
       "dnp": "POP",
       "mount": "SMT",
       "x": 95.5,
@@ -1926,10 +1962,10 @@
     },
     {
       "ref": "U2",
-      "value": "LFE5U-85F-6BG381C",
+      "value": "LFE5U-85F-6BG381I",
       "footprint": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
-      "mpn": "LFE5U-85F-6BG381C",
-      "description": "Lattice ECP5-85F FPGA (85K LUT, caBGA-381, 0.8mm pitch)",
+      "mpn": "LFE5U-85F-6BG381I",
+      "description": "Lattice ECP5-85F FPGA (85K LUT, caBGA-381; drop-in alternates: LFE5U-85F-6BG381C / -8BG381C / -8BG381I)",
       "dnp": "POP",
       "mount": "SMT",
       "x": 110.0,
@@ -2205,47 +2241,11 @@
       "value": "50.000MHz",
       "footprint": "Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm",
       "mpn": "ASE-50.000MHZ-LC-T",
-      "description": "50MHz CMOS Oscillator (ECP5 PCLK G2 + LAN8720A RMII)",
+      "description": "50MHz CMOS Oscillator -> NB3L553DG Clock Buffer",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 96.5,
-      "y": 92.5,
-      "rot": 0.0
-    },
-    {
-      "ref": "R_OSC_FPGA",
-      "value": "33R",
-      "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0733RL",
-      "description": "Resistor 33R 1% 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 96.5,
-      "y": 89.2,
-      "rot": 0.0
-    },
-    {
-      "ref": "R_OSC_ETH",
-      "value": "33R",
-      "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0733RL",
-      "description": "Resistor 33R 1% 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 96.5,
-      "y": 86.8,
-      "rot": 0.0
-    },
-    {
-      "ref": "R_OSC_ETH1",
-      "value": "33R",
-      "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0733RL",
-      "description": "Resistor 33R 1% 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 96.5,
-      "y": 84.4,
+      "x": 94.8,
+      "y": 94.6,
       "rot": 0.0
     },
     {
@@ -2256,16 +2256,76 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 96.5,
-      "y": 96.0,
+      "x": 94.8,
+      "y": 98.0,
       "rot": 0.0
+    },
+    {
+      "ref": "U_CLK50",
+      "value": "NB3L553DG",
+      "footprint": "SOIC-8_3.9x4.9mm_P1.27mm",
+      "mpn": "NB3L553DG",
+      "description": "1:4 Low-Skew 50MHz CMOS Clock Fanout Buffer (ECP5 + Dual LAN8720A)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 94.8,
+      "y": 88.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_CLK50",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 94.8,
+      "y": 84.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_OSC_FPGA",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 91.2,
+      "y": 81.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_OSC_ETH",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 94.8,
+      "y": 81.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_OSC_ETH1",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 98.4,
+      "y": 81.8,
+      "rot": 90.0
     },
     {
       "ref": "U_FL_FPGA",
       "value": "W25Q128JVSIQ",
       "footprint": "SOIC-8_5.3x5.3mm_P1.27mm",
       "mpn": "W25Q128JVSIQ",
-      "description": "16MB QSPI Configuration Flash for ECP5-85F",
+      "description": "16MB QSPI Configuration Flash for ECP5-85F (NO-SUB: Factory QE=1)",
       "dnp": "POP",
       "mount": "SMT",
       "x": 96.5,
@@ -2501,16 +2561,28 @@
       "rot": 90.0
     },
     {
-      "ref": "D_HDMI_5V",
-      "value": "MBR0520",
-      "footprint": "D_SOD-123",
-      "mpn": "MBR0520LT1G",
-      "description": "HDMI +5V Reverse-Blocking Low-Vf Schottky Diode",
+      "ref": "U_HDMI_5V",
+      "value": "AP2331SA-7",
+      "footprint": "SOT-23",
+      "mpn": "AP2331SA-7",
+      "description": "HDMI +5V 200mA Current-Limited Reverse-Blocking Load Switch",
       "dnp": "POP",
       "mount": "SMT",
       "x": 167.5,
       "y": 55.5,
       "rot": 0.0
+    },
+    {
+      "ref": "C_HDMI_5V",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 171.2,
+      "y": 55.5,
+      "rot": 90.0
     },
     {
       "ref": "R_DDC_SCL",
@@ -2921,6 +2993,54 @@
       "rot": 0.0
     },
     {
+      "ref": "R_AUD_GL",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 136.5,
+      "y": 69.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_AUD_SL",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 140.0,
+      "y": 69.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_AUD_SR",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 143.5,
+      "y": 69.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_AUD_GR",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 147.0,
+      "y": 69.6,
+      "rot": 0.0
+    },
+    {
       "ref": "U_DAC",
       "value": "PCM5102A",
       "footprint": "TSSOP-20_4.4x6.5mm_P0.65mm",
@@ -2929,7 +3049,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 144.5,
-      "y": 73.5,
+      "y": 75.3,
       "rot": 0.0
     },
     {
@@ -2941,7 +3061,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 138.2,
-      "y": 72.0,
+      "y": 73.8,
       "rot": 0.0
     },
     {
@@ -2953,7 +3073,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 138.2,
-      "y": 74.5,
+      "y": 76.3,
       "rot": 0.0
     },
     {
@@ -2965,7 +3085,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 150.8,
-      "y": 72.0,
+      "y": 73.8,
       "rot": 0.0
     },
     {
@@ -2977,7 +3097,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 150.8,
-      "y": 74.5,
+      "y": 76.3,
       "rot": 0.0
     },
     {
@@ -2989,7 +3109,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 150.8,
-      "y": 77.0,
+      "y": 78.8,
       "rot": 0.0
     },
     {
@@ -3001,7 +3121,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 138.2,
-      "y": 77.5,
+      "y": 79.3,
       "rot": 0.0
     },
     {
@@ -3018,10 +3138,10 @@
     },
     {
       "ref": "U_RS232",
-      "value": "MAX3232CSE",
+      "value": "MAX3232ECSE",
       "footprint": "SOIC-16_3.9x9.9mm_P1.27mm",
-      "mpn": "MAX3232CSE+T",
-      "description": "3.3V True RS-232 Transceiver for Cisco RJ45 Console",
+      "mpn": "MAX3232ECSE+T",
+      "description": "3.3V +-15kV ESD True RS-232 Transceiver for Cisco RJ45 Console",
       "dnp": "POP",
       "mount": "SMT",
       "x": 126.5,
@@ -3240,9 +3360,33 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 82.2,
-      "y": 67.2,
+      "x": 82.4,
+      "y": 67.0,
       "rot": 0.0
+    },
+    {
+      "ref": "C_ETH_CR_HF",
+      "value": "470pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H471JA01D",
+      "description": "Capacitor 470pF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 84.4,
+      "y": 70.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_ETH_CR",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 82.4,
+      "y": 70.8,
+      "rot": 90.0
     },
     {
       "ref": "R_ETH_BIAS",
@@ -3252,7 +3396,7 @@
       "description": "Resistor 12.1K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 82.2,
+      "x": 94.2,
       "y": 69.8,
       "rot": 0.0
     },
@@ -3264,8 +3408,8 @@
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 82.2,
-      "y": 72.3,
+      "x": 98.2,
+      "y": 69.8,
       "rot": 0.0
     },
     {
@@ -3290,30 +3434,6 @@
       "mount": "SMT",
       "x": 94.2,
       "y": 67.2,
-      "rot": 0.0
-    },
-    {
-      "ref": "C_ETH_CR",
-      "value": "1uF",
-      "footprint": "C_0603_1608Metric",
-      "mpn": "CL10B105KO8NNNC",
-      "description": "Capacitor 1uF 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 94.2,
-      "y": 69.8,
-      "rot": 0.0
-    },
-    {
-      "ref": "C_ETH_CR_HF",
-      "value": "100nF",
-      "footprint": "C_0603_1608Metric",
-      "mpn": "GRM188R71H104KA93D",
-      "description": "Capacitor 100nF 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 98.2,
-      "y": 69.8,
       "rot": 0.0
     },
     {
@@ -3485,6 +3605,30 @@
       "rot": 0.0
     },
     {
+      "ref": "C_ETH1_CR_HF",
+      "value": "470pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H471JA01D",
+      "description": "Capacitor 470pF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 104.7,
+      "y": 71.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_ETH1_CR",
+      "value": "1uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "CL10B105KO8NNNC",
+      "description": "Capacitor 1uF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 102.5,
+      "y": 71.8,
+      "rot": 90.0
+    },
+    {
       "ref": "R_ETH1_BIAS",
       "value": "12.1K",
       "footprint": "R_0603_1608Metric",
@@ -3492,7 +3636,7 @@
       "description": "Resistor 12.1K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 102.5,
+      "x": 114.5,
       "y": 70.5,
       "rot": 0.0
     },
@@ -3504,9 +3648,9 @@
       "description": "Resistor 330R 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 102.5,
-      "y": 73.2,
-      "rot": 0.0
+      "x": 117.6,
+      "y": 70.5,
+      "rot": 90.0
     },
     {
       "ref": "R_ETH1_S2",
@@ -3531,30 +3675,6 @@
       "x": 114.5,
       "y": 67.8,
       "rot": 0.0
-    },
-    {
-      "ref": "C_ETH1_CR",
-      "value": "1uF",
-      "footprint": "C_0603_1608Metric",
-      "mpn": "CL10B105KO8NNNC",
-      "description": "Capacitor 1uF 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 114.5,
-      "y": 70.5,
-      "rot": 0.0
-    },
-    {
-      "ref": "C_ETH1_CR_HF",
-      "value": "100nF",
-      "footprint": "C_0603_1608Metric",
-      "mpn": "GRM188R71H104KA93D",
-      "description": "Capacitor 100nF 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 117.6,
-      "y": 70.5,
-      "rot": 90.0
     },
     {
       "ref": "R_ETH1_L1",
@@ -3612,8 +3732,8 @@
       "description": "Resistor 5.1K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 36.2,
-      "y": 49.8,
+      "x": 35.5,
+      "y": 49.4,
       "rot": 0.0
     },
     {
@@ -3702,15 +3822,15 @@
     },
     {
       "ref": "C_VACC",
-      "value": "10uF",
-      "footprint": "C_0805_2012Metric",
-      "mpn": "CL21A106KAYNNNE",
-      "description": "Capacitor 10uF 0805",
+      "value": "47uF",
+      "footprint": "C_1206_3216Metric",
+      "mpn": "GRM31CR61A476ME15L",
+      "description": "Capacitor 47uF 1206",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 51.8,
-      "y": 54.4,
-      "rot": 0.0
+      "x": 51.4,
+      "y": 54.6,
+      "rot": 180.0
     },
     {
       "ref": "J_USBA",
@@ -3750,10 +3870,10 @@
     },
     {
       "ref": "U_SW_UA1",
-      "value": "AP2171WG-7",
+      "value": "AP2151WG-7",
       "footprint": "SOT-23-5",
-      "mpn": "AP2171WG-7",
-      "description": "USB-A1 5V 1A Power Switch",
+      "mpn": "AP2151WG-7",
+      "description": "USB-A1 5V 500mA Power Switch",
       "dnp": "POP",
       "mount": "SMT",
       "x": 58.5,
@@ -3762,39 +3882,39 @@
     },
     {
       "ref": "U_SW_UA2",
-      "value": "AP2171WG-7",
+      "value": "AP2151WG-7",
       "footprint": "SOT-23-5",
-      "mpn": "AP2171WG-7",
-      "description": "USB-A2 5V 1A Power Switch",
+      "mpn": "AP2151WG-7",
+      "description": "USB-A2 5V 500mA Power Switch",
       "dnp": "POP",
       "mount": "SMT",
       "x": 74.5,
       "y": 60.5,
-      "rot": 0.0
+      "rot": 180.0
     },
     {
       "ref": "C_VUA1",
-      "value": "10uF",
-      "footprint": "C_0805_2012Metric",
-      "mpn": "CL21A106KAYNNNE",
-      "description": "Capacitor 10uF 0805",
+      "value": "47uF",
+      "footprint": "C_1206_3216Metric",
+      "mpn": "GRM31CR61A476ME15L",
+      "description": "Capacitor 47uF 1206",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 58.5,
-      "y": 65.2,
+      "x": 58.0,
+      "y": 64.9,
       "rot": 0.0
     },
     {
       "ref": "C_VUA2",
-      "value": "10uF",
-      "footprint": "C_0805_2012Metric",
-      "mpn": "CL21A106KAYNNNE",
-      "description": "Capacitor 10uF 0805",
+      "value": "47uF",
+      "footprint": "C_1206_3216Metric",
+      "mpn": "GRM31CR61A476ME15L",
+      "description": "Capacitor 47uF 1206",
       "dnp": "POP",
       "mount": "SMT",
       "x": 74.5,
-      "y": 65.2,
-      "rot": 0.0
+      "y": 64.6,
+      "rot": 180.0
     },
     {
       "ref": "R_USB_EN",
@@ -3841,7 +3961,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 74.0,
-      "y": 68.8,
+      "y": 69.2,
       "rot": 0.0
     },
     {
@@ -3853,7 +3973,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 74.0,
-      "y": 71.2,
+      "y": 71.4,
       "rot": 0.0
     },
     {
@@ -3864,8 +3984,20 @@
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 63.0,
-      "y": 71.8,
+      "x": 65.8,
+      "y": 73.2,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_HUB_33HF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 74.0,
+      "y": 66.8,
       "rot": 0.0
     },
     {
@@ -3876,20 +4008,32 @@
       "description": "Capacitor 10uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 58.2,
-      "y": 72.5,
-      "rot": 0.0
+      "x": 57.8,
+      "y": 72.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_HUB_18HF",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 57.8,
+      "y": 69.2,
+      "rot": 90.0
     },
     {
       "ref": "Y3",
       "value": "12.000MHz",
       "footprint": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
-      "mpn": "ABM8-272-T3",
-      "description": "12MHz Crystal for FE1.1s Hub",
+      "mpn": "ABM8-12.000MHZ-B2-T",
+      "description": "12MHz 18pF Crystal for FE1.1s Hub (internal load caps)",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 45.0,
-      "y": 72.2,
+      "x": 62.2,
+      "y": 72.6,
       "rot": 0.0
     },
     {
@@ -3900,8 +4044,8 @@
       "description": "Capacitor 15pF 0603",
       "dnp": "DNP",
       "mount": "SMT",
-      "x": 49.2,
-      "y": 71.0,
+      "x": 53.6,
+      "y": 74.8,
       "rot": 0.0
     },
     {
@@ -3912,21 +4056,21 @@
       "description": "Capacitor 15pF 0603",
       "dnp": "DNP",
       "mount": "SMT",
-      "x": 49.2,
-      "y": 73.4,
+      "x": 57.5,
+      "y": 76.2,
       "rot": 0.0
     },
     {
       "ref": "F1",
-      "value": "3A_Polyfuse",
-      "footprint": "R_0805_2012Metric",
-      "mpn": "0805L300SLWR",
-      "description": "3A 0805 Resettable USB-C VBUS Polyfuse",
+      "value": "3.5A_Polyfuse",
+      "footprint": "Fuse_1812_4532Metric",
+      "mpn": "1812L350SLPR",
+      "description": "3.5A 1812 Resettable USB-C VBUS Polyfuse (~2.9A hold @ 50C)",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 35.2,
-      "y": 52.8,
-      "rot": 0.0
+      "x": 34.8,
+      "y": 52.6,
+      "rot": 180.0
     },
     {
       "ref": "C_5V_IN",
@@ -3936,32 +4080,32 @@
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 30.5,
-      "y": 52.8,
-      "rot": 0.0
+      "x": 29.0,
+      "y": 52.6,
+      "rot": 90.0
     },
     {
       "ref": "U_BUCK33",
-      "value": "AP63203WU-7",
+      "value": "AP63300WU-7",
       "footprint": "TSOT-23-6",
-      "mpn": "AP63203WU-7",
-      "description": "3.3V 2A Synchronous Buck",
+      "mpn": "AP63300WU-7",
+      "description": "3.3V 3.0A Synchronous Buck (+3V3 Main Rail)",
       "dnp": "POP",
       "mount": "SMT",
       "x": 35.5,
-      "y": 58.0,
+      "y": 58.6,
       "rot": 0.0
     },
     {
       "ref": "L1",
       "value": "3.3uH",
-      "footprint": "L_Bourns-SRN4018",
-      "mpn": "SRN4018-3R3M",
-      "description": "3.3uH 2.3A Buck Inductor (+3V3)",
+      "footprint": "L_Bourns_SRP5030T",
+      "mpn": "SRP5030T-3R3M",
+      "description": "3.3uH 5.5A Irms / 8.5A Isat Shielded Buck Inductor (+3V3)",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 43.0,
-      "y": 58.0,
+      "x": 43.2,
+      "y": 58.6,
       "rot": 0.0
     },
     {
@@ -3973,8 +4117,8 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 30.5,
-      "y": 58.0,
-      "rot": 0.0
+      "y": 58.6,
+      "rot": 180.0
     },
     {
       "ref": "C_B33_BST",
@@ -3984,8 +4128,44 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 35.5,
-      "y": 55.2,
+      "x": 38.0,
+      "y": 55.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FB33_B",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 29.5,
+      "y": 62.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FB33_T",
+      "value": "31.6K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0731K6L",
+      "description": "Resistor 31.6K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 33.5,
+      "y": 62.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FB33_FF",
+      "value": "47pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H470JA01D",
+      "description": "Capacitor 47pF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 37.5,
+      "y": 62.0,
       "rot": 0.0
     },
     {
@@ -3996,8 +4176,8 @@
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 48.0,
-      "y": 56.5,
+      "x": 48.6,
+      "y": 56.8,
       "rot": 0.0
     },
     {
@@ -4008,8 +4188,8 @@
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 48.0,
-      "y": 59.5,
+      "x": 48.6,
+      "y": 60.0,
       "rot": 0.0
     },
     {
@@ -4021,7 +4201,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 35.5,
-      "y": 66.5,
+      "y": 68.2,
       "rot": 0.0
     },
     {
@@ -4032,8 +4212,8 @@
       "description": "3.3uH 2.3A Buck Inductor (+1V1)",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 43.0,
-      "y": 66.5,
+      "x": 43.2,
+      "y": 68.2,
       "rot": 0.0
     },
     {
@@ -4045,7 +4225,31 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 30.5,
-      "y": 66.5,
+      "y": 68.2,
+      "rot": 180.0
+    },
+    {
+      "ref": "R_B11_EN",
+      "value": "47K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0747KL",
+      "description": "Resistor 47K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 29.5,
+      "y": 64.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_B11_EN",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 33.5,
+      "y": 64.8,
       "rot": 0.0
     },
     {
@@ -4056,20 +4260,8 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 35.5,
-      "y": 63.5,
-      "rot": 0.0
-    },
-    {
-      "ref": "R_FB11_T",
-      "value": "3.74K",
-      "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-073K74L",
-      "description": "Resistor 3.74K 1% 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 35.5,
-      "y": 70.0,
+      "x": 37.8,
+      "y": 64.8,
       "rot": 0.0
     },
     {
@@ -4080,8 +4272,32 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 39.5,
-      "y": 70.0,
+      "x": 29.5,
+      "y": 71.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_FB11_T",
+      "value": "3.74K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-073K74L",
+      "description": "Resistor 3.74K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 33.5,
+      "y": 71.8,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_FB11_FF",
+      "value": "68pF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM1885C1H680JA01D",
+      "description": "Capacitor 68pF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 37.5,
+      "y": 71.8,
       "rot": 0.0
     },
     {
@@ -4092,8 +4308,8 @@
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 48.0,
-      "y": 65.0,
+      "x": 48.6,
+      "y": 66.7,
       "rot": 0.0
     },
     {
@@ -4104,8 +4320,8 @@
       "description": "Capacitor 22uF 0805",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 48.0,
-      "y": 68.0,
+      "x": 48.6,
+      "y": 69.7,
       "rot": 0.0
     },
     {
@@ -4129,7 +4345,7 @@
       "dnp": "POP",
       "mount": "SMT",
       "x": 52.2,
-      "y": 57.5,
+      "y": 57.6,
       "rot": 0.0
     },
     {
@@ -4164,8 +4380,8 @@
       "description": "Capacitor 1uF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 58.2,
-      "y": 69.5,
+      "x": 53.5,
+      "y": 72.2,
       "rot": 0.0
     },
     {
@@ -4176,8 +4392,8 @@
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 53.5,
-      "y": 72.2,
+      "x": 48.6,
+      "y": 73.2,
       "rot": 0.0
     },
     {
@@ -4197,11 +4413,11 @@
       "value": "3.3uH",
       "footprint": "L_Cenker_CKCS201610",
       "mpn": "AOTA-B201610S3R3-101-T",
-      "description": "RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016)",
+      "description": "RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016, POLARIZED: Pin 1 -> VREG_LX)",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 121.0,
-      "y": 128.5,
+      "x": 116.0,
+      "y": 124.6,
       "rot": 0.0
     },
     {
@@ -4212,9 +4428,9 @@
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 121.0,
-      "y": 131.5,
-      "rot": 0.0
+      "x": 116.0,
+      "y": 122.0,
+      "rot": 180.0
     },
     {
       "ref": "C_RP_VIN",
@@ -4224,8 +4440,32 @@
       "description": "Capacitor 4.7uF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 121.0,
-      "y": 125.0,
+      "x": 119.8,
+      "y": 124.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "C_RP_AVDD",
+      "value": "4.7uF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R61C475KAAJD",
+      "description": "Capacitor 4.7uF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 119.8,
+      "y": 122.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RP_AVDD",
+      "value": "33R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0733RL",
+      "description": "Resistor 33R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 123.6,
+      "y": 122.0,
       "rot": 0.0
     },
     {
@@ -4260,9 +4500,9 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 112.0,
-      "y": 140.0,
-      "rot": 0.0
+      "x": 119.8,
+      "y": 136.0,
+      "rot": 90.0
     },
     {
       "ref": "C_RP_DV1",
@@ -4272,8 +4512,8 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 108.5,
-      "y": 140.0,
+      "x": 104.2,
+      "y": 138.8,
       "rot": 0.0
     },
     {
@@ -4284,9 +4524,9 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 115.5,
-      "y": 140.0,
-      "rot": 0.0
+      "x": 119.8,
+      "y": 132.2,
+      "rot": 90.0
     },
     {
       "ref": "R_RP_RUN",
@@ -4296,9 +4536,9 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 116.6,
-      "y": 124.5,
-      "rot": 0.0
+      "x": 119.8,
+      "y": 128.5,
+      "rot": 90.0
     },
     {
       "ref": "R_RP_U1",
@@ -4380,8 +4620,8 @@
       "description": "12MHz Crystal for RP2350B",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 124.5,
-      "y": 136.5,
+      "x": 111.6,
+      "y": 140.6,
       "rot": 0.0
     },
     {
@@ -4392,9 +4632,9 @@
       "description": "Resistor 1K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 120.2,
-      "y": 136.5,
-      "rot": 90.0
+      "x": 114.6,
+      "y": 140.6,
+      "rot": 270.0
     },
     {
       "ref": "C_Y2A",
@@ -4404,8 +4644,8 @@
       "description": "Capacitor 15pF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 124.5,
-      "y": 140.2,
+      "x": 109.6,
+      "y": 143.6,
       "rot": 0.0
     },
     {
@@ -4416,8 +4656,8 @@
       "description": "Capacitor 15pF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 124.5,
-      "y": 142.8,
+      "x": 114.0,
+      "y": 143.6,
       "rot": 0.0
     },
     {
@@ -4673,30 +4913,6 @@
       "rot": 0.0
     },
     {
-      "ref": "D_Z80",
-      "value": "D_Z80",
-      "footprint": "LED_0603_1608Metric",
-      "mpn": "LTST-C191TBKT",
-      "description": "Blue Genesis/TI Mode LED",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 67.0,
-      "y": 164.5,
-      "rot": 0.0
-    },
-    {
-      "ref": "R_D_Z80",
-      "value": "470R",
-      "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-07470RL",
-      "description": "Resistor 470R 1% 0603",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 67.0,
-      "y": 162.0,
-      "rot": 0.0
-    },
-    {
       "ref": "D_ETH",
       "value": "D_ETH",
       "footprint": "LED_0603_1608Metric",
@@ -4721,11 +4937,59 @@
       "rot": 0.0
     },
     {
+      "ref": "D_Z80",
+      "value": "D_Z80",
+      "footprint": "LED_0603_1608Metric",
+      "mpn": "LTST-C191TBKT",
+      "description": "Blue Genesis/TI Mode LED (+5V BSS138 Driver)",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 67.0,
+      "y": 164.5,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_Z80",
+      "value": "1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-071KL",
+      "description": "Resistor 1K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 67.0,
+      "y": 162.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_LED_Z80",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "+5V Low-Side N-FET Driver for D_Z80",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 67.0,
+      "y": 158.6,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_Z80_PD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 71.0,
+      "y": 158.6,
+      "rot": 0.0
+    },
+    {
       "ref": "D_BT",
       "value": "D_BT",
       "footprint": "LED_0603_1608Metric",
       "mpn": "LTST-C191TBKT",
-      "description": "Blue Bluetooth 5.2 Classic/BLE Activity LED",
+      "description": "Blue Bluetooth 5.2 Classic/BLE Activity LED (+5V BSS138 Driver)",
       "dnp": "POP",
       "mount": "SMT",
       "x": 95.0,
@@ -4734,13 +4998,37 @@
     },
     {
       "ref": "R_D_BT",
-      "value": "330R",
+      "value": "1K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-07330RL",
-      "description": "Resistor 330R 1% 0603",
+      "mpn": "RC0603FR-071KL",
+      "description": "Resistor 1K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
       "x": 95.0,
+      "y": 162.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "Q_LED_BT",
+      "value": "BSS138",
+      "footprint": "SOT-23",
+      "mpn": "BSS138LT1G",
+      "description": "+5V Low-Side N-FET Driver for D_BT",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 99.2,
+      "y": 161.4,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_D_BT_PD",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 91.0,
       "y": 162.0,
       "rot": 0.0
     },
@@ -4749,24 +5037,12 @@
       "value": "RMC20452T",
       "footprint": "RaspberryPi_RM2_RMC20452T",
       "mpn": "RMC20452T",
-      "description": "Raspberry Pi Radio Module 2 (Infineon CYW43439 Bluetooth 5.2 Classic/BLE + Wi-Fi 4)",
+      "description": "Raspberry Pi Radio Module 2 (SC1169 / RMC20452T, Infineon CYW43439 BT 5.2 Classic/BLE + Wi-Fi 4)",
       "dnp": "POP",
       "mount": "SMT",
       "x": 121.0,
       "y": 159.75,
       "rot": 180.0
-    },
-    {
-      "ref": "C_BT_VIN1",
-      "value": "10uF",
-      "footprint": "C_0805_2012Metric",
-      "mpn": "CL21A106KAYNNNE",
-      "description": "Capacitor 10uF 0805",
-      "dnp": "POP",
-      "mount": "SMT",
-      "x": 109.5,
-      "y": 154.8,
-      "rot": 0.0
     },
     {
       "ref": "C_BT_VIN2",
@@ -4776,9 +5052,21 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 109.5,
-      "y": 151.6,
-      "rot": 0.0
+      "x": 111.5,
+      "y": 154.8,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_BT_VIN1",
+      "value": "10uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "CL21A106KAYNNNE",
+      "description": "Capacitor 10uF 0805",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 109.1,
+      "y": 154.8,
+      "rot": 90.0
     },
     {
       "ref": "C_BT_IO",
@@ -4788,8 +5076,8 @@
       "description": "Capacitor 100nF 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 114.6,
-      "y": 148.4,
+      "x": 116.5,
+      "y": 149.2,
       "rot": 0.0
     },
     {
@@ -4800,31 +5088,31 @@
       "description": "Resistor 10K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 119.5,
-      "y": 148.4,
+      "x": 119.8,
+      "y": 149.2,
       "rot": 0.0
     },
     {
       "ref": "R_BT_IRQ",
-      "value": "10K",
+      "value": "4.7K",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-0710KL",
-      "description": "Resistor 10K 1% 0603",
+      "mpn": "RC0603FR-074K7L",
+      "description": "Resistor 4.7K 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
       "x": 123.5,
-      "y": 148.4,
+      "y": 149.2,
       "rot": 0.0
     },
     {
       "ref": "R_BT_DO",
-      "value": "470R",
+      "value": "270R",
       "footprint": "R_0603_1608Metric",
-      "mpn": "RC0603FR-07470RL",
-      "description": "Resistor 470R 1% 0603",
+      "mpn": "RC0603FR-07270RL",
+      "description": "Resistor 270R 1% 0603",
       "dnp": "POP",
       "mount": "SMT",
-      "x": 131.5,
+      "x": 130.6,
       "y": 155.5,
       "rot": 270.0
     }

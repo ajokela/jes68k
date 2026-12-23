@@ -8,12 +8,12 @@ matching the exact modular dock standard of JES-01's JES-DN72 (NES) & JES-DS50 (
 
 Board: 118.0 x 68.0 mm, 4-layer (F.Cu / In1.Cu GND / In2.Cu +3V3 / B.Cu)
 Single-sided Top-Only SMD for PCBWay Turnkey PCBA + 1 Hand-Soldered 64-Pin 2.54mm
-Vertical Genesis Card-Edge Slot (Sullins EBC32DRMN).
+Vertical Genesis Card-Edge Slot (EDAC 345-064-520-201).
 
-Verified 64-Pin Genesis Slot Orientation (PlutieDev / Official Mega Drive Service Manual):
+Verified 64-Pin Genesis Slot Orientation (Sanni CartReader / PlutieDev / Mega Drive Service Manual):
   - Front of dock (y = BY1, bottom edge) faces user (cartridge front label faces user; USB-C at rear y = BY0).
-  - Top/Rear Row (y = cy - 2.54 mm): Side A (A1 Left -> A32 Right: A1=GND, A2=+5V, A18=GND, A31=+5V, A32=GND).
-  - Bottom/Front Row (y = cy + 2.54 mm): Side B (B1 Left -> B32 Right: B1=SL1, ..., B31=/TIME, B32=/CART).
+  - Top/Rear Row (y = cy - 2.54 mm): Side A (A32 Left -> A1 Right: A32=GND, A31=+5V, A18=GND, A2=+5V, A1=GND).
+  - Bottom/Front Row (y = cy + 2.54 mm): Side B (B32 Left -> B1 Right: B32=/CART, B31=/TIME, ..., B1=SL1).
 
 Run with KiCad 10's Python:
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 \
@@ -59,8 +59,10 @@ def pt(x_mm: float, y_mm: float) -> pcbnew.VECTOR2I:
 
 # =============================================================================
 # 100% VERIFIED 64-PIN SEGA GENESIS / MEGA DRIVE CARTRIDGE SLOT PINOUT
-# Verified visually against PlutieDev (plutiedev.com/cartridge-pinout) & Mega Drive
-# Service Manual: Side A = Rear/Back (A1 Left -> A32 Right), Side B = Front/Label (B1 Left -> B32 Right).
+# Verified against Sanni CartReader, PlutieDev, GamesX & Mega Drive Service Manual:
+# Looking at the FRONT (label) side of the cartridge:
+#   - Side A = Rear/Back Row (A32 Left -> A1 Right)
+#   - Side B = Front/Label Row (B32 Left -> B1 Right; B32=/CART is leftmost!)
 # =============================================================================
 GENESIS_64PIN_NETS = {
     # Side A (Rear Row, A1..A32 Left -> Right)
@@ -84,7 +86,7 @@ GENESIS_64PIN_NETS = {
 }
 assert len(GENESIS_64PIN_NETS) == 64
 
-# TI SN74LVC16T245DGGR (TSSOP-48, Non-Bus-Hold T&R, SCES635B p. 4)
+# TI SN74LVCH16T245DGGR (TSSOP-48, Bus-Hold + Ioff T&R, SCES636)
 # VCCA = +3V3 (MCU Port A + 1DIR/2DIR/1OE#/2OE#), VCCB = +5V_CART (Cartridge Port B)
 LS16T245_CH_PINS = [
     (0, "2", "47"),   (1, "3", "46"),   (2, "5", "44"),   (3, "6", "43"),
@@ -117,6 +119,9 @@ class GenesisCartDockBuilder:
         b.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)
 
         ds = b.GetDesignSettings()
+        # H10: Align Gerber/Drill Aux Origin directly with CPL bottom-left (0, 0) at (BX0, BY1)
+        ds.SetAuxOrigin(pt(BX0, BY1))
+        ds.SetGridOrigin(pt(BX0, BY1))
         ds.m_TrackMinWidth = mm(0.10)
         ds.m_MinClearance = mm(0.10)
         ds.m_ViasMinSize = mm(0.40)
@@ -136,9 +141,9 @@ class GenesisCartDockBuilder:
         #   - PowerQFN (0.20mm): +1V1, VREG_LX (clears 0.40mm QFN-80 RP2350B pitch cleanly!)
         nc_p5 = pcbnew.NETCLASS("Power5V")
         nc_p5.SetClearance(mm(0.11))
-        nc_p5.SetTrackWidth(mm(0.30))
-        nc_p5.SetViaDiameter(mm(0.45))
-        nc_p5.SetViaDrill(mm(0.20))
+        nc_p5.SetTrackWidth(mm(0.45))
+        nc_p5.SetViaDiameter(mm(0.50))
+        nc_p5.SetViaDrill(mm(0.25))
         ds.m_NetSettings.SetNetclass("Power5V", nc_p5)
         for p5n in ("+5V_VBUS", "+5V_CART"):
             ds.m_NetSettings.SetNetclassPatternAssignment(p5n, "Power5V")
@@ -156,9 +161,9 @@ class GenesisCartDockBuilder:
         tb.SetTitle("JES-DG64 — Sega Genesis 64-Pin USB-C Cartridge Reader Dock (Rev 0.1)")
         tb.SetCompany("Joki Entertainment Systems")
         tb.SetRevision("0.1")
-        tb.SetDate("2026-12-20")
-        tb.SetComment(0, "4-Layer PCBWay Turnkey Top-Only SMD + Sullins EBC32DRMN 64-Pin Slot")
-        tb.SetComment(1, "Pairs with JES-16 (jes68k) Rear USB-C J_ACC Host or Desktop PC")
+        tb.SetDate("2026-12-23")
+        tb.SetComment(0, "4-Layer PCBWay Turnkey Top-Only SMD + EDAC 345-064-520-201 64-Pin Slot")
+        tb.SetComment(1, "Pairs with Model JES-68K (jes68k) Rear USB-C J_ACC Host or Desktop PC")
 
     def net(self, name: str):
         if name in ("", "NC", None):
@@ -190,7 +195,7 @@ class GenesisCartDockBuilder:
         fp.SetPosition(pt(x, y))
         fp.SetOrientationDegrees(rot)
         ref_f = fp.Reference()
-        if name.startswith(("C_0", "R_0")):
+        if name.startswith(("C_0", "R_0", "SOT-23", "LED_0603", "L_Cenker", "MountingHole", "QFN-80", "Crystal_")):
             ref_f.SetLayer(pcbnew.F_Fab)
             ref_f.SetTextSize(pcbnew.VECTOR2I(mm(0.5), mm(0.5)))
             ref_f.SetTextThickness(mm(0.10))
@@ -246,6 +251,7 @@ class GenesisCartDockBuilder:
     def add_res(self, ref: str, val: str, x: float, y: float, n1: str, n2: str, rot: float = 0.0):
         mpn_map = {
             "27R": "RC0603FR-0727RL",
+            "33R": "RC0603FR-0733RL",
             "470R": "RC0603FR-07470RL",
             "1K": "RC0603FR-071KL",
             "4.7K": "RC0603FR-074K7L",
@@ -258,10 +264,11 @@ class GenesisCartDockBuilder:
     def add_genesis_64pin_slot(self, ref: str, cx: float, cy: float):
         """
         Custom parametric footprint for standard 64-pin (2x32) 2.54mm (0.100") Sega Genesis /
-        Mega Drive vertical card-edge connector (Sullins EBC32DRMN / EBC32DRMD compatible).
+        Mega Drive vertical card-edge connector (EDAC 345-064-520-201).
         Row spacing: 5.08mm (0.200").
-          - Top/Rear Row (y = -2.54mm): Side A (A1 Left -> A32 Right)
-          - Bottom/Front Row (y = +2.54mm): Side B (B1 Left -> B32 Right, cartridge front label faces user)
+        CRIT-5 VERIFIED ORIENTATION (cartridge front label facing user at y=BY1):
+          - Top/Rear Row (y = -2.54mm): Side A (A32 Left -> A1 Right)
+          - Bottom/Front Row (y = +2.54mm): Side B (B32 Left -> B1 Right)
         """
         fp = pcbnew.FOOTPRINT(self.board)
         fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "Genesis_64Pin_Slot_P2.54mm_Vertical"))
@@ -277,7 +284,9 @@ class GenesisCartDockBuilder:
         row_half = 2.54               # 5.08 mm row-to-row
 
         for i in range(32):
-            dx = -half_span + i * pitch
+            # CRIT-5: Pin 1 (A1/B1) on RIGHT (+half_span), Pin 32 (A32/B32) on LEFT (-half_span)
+            # matching real Mega Drive / Genesis console slot when cart front label faces user!
+            dx = +half_span - i * pitch
             idx = i + 1
             for pnum, dy in [(f"A{idx}", -row_half), (f"B{idx}", +row_half)]:
                 pad = pcbnew.PAD(fp)
@@ -368,9 +377,9 @@ class GenesisCartDockBuilder:
 
         labels = [
             ("JES-DG64 REV 0.1 — SEGA GENESIS 64-PIN USB-C DOCK", BX0 + BW / 2.0, BY1 - 2.3, 1.0),
-            ("CART FRONT LABEL FACING THIS EDGE (B1 LEFT -> B32 RIGHT)", BX0 + BW / 2.0, BY1 - 4.4, 0.80),
-            ("A1", BX0 + BW / 2.0 - 39.4, BY0 + 50.0, 0.80),
-            ("A32", BX0 + BW / 2.0 + 39.4, BY0 + 50.0, 0.80),
+            ("CART FRONT LABEL FACING THIS EDGE (B32 LEFT -> B1 RIGHT)", BX0 + BW / 2.0, BY1 - 4.4, 0.80),
+            ("A32", BX0 + BW / 2.0 - 39.4, BY0 + 50.0, 0.80),
+            ("A1", BX0 + BW / 2.0 + 39.4, BY0 + 50.0, 0.80),
         ]
         for text, lx, ly, sz in labels:
             t = pcbnew.PCB_TEXT(self.board)
@@ -411,22 +420,23 @@ class GenesisCartDockBuilder:
         })
         self.add_res("R1", "5.1K", cx - 7.5, BY0 + 8.0, "GND", "USB_CC1")
         self.add_res("R2", "5.1K", cx + 7.5, BY0 + 8.0, "USB_CC2", "GND")
-        self.add_fp("U3", "Package_TO_SOT_SMD.pretty", "SOT-23-6", cx, BY0 + 11.0, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB 2.0 ESD Protection")
+        self.add_fp("U3", "Package_TO_SOT_SMD.pretty", "SOT-23-6", cx, BY0 + 10.6, 0.0, val="USBLC6-2SC6", mpn="USBLC6-2SC6", desc="USB 2.0 ESD Protection")
         self.wire("U3", {"1": "USB_DM_CONN", "2": "GND", "3": "USB_DP_CONN", "4": "USB_DP_CONN", "5": "+5V_VBUS", "6": "USB_DM_CONN"})
-        self.add_res("R3", "27R", cx - 1.8, BY0 + 14.8, "USB_DM_CONN", "USB_DM", rot=90.0)
-        self.add_res("R4", "27R", cx + 1.8, BY0 + 14.8, "USB_DP_CONN", "USB_DP", rot=90.0)
+        self.add_res("R3", "27R", cx - 1.8, BY0 + 14.4, "USB_DM_CONN", "USB_DM", rot=90.0)
+        self.add_res("R4", "27R", cx + 0.4, BY0 + 14.4, "USB_DP_CONN", "USB_DP", rot=90.0)
 
         # 3. 3.3V LDO (U1: AP2112K-3.3) on Rear-Left
+        # H5: Cut VBUS input caps C1 & C4 to 4.7uF each (9.4uF total <= 10uF USB 2.0 inrush spec!)
         self.add_fp("U1", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 82.0, BY0 + 6.0, 0.0, val="AP2112K-3.3", mpn="AP2112K-3.3TRG1", desc="3.3V 600mA LDO")
         self.wire("U1", {"1": "+5V_VBUS", "2": "GND", "3": "+5V_VBUS", "4": "NC", "5": "+3V3"})
-        self.add_cap("C1", "10uF", 82.0, BY0 + 10.5, "+5V_VBUS", "GND", pkg="0805")
+        self.add_cap("C1", "4.7uF", 82.0, BY0 + 10.5, "+5V_VBUS", "GND")
         self.add_cap("C2", "10uF", 76.0, BY0 + 6.0, "+3V3", "GND", rot=90.0, pkg="0805")
         self.add_cap("C3", "100nF", 76.0, BY0 + 10.5, "+3V3", "GND")
 
         # 4. Smart 5V 1A Battery-Save-Safe Switched Cart Power (U2: AP2171WG-7) on Rear-Right
         self.add_fp("U2", "Package_TO_SOT_SMD.pretty", "SOT-23-5", 118.0, BY0 + 6.5, 0.0, val="AP2171WG-7", mpn="AP2171WG-7", desc="5V 1A Switched Cart Power (Battery-Save Safe)")
         self.wire("U2", {"1": "+5V_CART", "2": "GND", "3": "CART_FAULT_N", "4": "CART_PWR_EN", "5": "+5V_VBUS"})
-        self.add_cap("C4", "10uF", 112.5, BY0 + 6.5, "+5V_VBUS", "GND", rot=90.0, pkg="0805")
+        self.add_cap("C4", "4.7uF", 112.5, BY0 + 6.5, "+5V_VBUS", "GND", rot=90.0)
         self.add_cap("C5", "22uF", 124.0, BY0 + 6.5, "+5V_CART", "GND", rot=90.0, pkg="0805")
         self.add_cap("C6", "100nF", 129.0, BY0 + 6.5, "+5V_CART", "GND", rot=90.0)
         self.add_res("R5", "10K", 118.0, BY0 + 11.2, "CART_PWR_EN", "GND")
@@ -440,14 +450,21 @@ class GenesisCartDockBuilder:
         self.add_fp("SW2", "Button_Switch_SMD.pretty", "SW_SPST_EVQP7A", 139.0, BY0 + 2.1, 180.0, val="ACTION", mpn="EVQ-P7A01P", desc="Dump / Eject Side-Push Action Switch")
         self.wire("SW2", {"1": "BTN_ACTION_N", "2": "GND"})
 
+        # H9: Drive Green/Red LEDs from 3.3V and Blue Activity LED D2 from +5V_VBUS via 1K + BSS138 N-FET!
         for lref, lx, drv, an, mpn, desc in [
-            ("D1", 132.5, "+3V3", "LED_PWR_A", "LTST-C191KGKT", "Power Green LED"),
-            ("D2", 139.0, "LED_ACT_DRV", "LED_ACT_A", "LTST-C191TBKT", "Activity Blue LED"),
+            ("D1", 132.5, "+3V3",        "LED_PWR_A", "LTST-C191KGKT", "Power Green LED"),
             ("D3", 145.5, "LED_ERR_DRV", "LED_ERR_A", "LTST-C191KRKT", "Fault Red LED"),
         ]:
             self.add_fp(lref, "LED_SMD.pretty", "LED_0603_1608Metric", lx, BY0 + 15.0, 0.0, val=lref, mpn=mpn, desc=desc)
             self.wire(lref, {"1": "GND", "2": an})
             self.add_res(f"R_{lref}", "470R", lx, BY0 + 18.0, drv, an)
+
+        self.add_fp("D2", "LED_SMD.pretty", "LED_0603_1608Metric", 139.0, BY0 + 15.0, 0.0, val="D2", mpn="LTST-C191TBKT", desc="Activity Blue LED (+5V_VBUS BSS138 Driver)")
+        self.wire("D2", {"1": "LED_ACT_K", "2": "LED_ACT_A"})
+        self.add_res("R_D2", "1K", 139.0, BY0 + 18.0, "+5V_VBUS", "LED_ACT_A")
+        self.add_fp("Q_D2", "Package_TO_SOT_SMD.pretty", "SOT-23", 139.0, BY0 + 22.0, 0.0, val="BSS138", mpn="BSS138LT1G", desc="+5V_VBUS Low-Side N-FET Driver for Blue Activity LED D2")
+        self.wire("Q_D2", {"1": "LED_ACT_DRV", "2": "GND", "3": "LED_ACT_K"})
+        self.add_res("R_D2_PD", "10K", 144.5, BY0 + 22.0, "LED_ACT_DRV", "GND")
 
         self.add_fp("U5", "Package_SO.pretty", "SOIC-8_5.3x5.3mm_P1.27mm", 79.0, BY0 + 20.5, 0.0, val="W25Q32JVSSIQ", mpn="W25Q32JVSSIQ", desc="4MB QSPI Flash for RP2350B")
         self.wire("U5", {
@@ -467,7 +484,7 @@ class GenesisCartDockBuilder:
         self.wire("U4", {
             # Power & Core
             "5": "+3V3", "15": "+3V3", "24": "+3V3", "29": "+3V3", "41": "+3V3", "50": "+3V3", "60": "+3V3", "76": "+3V3",
-            "59": "+3V3", "61": "+3V3", "64": "+3V3", "68": "+3V3", "69": "+3V3",
+            "59": "+3V3", "61": "VREG_AVDD", "64": "+3V3", "68": "+3V3", "69": "+3V3",
             "10": "+1V1", "32": "+1V1", "51": "+1V1", "65": "+1V1",
             "62": "GND", "63": "VREG_LX", "81": "GND",
             "30": "XIN", "31": "XOUT_R", "33": "SWD_CLK", "34": "SWD_DIO", "35": "RP_RUN",
@@ -493,11 +510,23 @@ class GenesisCartDockBuilder:
             "55": "MCU_D12", "56": "MCU_D13", "57": "MCU_D14", "58": "MCU_D15",
         })
 
-        # RP2350B VREG Inductor, 12MHz Crystal, Decoupling & Pull-ups
-        self.add_fp("L1", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", cx + 10.5, BY0 + 17.5, 0.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016)")
-        self.wire("L1", {"1": "+1V1", "2": "VREG_LX"})
-        self.add_cap("C7", "4.7uF", cx + 10.5, BY0 + 14.3, "GND", "+1V1")
-        self.add_cap("C8", "4.7uF", cx + 10.5, BY0 + 20.7, "GND", "+3V3")
+        # CRIT-4: RP2350B Polarized VREG Inductor (Pin 1 dot -> VREG_LX, <= 2.5mm from Pin 63, 0 vias!)
+        # + Official 33R + 4.7uF VREG_AVDD (Pin 61) RC filter!
+        l1_fp = self.add_fp("L1", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", cx + 4.0, BY0 + 15.4, 0.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016, POLARIZED: Pin 1 -> VREG_LX)")
+        for lyr in (pcbnew.F_SilkS, pcbnew.F_Fab):
+            dot = pcbnew.PCB_SHAPE(l1_fp)
+            dot.SetShape(pcbnew.SHAPE_T_CIRCLE)
+            dot.SetLayer(lyr)
+            dot.SetCenter(pt(cx + 4.0 - 1.45, BY0 + 15.4 - 0.70))
+            dot.SetEnd(pt(cx + 4.0 - 1.25, BY0 + 15.4 - 0.70))
+            dot.SetWidth(mm(0.20))
+            dot.SetFilled(True)
+            l1_fp.Add(dot)
+        self.wire("L1", {"1": "VREG_LX", "2": "+1V1"})
+        self.add_cap("C7", "4.7uF", cx + 4.0, BY0 + 12.8, "+1V1", "GND", rot=180.0)
+        self.add_cap("C8", "4.7uF", cx + 8.0, BY0 + 15.4, "+3V3", "GND")
+        self.add_cap("C_AVDD", "4.7uF", cx + 8.0, BY0 + 12.8, "VREG_AVDD", "GND")
+        self.add_res("R_AVDD", "33R",   cx + 12.0, BY0 + 12.8, "+3V3", "VREG_AVDD")
         self.add_cap("C9", "100nF", cx - 8.5, BY0 + 17.5, "+3V3", "GND", rot=90.0)
         self.add_cap("C11", "100nF", cx - 8.5, BY0 + 26.5, "+1V1", "GND", rot=90.0)
         self.add_cap("C12", "100nF", cx + 10.5, BY0 + 26.5, "+3V3", "GND", rot=90.0)
@@ -551,7 +580,7 @@ class GenesisCartDockBuilder:
         for idx, (ref, lx, d1, d2, oe1, oe2, pairs, desc) in enumerate(ls_bank, 1):
             self.add_fp(
                 ref, "Package_SO.pretty", "TSSOP-48_6.1x12.5mm_P0.5mm", lx, y_ls, 90.0,
-                val="SN74LVC16T245DGGR", mpn="SN74LVC16T245DGGR", desc=desc,
+                val="SN74LVCH16T245DGGR", mpn="SN74LVCH16T245DGGR", desc=desc,
             )
             pmap = {"1": d1, "24": d2, "48": oe1, "25": oe2}
             for gp in LS16T245_GND_PINS:
@@ -604,7 +633,7 @@ class GenesisCartDockBuilder:
         self.add_res("R_CART_PROT", "1K",  148.5, y_ls - 4.0, "MD_CART_N",  "MCU_CART_N", rot=90.0)
         self.add_res("R_CART_DET",  "10K", 148.5, y_ls + 1.5, "MCU_CART_N", "+3V3",       rot=90.0)
 
-        # 8. 64-Pin Sega Genesis Vertical Card-Edge Slot (Sullins EBC32DRMN, Front Center)
+        # 8. 64-Pin Sega Genesis Vertical Card-Edge Slot (EDAC 345-064-520-201, Front Center)
         self.add_genesis_64pin_slot("J_CART", cx, BY0 + 56.0)
         self.wire("J_CART", GENESIS_64PIN_NETS)
         self.add_cap("C_SLOT_L", "100nF", BX0 + 9.0, BY0 + 56.0, "+5V_CART", "GND", rot=90.0)
@@ -675,6 +704,28 @@ class GenesisCartDockBuilder:
         placed_vias = []
         placed_segs = []
 
+        # CRIT-4: Lock zero-via F.Cu RP2350B VREG_LX (U4.63 -> L1.1 <= 2.5mm!) + +1V1 (L1.2 -> C7.1)
+        # FIRST and register them in placed_segs so the GND/+3V3 fanout keeps >= 0.30mm clearance!
+        def pxy(r, p):
+            pos = self.footprints[r].FindPadByNumber(str(p)).GetPosition()
+            return (to_mm(pos.x), to_mm(pos.y))
+        def lock_poly(pts_mm, net_n, w_mm):
+            nobj = self.net(net_n)
+            for (x1, y1), (x2, y2) in zip(pts_mm, pts_mm[1:]):
+                if math.hypot(x2 - x1, y2 - y1) > 1e-4:
+                    t = pcbnew.PCB_TRACK(self.board)
+                    t.SetStart(pt(x1, y1)); t.SetEnd(pt(x2, y2))
+                    t.SetLayer(pcbnew.F_Cu); t.SetWidth(mm(w_mm))
+                    t.SetNet(nobj); t.SetLocked(True)
+                    self.board.Add(t)
+                    placed_segs.append((x1, y1, x2, y2, net_n))
+        u4_63 = pxy("U4", "63")
+        l1_1 = pxy("L1", "1")
+        l1_2 = pxy("L1", "2")
+        c7_1 = pxy("C7", "1")
+        lock_poly([u4_63, (u4_63[0], l1_1[1]), l1_1], "VREG_LX", 0.22)
+        lock_poly([l1_2, (l1_2[0], c7_1[1]), c7_1], "+1V1", 0.22)
+
         def dist_pt_rect(px, py, x0, y0, x1, y1):
             cx_c = max(x0, min(px, x1))
             cy_c = max(y0, min(py, y1))
@@ -706,7 +757,12 @@ class GenesisCartDockBuilder:
             for (ax, ay, bx, by, snet) in placed_segs:
                 if snet == net_name:
                     continue
-                # True segment-to-segment clearance check (prevents any crossing or <0.26mm spacing)
+                # True segment-to-segment and via-to-segment clearance check (prevents any crossing or <0.36mm to via!)
+                for k2 in range(0, 9):
+                    t2 = k2 / 8.0
+                    s2x, s2y = ax + (bx - ax) * t2, ay + (by - ay) * t2
+                    if math.hypot(vx - s2x, vy - s2y) < 0.44:
+                        return False
                 for k1 in range(1, 7):
                     t1 = k1 / 6.0
                     s1x, s1y = px + (vx - px) * t1, py + (vy - py) * t1
@@ -770,7 +826,20 @@ class GenesisCartDockBuilder:
                     placed_vias.append((tx, ty))
                     placed_segs.append((px, py, tx, ty, nn))
                     fanned += 1
-        print(f"Fanned out {fanned} GND/+3V3 SMD pads directly to In1.Cu/In2.Cu power planes (+ U4 EP B.Cu keepout).")
+        print(f"Fanned out {fanned} GND/+3V3 SMD pads directly to In1.Cu/In2.Cu power planes (+ U4 EP B.Cu keepout + zero-via VREG_LX).")
+
+    def clip_edge_silkscreen(self):
+        margin = 0.25
+        x_min, x_max = BX0 + margin, BX1 - margin
+        y_min, y_max = BY0 + margin, BY1 - margin
+        for fp in self.footprints.values():
+            for g in fp.GraphicalItems():
+                if g.GetLayer() != pcbnew.F_SilkS:
+                    continue
+                bb = g.GetBoundingBox()
+                l, t, r, b = to_mm(bb.GetLeft()), to_mm(bb.GetTop()), to_mm(bb.GetRight()), to_mm(bb.GetBottom())
+                if l < x_min or r > x_max or t < y_min or b > y_max:
+                    g.SetLayer(pcbnew.F_Fab)
 
     def add_ep_ground_vias(self):
         """PCB-C2: Place 4x locked paste-clear tented 0.40/0.20mm GND vias inside U4 (RP2350B) EP Pin 81!"""
@@ -838,6 +907,9 @@ class GenesisCartDockBuilder:
             groups_m = defaultdict(list)
             for ref in sorted(self.bom_meta):
                 m = self.bom_meta[ref]
+                # M8: Omit mechanical mounting hole drills (H1..H4) from PCBWay procurement BOM!
+                if m["mpn"] == "M3_NPTH_PAD":
+                    continue
                 groups_m[(m["mpn"], m["footprint"], m["value"], m["mount"], m["dnp"], m["description"])].append(ref)
             for (mpn, fp, val, mnt, dnp, desc), refs in sorted(groups_m.items(), key=lambda x: x[1][0]):
                 w.writerow([" ".join(refs), len(refs), val, fp, mpn, mnt, dnp, desc])
@@ -906,6 +978,7 @@ def main():
             if via_fixed:
                 print(f"Normalized {via_fixed} Freerouting via(s) to >= 0.10 mm annular ring.")
         b.add_ep_ground_vias()
+        b.clip_edge_silkscreen()
         pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
 
     pcbnew.SaveBoard(pcb_path, b.board)

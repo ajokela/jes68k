@@ -30,7 +30,7 @@ module jes16_m68030_virt68k_bridge #(
     input  wire [31:0] fpga_a,
     input  wire [31:0] fpga_d_in,          // From U_LS1/U_LS2 Port A during CPU Write (R/W=0)
     output reg  [31:0] fpga_d_out,         // To   U_LS1/U_LS2 Port A during CPU Read  (R/W=1)
-    output reg         fpga_d_oe,          // 1 = FPGA drives Port A pads (CPU Read)
+    output wire        fpga_d_oe,          // 1 = FPGA drives Port A pads (CPU Read, fast /AS release!)
     input  wire        fpga_rw,            // 1 = Read, 0 = Write
     input  wire        fpga_as_n,          // Active-low Address Strobe
     input  wire        fpga_ds_n,          // Active-low Data Strobe
@@ -39,12 +39,12 @@ module jes16_m68030_virt68k_bridge #(
 
     // Hard-interlocked registered transceiver control to U_LS1/U_LS2 (DIR=1 A->B Read, DIR=0 B->A Write)
     output reg         fpga_data_dir,
-    output reg         fpga_data_oe_n,
+    output wire        fpga_data_oe_n,
 
     // MC68030 Termination, Cache-Inhibit & Arbitration (through U_LS6 & open-drain Q1/Q2)
-    output reg         fpga_dsack0_n,
-    output reg         fpga_dsack1_n,
-    output reg         fpga_berr_n,
+    output wire        fpga_dsack0_n,
+    output wire        fpga_dsack1_n,
+    output wire        fpga_berr_n,
     output wire        fpga_ciin_n,        // Active-low Cache Inhibit on all MMIO accesses!
     output wire [2:0]  fpga_ipl_n,
     output wire        fpga_br_n,
@@ -124,10 +124,11 @@ module jes16_m68030_virt68k_bridge #(
         end
     end
 
-    wire as_n_s = USE_INPUT_SYNC ? as_n_sync[1] : fpga_as_n;
-    wire ds_n_s = USE_INPUT_SYNC ? ds_n_sync[1] : fpga_ds_n;
-    wire rw_s   = USE_INPUT_SYNC ? rw_sync[1]   : fpga_rw;
-    wire p_tick = BUS_2X_MODE    ? clk_periph_tick : 1'b1;
+    wire as_n_s        = USE_INPUT_SYNC ? as_n_sync[1] : fpga_as_n;
+    wire as_n_ack_exit = USE_INPUT_SYNC ? as_n_sync[0] : fpga_as_n;
+    wire ds_n_s        = USE_INPUT_SYNC ? ds_n_sync[1] : fpga_ds_n;
+    wire rw_s          = USE_INPUT_SYNC ? rw_sync[1]   : fpga_rw;
+    wire p_tick        = BUS_2X_MODE    ? clk_periph_tick : 1'b1;
 
     // ------------------------------------------------------------------------
     // Big-Endian MC68030 Byte-Lane Decoder (Motorola MC68030UM Table 7-4)
@@ -159,8 +160,22 @@ module jes16_m68030_virt68k_bridge #(
     reg       rom_overlay;
     reg       bootrom_mapped;
     reg       sys_halt_latched;
-    reg [7:0] sw_rst_cnt;
-    assign    cpu_sw_rst_n = (sw_rst_cnt == 8'd0);
+    reg [9:0] sw_rst_cnt;
+    assign    cpu_sw_rst_n = (sw_rst_cnt == 10'd0);
+
+    // CRIT-8: Registered assertion + raw-fpga_as_n async negation cuts MC68030 25 MHz
+    // Spec 28 t_SNDN release time from 44-61 ns down to ~16-24 ns (spec <= 40 ns) and
+    // prevents Read->Write CPU_D[31:0] transceiver overlap!
+    reg       fpga_d_oe_r;
+    reg       fpga_data_oe_n_r;
+    reg       fpga_dsack0_n_r;
+    reg       fpga_dsack1_n_r;
+    reg       fpga_berr_n_r;
+    assign    fpga_d_oe      = (fpga_as_n || as_n_ack_exit) ? 1'b0 : fpga_d_oe_r;
+    assign    fpga_data_oe_n = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_data_oe_n_r;
+    assign    fpga_dsack0_n  = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_dsack0_n_r;
+    assign    fpga_dsack1_n  = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_dsack1_n_r;
+    assign    fpga_berr_n    = (fpga_as_n || as_n_ack_exit) ? 1'b1 : fpga_berr_n_r;
 
     // Detect external MC68030 RESET instruction (pin low while FPGA isn't driving it!)
     wire ext_cpu_reset_instr = (!rst_in_sync[1]) && cpu_sw_rst_n;
@@ -385,12 +400,12 @@ module jes16_m68030_virt68k_bridge #(
         if (!rst_n) begin
             state            <= ST_IDLE;
             fpga_d_out       <= 32'h0;
-            fpga_d_oe        <= 1'b0;
+            fpga_d_oe_r        <= 1'b0;
             fpga_data_dir    <= 1'b1;
-            fpga_data_oe_n   <= 1'b1;
-            fpga_dsack0_n    <= 1'b1;
-            fpga_dsack1_n    <= 1'b1;
-            fpga_berr_n      <= 1'b1;
+            fpga_data_oe_n_r   <= 1'b1;
+            fpga_dsack0_n_r    <= 1'b1;
+            fpga_dsack1_n_r    <= 1'b1;
+            fpga_berr_n_r      <= 1'b1;
             mem_req          <= 1'b0;
             mem_we           <= 1'b0;
             mem_word_addr    <= 24'h0;
@@ -433,7 +448,7 @@ module jes16_m68030_virt68k_bridge #(
             rom_overlay      <= 1'b1;
             bootrom_mapped   <= 1'b1;
             sys_halt_latched <= 1'b0;
-            sw_rst_cnt       <= 8'd0;
+            sw_rst_cnt       <= 10'd0;
             vio0_cs_r        <= 1'b0;
             vio1_cs_r        <= 1'b0;
             vio2_cs_r        <= 1'b0;
@@ -469,8 +484,8 @@ module jes16_m68030_virt68k_bridge #(
                 rtc1_irq_pend  <= 1'b1;
             end
 
-            if (sw_rst_cnt != 8'd0)
-                sw_rst_cnt <= sw_rst_cnt - 8'd1;
+            if (sw_rst_cnt != 10'd0)
+                sw_rst_cnt <= sw_rst_cnt - 10'd1;
 
             // RP2350B IPC Boot-Menu override for reset overlay / Boot ROM mapping
             if (ipc_overlay_set && p_tick) begin
@@ -497,12 +512,12 @@ module jes16_m68030_virt68k_bridge #(
 
             if (cpu_isolate) begin
                 state          <= ST_IDLE;
-                fpga_d_oe      <= 1'b0;
+                fpga_d_oe_r      <= 1'b0;
                 fpga_data_dir  <= 1'b1;
-                fpga_data_oe_n <= 1'b1;
-                fpga_dsack0_n  <= 1'b1;
-                fpga_dsack1_n  <= 1'b1;
-                fpga_berr_n    <= 1'b1;
+                fpga_data_oe_n_r <= 1'b1;
+                fpga_dsack0_n_r  <= 1'b1;
+                fpga_dsack1_n_r  <= 1'b1;
+                fpga_berr_n_r    <= 1'b1;
                 mem_req        <= 1'b0;
                 vio0_cs_r      <= 1'b0;
                 vio1_cs_r      <= 1'b0;
@@ -510,11 +525,11 @@ module jes16_m68030_virt68k_bridge #(
             end else begin
                 case (state)
                     ST_IDLE: begin
-                        fpga_d_oe      <= 1'b0;
-                        fpga_data_oe_n <= 1'b1;
-                        fpga_dsack0_n  <= 1'b1;
-                        fpga_dsack1_n  <= 1'b1;
-                        fpga_berr_n    <= 1'b1;
+                        fpga_d_oe_r      <= 1'b0;
+                        fpga_data_oe_n_r <= 1'b1;
+                        fpga_dsack0_n_r  <= 1'b1;
+                        fpga_dsack1_n_r  <= 1'b1;
+                        fpga_berr_n_r    <= 1'b1;
                         mem_req        <= 1'b0;
 
                         if (!as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle) begin
@@ -531,12 +546,12 @@ module jes16_m68030_virt68k_bridge #(
 
                             if (is_cpu_space) begin
                                 // Non-FPU, non-IACK CPU space cycle (e.g., CpID 2..7) -> clean /BERR!
-                                fpga_berr_n <= 1'b0;
+                                fpga_berr_n_r <= 1'b0;
                                 state       <= ST_ACK;
                             end else if (!rw_s) begin
                                 // CPU WRITE: keep fpga_d_oe=0, set DIR=0 (B->A) & OE_N=0 to sample MC68030 data!
                                 fpga_data_dir  <= 1'b0;
-                                fpga_data_oe_n <= 1'b0;
+                                fpga_data_oe_n_r <= 1'b0;
                                 state          <= BUS_2X_MODE ? ST_WR_ENABLE : ST_WR_SETTLE;
                             end else if (is_bootrom || (is_vec_low && rom_overlay)) begin
                                 fpga_data_dir <= 1'b1;
@@ -552,7 +567,7 @@ module jes16_m68030_virt68k_bridge #(
                                 fpga_data_dir <= 1'b1;
                                 state         <= ST_WR_SETTLE;
                             end else begin
-                                fpga_berr_n <= 1'b0;
+                                fpga_berr_n_r <= 1'b0;
                                 state       <= ST_ACK;
                             end
                         end
@@ -561,7 +576,7 @@ module jes16_m68030_virt68k_bridge #(
                     ST_WR_ENABLE: begin
                         // 10ns @ 100MHz settle time for SN74LVC16T245 B->A output enable (t_en <= 7.4ns)
                         if (as_n_s || ds_n_s) begin
-                            fpga_data_oe_n <= 1'b1;
+                            fpga_data_oe_n_r <= 1'b1;
                             state          <= ST_IDLE;
                         end else begin
                             state <= ST_WR_SETTLE;
@@ -570,7 +585,7 @@ module jes16_m68030_virt68k_bridge #(
 
                     ST_WR_SETTLE: begin
                         if (as_n_s || ds_n_s) begin
-                            fpga_data_oe_n <= 1'b1;
+                            fpga_data_oe_n_r <= 1'b1;
                             state          <= ST_IDLE;
                         end else case (bus_region)
                             REG_BOOTROM: begin
@@ -604,7 +619,7 @@ module jes16_m68030_virt68k_bridge #(
                                                 rom_overlay      <= 1'b1;
                                                 bootrom_mapped   <= 1'b1;
                                                 sys_halt_latched <= 1'b0;
-                                                sw_rst_cnt       <= 8'd128;
+                                                sw_rst_cnt       <= 10'd512;
                                             end
                                             3'd3: sys_halt_latched <= 1'b1; // CTRL_HALT
                                             3'd4: bootrom_mapped   <= 1'b0; // CTRL_UNMAP_BOOTROM (expose gfpic4!)
@@ -618,11 +633,11 @@ module jes16_m68030_virt68k_bridge #(
                                             rom_overlay      <= 1'b1;
                                             bootrom_mapped   <= 1'b1;
                                             sys_halt_latched <= 1'b0;
-                                            sw_rst_cnt       <= 8'd128;
+                                            sw_rst_cnt       <= 10'd512;
                                         end
                                     end
-                                    fpga_dsack0_n <= 1'b0;
-                                    fpga_dsack1_n <= 1'b0;
+                                    fpga_dsack0_n_r <= 1'b0;
+                                    fpga_dsack1_n_r <= 1'b0;
                                     state         <= ST_ACK;
                                 end
                             end
@@ -670,8 +685,8 @@ module jes16_m68030_virt68k_bridge #(
                                         end
                                         default: ;
                                     endcase
-                                    fpga_dsack0_n <= 1'b0;
-                                    fpga_dsack1_n <= 1'b0;
+                                    fpga_dsack0_n_r <= 1'b0;
+                                    fpga_dsack1_n_r <= 1'b0;
                                     state         <= ST_ACK;
                                 end
                             end
@@ -733,8 +748,8 @@ module jes16_m68030_virt68k_bridge #(
                                             endcase
                                         end
                                     end
-                                    fpga_dsack0_n <= 1'b0;
-                                    fpga_dsack1_n <= 1'b0;
+                                    fpga_dsack0_n_r <= 1'b0;
+                                    fpga_dsack1_n_r <= 1'b0;
                                     state         <= ST_ACK;
                                 end
                             end
@@ -753,8 +768,8 @@ module jes16_m68030_virt68k_bridge #(
                                     state <= ST_LOCAL_ACK;
                                 end else begin
                                     if (!bus_reg_aligned) begin
-                                        fpga_dsack0_n <= 1'b0;
-                                        fpga_dsack1_n <= 1'b0;
+                                        fpga_dsack0_n_r <= 1'b0;
+                                        fpga_dsack1_n_r <= 1'b0;
                                         state         <= ST_ACK;
                                     end else case (bus_addr[5:2])
                                         4'h0: begin // PUT_CHAR (0x00, respect tty_tx_busy backpressure!)
@@ -762,8 +777,8 @@ module jes16_m68030_virt68k_bridge #(
                                                 tty_tx_data   <= fpga_d_in[7:0];
                                                 tty_tx_valid  <= 1'b1;
                                                 tty_tx_hold   <= 1'b1;
-                                                fpga_dsack0_n <= 1'b0;
-                                                fpga_dsack1_n <= 1'b0;
+                                                fpga_dsack0_n_r <= 1'b0;
+                                                fpga_dsack1_n_r <= 1'b0;
                                                 state         <= ST_ACK;
                                             end
                                         end
@@ -771,14 +786,14 @@ module jes16_m68030_virt68k_bridge #(
                                             case (fpga_d_in[2:0])
                                                 3'd0: begin // INT_DISABLE
                                                     tty_irq_en    <= 1'b0;
-                                                    fpga_dsack0_n <= 1'b0;
-                                                    fpga_dsack1_n <= 1'b0;
+                                                    fpga_dsack0_n_r <= 1'b0;
+                                                    fpga_dsack1_n_r <= 1'b0;
                                                     state         <= ST_ACK;
                                                 end
                                                 3'd1: begin // INT_ENABLE
                                                     tty_irq_en    <= 1'b1;
-                                                    fpga_dsack0_n <= 1'b0;
-                                                    fpga_dsack1_n <= 1'b0;
+                                                    fpga_dsack0_n_r <= 1'b0;
+                                                    fpga_dsack1_n_r <= 1'b0;
                                                     state         <= ST_ACK;
                                                 end
                                                 3'd2: begin // CMD_WRITE_BUFFER
@@ -787,8 +802,8 @@ module jes16_m68030_virt68k_bridge #(
                                                         tty_dma_rem <= tty_data_len;
                                                         state       <= ST_TTY_WR_REQ;
                                                     end else begin
-                                                        fpga_dsack0_n <= 1'b0;
-                                                        fpga_dsack1_n <= 1'b0;
+                                                        fpga_dsack0_n_r <= 1'b0;
+                                                        fpga_dsack1_n_r <= 1'b0;
                                                         state         <= ST_ACK;
                                                     end
                                                 end
@@ -798,39 +813,39 @@ module jes16_m68030_virt68k_bridge #(
                                                         tty_dma_rem <= (tty_data_len < {25'd0, tty_rx_cnt}) ? tty_data_len : {25'd0, tty_rx_cnt};
                                                         state       <= ST_TTY_RD_REQ;
                                                     end else begin
-                                                        fpga_dsack0_n <= 1'b0;
-                                                        fpga_dsack1_n <= 1'b0;
+                                                        fpga_dsack0_n_r <= 1'b0;
+                                                        fpga_dsack1_n_r <= 1'b0;
                                                         state         <= ST_ACK;
                                                     end
                                                 end
                                                 default: begin
-                                                    fpga_dsack0_n <= 1'b0;
-                                                    fpga_dsack1_n <= 1'b0;
+                                                    fpga_dsack0_n_r <= 1'b0;
+                                                    fpga_dsack1_n_r <= 1'b0;
                                                     state         <= ST_ACK;
                                                 end
                                             endcase
                                         end
                                         4'h4: begin // DATA_PTR (0x10)
                                             tty_data_ptr  <= fpga_d_in;
-                                            fpga_dsack0_n <= 1'b0;
-                                            fpga_dsack1_n <= 1'b0;
+                                            fpga_dsack0_n_r <= 1'b0;
+                                            fpga_dsack1_n_r <= 1'b0;
                                             state         <= ST_ACK;
                                         end
                                         4'h5: begin // DATA_LEN (0x14)
                                             tty_data_len  <= fpga_d_in;
-                                            fpga_dsack0_n <= 1'b0;
-                                            fpga_dsack1_n <= 1'b0;
+                                            fpga_dsack0_n_r <= 1'b0;
+                                            fpga_dsack1_n_r <= 1'b0;
                                             state         <= ST_ACK;
                                         end
                                         4'h6: begin // DATA_PTR_HIGH (0x18)
                                             tty_data_ptr_hi <= fpga_d_in;
-                                            fpga_dsack0_n   <= 1'b0;
-                                            fpga_dsack1_n   <= 1'b0;
+                                            fpga_dsack0_n_r   <= 1'b0;
+                                            fpga_dsack1_n_r   <= 1'b0;
                                             state           <= ST_ACK;
                                         end
                                         default: begin
-                                            fpga_dsack0_n <= 1'b0;
-                                            fpga_dsack1_n <= 1'b0;
+                                            fpga_dsack0_n_r <= 1'b0;
+                                            fpga_dsack1_n_r <= 1'b0;
                                             state         <= ST_ACK;
                                         end
                                     endcase
@@ -856,7 +871,7 @@ module jes16_m68030_virt68k_bridge #(
                             end
 
                             default: begin
-                                fpga_berr_n <= 1'b0;
+                                fpga_berr_n_r <= 1'b0;
                                 state       <= ST_ACK;
                             end
                         endcase
@@ -895,8 +910,8 @@ module jes16_m68030_virt68k_bridge #(
                                 end
                                 state <= ST_VIO_ACK;
                             end else begin
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
+                                fpga_dsack0_n_r <= 1'b0;
+                                fpga_dsack1_n_r <= 1'b0;
                                 state         <= ST_ACK;
                             end
                         end
@@ -904,31 +919,31 @@ module jes16_m68030_virt68k_bridge #(
 
                     ST_LOCAL_ACK: begin
                         fpga_d_out     <= local_rd_q;
-                        fpga_d_oe      <= 1'b1;
+                        fpga_d_oe_r      <= 1'b1;
                         fpga_data_dir  <= 1'b1;
-                        fpga_data_oe_n <= 1'b0;
-                        fpga_dsack0_n  <= 1'b0;
-                        fpga_dsack1_n  <= 1'b0;
+                        fpga_data_oe_n_r <= 1'b0;
+                        fpga_dsack0_n_r  <= 1'b0;
+                        fpga_dsack1_n_r  <= 1'b0;
                         state          <= ST_ACK;
                     end
 
                     ST_VIO_ACK: begin
                         fpga_d_out     <= vio_rd_q;
-                        fpga_d_oe      <= 1'b1;
+                        fpga_d_oe_r      <= 1'b1;
                         fpga_data_dir  <= 1'b1;
-                        fpga_data_oe_n <= 1'b0;
-                        fpga_dsack0_n  <= 1'b0;
-                        fpga_dsack1_n  <= 1'b0;
+                        fpga_data_oe_n_r <= 1'b0;
+                        fpga_dsack0_n_r  <= 1'b0;
+                        fpga_dsack1_n_r  <= 1'b0;
                         state          <= ST_ACK;
                     end
 
                     ST_BOOTROM_ACK: begin
                         fpga_d_out     <= bootrom_rdata_q;
-                        fpga_d_oe      <= 1'b1;
+                        fpga_d_oe_r      <= 1'b1;
                         fpga_data_dir  <= 1'b1;
-                        fpga_data_oe_n <= 1'b0;
-                        fpga_dsack0_n  <= 1'b0;
-                        fpga_dsack1_n  <= 1'b0;
+                        fpga_data_oe_n_r <= 1'b0;
+                        fpga_dsack0_n_r  <= 1'b0;
+                        fpga_dsack1_n_r  <= 1'b0;
                         state          <= ST_ACK;
                     end
 
@@ -937,12 +952,12 @@ module jes16_m68030_virt68k_bridge #(
                             mem_req <= 1'b0;
                             if (rw_s) begin
                                 fpga_d_out     <= mem_rdata;
-                                fpga_d_oe      <= 1'b1;
+                                fpga_d_oe_r      <= 1'b1;
                                 fpga_data_dir  <= 1'b1;
-                                fpga_data_oe_n <= 1'b0;
+                                fpga_data_oe_n_r <= 1'b0;
                             end
-                            fpga_dsack0_n <= 1'b0;
-                            fpga_dsack1_n <= 1'b0;
+                            fpga_dsack0_n_r <= 1'b0;
+                            fpga_dsack1_n_r <= 1'b0;
                             state         <= ST_ACK;
                         end
                     end
@@ -970,8 +985,8 @@ module jes16_m68030_virt68k_bridge #(
                                 2'b11: tty_tx_data <= mem_rdata[7:0];
                             endcase
                             if (tty_dma_rem == 32'd1) begin
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
+                                fpga_dsack0_n_r <= 1'b0;
+                                fpga_dsack1_n_r <= 1'b0;
                                 state         <= ST_ACK;
                             end else begin
                                 tty_dma_ptr <= tty_dma_ptr + 32'd1;
@@ -995,8 +1010,8 @@ module jes16_m68030_virt68k_bridge #(
                         if (mem_ack && p_tick) begin
                             mem_req <= 1'b0;
                             if (tty_dma_rem == 32'd1) begin
-                                fpga_dsack0_n <= 1'b0;
-                                fpga_dsack1_n <= 1'b0;
+                                fpga_dsack0_n_r <= 1'b0;
+                                fpga_dsack1_n_r <= 1'b0;
                                 state         <= ST_ACK;
                             end else begin
                                 tty_dma_ptr <= tty_dma_ptr + 32'd1;
@@ -1007,20 +1022,20 @@ module jes16_m68030_virt68k_bridge #(
                     end
 
                     ST_ACK: begin
-                        if (as_n_s) begin
-                            fpga_d_oe      <= 1'b0;
-                            fpga_data_oe_n <= 1'b1;
-                            fpga_dsack0_n  <= 1'b1;
-                            fpga_dsack1_n  <= 1'b1;
-                            fpga_berr_n    <= 1'b1;
+                        if (as_n_ack_exit) begin
+                            fpga_d_oe_r      <= 1'b0;
+                            fpga_data_oe_n_r <= 1'b1;
+                            fpga_dsack0_n_r  <= 1'b1;
+                            fpga_dsack1_n_r  <= 1'b1;
+                            fpga_berr_n_r    <= 1'b1;
                             // Mandatory dead-time cycle in 2x silicon mode guarantees 0 bus overlap!
-                            state          <= BUS_2X_MODE ? ST_TURNAROUND : ST_IDLE;
+                            state            <= BUS_2X_MODE ? ST_TURNAROUND : ST_IDLE;
                         end
                     end
 
                     ST_TURNAROUND: begin
-                        fpga_d_oe      <= 1'b0;
-                        fpga_data_oe_n <= 1'b1;
+                        fpga_d_oe_r      <= 1'b0;
+                        fpga_data_oe_n_r <= 1'b1;
                         state          <= ST_IDLE;
                     end
 
