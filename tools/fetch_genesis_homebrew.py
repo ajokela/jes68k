@@ -31,16 +31,6 @@ HOMEBREW_ROMS = [
         "Old Towers (RetroSouls, freeware)",
         "https://raw.githubusercontent.com/retrobrews/md-games/master/oldtowers.bin",
     ),
-    (
-        "cavestory.gen.gz",
-        "Cave Story MD v0.8.8 (andwn / Studio Pixel freeware port)",
-        "https://github.com/andwn/cave-story-md/releases/download/v0.8.8/doukutsu-en.gen",
-    ),
-    (
-        "mega-cheril-perils.gen.gz",
-        "Mega Cheril Perils (Mojon Twins, open-source)",
-        "https://raw.githubusercontent.com/retrobrews/md-games/master/mega-cheril-perils.bin",
-    ),
 ]
 
 
