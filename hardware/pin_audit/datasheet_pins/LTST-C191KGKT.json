@@ -1,0 +1,59 @@
+{
+ "mpn": "LTST-C191KGKT",
+ "manufacturer": "Lite-On Technology (LITEON Optoelectronics)",
+ "description": "Green 0603 chip LED, AlInGaP, water clear lens, 0.55 mm high",
+ "mpn_check": "FOUND. DS22-2000-228 Rev. H is the data sheet for this exact part number; the part number table on PDF p2 (columns Part No. | Lens Color | Source Color) reads 'LTST-C191KGKT | Water Clear | AlInGaP Green'.",
+ "package": "Lite-On C191 chip LED, EIA 0603 (1608 metric), 1.60 x 0.80 x 0.55 mm",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SMD LED LTST-C191KGKT data sheet",
+   "doc_no": "DS22-2000-228",
+   "rev_date": "Rev. H, effective 04/20/2017",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/1767ff17728a42c5853b108db014defc.pdf?productCode=C125098",
+   "page": "PDF p2 (printed 1/11) package drawing and part number table; p3 maximum ratings; p4 (3/11) electrical; p5 bins; p7 (6/11) recommended pads and tape drawing"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "K",
+   "type": "passive",
+   "function": "Cathode (negative end)",
+   "requirement": "The end whose underside terminal has the T-shaped tab. Number 1 is the KiCad convention; Lite-On prints no pin numbers."
+  },
+  {
+   "num": "2",
+   "name": "A",
+   "type": "passive",
+   "function": "Anode (positive end)",
+   "requirement": "The end whose underside terminal is a plain rectangle. Number 2 is the KiCad convention; Lite-On prints no pin numbers. Needs a series resistor or current source; the forward current limit is in limits."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Lite-On prints NO pin numbers. Here '1' = cathode and '2' = anode, which is the KiCad LED convention, not a manufacturer number. The cathode is the end whose UNDERSIDE solder terminal has the T-shaped tab reaching toward the centre of the part; the anode terminal is a plain rectangle. In the package drawing (PDF p2) the leader marked CATHODE points at that tab, and the polarity symbol beside the side view has its minus sign at the same end. The top (lens) view shows NO polarity mark.",
+ "geometry": {
+  "pitch_mm": 1.5,
+  "body_mm": [
+   1.6,
+   0.8
+  ],
+  "lead_span_mm": 1.6,
+  "recommended_land": "Lite-On recommended pads (PDF p7): 2 pads 0.8 x 0.8 mm, overall 2.3 mm, so a 0.7 mm gap and 1.5 mm centre to centre. Pad centres in mm: (-0.75,0) and (+0.75,0). The drawing does not say which pad is the cathode; both are the same size."
+ },
+ "limits": {
+  "forward_voltage": "1.9 V min, 2.4 V max at 20 mA; no typical value printed (PDF p4)",
+  "forward_current_max": "30 mA DC, 80 mA peak (PDF p3)",
+  "power_dissipation_max": "75 mW (PDF p3)",
+  "reverse_voltage_max": "5 V (PDF p3)",
+  "dominant_wavelength": "567.5 to 576.5 nm (PDF p4)",
+  "luminous_intensity": "18 to 71 mcd at 20 mA (PDF p4)",
+  "operating_temperature": "-55 to +85 C (PDF p3)"
+ },
+ "uncertainties": [
+  "Pin numbers 1 and 2 are NOT from the manufacturer. Compare by cathode and anode, not by number.",
+  "No polarity mark is drawn on the top of the part, so orientation after placement has to be checked from the underside, from the tape drawing or by test. On the tape drawing the CATHODE leader appears to point to the end nearer the sprocket holes, but the drawing is small.",
+  "Copy taken from a distributor mirror (LCSC); Lite-On's site rejected the download.",
+  "The feature list on PDF p2 says 'InGaN Dice', but the part number table on the same page says 'AlInGaP Green' and the 1.9 to 2.4 V forward voltage fits AlInGaP. The table is used here."
+ ]
+}

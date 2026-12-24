@@ -1,0 +1,223 @@
+{
+ "mpn": "RMC20452T",
+ "manufacturer": "Raspberry Pi Ltd",
+ "description": "Raspberry Pi Radio Module 2 (RM2): Wi-Fi 4 and Bluetooth 5.2 module with Infineon CYW43439 and PCB antenna, 21 castellated pads",
+ "mpn_check": "FOUND. RM2 datasheet Table 8 (PDF p.16): 'Part number RMC20452T, Reel size 960, RRP $4'; the shield is marked RASPBERRY PI RMC20452T (Figure 5, PDF p.9). Decode: RM radio module, C castellated, 2 = 2.4 GHz, 0 = no second band, 4 = Wi-Fi 4, 52 = Bluetooth 5.2, T = tape and reel. SC1169 is ALSO VALID and is the same product: Raspberry Pi's Product Information Portal heads its page 'Raspberry Pi Radio Module 2, RMC20452T SC1169'. RMC20452T is the part number used in the datasheet and on the shield; SC1169 is Raspberry Pi's stock code, which distributors list as the manufacturer part number (reichelt: 'Man. part no.: SC1169', 'Model: RMC20452T'; DigiKey and Mouser in search-result text).",
+ "package": "21-pad castellated module, 14.5 x 16.5 x 2.55 mm",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Raspberry Pi Radio Module 2 (datasheet)",
+   "doc_no": "RP-008943-DS-7",
+   "rev_date": "Release 7, build 20/02/2026",
+   "url": "https://datasheets.raspberrypi.com/rm2/rm2-datasheet.pdf",
+   "page": "PDF p.6 (Table 1), p.8 (Figures 3-4), p.9 (Figure 5), p.10 (Figure 6 footprint), p.11 (Figure 7, Table 2 pinout), p.12 (electrical), p.16 (part number). PDF page = printed page + 1"
+  },
+  {
+   "title": "Raspberry Pi Radio Module 2 product brief",
+   "doc_no": "RP-008917-DS-3",
+   "rev_date": "September 2025",
+   "url": "https://datasheets.raspberrypi.com/rm2/rm2-product-brief.pdf",
+   "page": "PDF pp.3-4"
+  },
+  {
+   "title": "Raspberry Pi Product Information Portal, Raspberry Pi Radio Module 2",
+   "doc_no": "",
+   "rev_date": "fetched 2026-12-23",
+   "url": "https://pip.raspberrypi.com/categories/1216-raspberry-pi-radio-module-2",
+   "page": "page heading 'RMC20452T SC1169'"
+  },
+  {
+   "title": "Radio Module 2 KiCAD Symbol and Footprint",
+   "doc_no": "RP-008966-DP-1",
+   "rev_date": "files dated 2025-06-30, portal date 6 Oct 2025",
+   "url": "https://pip-assets.raspberrypi.com/categories/1223-design-files/documents/RP-008966-DP-1-Radio%20Module%202%20KiCAD%20Symbol%20and%20Footprint.zip",
+   "page": "symbol RPI_RMC20452T (21 pin names and types) and footprint rpi_rmc20452t (21 pads)"
+  },
+  {
+   "title": "reichelt elektronik product page",
+   "doc_no": "",
+   "rev_date": "fetched Dec 2026",
+   "url": "https://www.reichelt.com/de/en/shop/product/raspberry_pi_-_radio_module_rmc20452t-407167",
+   "page": "SC1169 = RMC20452T"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  },
+  {
+   "num": "2",
+   "name": "NC",
+   "type": "nc",
+   "function": "'No connect' (Table 2, PDF p.11)",
+   "requirement": "Leave unconnected."
+  },
+  {
+   "num": "3",
+   "name": "gSPI_SCLK",
+   "type": "input",
+   "function": "gSPI clock from host (SCLK in Raspberry Pi KiCad symbol)",
+   "requirement": "Default host pin GPIO29 (Table 2)."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  },
+  {
+   "num": "5",
+   "name": "gSPI_DATA_IN",
+   "type": "input",
+   "function": "gSPI data into the module (DI in Raspberry Pi KiCad symbol)",
+   "requirement": "Direct to the shared host data GPIO, default GPIO24. Pins 5, 6 and 10 must share the SAME host GPIO (Table 1, PDF p.6)."
+  },
+  {
+   "num": "6",
+   "name": "gSPI_DATA_OUT",
+   "type": "output",
+   "function": "gSPI data out of the module (DO in Raspberry Pi KiCad symbol)",
+   "requirement": "Through a 470 ohm series resistor to the same host GPIO as pin 5, default GPIO24 (Tables 1 and 2)."
+  },
+  {
+   "num": "7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  },
+  {
+   "num": "8",
+   "name": "GPIO0",
+   "type": "bidir",
+   "function": "Module GPIO0 (belongs to the radio, not the host)",
+   "requirement": "No default connection given; the datasheet does not say whether it may float."
+  },
+  {
+   "num": "9",
+   "name": "gSPI_CS",
+   "type": "input",
+   "function": "gSPI chip select from host (CS in Raspberry Pi KiCad symbol)",
+   "requirement": "Default host pin GPIO25 (Table 2)."
+  },
+  {
+   "num": "10",
+   "name": "nIRQ",
+   "type": "output",
+   "function": "Interrupt / host wake to host",
+   "requirement": "Through a 10 k series resistor to the same host GPIO as pins 5 and 6, default GPIO24 (Tables 1 and 2)."
+  },
+  {
+   "num": "11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  },
+  {
+   "num": "12",
+   "name": "WL_ON",
+   "type": "input",
+   "function": "Wi-Fi on (regulator enable)",
+   "requirement": "Default GPIO23, the same host GPIO as pin 13 (Table 1: WL_REG_ON drives module pins 12 and 13)."
+  },
+  {
+   "num": "13",
+   "name": "BT_ON",
+   "type": "input",
+   "function": "Bluetooth on (regulator enable)",
+   "requirement": "Default GPIO23, the same host GPIO as pin 12. Tying pins 12 and 13 together is the documented default."
+  },
+  {
+   "num": "14",
+   "name": "VDDIO",
+   "type": "power_in",
+   "function": "IO supply, 3.3 V or 1.8 V",
+   "requirement": "3.3 V +/-5% or 1.8 V +/-5%; default 3.3 V. Must match the host IO voltage. Not the same pin as Vin (16)."
+  },
+  {
+   "num": "15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  },
+  {
+   "num": "16",
+   "name": "VIN",
+   "type": "power_in",
+   "function": "Main supply, 3.0-4.8 V",
+   "requirement": "Default 3.3 V. Below 3.2 V reduces RF performance (PDF p.12)."
+  },
+  {
+   "num": "17",
+   "name": "GPIO2",
+   "type": "bidir",
+   "function": "Module GPIO2 (belongs to the radio, not the host)",
+   "requirement": "No default connection given; the datasheet does not say whether it may float."
+  },
+  {
+   "num": "18",
+   "name": "GPIO1",
+   "type": "bidir",
+   "function": "Module GPIO1 (belongs to the radio, not the host)",
+   "requirement": "Note the order: pin 17 is GPIO2 and pin 18 is GPIO1. No default connection given."
+  },
+  {
+   "num": "19",
+   "name": "NC",
+   "type": "nc",
+   "function": "'No connect' (Table 2, PDF p.11)",
+   "requirement": "Leave unconnected."
+  },
+  {
+   "num": "20",
+   "name": "NC",
+   "type": "nc",
+   "function": "'No connect' (Table 2, PDF p.11)",
+   "requirement": "Leave unconnected."
+  },
+  {
+   "num": "21",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to the host ground; the module needs a good ground plane (PDF p.12)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, antenna edge at the top (a short, 14.5 mm edge): pin 1 is the topmost pad on the LEFT side, just below the antenna area. Numbers run counter-clockwise: 1-7 down the left, 8-14 along the bottom left to right, 15-21 up the right, pin 21 at top right opposite pin 1. The round mark on the shield is NOT at pin 1: in the photo (Figure 3) it is beside pins 5 and 6. Figure 5 draws it in a corner of the shield, but the datasheet does not say which way the marking is turned on the module. Use the antenna, not the mark, to find pin 1.",
+ "geometry": {
+  "pitch_mm": 1.5,
+  "body_mm": [
+   14.5,
+   16.5
+  ],
+  "lead_span_mm": 15.5,
+  "recommended_land": "Figure 6, PDF p.10: 21 pads 2.0 x 1.0 mm, pitch 1.5, each reaching 0.5 mm outside the module edge. Pin 8 centre is 2.75 mm from the left edge; pads 7 and 15 are centred 1.8 mm above the bottom edge. Derived pad centres in mm (origin at module centre, y up toward the antenna): pins 1-7 x = -6.75, y = 2.55, 1.05, -0.45, -1.95, -3.45, -4.95, -6.45; pins 8-14 y = -7.75, x = -4.5, -3.0, -1.5, 0, 1.5, 3.0, 4.5; pins 15-21 x = +6.75, y = -6.45 rising to 2.55. All 21 centres and sizes match Raspberry Pi's own KiCad footprint exactly. lead_span_mm is the outer span of the side pads."
+ },
+ "limits": {
+  "supply": "Vin 3.0-4.8 V (below 3.2 V reduces RF performance); VDDIO 1.8 V +/-5% or 3.3 V +/-5% (PDF p.12).",
+  "thresholds_3v3": "VIH 2.0 V min, VIL 0.8 V max; VOH VDDIO - 0.4 V, VOL 0.4 V at 2 mA (Table 4, PDF p.12).",
+  "current": "Transmit 271 mA at MCS7, 16 dBm; receive 43 mA at MCS7 (product brief PDF p.3).",
+  "gspi_hookup": "One host GPIO (default 24) goes direct to pin 5, through 470 ohm to pin 6 and through 10 k to pin 10; clock GPIO29 to pin 3; chip select GPIO25 to pin 9; GPIO23 to pins 12 and 13. GPIO numbers are defaults that can be changed at build time (PDF pp.6, 11).",
+  "wl_on_bt_on_tied": "Yes: Table 1 assigns the single signal WL_REG_ON (GPIO23) to module pins 12 and 13.",
+  "host": "'Exclusively designed for Raspberry Pi microcontrollers'; the interface runs on the host's PIO (PDF p.6).",
+  "rf_keep_out": "35.5 mm wide x 18.5 mm high, centred on the module, starting 11.5 mm above the module's bottom edge and ending 30.0 mm above it: it covers the antenna end of the module, 13.5 mm beyond the antenna edge and 10.5 mm to each side (offsets derived from Figure 6). It 'must remain free of any metal' (PDF p.9), so no copper on any layer, no components, screws or enclosure metal. It starts only 0.2 mm above pads 1 and 21. Raspberry Pi's own KiCad footprint draws a TALLER area: 35.5 x 20.0 mm, from the same lower line to 15.0 mm beyond the antenna edge. Use the larger one if there is room. In that footprint the area is only an outline on the fabrication layer, so KiCad's design rule check does not enforce it; a real keep-out zone on all copper layers has to be added by hand.",
+  "placement": "'The area around the antenna must be clear of grounding' and the module needs 'a good ground plane' (PDF p.12). The datasheet does not literally say 'board edge'; putting the antenna edge at the board edge is the simplest way to keep the 13.5 mm beyond it clear (inference).",
+  "temperature": "-30 to +70 C operating; reflow peak 260 C (PDF p.13)."
+ },
+ "uncertainties": [
+  "The datasheet gives no decoupling capacitor values for Vin or VDDIO.",
+  "The datasheet does not say whether module GPIO0-2 may be left open.",
+  "Raspberry Pi gives two keep-out heights: 18.5 mm in datasheet Figure 6 (Feb 2026) and 20.0 mm in its KiCad footprint (June 2025). The reason is not stated.",
+  "Table 2 calls pin 10 nIRQ but the datasheet gives no text on its polarity.",
+  "Figure 3 shows a unit marked RPI-RMC2GW4B52 while Figure 5 shows the RMC20452T marking; the datasheet does not explain the difference."
+ ]
+}

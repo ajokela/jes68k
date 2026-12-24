@@ -1,0 +1,575 @@
+{
+ "mpn": "345-064-520-201",
+ "manufacturer": "EDAC Inc.",
+ "description": "Card-edge connector, 64 contacts (2 rows of 32), 2.54 mm contact pitch, rows of tails 5.08 mm apart, straight through-hole solder tails, no mounting lugs, green body.",
+ "mpn_check": "VALID. EDAC's own drawing is titled 'PART NUMBER: 345-064-520-201' and states '520-P.C. Tail .030x.018(0.76x0.46) - Tail LG=.175(4.45)' and '.100 (2.54) Contact Spacing x .200 (5.08) Row Spacing'. EDAC's catalog lists it as: 345-064-520-201, 64, Dual Row, P.C. Tail, No Mounting Lugs. The ordering guide allows 10 to 144 contacts in dual row. As a control, five made-up part numbers returned no drawing. Distributor stock: none found by EDAC's checker on 23 December 2026.",
+ "package": "345 series card-edge connector, dual row, straight PC tail, no lugs (EDAC drawing 345-ENG-MASTER)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "EDAC part drawing: 345/395 SERIES CARD EDGE CONNECTOR, PART NUMBER: 345-064-520-201",
+   "doc_no": "345-ENG-MASTER",
+   "rev_date": "issue 1, drawn 16 May 2017 (PDF made 21 March 2022)",
+   "url": "https://files.edac.net/edac/content/345/345-064-520-201%20-%20EDAC%20Card%20Edge%20Connector.PDF",
+   "page": "sheet 1 of 2"
+  },
+  {
+   "title": "EDAC 345/395 Series Card Edge Connectors, English Ordering Guide",
+   "doc_no": "",
+   "rev_date": "31 August 2020",
+   "url": "https://files.edac.net/edac/content/series/og/English/EDAC%20345%20395%20Series%20Card%20Edge%20Connectors%20English%20Ordering%20Guide.pdf",
+   "page": "p.1 (part number fields, specifications), p.2 (dimensions, contact numbering, hole and card size), p.3 (mounting options)"
+  },
+  {
+   "title": "EDAC catalog, 345 series part list",
+   "doc_no": "",
+   "rev_date": "retrieved December 2026",
+   "url": "https://edac.net/series/345",
+   "page": "row 345-064-520-201"
+  },
+  {
+   "title": "EDAC 3D model of 345-064-520-201",
+   "doc_no": "",
+   "rev_date": "retrieved December 2026",
+   "url": "https://files.edac.net/edac/content/345/345-064-520-201%20-%20EDAC%20Card%20Edge%20Connector.STEP",
+   "page": "measured: slot 3.300 in, body 3.461 in, 64 contacts"
+  },
+  {
+   "title": "EDAC part drawing: PART NUMBER: 345-064-520-202 (variant with mounting lugs)",
+   "doc_no": "345-ENG-MASTER",
+   "rev_date": "",
+   "url": "https://files.edac.net/edac/content/345/345-064-520-202%20-%20EDAC%20Card%20Edge%20Connector.PDF",
+   "page": "sheet 1"
+  },
+  {
+   "title": "EDAC distributor stock checker",
+   "doc_no": "",
+   "rev_date": "23 December 2026",
+   "url": "https://edac.net/check-distributor-stock?mode=1&partnumber1=345-064-520-201",
+   "page": "result for -201; the same page for -202"
+  },
+  {
+   "title": "TE Connectivity customer drawing: Connector Assembly, Standard Edge II, .100 Centerline (comparison only)",
+   "doc_no": "C-5530843",
+   "rev_date": "rev F8, 15 December 2015",
+   "url": "https://www.te.com/commerce/DocumentDelivery/DDEController?Action=srchrtrv&DocNm=5530843&DocType=Customer+Drawing&DocLang=English (archived copy, 2016)",
+   "page": "sheets 1, 3 and 4"
+  },
+  {
+   "title": "db-electronics UMDv3 Genesis adapter, parts list",
+   "doc_no": "v3.1",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/db-electronics/UMDv3-genesis-kicad",
+   "page": "bom/genesis-umd_v3.1.csv: CON102, Digi-Key 1761469-1-ND"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "1",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 1 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "2",
+   "name": "2",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 1 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "3",
+   "name": "3",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 2 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "4",
+   "name": "4",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 2 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "5",
+   "name": "5",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 3 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "6",
+   "name": "6",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 3 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "7",
+   "name": "7",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 4 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "8",
+   "name": "8",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 4 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "9",
+   "name": "9",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 5 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "10",
+   "name": "10",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 5 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "11",
+   "name": "11",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 6 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "12",
+   "name": "12",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 6 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "13",
+   "name": "13",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 7 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "14",
+   "name": "14",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 7 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "15",
+   "name": "15",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 8 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "16",
+   "name": "16",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 8 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "17",
+   "name": "17",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 9 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "18",
+   "name": "18",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 9 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "19",
+   "name": "19",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 10 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "20",
+   "name": "20",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 10 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "21",
+   "name": "21",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 11 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "22",
+   "name": "22",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 11 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "23",
+   "name": "23",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 12 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "24",
+   "name": "24",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 12 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "25",
+   "name": "25",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 13 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "26",
+   "name": "26",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 13 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "27",
+   "name": "27",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 14 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "28",
+   "name": "28",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 14 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "29",
+   "name": "29",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 15 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "30",
+   "name": "30",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 15 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "31",
+   "name": "31",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 16 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "32",
+   "name": "32",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 16 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "33",
+   "name": "33",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 17 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "34",
+   "name": "34",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 17 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "35",
+   "name": "35",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 18 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "36",
+   "name": "36",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 18 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "37",
+   "name": "37",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 19 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "38",
+   "name": "38",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 19 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "39",
+   "name": "39",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 20 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "40",
+   "name": "40",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 20 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "41",
+   "name": "41",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 21 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "42",
+   "name": "42",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 21 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "43",
+   "name": "43",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 22 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "44",
+   "name": "44",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 22 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "45",
+   "name": "45",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 23 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "46",
+   "name": "46",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 23 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "47",
+   "name": "47",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 24 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "48",
+   "name": "48",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 24 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "49",
+   "name": "49",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 25 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "50",
+   "name": "50",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 25 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "51",
+   "name": "51",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 26 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "52",
+   "name": "52",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 26 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "53",
+   "name": "53",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 27 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "54",
+   "name": "54",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 27 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "55",
+   "name": "55",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 28 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "56",
+   "name": "56",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 28 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "57",
+   "name": "57",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 29 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "58",
+   "name": "58",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 29 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "59",
+   "name": "59",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 30 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "60",
+   "name": "60",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 30 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "61",
+   "name": "61",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 31 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "62",
+   "name": "62",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 31 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "63",
+   "name": "63",
+   "type": "passive",
+   "function": "contact, odd-numbered row, position 32 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  },
+  {
+   "num": "64",
+   "name": "64",
+   "type": "passive",
+   "function": "contact, even-numbered row, position 32 of 32 counted from the end marked EDAC",
+   "requirement": ""
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Looking down into the card slot (component side) with the odd-numbered row toward you: contact 1 is at the left and 63 at the right in the near row; 2 is directly behind 1 and 64 is at the right in the far row. The end with contacts 1 and 2 carries the EDAC mark on the underside. Seen from the tail side the picture is mirrored. The card enters from the top, opposite the tails. By coordinates, component side up, x to the right and y down: with 1 at (0, 0) and 63 at (+78.74, 0), 2 is at (0, -5.08). Derived from the top, front and bottom views on p.2 of the ordering guide (third-angle projection).",
+ "geometry": {
+  "pitch_mm": 2.54,
+  "body_mm": [
+   87.88,
+   9.4
+  ],
+  "lead_span_mm": 5.08,
+  "recommended_land": "64 finished holes of 1.07 mm (+0.10/-0.00; EDAC .042 in +.004/-.000) in two rows of 32: 2.54 mm pitch, rows 5.08 mm apart, hole position within 0.20 mm diameter. No mounting holes on this part. EDAC gives no copper pad size.",
+  "part_number_fields": {
+   "345": "0.100 in (2.54 mm) contact pitch, 0.200 in (5.08 mm) between the two rows of tails, green polyester body (395 is the same part in black)",
+   "064": "64 contacts in total, so 32 per row",
+   "520": "straight solder tail for a through hole, 0.030 x 0.018 in (0.76 x 0.46 mm), 0.175 in (4.45 mm) long",
+   "2": "dual row, flush style",
+   "01": "no mounting lugs",
+   "plating": "not part of the number: gold on the contact area, tin on the tails, nickel under both"
+  },
+  "body_height_mm": 15.24,
+  "contact_span_mm": "78.74 +/-0.13",
+  "card_slot_length_mm": "83.82 (+0.25/-0.15), so 83.67 to 84.07; closed at both ends",
+  "card_slot_depth_mm": 8.38,
+  "point_of_contact_mm": "4.06 above the bottom of the card slot",
+  "card_thickness_accepted_mm": "1.37 to 1.78, nominal 1.57",
+  "recommended_card_width_mm": "83.13 to 83.52 (slot length minus .012 in, +.000/-.015)",
+  "recommended_card_fingers_mm": "1.40 wide, on a tongue 8.89 deep",
+  "tail_mm": [
+   0.76,
+   0.46,
+   4.45
+  ],
+  "smallest_hole_note": "Derived: the 0.76 x 0.46 mm tail measures 0.89 mm across its diagonal, so it will not go into a 0.76 or 0.80 mm hole.",
+  "genesis_cartridge_fit": "Pitch (2.54 mm), 2 x 32 contacts and card thickness (1.6 mm) all suit a Genesis cartridge. Card width: commercial cartridge boards are about 83 mm and Open-ED is 83.50 mm, both inside EDAC's 83.52 mm limit. smdCart (83.80 mm) and the db-electronics edge (83.82 mm) are wider than that limit and could exceed the smallest slot (83.67 mm).",
+  "evidence_from_a_published_reader": "The UMDv3 Genesis reader uses TE 1761469-1 (64 positions, 0.100 in). TE's own 1761469 drawing could not be obtained. In TE's related 0.100 in family drawing the slot is always 0.200 in longer than the contact span and the body 0.360 in longer; for 32 positions that gives a 3.300 in slot and a 3.460 in body, the same as this EDAC part.",
+  "variant_with_lugs_202": "Same contacts and tails with two 3.25 mm mounting holes 95.89 mm apart, 102.49 mm overall. Sega's own board has two mounting holes about 96 mm apart (scaled from the Service Manual drawing)."
+ },
+ "limits": {
+  "current_per_contact_A": 3,
+  "contact_resistance_mohm_max": 10,
+  "dielectric_withstand_VAC_rms": 1200,
+  "insulation_resistance_Mohm_min": 5000,
+  "temperature_C": [
+   -40,
+   105
+  ],
+  "insertion_force": "4.45 N (16 oz) maximum per contact pair, tested with a 1.78 mm gauge; for 32 pairs that is up to about 142 N (derived)",
+  "withdrawal_force": "0.28 N (1 oz) minimum per contact pair, tested with a 1.37 mm gauge",
+  "flammability": "UL 94V-0",
+  "availability_23_December_2026": "EDAC's distributor stock checker shows no stock of 345-064-520-201. It shows 345-064-520-202 at DigiKey (108), Mouser (23), Master Electronics (1) and Onlinecomponents (1)."
+ },
+ "uncertainties": [
+  "The exact-part drawing does not show contact numbers. The numbering here comes from the bottom view on p.2 of the series ordering guide.",
+  "EDAC numbers contacts 1-64 (odd on one row, even on the other), not A1-A32 and B1-B32. The match to Genesis names is derived: with the odd row toward the front of the slot, B(n) is contact 2n-1 and A(n) is contact 2n. Turned around by 180 degrees, B(n) is 66-2n and A(n) is 65-2n. The body has no key, so both ways fit the same holes; the board nets decide.",
+  "The connector has no polarising key, so nothing in it stops a cartridge from being inserted back to front. EDAC sells keys separately. A reversed cartridge connects B(n) to A(33-n), which puts its +5 V and ground contacts on signal lines.",
+  "Without mounting lugs, the solder joints take the insertion and removal force of every cartridge. This is an observation from the drawing, not an EDAC warning.",
+  "Not confirmed: that the 87.88 x 9.40 mm body enters the opening of a cartridge shell far enough for the contacts to meet. No published use of an EDAC 345 part with Genesis cartridges was found. Check with a real cartridge or a printed model.",
+  "The ordering guide's dimension table skips the 32-position size; the sizes here come from the drawing of the exact part and match the 3D model.",
+  "Distributor stock changes daily, and the checker covers only distributors that report to EDAC."
+ ]
+}

@@ -1,0 +1,416 @@
+{
+ "C1": {
+  "nets": [
+   "+5V_VBUS",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF 16 V at the input of the 3.3 V regulator (needs at least 1 uF)."
+ },
+ "C10": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF for the flash memory U5."
+ },
+ "C11": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "The only 100 nF for three DVDD pins; the RP2350 datasheet asks for 100 nF at two of them and a further 4.7 uF at the third (p401)."
+ },
+ "C12": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF for the RP2350's 3.3 V pins; there are 2 near the chip for 11 supply pins and Raspberry Pi normally asks for one per pin."
+ },
+ "C13": {
+  "nets": [
+   "GND",
+   "XIN"
+  ],
+  "value": "15pF",
+  "verdict": "ok",
+  "why": "15 pF load capacitor, Raspberry Pi's value for this 10 pF crystal."
+ },
+ "C14": {
+  "nets": [
+   "GND",
+   "XOUT"
+  ],
+  "value": "15pF",
+  "verdict": "ok",
+  "why": "15 pF load capacitor, Raspberry Pi's value for this 10 pF crystal."
+ },
+ "C2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF at the output of the 3.3 V regulator (needs at least 1 uF)."
+ },
+ "C3": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF beside the 10 uF at the 3.3 V regulator."
+ },
+ "C4": {
+  "nets": [
+   "+5V_VBUS",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF 16 V at the input of the cartridge power switch; with C1 the USB input has 9.4 uF, under the 10 uF limit."
+ },
+ "C5": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "22 uF 16 V at the output of the cartridge power switch."
+ },
+ "C6": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF beside the 22 uF on the cartridge 5 V."
+ },
+ "C7": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF output capacitor of the RP2350 regulator, the required value."
+ },
+ "C8": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF at the input of the RP2350 regulator, the required value."
+ },
+ "C9": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF for the RP2350's 3.3 V pins; there are 2 near the chip for 11 supply pins and Raspberry Pi normally asks for one per pin."
+ },
+ "C_AVDD": {
+  "nets": [
+   "GND",
+   "VREG_AVDD"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF behind 33 ohm on VREG_AVDD, as in Raspberry Pi's reference circuit."
+ },
+ "C_LS1A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 3.3 V side of a level shifter."
+ },
+ "C_LS1B": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 5 V side of a level shifter."
+ },
+ "C_LS2A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 3.3 V side of a level shifter."
+ },
+ "C_LS2B": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 5 V side of a level shifter."
+ },
+ "C_LS3A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 3.3 V side of a level shifter."
+ },
+ "C_LS3B": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the 5 V side of a level shifter."
+ },
+ "C_LT1": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF for an address latch, the value of its datasheet."
+ },
+ "C_LT2": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF for an address latch, the value of its datasheet."
+ },
+ "C_SLOT_L": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the cartridge 5 V near the slot."
+ },
+ "C_SLOT_R": {
+  "nets": [
+   "+5V_CART",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the cartridge 5 V near the slot."
+ },
+ "R1": {
+  "nets": [
+   "GND",
+   "USB_CC1"
+  ],
+  "value": "5.1K",
+  "verdict": "ok",
+  "why": "5.1 k from CC1 to GND: the USB-C sink resistor."
+ },
+ "R10": {
+  "nets": [
+   "+3V3",
+   "QSPI_SS_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps the flash deselected during reset."
+ },
+ "R11": {
+  "nets": [
+   "BOOTSEL_BTN_N",
+   "QSPI_SS_N"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k from the flash chip select to the BOOTSEL button, as in Raspberry Pi's reference circuit."
+ },
+ "R2": {
+  "nets": [
+   "GND",
+   "USB_CC2"
+  ],
+  "value": "5.1K",
+  "verdict": "ok",
+  "why": "5.1 k from CC2 to GND: the USB-C sink resistor."
+ },
+ "R3": {
+  "nets": [
+   "USB_DM",
+   "USB_DM_CONN"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line, as the RP2350 datasheet asks."
+ },
+ "R4": {
+  "nets": [
+   "USB_DP",
+   "USB_DP_CONN"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line, as the RP2350 datasheet asks."
+ },
+ "R5": {
+  "nets": [
+   "CART_PWR_EN",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the active-high enable of the cartridge power switch off."
+ },
+ "R6": {
+  "nets": [
+   "+3V3",
+   "CART_FAULT_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to +3V3 for the open-drain fault output of the cartridge power switch."
+ },
+ "R7": {
+  "nets": [
+   "XOUT",
+   "XOUT_R"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k in series on XOUT, as in Raspberry Pi's circuit for this crystal."
+ },
+ "R8": {
+  "nets": [
+   "+3V3",
+   "RP_RUN"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 lets the controller run."
+ },
+ "R9": {
+  "nets": [
+   "+3V3",
+   "CART_OE_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps all three level shifters off (active-low enable) until GPIO25 drives the line."
+ },
+ "R_AVDD": {
+  "nets": [
+   "+3V3",
+   "VREG_AVDD"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm from +3V3 into VREG_AVDD, as in Raspberry Pi's reference circuit."
+ },
+ "R_CART_DET": {
+  "nets": [
+   "+3V3",
+   "MCU_CART_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 for cartridge detection; a cartridge pulls the line to GND."
+ },
+ "R_CART_PROT": {
+  "nets": [
+   "MCU_CART_N",
+   "MD_CART_N"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k in series protects GPIO20 at the cartridge detect contact; with 10 k pull-up the low level is 0.3 V."
+ },
+ "R_D1": {
+  "nets": [
+   "+3V3",
+   "LED_PWR_A"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm from +3V3 to the green power LED: about 3 mA."
+ },
+ "R_D2": {
+  "nets": [
+   "+5V_VBUS",
+   "LED_ACT_A"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k from +5V_VBUS to the blue LED: about 2 mA (limit 20 mA)."
+ },
+ "R_D2_PD": {
+  "nets": [
+   "GND",
+   "LED_ACT_DRV"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the LED transistor off while the controller is in reset."
+ },
+ "R_D3": {
+  "nets": [
+   "LED_ERR_A",
+   "LED_ERR_DRV"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm from GPIO30 to the red LED: about 3 mA."
+ },
+ "R_DTACK_PU": {
+  "nets": [
+   "+5V_CART",
+   "MD_DTACK_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to the switched cartridge 5 V on /DTACK, which reaches only the slot and the 5 V side of U_LS_AUX."
+ },
+ "R_LOE": {
+  "nets": [
+   "+5V_CART",
+   "LATCH_OE_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to the switched cartridge 5 V keeps both address latches off (active-low enable) while U_LS_AUX is off."
+ },
+ "R_M3_PROT": {
+  "nets": [
+   "MD_M3_N",
+   "MD_M3_N_DRV"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k in series limits the current to 5 mA if an adapter cartridge ties /M3 to GND while the latch drives it high."
+ }
+}

@@ -1,0 +1,200 @@
+{
+ "mpn": "HDMI_TYPE_A",
+ "manufacturer": "HDMI Licensing, LLC (interface standard)",
+ "description": "HDMI Type A receptacle signal assignment, pins 1 to 19, seen from a SOURCE device (types would be reversed for a sink)",
+ "mpn_check": "Not an orderable part; this is the standard pin assignment.",
+ "package": "HDMI Type A receptacle, 19 contacts + shell",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "High-Definition Multimedia Interface Specification Version 1.3",
+   "doc_no": "HDMI Specification 1.3",
+   "rev_date": "June 22, 2006",
+   "url": "https://fpga.mit.edu/6205/_static/F23/common_files/week04/CEC_HDMI_Specification.pdf",
+   "page": "Table 4-1, spec page 11 (PDF p27, viewed); Table 4-4 p14 (PDF p30); 4.2.7 to 4.2.10 p51-54 (PDF p67-70); CEC Table 2 p CEC-6 (PDF p181)"
+  },
+  {
+   "title": "Rohde & Schwarz poster, \"Pin assignment of HDMI connectors (type A and E)\" (cross-check, all 19 agree)",
+   "doc_no": "3606.8489.82",
+   "rev_date": "V 03.02, 2014",
+   "url": "https://scdn.rohde-schwarz.com/ur/pws/dl_downloads/dl_common_library/dl_brochures_and_datasheets/pdf_1/HDMI_po_en_3606-8489-82_v0302.pdf",
+   "page": "1"
+  },
+  {
+   "title": "KiCad symbol Connector:HDMI_A (cross-check only, all 19 agree)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "TMDS Data2+",
+   "type": "output",
+   "function": "TMDS data pair 2, positive",
+   "requirement": "Pair with pin 3; its shield is pin 2."
+  },
+  {
+   "num": "2",
+   "name": "TMDS Data2 Shield",
+   "type": "ground",
+   "function": "Shield of pair Data2 (pins 1 and 3)",
+   "requirement": "Ground."
+  },
+  {
+   "num": "3",
+   "name": "TMDS Data2-",
+   "type": "output",
+   "function": "TMDS data pair 2, negative",
+   "requirement": "Pair with pin 1; its shield is pin 2."
+  },
+  {
+   "num": "4",
+   "name": "TMDS Data1+",
+   "type": "output",
+   "function": "TMDS data pair 1, positive",
+   "requirement": "Pair with pin 6; its shield is pin 5."
+  },
+  {
+   "num": "5",
+   "name": "TMDS Data1 Shield",
+   "type": "ground",
+   "function": "Shield of pair Data1 (pins 4 and 6)",
+   "requirement": "Ground."
+  },
+  {
+   "num": "6",
+   "name": "TMDS Data1-",
+   "type": "output",
+   "function": "TMDS data pair 1, negative",
+   "requirement": "Pair with pin 4; its shield is pin 5."
+  },
+  {
+   "num": "7",
+   "name": "TMDS Data0+",
+   "type": "output",
+   "function": "TMDS data pair 0, positive",
+   "requirement": "Pair with pin 9; its shield is pin 8."
+  },
+  {
+   "num": "8",
+   "name": "TMDS Data0 Shield",
+   "type": "ground",
+   "function": "Shield of pair Data0 (pins 7 and 9)",
+   "requirement": "Ground."
+  },
+  {
+   "num": "9",
+   "name": "TMDS Data0-",
+   "type": "output",
+   "function": "TMDS data pair 0, negative",
+   "requirement": "Pair with pin 7; its shield is pin 8."
+  },
+  {
+   "num": "10",
+   "name": "TMDS Clock+",
+   "type": "output",
+   "function": "TMDS clock pair, positive",
+   "requirement": "Pair with pin 12; its shield is pin 11."
+  },
+  {
+   "num": "11",
+   "name": "TMDS Clock Shield",
+   "type": "ground",
+   "function": "Shield of the clock pair (pins 10 and 12)",
+   "requirement": "Ground."
+  },
+  {
+   "num": "12",
+   "name": "TMDS Clock-",
+   "type": "output",
+   "function": "TMDS clock pair, negative",
+   "requirement": "Pair with pin 10; its shield is pin 11."
+  },
+  {
+   "num": "13",
+   "name": "CEC",
+   "type": "open_drain",
+   "function": "Consumer Electronics Control, one-wire bus",
+   "requirement": "Must not be pulled down by an unpowered device; leakage 1.8 uA max when off (Table 4-27). A device that uses CEC needs a 27 kOhm +/-5 % pull-up or equivalent, disconnected when off (CEC Table 2). For a source without HDMI inputs that does not use CEC, an open pin meets Table 4-27 (my reading, the spec does not say it in words)."
+  },
+  {
+   "num": "14",
+   "name": "Reserved",
+   "type": "nc",
+   "function": "Reserved, \"N.C. on device\" in HDMI 1.3; Utility / Ethernet channel from HDMI 1.4",
+   "requirement": "Leave unconnected on the device."
+  },
+  {
+   "num": "15",
+   "name": "SCL",
+   "type": "open_drain",
+   "function": "DDC clock (I2C)",
+   "requirement": "Source needs a pull-up of 1.5 to 2.0 kOhm (Table 4-24); 50 pF max on the source side (Table 4-23)."
+  },
+  {
+   "num": "16",
+   "name": "SDA",
+   "type": "open_drain",
+   "function": "DDC data (I2C)",
+   "requirement": "Source needs a pull-up of 1.5 to 2.0 kOhm (Table 4-24); 50 pF max on the source side (Table 4-23)."
+  },
+  {
+   "num": "17",
+   "name": "DDC/CEC Ground",
+   "type": "ground",
+   "function": "Ground reference for DDC, CEC, Hot Plug Detect, and return for +5V Power",
+   "requirement": "Ground."
+  },
+  {
+   "num": "18",
+   "name": "+5V Power",
+   "type": "power_out",
+   "function": "+5 V supplied by the source to the cable and sink",
+   "requirement": "Source must drive 4.8 to 5.3 V, able to supply at least 55 mA, with over-current protection of no more than 0.5 A, whenever it uses DDC or TMDS (4.2.7, Table 4-22)."
+  },
+  {
+   "num": "19",
+   "name": "Hot Plug Detect",
+   "type": "input",
+   "function": "Input to the source: high when a sink is ready",
+   "requirement": "High is 2.0 to 5.3 V, low is 0 to 0.8 V at the source (Table 4-26). Sinks may drive it at 5 V level through 1 kOhm, so the source input must accept 5.3 V or be level-shifted. The spec notes that a source may need a pull-down to recognise an unplugged cable."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Looking into the receptacle with the wide side up: the ten odd pins are in the upper row and the nine even pins in the lower row; pin 1 is at the upper right and pin 19 at the upper left (numbers from the Molex 2086580001 drawing; the HDMI drawing does not number the contacts). Contact pitch along the row of tails is 0.5 mm in number order.",
+ "geometry": {
+  "pitch_mm": 0.5,
+  "body_mm": [
+   0,
+   0
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": ""
+ },
+ "limits": {
+  "shield_pairs": {
+   "Data2": "pins 1+ / 3-, shield 2",
+   "Data1": "pins 4+ / 6-, shield 5",
+   "Data0": "pins 7+ / 9-, shield 8",
+   "Clock": "pins 10+ / 12-, shield 11"
+  },
+  "+5V_at_source": "4.8 to 5.3 V at the source connector (TP1), 4.7 to 5.3 V at the sink (TP2); at least 55 mA available; over-current protection of no more than 0.5 A (4.2.7, Table 4-22)",
+  "+5V_sink_load": "a sink draws no more than 50 mA, no more than 10 mA when it is powered on",
+  "CEC": "pull-up 27 kOhm +/-5 % or an equivalent current source; high level 2.5 to 3.63 V, so the pull-up goes to a 3.3 V supply; low 0 to 0.6 V; 200 pF max per device; 1.8 uA max leakage when off",
+  "HPD_sink_output": "high 2.4 to 5.3 V, low 0 to 0.4 V, output resistance 1000 Ohm +/-20 % (Table 4-25)",
+  "HPD_source_detection": "high 2.0 to 5.3 V, low 0 to 0.8 V (Table 4-26); no pull-down value is given",
+  "DDC": "source pull-ups on SCL and SDA 1.5 to 2.0 kOhm; sink pull-up on SCL 47 kOhm +/-10 %; 50 pF max on the source side",
+  "TMDS": "DC-coupled link; the sink terminates to 3.3 V +/-5 % (AVcc)",
+  "contact_sequence": "shell first, then pins 1 to 17 and 19, then pin 18 (+5V) last (Table 4-4)",
+  "robustness": "no damage from shorting any combination of signals on the connector (4.2.11)"
+ },
+ "uncertainties": [
+  "Read from version 1.3 (2006). Versions 1.4 and later were not obtained; the Rohde & Schwarz poster shows that only pins 14 and 19 gained an extra Ethernet function in 1.4, with no pin moved.",
+  "The spec does not state in words that the four TMDS shields go to ground on the board; they are the cable shields of the pairs and are grounded in normal practice.",
+  "The DDC pull-up table gives resistor values but no supply; DDC is used at +5 V in practice.",
+  "The document is a copy hosted on a university course site. The official download sits behind a licence agreement and was not used."
+ ]
+}

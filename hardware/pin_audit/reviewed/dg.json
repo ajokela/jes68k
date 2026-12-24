@@ -1,0 +1,2402 @@
+{
+ "D1": {
+  "1": {
+   "datasheet_name": "K",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Cathode on GND."
+  },
+  "2": {
+   "datasheet_name": "A",
+   "net": "LED_PWR_A",
+   "verdict": "ok",
+   "why": "Anode through R_D1 470 ohm from +3V3, about 3 mA (limit 30 mA)."
+  }
+ },
+ "D2": {
+  "1": {
+   "datasheet_name": "K",
+   "net": "LED_ACT_K",
+   "verdict": "ok",
+   "why": "Cathode on the drain of the low-side switch Q_D2."
+  },
+  "2": {
+   "datasheet_name": "A",
+   "net": "LED_ACT_A",
+   "verdict": "ok",
+   "why": "Anode through R_D2 1 k from +5V_VBUS, about 2 mA (limit 20 mA); 5 V leaves room for the 2.8 to 3.8 V of a blue LED."
+  }
+ },
+ "D3": {
+  "1": {
+   "datasheet_name": "K",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Cathode on GND."
+  },
+  "2": {
+   "datasheet_name": "A",
+   "net": "LED_ERR_A",
+   "verdict": "ok",
+   "why": "Anode through R_D3 470 ohm from GPIO30, lit when high, about 3 mA (limit 30 mA)."
+  }
+ },
+ "J_CART": {
+  "A1": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "A10": {
+   "datasheet_name": "VA14",
+   "net": "MD_VA14",
+   "verdict": "ok",
+   "why": "VA14 from U_LATCH_M.14, which carries firmware address bit 14."
+  },
+  "A11": {
+   "datasheet_name": "VA4",
+   "net": "MD_VA4",
+   "verdict": "ok",
+   "why": "VA4 from U_LS_A.6, which carries firmware address bit 4."
+  },
+  "A12": {
+   "datasheet_name": "VA15",
+   "net": "MD_VA15",
+   "verdict": "ok",
+   "why": "VA15 from U_LATCH_M.13, which carries firmware address bit 15."
+  },
+  "A13": {
+   "datasheet_name": "VA3",
+   "net": "MD_VA3",
+   "verdict": "ok",
+   "why": "VA3 from U_LS_A.5, which carries firmware address bit 3."
+  },
+  "A14": {
+   "datasheet_name": "VA16",
+   "net": "MD_VA16",
+   "verdict": "ok",
+   "why": "VA16 from U_LATCH_M.12, which carries firmware address bit 16."
+  },
+  "A15": {
+   "datasheet_name": "VA2",
+   "net": "MD_VA2",
+   "verdict": "ok",
+   "why": "VA2 from U_LS_A.3, which carries firmware address bit 2."
+  },
+  "A16": {
+   "datasheet_name": "VA17",
+   "net": "MD_VA17",
+   "verdict": "ok",
+   "why": "VA17 from U_LATCH_H.19, which carries firmware address bit 17."
+  },
+  "A17": {
+   "datasheet_name": "VA1",
+   "net": "MD_VA1",
+   "verdict": "ok",
+   "why": "VA1 from U_LS_A.2, which carries firmware address bit 1."
+  },
+  "A18": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "A19": {
+   "datasheet_name": "VD7",
+   "net": "MD_VD7",
+   "verdict": "ok",
+   "why": "VD7 to U_LS_D.12, channel of MCU_D7 (GPIO39)."
+  },
+  "A2": {
+   "datasheet_name": "+5V",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "+5V_CART from U2.1."
+  },
+  "A20": {
+   "datasheet_name": "VD0",
+   "net": "MD_VD0",
+   "verdict": "ok",
+   "why": "VD0 to U_LS_D.2, channel of MCU_D0 (GPIO32)."
+  },
+  "A21": {
+   "datasheet_name": "VD8",
+   "net": "MD_VD8",
+   "verdict": "ok",
+   "why": "VD8 to U_LS_D.13, channel of MCU_D8 (GPIO40)."
+  },
+  "A22": {
+   "datasheet_name": "VD6",
+   "net": "MD_VD6",
+   "verdict": "ok",
+   "why": "VD6 to U_LS_D.11, channel of MCU_D6 (GPIO38)."
+  },
+  "A23": {
+   "datasheet_name": "VD1",
+   "net": "MD_VD1",
+   "verdict": "ok",
+   "why": "VD1 to U_LS_D.3, channel of MCU_D1 (GPIO33)."
+  },
+  "A24": {
+   "datasheet_name": "VD9",
+   "net": "MD_VD9",
+   "verdict": "ok",
+   "why": "VD9 to U_LS_D.14, channel of MCU_D9 (GPIO41)."
+  },
+  "A25": {
+   "datasheet_name": "VD5",
+   "net": "MD_VD5",
+   "verdict": "ok",
+   "why": "VD5 to U_LS_D.9, channel of MCU_D5 (GPIO37)."
+  },
+  "A26": {
+   "datasheet_name": "VD2",
+   "net": "MD_VD2",
+   "verdict": "ok",
+   "why": "VD2 to U_LS_D.5, channel of MCU_D2 (GPIO34)."
+  },
+  "A27": {
+   "datasheet_name": "VD10",
+   "net": "MD_VD10",
+   "verdict": "ok",
+   "why": "VD10 to U_LS_D.16, channel of MCU_D10 (GPIO42)."
+  },
+  "A28": {
+   "datasheet_name": "VD4",
+   "net": "MD_VD4",
+   "verdict": "ok",
+   "why": "VD4 to U_LS_D.8, channel of MCU_D4 (GPIO36)."
+  },
+  "A29": {
+   "datasheet_name": "VD3",
+   "net": "MD_VD3",
+   "verdict": "ok",
+   "why": "VD3 to U_LS_D.6, channel of MCU_D3 (GPIO35)."
+  },
+  "A3": {
+   "datasheet_name": "VA8",
+   "net": "MD_VA8",
+   "verdict": "ok",
+   "why": "VA8 from U_LS_A.12, which carries firmware address bit 8."
+  },
+  "A30": {
+   "datasheet_name": "VD11",
+   "net": "MD_VD11",
+   "verdict": "ok",
+   "why": "VD11 to U_LS_D.17, channel of MCU_D11 (GPIO43)."
+  },
+  "A31": {
+   "datasheet_name": "+5V",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "+5V_CART from U2.1."
+  },
+  "A32": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "A4": {
+   "datasheet_name": "VA11",
+   "net": "MD_VA11",
+   "verdict": "ok",
+   "why": "VA11 from U_LATCH_M.17, which carries firmware address bit 11."
+  },
+  "A5": {
+   "datasheet_name": "VA7",
+   "net": "MD_VA7",
+   "verdict": "ok",
+   "why": "VA7 from U_LS_A.11, which carries firmware address bit 7."
+  },
+  "A6": {
+   "datasheet_name": "VA12",
+   "net": "MD_VA12",
+   "verdict": "ok",
+   "why": "VA12 from U_LATCH_M.16, which carries firmware address bit 12."
+  },
+  "A7": {
+   "datasheet_name": "VA6",
+   "net": "MD_VA6",
+   "verdict": "ok",
+   "why": "VA6 from U_LS_A.9, which carries firmware address bit 6."
+  },
+  "A8": {
+   "datasheet_name": "VA13",
+   "net": "MD_VA13",
+   "verdict": "ok",
+   "why": "VA13 from U_LATCH_M.15, which carries firmware address bit 13."
+  },
+  "A9": {
+   "datasheet_name": "VA5",
+   "net": "MD_VA5",
+   "verdict": "ok",
+   "why": "VA5 from U_LS_A.8, which carries firmware address bit 5."
+  },
+  "B1": {
+   "datasheet_name": "SL1",
+   "net": "",
+   "verdict": "ok",
+   "why": "SL1, left audio input of the console: not needed, left open."
+  },
+  "B10": {
+   "datasheet_name": "VA22",
+   "net": "MD_VA22",
+   "verdict": "ok",
+   "why": "VA22 from U_LATCH_H.14, which carries firmware address bit 22."
+  },
+  "B11": {
+   "datasheet_name": "VA23",
+   "net": "MD_VA23",
+   "verdict": "ok",
+   "why": "VA23 from U_LATCH_H.13, which carries firmware address bit 23."
+  },
+  "B12": {
+   "datasheet_name": "/YS",
+   "net": "",
+   "verdict": "ok",
+   "why": "/YS is not needed to read a cartridge and is left open."
+  },
+  "B13": {
+   "datasheet_name": "/VSYNC",
+   "net": "",
+   "verdict": "ok",
+   "why": "/VSYNC is not needed to read a cartridge and is left open."
+  },
+  "B14": {
+   "datasheet_name": "/HSYNC",
+   "net": "",
+   "verdict": "ok",
+   "why": "/HSYNC is not needed to read a cartridge and is left open."
+  },
+  "B15": {
+   "datasheet_name": "EDCLK",
+   "net": "",
+   "verdict": "ok",
+   "why": "EDCLK is not needed to read a cartridge and is left open."
+  },
+  "B16": {
+   "datasheet_name": "/CAS0",
+   "net": "MD_CAS0_N",
+   "verdict": "note",
+   "why": "/CAS0 from U_LS_A.14 (GPIO9) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B17": {
+   "datasheet_name": "/CE0",
+   "net": "MD_CE0_N",
+   "verdict": "note",
+   "why": "/CE0 from U_LS_A.13 (GPIO8) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B18": {
+   "datasheet_name": "/AS",
+   "net": "MD_AS_N",
+   "verdict": "note",
+   "why": "/AS from U_LS_A.16 (GPIO10) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B19": {
+   "datasheet_name": "VCLK",
+   "net": "MD_VCLK",
+   "verdict": "ok",
+   "why": "VCLK from U_LS_AUX.2 (GPIO16), low when idle."
+  },
+  "B2": {
+   "datasheet_name": "/MRES",
+   "net": "MD_MRES_N",
+   "verdict": "note",
+   "why": "/MRES from U_LS_AUX.3 (GPIO17) is right, but it floats for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B20": {
+   "datasheet_name": "/DTACK",
+   "net": "MD_DTACK_N",
+   "verdict": "ok",
+   "why": "/DTACK to U_LS_AUX.14, pulled up by 10K to +5V_CART; only read."
+  },
+  "B21": {
+   "datasheet_name": "/CAS2",
+   "net": "MD_CAS2_N",
+   "verdict": "ok",
+   "why": "/CAS2 from U_LS_AUX.5 (GPIO18), high when idle; not needed for ROM cartridges."
+  },
+  "B22": {
+   "datasheet_name": "VD15",
+   "net": "MD_VD15",
+   "verdict": "ok",
+   "why": "VD15 to U_LS_D.23, channel of MCU_D15 (GPIO47)."
+  },
+  "B23": {
+   "datasheet_name": "VD14",
+   "net": "MD_VD14",
+   "verdict": "ok",
+   "why": "VD14 to U_LS_D.22, channel of MCU_D14 (GPIO46)."
+  },
+  "B24": {
+   "datasheet_name": "VD13",
+   "net": "MD_VD13",
+   "verdict": "ok",
+   "why": "VD13 to U_LS_D.20, channel of MCU_D13 (GPIO45)."
+  },
+  "B25": {
+   "datasheet_name": "VD12",
+   "net": "MD_VD12",
+   "verdict": "ok",
+   "why": "VD12 to U_LS_D.19, channel of MCU_D12 (GPIO44)."
+  },
+  "B26": {
+   "datasheet_name": "/ASEL",
+   "net": "MD_ASEL_N",
+   "verdict": "note",
+   "why": "/ASEL from U_LS_A.23 (GPIO15) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B27": {
+   "datasheet_name": "/VRES",
+   "net": "MD_VRES_N",
+   "verdict": "note",
+   "why": "/VRES from U_LS_A.22 (GPIO14) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B28": {
+   "datasheet_name": "/LWR",
+   "net": "MD_LWR_N",
+   "verdict": "note",
+   "why": "/LWR from U_LS_A.17 (GPIO11) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B29": {
+   "datasheet_name": "/UWR",
+   "net": "MD_UWR_N",
+   "verdict": "note",
+   "why": "/UWR from U_LS_A.19 (GPIO12) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B3": {
+   "datasheet_name": "SR1",
+   "net": "",
+   "verdict": "ok",
+   "why": "SR1 audio is not needed to read a cartridge and is left open."
+  },
+  "B30": {
+   "datasheet_name": "/M3",
+   "net": "MD_M3_N",
+   "verdict": "note",
+   "why": "/M3 is driven high through 1K; the slot table says a reader should not drive it high, but 1K limits the current to 5 mA."
+  },
+  "B31": {
+   "datasheet_name": "/TIME",
+   "net": "MD_TIME_N",
+   "verdict": "note",
+   "why": "/TIME from U_LS_A.20 (GPIO13) is right, but nothing drives it for the first 15 ms after the slot gets power; the cure is the order of two steps in the firmware."
+  },
+  "B32": {
+   "datasheet_name": "/CART",
+   "net": "MD_CART_N",
+   "verdict": "ok",
+   "why": "/CART, tied to ground inside a cartridge, reaches GPIO20 through 1K."
+  },
+  "B4": {
+   "datasheet_name": "VA9",
+   "net": "MD_VA9",
+   "verdict": "ok",
+   "why": "VA9 from U_LATCH_M.19, which carries firmware address bit 9."
+  },
+  "B5": {
+   "datasheet_name": "VA10",
+   "net": "MD_VA10",
+   "verdict": "ok",
+   "why": "VA10 from U_LATCH_M.18, which carries firmware address bit 10."
+  },
+  "B6": {
+   "datasheet_name": "VA18",
+   "net": "MD_VA18",
+   "verdict": "ok",
+   "why": "VA18 from U_LATCH_H.18, which carries firmware address bit 18."
+  },
+  "B7": {
+   "datasheet_name": "VA19",
+   "net": "MD_VA19",
+   "verdict": "ok",
+   "why": "VA19 from U_LATCH_H.17, which carries firmware address bit 19."
+  },
+  "B8": {
+   "datasheet_name": "VA20",
+   "net": "MD_VA20",
+   "verdict": "ok",
+   "why": "VA20 from U_LATCH_H.16 (4Q), which carries firmware address bit 20."
+  },
+  "B9": {
+   "datasheet_name": "VA21",
+   "net": "MD_VA21",
+   "verdict": "ok",
+   "why": "VA21 from U_LATCH_H.15 (5Q), which carries firmware address bit 21."
+  }
+ },
+ "J_SWD": {
+  "1": {
+   "datasheet_name": "?",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "+3V3 reference for the debug probe; do not feed the board from here while USB is plugged in."
+  },
+  "2": {
+   "datasheet_name": "?",
+   "net": "SWD_CLK",
+   "verdict": "ok",
+   "why": "SWCLK to U4.33."
+  },
+  "3": {
+   "datasheet_name": "?",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "4": {
+   "datasheet_name": "?",
+   "net": "SWD_DIO",
+   "verdict": "ok",
+   "why": "SWDIO to U4.34."
+  }
+ },
+ "J_USB": {
+  "A1": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: all four ground contacts on GND."
+  },
+  "A12": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: all four ground contacts on GND."
+  },
+  "A4": {
+   "datasheet_name": "VBUS",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Rule: all four VBUS contacts on +5V_VBUS; 9.4 uF in total, below the 10 uF USB limit."
+  },
+  "A5": {
+   "datasheet_name": "CC1",
+   "net": "USB_CC1",
+   "verdict": "ok",
+   "why": "CC1 has its own 5.1K to GND (R1.2)."
+  },
+  "A6": {
+   "datasheet_name": "Dp1",
+   "net": "USB_DP_CONN",
+   "verdict": "ok",
+   "why": "D+ joined to B6, to U3.3/.4 and through R4 27R to USB_DP (U4.67)."
+  },
+  "A7": {
+   "datasheet_name": "Dn1",
+   "net": "USB_DM_CONN",
+   "verdict": "ok",
+   "why": "D- joined to B7, to U3.1/.6 and through R3 27R to USB_DM (U4.66)."
+  },
+  "A8": {
+   "datasheet_name": "SBU1",
+   "net": "",
+   "verdict": "ok",
+   "why": "SBU1 is not used and must stay open."
+  },
+  "A9": {
+   "datasheet_name": "VBUS",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Rule: all four VBUS contacts on +5V_VBUS; 9.4 uF in total, below the 10 uF USB limit."
+  },
+  "B1": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: all four ground contacts on GND."
+  },
+  "B12": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: all four ground contacts on GND."
+  },
+  "B4": {
+   "datasheet_name": "VBUS",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Rule: all four VBUS contacts on +5V_VBUS; 9.4 uF in total, below the 10 uF USB limit."
+  },
+  "B5": {
+   "datasheet_name": "CC2",
+   "net": "USB_CC2",
+   "verdict": "ok",
+   "why": "CC2 has its own 5.1K to GND (R2.1)."
+  },
+  "B6": {
+   "datasheet_name": "Dp2",
+   "net": "USB_DP_CONN",
+   "verdict": "ok",
+   "why": "D+ joined to A6, to U3.3/.4 and through R4 27R to USB_DP (U4.67)."
+  },
+  "B7": {
+   "datasheet_name": "Dn2",
+   "net": "USB_DM_CONN",
+   "verdict": "ok",
+   "why": "D- joined to A7, to U3.1/.6 and through R3 27R to USB_DM (U4.66)."
+  },
+  "B8": {
+   "datasheet_name": "SBU2",
+   "net": "",
+   "verdict": "ok",
+   "why": "SBU2 is not used and must stay open."
+  },
+  "B9": {
+   "datasheet_name": "VBUS",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Rule: all four VBUS contacts on +5V_VBUS; 9.4 uF in total, below the 10 uF USB limit."
+  },
+  "SH": {
+   "datasheet_name": "?",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Shell tied to GND."
+  }
+ },
+ "L1": {
+  "1": {
+   "datasheet_name": "DOT",
+   "net": "VREG_LX",
+   "verdict": "ok",
+   "why": "Joins the switching pin and the 1.1 V output of the core regulator. Which end carries the dot is tested by a rule."
+  },
+  "2": {
+   "datasheet_name": "UNMARKED",
+   "net": "+1V1",
+   "verdict": "ok",
+   "why": "Joins the switching pin and the 1.1 V output of the core regulator. Which end carries the dot is tested by a rule."
+  }
+ },
+ "Q_D2": {
+  "1": {
+   "datasheet_name": "GATE",
+   "net": "LED_ACT_DRV",
+   "verdict": "ok",
+   "why": "Driven by GPIO29 at 3.3 V, above the 0.85 to 1.5 V threshold; R_D2_PD 10 k to GND keeps it off in reset."
+  },
+  "2": {
+   "datasheet_name": "SOURCE",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Source on GND, as a low-side switch needs."
+  },
+  "3": {
+   "datasheet_name": "DRAIN",
+   "net": "LED_ACT_K",
+   "verdict": "ok",
+   "why": "Drain on the cathode of D2."
+  }
+ },
+ "SW1": {
+  "1": {
+   "datasheet_name": "1",
+   "net": "BOOTSEL_BTN_N",
+   "verdict": "ok",
+   "why": "Pulls QSPI_SS low through R11 1K when pressed: BOOTSEL."
+  },
+  "2": {
+   "datasheet_name": "2",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground side of the switch, the pair next to the push plate."
+  }
+ },
+ "SW2": {
+  "1": {
+   "datasheet_name": "1",
+   "net": "BTN_ACTION_N",
+   "verdict": "ok",
+   "why": "Pulls GPIO28 low when pressed; the pull-up is the internal one set by the firmware."
+  },
+  "2": {
+   "datasheet_name": "2",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground side of the switch, the pair next to the push plate."
+  }
+ },
+ "U1": {
+  "1": {
+   "datasheet_name": "VIN",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Fed from USB 5 V (limit 6.0 V) with C1 4.7 uF."
+  },
+  "2": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "3": {
+   "datasheet_name": "EN",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "Tied to +5V_VBUS, inside the 1.5 to 6.0 V high level, so the regulator is always on; EN is active high."
+  },
+  "4": {
+   "datasheet_name": "NC",
+   "net": "",
+   "verdict": "ok",
+   "why": "No-connect pin, left open."
+  },
+  "5": {
+   "datasheet_name": "VOUT",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "3.3 V output for the RP2350, flash and the A side of the level shifters, with C2 10 uF."
+  }
+ },
+ "U2": {
+  "1": {
+   "datasheet_name": "OUT",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "Switched 5 V output to the cartridge slot, latches and the 5 V side of the level shifters, with C5 22 uF."
+  },
+  "2": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "3": {
+   "datasheet_name": "FLG",
+   "net": "CART_FAULT_N",
+   "verdict": "ok",
+   "why": "Open-drain fault output to GPIO27 (U4.28) with 10K to +3V3 (R6.1)."
+  },
+  "4": {
+   "datasheet_name": "EN",
+   "net": "CART_PWR_EN",
+   "verdict": "ok",
+   "why": "Active-high enable from GPIO26 (U4.27); 10K to GND (R5.1) keeps the cartridge supply off until the firmware runs."
+  },
+  "5": {
+   "datasheet_name": "IN",
+   "net": "+5V_VBUS",
+   "verdict": "ok",
+   "why": "USB 5 V input (2.7 to 5.5 V) with C4 4.7 uF."
+  }
+ },
+ "U3": {
+  "1": {
+   "datasheet_name": "I/O1",
+   "net": "USB_DM_CONN",
+   "verdict": "ok",
+   "why": "D- (I/O1), same net as pin 6."
+  },
+  "2": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "3": {
+   "datasheet_name": "I/O2",
+   "net": "USB_DP_CONN",
+   "verdict": "ok",
+   "why": "D+ (I/O2), same net as pin 4."
+  },
+  "4": {
+   "datasheet_name": "I/O2",
+   "net": "USB_DP_CONN",
+   "verdict": "ok",
+   "why": "D+ (I/O2), same net as pin 3."
+  },
+  "5": {
+   "datasheet_name": "VBUS",
+   "net": "+5V_VBUS",
+   "verdict": "note",
+   "why": "On VBUS as required, but the nearest capacitor (C4 4.7 uF) is 12.8 mm away; ST shows 100 nF next to this pin."
+  },
+  "6": {
+   "datasheet_name": "I/O1",
+   "net": "USB_DM_CONN",
+   "verdict": "ok",
+   "why": "D- (I/O1), same net as pin 1."
+  }
+ },
+ "U4": {
+  "1": {
+   "datasheet_name": "GPIO4",
+   "net": "MCU_A5",
+   "verdict": "ok",
+   "why": "GPIO4 drives U_LS_A.41 (VA5) and latch inputs 5D of both latches, as in the firmware pin map."
+  },
+  "10": {
+   "datasheet_name": "DVDD",
+   "net": "+1V1",
+   "verdict": "note",
+   "why": "DVDD on +1V1 is right; its 100 nF (C11) is 5.9 mm away."
+  },
+  "11": {
+   "datasheet_name": "GPIO12",
+   "net": "MCU_UWR_N",
+   "verdict": "ok",
+   "why": "GPIO12 drives U_LS_A.30, which drives /UWR on the slot; matches firmware UWR_N."
+  },
+  "12": {
+   "datasheet_name": "GPIO13",
+   "net": "MCU_TIME_N",
+   "verdict": "ok",
+   "why": "GPIO13 drives U_LS_A.29, which drives /TIME on the slot; matches firmware TIME_N."
+  },
+  "13": {
+   "datasheet_name": "GPIO14",
+   "net": "MCU_VRES_N",
+   "verdict": "ok",
+   "why": "GPIO14 drives U_LS_A.27, which drives /VRES on the slot; matches firmware VRES_N."
+  },
+  "14": {
+   "datasheet_name": "GPIO15",
+   "net": "MCU_ASEL_N",
+   "verdict": "ok",
+   "why": "GPIO15 drives U_LS_A.26, which drives /ASEL on the slot; matches firmware ASEL_N."
+  },
+  "15": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C9 100 nF) is 7.3 mm away; 100 nF at each pin is advised."
+  },
+  "16": {
+   "datasheet_name": "GPIO16",
+   "net": "MCU_VCLK",
+   "verdict": "ok",
+   "why": "GPIO16 drives U_LS_AUX.47, which drives VCLK (B19); matches the firmware."
+  },
+  "17": {
+   "datasheet_name": "GPIO17",
+   "net": "MCU_MRES_N",
+   "verdict": "ok",
+   "why": "GPIO17 drives U_LS_AUX.46, which drives /MRES (B2); matches the firmware."
+  },
+  "18": {
+   "datasheet_name": "GPIO18",
+   "net": "MCU_CAS2_N",
+   "verdict": "ok",
+   "why": "GPIO18 drives U_LS_AUX.44, which drives /CAS2 (B21); matches the firmware."
+  },
+  "19": {
+   "datasheet_name": "GPIO19",
+   "net": "LATCH_OE_N_3V",
+   "verdict": "ok",
+   "why": "GPIO19 drives U_LS_AUX.43, whose 5 V output enables both latches (active low); matches the firmware."
+  },
+  "2": {
+   "datasheet_name": "GPIO5",
+   "net": "MCU_A6",
+   "verdict": "ok",
+   "why": "GPIO5 drives U_LS_A.40 (VA6) and latch inputs 6D of both latches, as in the firmware pin map."
+  },
+  "20": {
+   "datasheet_name": "GPIO20",
+   "net": "MCU_CART_N",
+   "verdict": "ok",
+   "why": "Reads /CART (B32) through 1K with 10K to 3.3 V: 0.3 V with a cartridge, 3.3 V without."
+  },
+  "21": {
+   "datasheet_name": "GPIO21",
+   "net": "MCU_DTACK_N",
+   "verdict": "ok",
+   "why": "Reads /DTACK from U_LS_AUX.35 (3.3 V side); the internal pull-up set by firmware holds it while the shifter is off."
+  },
+  "22": {
+   "datasheet_name": "GPIO22",
+   "net": "LCLK_M",
+   "verdict": "ok",
+   "why": "GPIO22 drives CLK of U_LATCH_M (VA9-VA16); 3.3 V is enough for the TTL input."
+  },
+  "23": {
+   "datasheet_name": "GPIO23",
+   "net": "LCLK_H",
+   "verdict": "ok",
+   "why": "GPIO23 drives CLK of U_LATCH_H (VA17-VA23, /M3); 3.3 V is enough for the TTL input."
+  },
+  "24": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C9 100 nF) is 11.2 mm away; 100 nF at each pin is advised."
+  },
+  "25": {
+   "datasheet_name": "GPIO24",
+   "net": "DATA_DIR",
+   "verdict": "ok",
+   "why": "GPIO24 drives both DIR pins of U_LS_D; the reset pull-down gives the read direction."
+  },
+  "26": {
+   "datasheet_name": "GPIO25",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "GPIO25 drives OE# of all three shifters; R9 (10K to 3.3 V) keeps them off in reset (at least 2.58 V against the chip pull-down)."
+  },
+  "27": {
+   "datasheet_name": "GPIO26",
+   "net": "CART_PWR_EN",
+   "verdict": "ok",
+   "why": "GPIO26 drives the enable of the cartridge power switch, U2.4."
+  },
+  "28": {
+   "datasheet_name": "GPIO27",
+   "net": "CART_FAULT_N",
+   "verdict": "ok",
+   "why": "GPIO27 reads the open-drain fault output U2.3, with 10K to +3V3 (R6.1)."
+  },
+  "29": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C12 100 nF) is 11.1 mm away; 100 nF at each pin is advised."
+  },
+  "3": {
+   "datasheet_name": "GPIO6",
+   "net": "MCU_A7",
+   "verdict": "ok",
+   "why": "GPIO6 drives U_LS_A.38 (VA7) and latch inputs 7D of both latches, as in the firmware pin map."
+  },
+  "30": {
+   "datasheet_name": "XIN",
+   "net": "XIN",
+   "verdict": "ok",
+   "why": "XIN goes to crystal pad 1 with 15 pF to GND."
+  },
+  "31": {
+   "datasheet_name": "XOUT",
+   "net": "XOUT_R",
+   "verdict": "ok",
+   "why": "XOUT goes through R7 1K to crystal pad 3 with 15 pF, as in the Raspberry Pi guide."
+  },
+  "32": {
+   "datasheet_name": "DVDD",
+   "net": "+1V1",
+   "verdict": "note",
+   "why": "DVDD on +1V1 is right, but this is the pin furthest from the regulator and should have 4.7 uF; only C11 100 nF is near, 9.1 mm away."
+  },
+  "33": {
+   "datasheet_name": "SWCLK",
+   "net": "SWD_CLK",
+   "verdict": "ok",
+   "why": "SWCLK goes to J_SWD.2; the chip has its own pull-up."
+  },
+  "34": {
+   "datasheet_name": "SWDIO",
+   "net": "SWD_DIO",
+   "verdict": "ok",
+   "why": "SWDIO goes to J_SWD.4; the chip has its own pull-up."
+  },
+  "35": {
+   "datasheet_name": "RUN",
+   "net": "RP_RUN",
+   "verdict": "ok",
+   "why": "RUN is held high by R8 10K to 3.3 V."
+  },
+  "36": {
+   "datasheet_name": "GPIO28",
+   "net": "BTN_ACTION_N",
+   "verdict": "ok",
+   "why": "Reads SW2 (closes to GND); the pull-up is the internal one that the firmware switches on."
+  },
+  "37": {
+   "datasheet_name": "GPIO29",
+   "net": "LED_ACT_DRV",
+   "verdict": "ok",
+   "why": "GPIO29 drives the gate of Q_D2 for the activity LED, with 10K to GND in reset."
+  },
+  "38": {
+   "datasheet_name": "GPIO30",
+   "net": "LED_ERR_DRV",
+   "verdict": "ok",
+   "why": "GPIO30 drives the error LED through 470R, about 3 mA."
+  },
+  "39": {
+   "datasheet_name": "GPIO31",
+   "net": "",
+   "verdict": "ok",
+   "why": "GPIO31 is not used by the firmware and may stay open."
+  },
+  "4": {
+   "datasheet_name": "GPIO7",
+   "net": "MCU_A8",
+   "verdict": "ok",
+   "why": "GPIO7 drives U_LS_A.37 (VA8) and latch inputs 8D of both latches, as in the firmware pin map."
+  },
+  "40": {
+   "datasheet_name": "GPIO32",
+   "net": "MCU_D0",
+   "verdict": "ok",
+   "why": "GPIO32 is data bit 0 in the firmware and goes to U_LS_D.47 (3.3 V side), the channel of VD0."
+  },
+  "41": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C12 100 nF) is 5.6 mm away; 100 nF at each pin is advised."
+  },
+  "42": {
+   "datasheet_name": "GPIO33",
+   "net": "MCU_D1",
+   "verdict": "ok",
+   "why": "GPIO33 is data bit 1 in the firmware and goes to U_LS_D.46 (3.3 V side), the channel of VD1."
+  },
+  "43": {
+   "datasheet_name": "GPIO34",
+   "net": "MCU_D2",
+   "verdict": "ok",
+   "why": "GPIO34 is data bit 2 in the firmware and goes to U_LS_D.44 (3.3 V side), the channel of VD2."
+  },
+  "44": {
+   "datasheet_name": "GPIO35",
+   "net": "MCU_D3",
+   "verdict": "ok",
+   "why": "GPIO35 is data bit 3 in the firmware and goes to U_LS_D.43 (3.3 V side), the channel of VD3."
+  },
+  "45": {
+   "datasheet_name": "GPIO36",
+   "net": "MCU_D4",
+   "verdict": "ok",
+   "why": "GPIO36 is data bit 4 in the firmware and goes to U_LS_D.41 (3.3 V side), the channel of VD4."
+  },
+  "46": {
+   "datasheet_name": "GPIO37",
+   "net": "MCU_D5",
+   "verdict": "ok",
+   "why": "GPIO37 is data bit 5 in the firmware and goes to U_LS_D.40 (3.3 V side), the channel of VD5."
+  },
+  "47": {
+   "datasheet_name": "GPIO38",
+   "net": "MCU_D6",
+   "verdict": "ok",
+   "why": "GPIO38 is data bit 6 in the firmware and goes to U_LS_D.38 (3.3 V side), the channel of VD6."
+  },
+  "48": {
+   "datasheet_name": "GPIO39",
+   "net": "MCU_D7",
+   "verdict": "ok",
+   "why": "GPIO39 is data bit 7 in the firmware and goes to U_LS_D.37 (3.3 V side), the channel of VD7."
+  },
+  "49": {
+   "datasheet_name": "GPIO40_ADC0",
+   "net": "MCU_D8",
+   "verdict": "ok",
+   "why": "GPIO40 is data bit 8 in the firmware and goes to U_LS_D.36 (3.3 V side), the channel of VD8."
+  },
+  "5": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "IOVDD on +3V3; C9 100 nF is 4.2 mm away."
+  },
+  "50": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C12 100 nF) is 7.0 mm away; 100 nF at each pin is advised."
+  },
+  "51": {
+   "datasheet_name": "DVDD",
+   "net": "+1V1",
+   "verdict": "note",
+   "why": "DVDD on +1V1 is right, but it has no 100 nF of its own; the nearest capacitor (C7) is 9.8 mm away."
+  },
+  "52": {
+   "datasheet_name": "GPIO41_ADC1",
+   "net": "MCU_D9",
+   "verdict": "ok",
+   "why": "GPIO41 is data bit 9 in the firmware and goes to U_LS_D.35 (3.3 V side), the channel of VD9."
+  },
+  "53": {
+   "datasheet_name": "GPIO42_ADC2",
+   "net": "MCU_D10",
+   "verdict": "ok",
+   "why": "GPIO42 is data bit 10 in the firmware and goes to U_LS_D.33 (3.3 V side), the channel of VD10."
+  },
+  "54": {
+   "datasheet_name": "GPIO43_ADC3",
+   "net": "MCU_D11",
+   "verdict": "ok",
+   "why": "GPIO43 is data bit 11 in the firmware and goes to U_LS_D.32 (3.3 V side), the channel of VD11."
+  },
+  "55": {
+   "datasheet_name": "GPIO44_ADC4",
+   "net": "MCU_D12",
+   "verdict": "ok",
+   "why": "GPIO44 is data bit 12 in the firmware and goes to U_LS_D.30 (3.3 V side), the channel of VD12."
+  },
+  "56": {
+   "datasheet_name": "GPIO45_ADC5",
+   "net": "MCU_D13",
+   "verdict": "ok",
+   "why": "GPIO45 is data bit 13 in the firmware and goes to U_LS_D.29 (3.3 V side), the channel of VD13."
+  },
+  "57": {
+   "datasheet_name": "GPIO46_ADC6",
+   "net": "MCU_D14",
+   "verdict": "ok",
+   "why": "GPIO46 is data bit 14 in the firmware and goes to U_LS_D.27 (3.3 V side), the channel of VD14."
+  },
+  "58": {
+   "datasheet_name": "GPIO47_ADC7",
+   "net": "MCU_D15",
+   "verdict": "ok",
+   "why": "GPIO47 is data bit 15 in the firmware and goes to U_LS_D.26 (3.3 V side), the channel of VD15."
+  },
+  "59": {
+   "datasheet_name": "ADC_AVDD",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "ADC_AVDD on +3V3 (the ADC is not used); C8 4.7 uF is 4.6 mm away."
+  },
+  "6": {
+   "datasheet_name": "GPIO8",
+   "net": "MCU_CE0_N",
+   "verdict": "ok",
+   "why": "GPIO8 drives U_LS_A.36, which drives /CE0 on the slot; matches firmware CE0_N."
+  },
+  "60": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "IOVDD on +3V3; C8 4.7 uF is 4.3 mm away."
+  },
+  "61": {
+   "datasheet_name": "VREG_AVDD",
+   "net": "VREG_AVDD",
+   "verdict": "ok",
+   "why": "VREG_AVDD is fed through 33R with 4.7 uF to GND, as the data sheet requires."
+  },
+  "62": {
+   "datasheet_name": "VREG_PGND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "VREG_PGND is on GND."
+  },
+  "63": {
+   "datasheet_name": "VREG_LX",
+   "net": "VREG_LX",
+   "verdict": "ok",
+   "why": "VREG_LX goes only to the 3.3 uH inductor."
+  },
+  "64": {
+   "datasheet_name": "VREG_VIN",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "VREG_VIN is on +3V3 with 4.7 uF (C8), but C8 is 5.2 mm away beyond the inductor; it should sit right at the pin."
+  },
+  "65": {
+   "datasheet_name": "VREG_FB",
+   "net": "+1V1",
+   "verdict": "ok",
+   "why": "VREG_FB senses +1V1, the output side of the inductor."
+  },
+  "66": {
+   "datasheet_name": "USB_DM",
+   "net": "USB_DM",
+   "verdict": "ok",
+   "why": "USB_DM goes through R3 27R to D- (A7, B7)."
+  },
+  "67": {
+   "datasheet_name": "USB_DP",
+   "net": "USB_DP",
+   "verdict": "ok",
+   "why": "USB_DP goes through R4 27R to D+ (A6, B6)."
+  },
+  "68": {
+   "datasheet_name": "USB_OTP_VDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "USB_OTP_VDD on +3V3 is right, but the nearest capacitor (C8) is 6.7 mm away; 100 nF at the pin is asked for."
+  },
+  "69": {
+   "datasheet_name": "QSPI_IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "QSPI_IOVDD on +3V3 matches the flash supply, but the nearest capacitor (C8) is 7.1 mm away."
+  },
+  "7": {
+   "datasheet_name": "GPIO9",
+   "net": "MCU_CAS0_N",
+   "verdict": "ok",
+   "why": "GPIO9 drives U_LS_A.35, which drives /CAS0 on the slot; matches firmware CAS0_N."
+  },
+  "70": {
+   "datasheet_name": "QSPI_SD3",
+   "net": "QSPI_SD3",
+   "verdict": "ok",
+   "why": "QSPI_SD3 goes to flash pin 7 (IO3)."
+  },
+  "71": {
+   "datasheet_name": "QSPI_SCLK",
+   "net": "QSPI_SCLK",
+   "verdict": "ok",
+   "why": "QSPI_SCLK goes to flash pin 6 (CLK)."
+  },
+  "72": {
+   "datasheet_name": "QSPI_SD0",
+   "net": "QSPI_SD0",
+   "verdict": "ok",
+   "why": "QSPI_SD0 goes to flash pin 5 (IO0)."
+  },
+  "73": {
+   "datasheet_name": "QSPI_SD2",
+   "net": "QSPI_SD2",
+   "verdict": "ok",
+   "why": "QSPI_SD2 goes to flash pin 3 (IO2)."
+  },
+  "74": {
+   "datasheet_name": "QSPI_SD1",
+   "net": "QSPI_SD1",
+   "verdict": "ok",
+   "why": "QSPI_SD1 goes to flash pin 2 (IO1)."
+  },
+  "75": {
+   "datasheet_name": "QSPI_SS",
+   "net": "QSPI_SS_N",
+   "verdict": "ok",
+   "why": "QSPI_SS goes to flash /CS with 10K pull-up; SW1 pulls it to 0.3 V through 1K for BOOTSEL."
+  },
+  "76": {
+   "datasheet_name": "IOVDD",
+   "net": "+3V3",
+   "verdict": "note",
+   "why": "IOVDD on +3V3 is right, but the nearest capacitor (C9 100 nF) is 6.3 mm away; 100 nF at each pin is advised."
+  },
+  "77": {
+   "datasheet_name": "GPIO0",
+   "net": "MCU_A1",
+   "verdict": "ok",
+   "why": "GPIO0 drives U_LS_A.47 (VA1) and latch inputs 1D of both latches, as in the firmware pin map."
+  },
+  "78": {
+   "datasheet_name": "GPIO1",
+   "net": "MCU_A2",
+   "verdict": "ok",
+   "why": "GPIO1 drives U_LS_A.46 (VA2) and latch inputs 2D of both latches, as in the firmware pin map."
+  },
+  "79": {
+   "datasheet_name": "GPIO2",
+   "net": "MCU_A3",
+   "verdict": "ok",
+   "why": "GPIO2 drives U_LS_A.44 (VA3) and latch inputs 3D of both latches, as in the firmware pin map."
+  },
+  "8": {
+   "datasheet_name": "GPIO10",
+   "net": "MCU_AS_N",
+   "verdict": "ok",
+   "why": "GPIO10 drives U_LS_A.33, which drives /AS on the slot; matches firmware AS_N."
+  },
+  "80": {
+   "datasheet_name": "GPIO3",
+   "net": "MCU_A4",
+   "verdict": "ok",
+   "why": "GPIO3 drives U_LS_A.43 (VA4) and latch inputs 4D of both latches, as in the firmware pin map."
+  },
+  "81": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Exposed pad on GND, the main ground of the chip."
+  },
+  "9": {
+   "datasheet_name": "GPIO11",
+   "net": "MCU_LWR_N",
+   "verdict": "ok",
+   "why": "GPIO11 drives U_LS_A.32, which drives /LWR on the slot; matches firmware LWR_N."
+  }
+ },
+ "U5": {
+  "1": {
+   "datasheet_name": "/CS",
+   "net": "QSPI_SS_N",
+   "verdict": "ok",
+   "why": "/CS from U4.75 with 10K pull-up to 3.3 V."
+  },
+  "2": {
+   "datasheet_name": "DO (IO1)",
+   "net": "QSPI_SD1",
+   "verdict": "ok",
+   "why": "IO1 to U4.74 (QSPI_SD1)."
+  },
+  "3": {
+   "datasheet_name": "/WP (IO2)",
+   "net": "QSPI_SD2",
+   "verdict": "ok",
+   "why": "IO2 to U4.73 (QSPI_SD2); QE is fixed on for this order code."
+  },
+  "4": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "5": {
+   "datasheet_name": "DI (IO0)",
+   "net": "QSPI_SD0",
+   "verdict": "ok",
+   "why": "IO0 to U4.72 (QSPI_SD0)."
+  },
+  "6": {
+   "datasheet_name": "CLK",
+   "net": "QSPI_SCLK",
+   "verdict": "ok",
+   "why": "Clock from U4.71 (QSPI_SCLK)."
+  },
+  "7": {
+   "datasheet_name": "/HOLD or /RESET (IO3)",
+   "net": "QSPI_SD3",
+   "verdict": "ok",
+   "why": "IO3 to U4.70 (QSPI_SD3); QE is fixed on, so /HOLD is not active."
+  },
+  "8": {
+   "datasheet_name": "VCC",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "Supply +3V3, inside 2.7-3.6 V, with C10 100 nF."
+  }
+ },
+ "U_LATCH_H": {
+  "1": {
+   "datasheet_name": "OE#",
+   "net": "LATCH_OE_N",
+   "verdict": "ok",
+   "why": "OE# from U_LS_AUX.6, held high by R_LOE until the firmware enables the latches."
+  },
+  "10": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "11": {
+   "datasheet_name": "CLK",
+   "net": "LCLK_H",
+   "verdict": "ok",
+   "why": "CLK from GPIO23, idle low, takes VA17-VA23 and /M3 on the rising edge; 3.3 V meets the 2.0 V input level."
+  },
+  "12": {
+   "datasheet_name": "8Q",
+   "net": "MD_M3_N_DRV",
+   "verdict": "note",
+   "why": "8Q drives /M3 (B30) high through 1K; it works because 1K limits the current to 5 mA if an adapter grounds /M3."
+  },
+  "13": {
+   "datasheet_name": "7Q",
+   "net": "MD_VA23",
+   "verdict": "ok",
+   "why": "7Q drives VA23 at J_CART.B11."
+  },
+  "14": {
+   "datasheet_name": "6Q",
+   "net": "MD_VA22",
+   "verdict": "ok",
+   "why": "6Q drives VA22 at J_CART.B10."
+  },
+  "15": {
+   "datasheet_name": "5Q",
+   "net": "MD_VA21",
+   "verdict": "ok",
+   "why": "5Q drives VA21 at J_CART.B9."
+  },
+  "16": {
+   "datasheet_name": "4Q",
+   "net": "MD_VA20",
+   "verdict": "ok",
+   "why": "4Q drives VA20 at J_CART.B8."
+  },
+  "17": {
+   "datasheet_name": "3Q",
+   "net": "MD_VA19",
+   "verdict": "ok",
+   "why": "3Q drives VA19 at J_CART.B7."
+  },
+  "18": {
+   "datasheet_name": "2Q",
+   "net": "MD_VA18",
+   "verdict": "ok",
+   "why": "2Q drives VA18 at J_CART.B6."
+  },
+  "19": {
+   "datasheet_name": "1Q",
+   "net": "MD_VA17",
+   "verdict": "ok",
+   "why": "1Q drives VA17 at J_CART.A16."
+  },
+  "2": {
+   "datasheet_name": "1D",
+   "net": "MCU_A1",
+   "verdict": "ok",
+   "why": "1D from GPIO0, firmware bit 0 of the high byte, VA17; its output is pin 19."
+  },
+  "20": {
+   "datasheet_name": "VCC",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCC on +5V_CART; needs 4.5-5.5 V, met from a normal USB port (4.75 V or more)."
+  },
+  "3": {
+   "datasheet_name": "2D",
+   "net": "MCU_A2",
+   "verdict": "ok",
+   "why": "2D from GPIO1, firmware bit 1 of the high byte, VA18; its output is pin 18."
+  },
+  "4": {
+   "datasheet_name": "3D",
+   "net": "MCU_A3",
+   "verdict": "ok",
+   "why": "3D from GPIO2, firmware bit 2 of the high byte, VA19; its output is pin 17."
+  },
+  "5": {
+   "datasheet_name": "4D",
+   "net": "MCU_A4",
+   "verdict": "ok",
+   "why": "4D from GPIO3, firmware bit 3 of the high byte, VA20; its output is pin 16."
+  },
+  "6": {
+   "datasheet_name": "5D",
+   "net": "MCU_A5",
+   "verdict": "ok",
+   "why": "5D from GPIO4, firmware bit 4 of the high byte, VA21; its output is pin 15."
+  },
+  "7": {
+   "datasheet_name": "6D",
+   "net": "MCU_A6",
+   "verdict": "ok",
+   "why": "6D from GPIO5, firmware bit 5 of the high byte, VA22; its output is pin 14."
+  },
+  "8": {
+   "datasheet_name": "7D",
+   "net": "MCU_A7",
+   "verdict": "ok",
+   "why": "7D from GPIO6, firmware bit 6 of the high byte, VA23; its output is pin 13."
+  },
+  "9": {
+   "datasheet_name": "8D",
+   "net": "MCU_A8",
+   "verdict": "ok",
+   "why": "8D from GPIO7, firmware bit 7 of the high byte, /M3; its output is pin 12."
+  }
+ },
+ "U_LATCH_M": {
+  "1": {
+   "datasheet_name": "OE#",
+   "net": "LATCH_OE_N",
+   "verdict": "ok",
+   "why": "OE# from U_LS_AUX.6, held high by R_LOE until the firmware enables the latches."
+  },
+  "10": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "11": {
+   "datasheet_name": "CLK",
+   "net": "LCLK_M",
+   "verdict": "ok",
+   "why": "CLK from GPIO22, idle low, takes VA9-VA16 on the rising edge; 3.3 V meets the 2.0 V input level."
+  },
+  "12": {
+   "datasheet_name": "8Q",
+   "net": "MD_VA16",
+   "verdict": "ok",
+   "why": "8Q drives VA16 at J_CART.A14."
+  },
+  "13": {
+   "datasheet_name": "7Q",
+   "net": "MD_VA15",
+   "verdict": "ok",
+   "why": "7Q drives VA15 at J_CART.A12."
+  },
+  "14": {
+   "datasheet_name": "6Q",
+   "net": "MD_VA14",
+   "verdict": "ok",
+   "why": "6Q drives VA14 at J_CART.A10."
+  },
+  "15": {
+   "datasheet_name": "5Q",
+   "net": "MD_VA13",
+   "verdict": "ok",
+   "why": "5Q drives VA13 at J_CART.A8."
+  },
+  "16": {
+   "datasheet_name": "4Q",
+   "net": "MD_VA12",
+   "verdict": "ok",
+   "why": "4Q drives VA12 at J_CART.A6."
+  },
+  "17": {
+   "datasheet_name": "3Q",
+   "net": "MD_VA11",
+   "verdict": "ok",
+   "why": "3Q drives VA11 at J_CART.A4."
+  },
+  "18": {
+   "datasheet_name": "2Q",
+   "net": "MD_VA10",
+   "verdict": "ok",
+   "why": "2Q drives VA10 at J_CART.B5."
+  },
+  "19": {
+   "datasheet_name": "1Q",
+   "net": "MD_VA9",
+   "verdict": "ok",
+   "why": "1Q drives VA9 at J_CART.B4."
+  },
+  "2": {
+   "datasheet_name": "1D",
+   "net": "MCU_A1",
+   "verdict": "ok",
+   "why": "1D from GPIO0, firmware bit 0 of the middle byte, VA9; its output is pin 19."
+  },
+  "20": {
+   "datasheet_name": "VCC",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCC on +5V_CART; needs 4.5-5.5 V, met from a normal USB port (4.75 V or more)."
+  },
+  "3": {
+   "datasheet_name": "2D",
+   "net": "MCU_A2",
+   "verdict": "ok",
+   "why": "2D from GPIO1, firmware bit 1 of the middle byte, VA10; its output is pin 18."
+  },
+  "4": {
+   "datasheet_name": "3D",
+   "net": "MCU_A3",
+   "verdict": "ok",
+   "why": "3D from GPIO2, firmware bit 2 of the middle byte, VA11; its output is pin 17."
+  },
+  "5": {
+   "datasheet_name": "4D",
+   "net": "MCU_A4",
+   "verdict": "ok",
+   "why": "4D from GPIO3, firmware bit 3 of the middle byte, VA12; its output is pin 16."
+  },
+  "6": {
+   "datasheet_name": "5D",
+   "net": "MCU_A5",
+   "verdict": "ok",
+   "why": "5D from GPIO4, firmware bit 4 of the middle byte, VA13; its output is pin 15."
+  },
+  "7": {
+   "datasheet_name": "6D",
+   "net": "MCU_A6",
+   "verdict": "ok",
+   "why": "6D from GPIO5, firmware bit 5 of the middle byte, VA14; its output is pin 14."
+  },
+  "8": {
+   "datasheet_name": "7D",
+   "net": "MCU_A7",
+   "verdict": "ok",
+   "why": "7D from GPIO6, firmware bit 6 of the middle byte, VA15; its output is pin 13."
+  },
+  "9": {
+   "datasheet_name": "8D",
+   "net": "MCU_A8",
+   "verdict": "ok",
+   "why": "8D from GPIO7, firmware bit 7 of the middle byte, VA16; its output is pin 12."
+  }
+ },
+ "U_LS_A": {
+  "1": {
+   "datasheet_name": "1DIR",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "DIR high: bank 1 always drives from A (controller) to B (cartridge)."
+  },
+  "10": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "11": {
+   "datasheet_name": "1B7",
+   "net": "MD_VA7",
+   "verdict": "ok",
+   "why": "Drives VA7 at J_CART.A5 from pin 38 (MCU_A7)."
+  },
+  "12": {
+   "datasheet_name": "1B8",
+   "net": "MD_VA8",
+   "verdict": "ok",
+   "why": "Drives VA8 at J_CART.A3 from pin 37 (MCU_A8)."
+  },
+  "13": {
+   "datasheet_name": "2B1",
+   "net": "MD_CE0_N",
+   "verdict": "note",
+   "why": "Drives /CE0 at J_CART.B17, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "14": {
+   "datasheet_name": "2B2",
+   "net": "MD_CAS0_N",
+   "verdict": "note",
+   "why": "Drives /CAS0 at J_CART.B16, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "15": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "16": {
+   "datasheet_name": "2B3",
+   "net": "MD_AS_N",
+   "verdict": "note",
+   "why": "Drives /AS at J_CART.B18, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "17": {
+   "datasheet_name": "2B4",
+   "net": "MD_LWR_N",
+   "verdict": "note",
+   "why": "Drives /LWR at J_CART.B28, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "18": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "19": {
+   "datasheet_name": "2B5",
+   "net": "MD_UWR_N",
+   "verdict": "note",
+   "why": "Drives /UWR at J_CART.B29, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "2": {
+   "datasheet_name": "1B1",
+   "net": "MD_VA1",
+   "verdict": "ok",
+   "why": "Drives VA1 at J_CART.A17 from pin 47 (MCU_A1)."
+  },
+  "20": {
+   "datasheet_name": "2B6",
+   "net": "MD_TIME_N",
+   "verdict": "note",
+   "why": "Drives /TIME at J_CART.B31, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "21": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "22": {
+   "datasheet_name": "2B7",
+   "net": "MD_VRES_N",
+   "verdict": "note",
+   "why": "Drives /VRES at J_CART.B27, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "23": {
+   "datasheet_name": "2B8",
+   "net": "MD_ASEL_N",
+   "verdict": "note",
+   "why": "Drives /ASEL at J_CART.B26, the right contact, but with OE# high only the weak bus hold sets its level: no pull-up keeps it inactive."
+  },
+  "24": {
+   "datasheet_name": "2DIR",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "DIR high: bank 2 always drives from A (controller) to B (cartridge)."
+  },
+  "25": {
+   "datasheet_name": "2OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 2 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "26": {
+   "datasheet_name": "2A8",
+   "net": "MCU_ASEL_N",
+   "verdict": "ok",
+   "why": "Input from GPIO15; its partner pin 23 drives /ASEL."
+  },
+  "27": {
+   "datasheet_name": "2A7",
+   "net": "MCU_VRES_N",
+   "verdict": "ok",
+   "why": "Input from GPIO14; its partner pin 22 drives /VRES."
+  },
+  "28": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "29": {
+   "datasheet_name": "2A6",
+   "net": "MCU_TIME_N",
+   "verdict": "ok",
+   "why": "Input from GPIO13; its partner pin 20 drives /TIME."
+  },
+  "3": {
+   "datasheet_name": "1B2",
+   "net": "MD_VA2",
+   "verdict": "ok",
+   "why": "Drives VA2 at J_CART.A15 from pin 46 (MCU_A2)."
+  },
+  "30": {
+   "datasheet_name": "2A5",
+   "net": "MCU_UWR_N",
+   "verdict": "ok",
+   "why": "Input from GPIO12; its partner pin 19 drives /UWR."
+  },
+  "31": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "32": {
+   "datasheet_name": "2A4",
+   "net": "MCU_LWR_N",
+   "verdict": "ok",
+   "why": "Input from GPIO11; its partner pin 17 drives /LWR."
+  },
+  "33": {
+   "datasheet_name": "2A3",
+   "net": "MCU_AS_N",
+   "verdict": "ok",
+   "why": "Input from GPIO10; its partner pin 16 drives /AS."
+  },
+  "34": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "35": {
+   "datasheet_name": "2A2",
+   "net": "MCU_CAS0_N",
+   "verdict": "ok",
+   "why": "Input from GPIO9; its partner pin 14 drives /CAS0."
+  },
+  "36": {
+   "datasheet_name": "2A1",
+   "net": "MCU_CE0_N",
+   "verdict": "ok",
+   "why": "Input from GPIO8; its partner pin 13 drives /CE0."
+  },
+  "37": {
+   "datasheet_name": "1A8",
+   "net": "MCU_A8",
+   "verdict": "ok",
+   "why": "Input from GPIO7 (MCU_A8); its partner pin 12 drives VA8."
+  },
+  "38": {
+   "datasheet_name": "1A7",
+   "net": "MCU_A7",
+   "verdict": "ok",
+   "why": "Input from GPIO6 (MCU_A7); its partner pin 11 drives VA7."
+  },
+  "39": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "4": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "40": {
+   "datasheet_name": "1A6",
+   "net": "MCU_A6",
+   "verdict": "ok",
+   "why": "Input from GPIO5 (MCU_A6); its partner pin 9 drives VA6."
+  },
+  "41": {
+   "datasheet_name": "1A5",
+   "net": "MCU_A5",
+   "verdict": "ok",
+   "why": "Input from GPIO4 (MCU_A5); its partner pin 8 drives VA5."
+  },
+  "42": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "43": {
+   "datasheet_name": "1A4",
+   "net": "MCU_A4",
+   "verdict": "ok",
+   "why": "Input from GPIO3 (MCU_A4); its partner pin 6 drives VA4."
+  },
+  "44": {
+   "datasheet_name": "1A3",
+   "net": "MCU_A3",
+   "verdict": "ok",
+   "why": "Input from GPIO2 (MCU_A3); its partner pin 5 drives VA3."
+  },
+  "45": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "46": {
+   "datasheet_name": "1A2",
+   "net": "MCU_A2",
+   "verdict": "ok",
+   "why": "Input from GPIO1 (MCU_A2); its partner pin 3 drives VA2."
+  },
+  "47": {
+   "datasheet_name": "1A1",
+   "net": "MCU_A1",
+   "verdict": "ok",
+   "why": "Input from GPIO0 (MCU_A1); its partner pin 2 drives VA1."
+  },
+  "48": {
+   "datasheet_name": "1OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 1 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "5": {
+   "datasheet_name": "1B3",
+   "net": "MD_VA3",
+   "verdict": "ok",
+   "why": "Drives VA3 at J_CART.A13 from pin 44 (MCU_A3)."
+  },
+  "6": {
+   "datasheet_name": "1B4",
+   "net": "MD_VA4",
+   "verdict": "ok",
+   "why": "Drives VA4 at J_CART.A11 from pin 43 (MCU_A4)."
+  },
+  "7": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "8": {
+   "datasheet_name": "1B5",
+   "net": "MD_VA5",
+   "verdict": "ok",
+   "why": "Drives VA5 at J_CART.A9 from pin 41 (MCU_A5)."
+  },
+  "9": {
+   "datasheet_name": "1B6",
+   "net": "MD_VA6",
+   "verdict": "ok",
+   "why": "Drives VA6 at J_CART.A7 from pin 40 (MCU_A6)."
+  }
+ },
+ "U_LS_AUX": {
+  "1": {
+   "datasheet_name": "1DIR",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "DIR high: bank 1 always drives from A (controller) to B (cartridge)."
+  },
+  "10": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "11": {
+   "datasheet_name": "1B7",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 1, left open."
+  },
+  "12": {
+   "datasheet_name": "1B8",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 1, left open."
+  },
+  "13": {
+   "datasheet_name": "2B1",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "14": {
+   "datasheet_name": "2B2",
+   "net": "MD_DTACK_N",
+   "verdict": "ok",
+   "why": "Input for /DTACK (B20), pulled up by 10K to +5V_CART."
+  },
+  "15": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "16": {
+   "datasheet_name": "2B3",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "17": {
+   "datasheet_name": "2B4",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "18": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "19": {
+   "datasheet_name": "2B5",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "2": {
+   "datasheet_name": "1B1",
+   "net": "MD_VCLK",
+   "verdict": "ok",
+   "why": "Drives VCLK (B19), low when idle; it floats only while OE# is high, and ordinary ROM cartridges do not use it."
+  },
+  "20": {
+   "datasheet_name": "2B6",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "21": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "22": {
+   "datasheet_name": "2B7",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "23": {
+   "datasheet_name": "2B8",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 2 tied to GND."
+  },
+  "24": {
+   "datasheet_name": "2DIR",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "DIR low: bank 2 always drives from B (cartridge) to A, right for /DTACK."
+  },
+  "25": {
+   "datasheet_name": "2OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 2 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "26": {
+   "datasheet_name": "2A8",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "27": {
+   "datasheet_name": "2A7",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "28": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "29": {
+   "datasheet_name": "2A6",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "3": {
+   "datasheet_name": "1B2",
+   "net": "MD_MRES_N",
+   "verdict": "note",
+   "why": "Drives /MRES (B2), the right contact, but with OE# high the line floats: this part has no bus hold and there is no pull-up."
+  },
+  "30": {
+   "datasheet_name": "2A5",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "31": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "32": {
+   "datasheet_name": "2A4",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "33": {
+   "datasheet_name": "2A3",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "34": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "35": {
+   "datasheet_name": "2A2",
+   "net": "MCU_DTACK_N",
+   "verdict": "ok",
+   "why": "3.3 V output of /DTACK to GPIO21."
+  },
+  "36": {
+   "datasheet_name": "2A1",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 2, left open."
+  },
+  "37": {
+   "datasheet_name": "1A8",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 1 tied to GND."
+  },
+  "38": {
+   "datasheet_name": "1A7",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 1 tied to GND."
+  },
+  "39": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "4": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "40": {
+   "datasheet_name": "1A6",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 1 tied to GND."
+  },
+  "41": {
+   "datasheet_name": "1A5",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Unused input of bank 1 tied to GND."
+  },
+  "42": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "43": {
+   "datasheet_name": "1A4",
+   "net": "LATCH_OE_N_3V",
+   "verdict": "ok",
+   "why": "Input from GPIO19, the latch enable."
+  },
+  "44": {
+   "datasheet_name": "1A3",
+   "net": "MCU_CAS2_N",
+   "verdict": "ok",
+   "why": "Input from GPIO18 (/CAS2)."
+  },
+  "45": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "46": {
+   "datasheet_name": "1A2",
+   "net": "MCU_MRES_N",
+   "verdict": "ok",
+   "why": "Input from GPIO17 (/MRES)."
+  },
+  "47": {
+   "datasheet_name": "1A1",
+   "net": "MCU_VCLK",
+   "verdict": "ok",
+   "why": "Input from GPIO16 (VCLK)."
+  },
+  "48": {
+   "datasheet_name": "1OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 1 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "5": {
+   "datasheet_name": "1B3",
+   "net": "MD_CAS2_N",
+   "verdict": "ok",
+   "why": "Drives /CAS2 (B21), high when idle; only DRAM cartridges use it."
+  },
+  "6": {
+   "datasheet_name": "1B4",
+   "net": "LATCH_OE_N",
+   "verdict": "ok",
+   "why": "Drives OE# of both latches with 5 V; R_LOE 4.7K to +5V_CART keeps the latches off while this output is off."
+  },
+  "7": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "8": {
+   "datasheet_name": "1B5",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 1, left open."
+  },
+  "9": {
+   "datasheet_name": "1B6",
+   "net": "",
+   "verdict": "ok",
+   "why": "Unused output of bank 1, left open."
+  }
+ },
+ "U_LS_D": {
+  "1": {
+   "datasheet_name": "1DIR",
+   "net": "DATA_DIR",
+   "verdict": "ok",
+   "why": "DIR from GPIO24: low reads the cartridge, high writes; low in reset."
+  },
+  "10": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "11": {
+   "datasheet_name": "1B7",
+   "net": "MD_VD6",
+   "verdict": "note",
+   "why": "VD6 from J_CART.A22 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "12": {
+   "datasheet_name": "1B8",
+   "net": "MD_VD7",
+   "verdict": "note",
+   "why": "VD7 from J_CART.A19 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "13": {
+   "datasheet_name": "2B1",
+   "net": "MD_VD8",
+   "verdict": "note",
+   "why": "VD8 from J_CART.A21 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "14": {
+   "datasheet_name": "2B2",
+   "net": "MD_VD9",
+   "verdict": "note",
+   "why": "VD9 from J_CART.A24 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "15": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "16": {
+   "datasheet_name": "2B3",
+   "net": "MD_VD10",
+   "verdict": "note",
+   "why": "VD10 from J_CART.A27 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "17": {
+   "datasheet_name": "2B4",
+   "net": "MD_VD11",
+   "verdict": "note",
+   "why": "VD11 from J_CART.A30 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "18": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "19": {
+   "datasheet_name": "2B5",
+   "net": "MD_VD12",
+   "verdict": "note",
+   "why": "VD12 from J_CART.B25 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "2": {
+   "datasheet_name": "1B1",
+   "net": "MD_VD0",
+   "verdict": "note",
+   "why": "VD0 from J_CART.A20 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "20": {
+   "datasheet_name": "2B6",
+   "net": "MD_VD13",
+   "verdict": "note",
+   "why": "VD13 from J_CART.B24 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "21": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "22": {
+   "datasheet_name": "2B7",
+   "net": "MD_VD14",
+   "verdict": "note",
+   "why": "VD14 from J_CART.B23 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "23": {
+   "datasheet_name": "2B8",
+   "net": "MD_VD15",
+   "verdict": "note",
+   "why": "VD15 from J_CART.B22 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "24": {
+   "datasheet_name": "2DIR",
+   "net": "DATA_DIR",
+   "verdict": "ok",
+   "why": "DIR from GPIO24: low reads the cartridge, high writes; low in reset."
+  },
+  "25": {
+   "datasheet_name": "2OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 2 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "26": {
+   "datasheet_name": "2A8",
+   "net": "MCU_D15",
+   "verdict": "ok",
+   "why": "MCU_D15 to GPIO47; its partner pin 23 is VD15."
+  },
+  "27": {
+   "datasheet_name": "2A7",
+   "net": "MCU_D14",
+   "verdict": "ok",
+   "why": "MCU_D14 to GPIO46; its partner pin 22 is VD14."
+  },
+  "28": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "29": {
+   "datasheet_name": "2A6",
+   "net": "MCU_D13",
+   "verdict": "ok",
+   "why": "MCU_D13 to GPIO45; its partner pin 20 is VD13."
+  },
+  "3": {
+   "datasheet_name": "1B2",
+   "net": "MD_VD1",
+   "verdict": "note",
+   "why": "VD1 from J_CART.A23 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "30": {
+   "datasheet_name": "2A5",
+   "net": "MCU_D12",
+   "verdict": "ok",
+   "why": "MCU_D12 to GPIO44; its partner pin 19 is VD12."
+  },
+  "31": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "32": {
+   "datasheet_name": "2A4",
+   "net": "MCU_D11",
+   "verdict": "ok",
+   "why": "MCU_D11 to GPIO43; its partner pin 17 is VD11."
+  },
+  "33": {
+   "datasheet_name": "2A3",
+   "net": "MCU_D10",
+   "verdict": "ok",
+   "why": "MCU_D10 to GPIO42; its partner pin 16 is VD10."
+  },
+  "34": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "35": {
+   "datasheet_name": "2A2",
+   "net": "MCU_D9",
+   "verdict": "ok",
+   "why": "MCU_D9 to GPIO41; its partner pin 14 is VD9."
+  },
+  "36": {
+   "datasheet_name": "2A1",
+   "net": "MCU_D8",
+   "verdict": "ok",
+   "why": "MCU_D8 to GPIO40; its partner pin 13 is VD8."
+  },
+  "37": {
+   "datasheet_name": "1A8",
+   "net": "MCU_D7",
+   "verdict": "ok",
+   "why": "MCU_D7 to GPIO39 (U4.48); its partner pin 12 is VD7."
+  },
+  "38": {
+   "datasheet_name": "1A7",
+   "net": "MCU_D6",
+   "verdict": "ok",
+   "why": "MCU_D6 to GPIO38 (U4.47); its partner pin 11 is VD6."
+  },
+  "39": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "4": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "40": {
+   "datasheet_name": "1A6",
+   "net": "MCU_D5",
+   "verdict": "ok",
+   "why": "MCU_D5 to GPIO37 (U4.46); its partner pin 9 is VD5."
+  },
+  "41": {
+   "datasheet_name": "1A5",
+   "net": "MCU_D4",
+   "verdict": "ok",
+   "why": "MCU_D4 to GPIO36 (U4.45); its partner pin 8 is VD4."
+  },
+  "42": {
+   "datasheet_name": "VCCA",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "VCCA on +3V3: the controller side and the control inputs run at 3.3 V."
+  },
+  "43": {
+   "datasheet_name": "1A4",
+   "net": "MCU_D3",
+   "verdict": "ok",
+   "why": "MCU_D3 to GPIO35; its partner pin 6 is VD3."
+  },
+  "44": {
+   "datasheet_name": "1A3",
+   "net": "MCU_D2",
+   "verdict": "ok",
+   "why": "MCU_D2 to GPIO34; its partner pin 5 is VD2."
+  },
+  "45": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Rule: every GND pin is on GND."
+  },
+  "46": {
+   "datasheet_name": "1A2",
+   "net": "MCU_D1",
+   "verdict": "ok",
+   "why": "MCU_D1 to GPIO33; its partner pin 3 is VD1."
+  },
+  "47": {
+   "datasheet_name": "1A1",
+   "net": "MCU_D0",
+   "verdict": "ok",
+   "why": "MCU_D0 to GPIO32; its partner pin 2 is VD0."
+  },
+  "48": {
+   "datasheet_name": "1OE#",
+   "net": "CART_OE_N",
+   "verdict": "ok",
+   "why": "OE# of bank 1 from GPIO25, pulled to 3.3 V by R9 so the bank is off in reset."
+  },
+  "5": {
+   "datasheet_name": "1B3",
+   "net": "MD_VD2",
+   "verdict": "note",
+   "why": "VD2 from J_CART.A26 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "6": {
+   "datasheet_name": "1B4",
+   "net": "MD_VD3",
+   "verdict": "note",
+   "why": "VD3 from J_CART.A29 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "7": {
+   "datasheet_name": "VCCB",
+   "net": "+5V_CART",
+   "verdict": "ok",
+   "why": "VCCB on +5V_CART: the cartridge side runs from the switched 5 V; both ports turn off when it is 0 V."
+  },
+  "8": {
+   "datasheet_name": "1B5",
+   "net": "MD_VD4",
+   "verdict": "note",
+   "why": "VD4 from J_CART.A28 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  },
+  "9": {
+   "datasheet_name": "1B6",
+   "net": "MD_VD5",
+   "verdict": "note",
+   "why": "VD5 from J_CART.A25 is the right contact, but the input needs 3.5 V at 5 V supply and many cartridge ROMs only guarantee 2.4 V."
+  }
+ },
+ "Y1": {
+  "1": {
+   "datasheet_name": "XTAL1",
+   "net": "XIN",
+   "verdict": "ok",
+   "why": "Crystal terminal to XIN (U4.30) with 15 pF to GND; 15 pF each gives about 10.5 pF for a 10 pF crystal."
+  },
+  "2": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Case pad on GND, as in the maker's top view."
+  },
+  "3": {
+   "datasheet_name": "XTAL2",
+   "net": "XOUT",
+   "verdict": "ok",
+   "why": "Crystal terminal through R7 1K to XOUT (U4.31) with 15 pF to GND."
+  },
+  "4": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Case pad on GND, as in the maker's top view."
+  }
+ }
+}

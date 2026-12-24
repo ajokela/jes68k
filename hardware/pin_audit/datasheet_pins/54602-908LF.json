@@ -1,0 +1,123 @@
+{
+ "mpn": "54602-908LF",
+ "manufacturer": "Amphenol ICC / Amphenol Communications Solutions (originally FCI)",
+ "description": "RJ45 8P8C modular jack, right-angle, through-hole, unshielded, low profile, shallow latch, no magnetics, no LEDs, lead free",
+ "mpn_check": "VALID. Drawing C-BMJ-0102 Rev J, 'PRODUCT NO. 54602-X08 XXX LF': plating code '9 = 0.38u Au Selective'; '08' = 8 positions; contacts-loaded field 'BLANK - CTS LOADED IN ALL POS.'; 'LF = LEAD FREE'. Mouser's cover page on the FCI modular-jack brochure also lists '54602-908LF' literally.",
+ "package": "8 POL SHALLOW LATCH CONNECTOR, PCB MODJACK (drawing C-BMJ-0102): 8 solder tails in two rows + 2 plastic snap pegs",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "8 POL SHALLOW LATCH CONNECTOR, PCB MODJACK, Product - Customer Drw",
+   "doc_no": "C-BMJ-0102",
+   "rev_date": "Rev J, released 2012/08/30",
+   "url": "https://web.archive.org/web/20240510011900id_/https://cdn.amphenol-cs.com/media/wysiwyg/files/drawing/c-bmj-0102.pdf (archived copy of the manufacturer's file; the live site returned HTTP 403)",
+   "page": "sheet 1 of 1: 'WIRE POSITION NO.' view, 'P.C.B HOLE PATTERN VIEWED FROM TOP', front view, product number key, ratings"
+  },
+  {
+   "title": "8 POL SHALLOW LATCH CONNECTOR (PCB MODJACK), Customer Copy",
+   "doc_no": "C-BMJ-0102",
+   "rev_date": "Rev H, 2010-02-02",
+   "url": "https://s1.dtsheet.com/store/data/000636407.pdf",
+   "page": "sheet 1 of 1: same hole pattern, but no contact numbers"
+  },
+  {
+   "title": "Modular Jack Connectors brochure (FCI) with Mouser cover page",
+   "doc_no": "INOMODJACK0713EA4",
+   "rev_date": "0713 in the document code (July 2013)",
+   "url": "https://static.chipdip.ru/lib/780/DOC017780940.pdf",
+   "page": "p.3 part list"
+  },
+  {
+   "title": "KiCad footprint Connector_RJ:RJ45_Amphenol_54602-x08_Horizontal (secondary cross-check: pads 1 to 8 match the manufacturer's position numbers)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "CONTACT 1",
+   "type": "passive",
+   "function": "RJ45 contact 1 of 8, straight through to the solder tail",
+   "requirement": "Tail in the front row. LEFTMOST contact looking into the jack with the contacts at the top and the latch notch at the bottom."
+  },
+  {
+   "num": "2",
+   "name": "CONTACT 2",
+   "type": "passive",
+   "function": "RJ45 contact 2 of 8, straight through to the solder tail",
+   "requirement": "Tail in the rear row."
+  },
+  {
+   "num": "3",
+   "name": "CONTACT 3",
+   "type": "passive",
+   "function": "RJ45 contact 3 of 8, straight through to the solder tail",
+   "requirement": "Tail in the front row."
+  },
+  {
+   "num": "4",
+   "name": "CONTACT 4",
+   "type": "passive",
+   "function": "RJ45 contact 4 of 8, straight through to the solder tail",
+   "requirement": "Tail in the rear row."
+  },
+  {
+   "num": "5",
+   "name": "CONTACT 5",
+   "type": "passive",
+   "function": "RJ45 contact 5 of 8, straight through to the solder tail",
+   "requirement": "Tail in the front row."
+  },
+  {
+   "num": "6",
+   "name": "CONTACT 6",
+   "type": "passive",
+   "function": "RJ45 contact 6 of 8, straight through to the solder tail",
+   "requirement": "Tail in the rear row."
+  },
+  {
+   "num": "7",
+   "name": "CONTACT 7",
+   "type": "passive",
+   "function": "RJ45 contact 7 of 8, straight through to the solder tail",
+   "requirement": "Tail in the front row."
+  },
+  {
+   "num": "8",
+   "name": "CONTACT 8",
+   "type": "passive",
+   "function": "RJ45 contact 8 of 8, straight through to the solder tail",
+   "requirement": "Tail in the rear row. RIGHTMOST contact looking into the jack with the contacts at the top."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Seen from the component side with the MATING FACE AT THE BOTTOM (the pegs lie between the opening and the tails), the holes run 1 to 8 from LEFT to RIGHT and alternate between the rows: 1, 3, 5, 7 in the row nearer the opening (6.35 mm behind the peg line), 2, 4, 6, 8 in the rear row (8.89 mm behind it). Looking into the jack, contacts at the top and latch notch at the bottom, contact 1 is at the left and 8 at the right. Hole number therefore equals contact number. Turned so the mating face is at the top, the same holes read 8 to 1 from left to right.",
+ "geometry": {
+  "pitch_mm": 1.27,
+  "body_mm": [
+   15.3,
+   17.74
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "Component side, mating face at the bottom, origin at hole 1: holes 1 to 8 at x 0, 1.27, 2.54, 3.81, 5.08, 6.35, 7.62, 8.89; odd holes at y 0, even holes 2.54 further to the rear. 8 holes dia 0.76 (tails dia 0.46). 2 snap-peg holes dia 3.20 +/-0.10, 11.43 apart, 6.35 in front of the odd row, at x -1.27 and +10.16. Front face of the jack 7.62 in front of the peg line."
+ },
+ "limits": {
+  "current": "1.5 A DC",
+  "dielectric_strength": "1000 V rms, 60 Hz",
+  "contact_resistance": "20 mohm max",
+  "temperature": "-40 to +70 C",
+  "durability": "250 cycles min (not for plating codes 2 and 7)",
+  "shield": "None: unshielded plastic housing, no shield tabs to ground",
+  "height": "12.70 mm above the board",
+  "board_thickness": "Tails 3.25 +/-0.25 mm long; wave-solder note assumes a board at least 1.6 mm thick"
+ },
+ "uncertainties": [
+  "The drawing numbers the solder tails ('WIRE POSITION NO.' 1 to 8); that contact n in the opening is tail n follows from the wires running straight back without crossing, as the views show.",
+  "The peg-to-hole-1 offset of 1.27 mm is not dimensioned; it follows from symmetry (11.43 and 8.89 mm) and matches KiCad.",
+  "This is a bare jack: it has no signal names of its own. For the Cisco console assignment see CISCO_RJ45_CONSOLE.json.",
+  "Rev J is dated 2012 and was still the file on the manufacturer's server in May 2024; a later revision could not be ruled out."
+ ]
+}

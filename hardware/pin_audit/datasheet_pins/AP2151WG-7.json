@@ -1,0 +1,85 @@
+{
+ "mpn": "AP2151WG-7",
+ "manufacturer": "Diodes Incorporated",
+ "description": "0.5 A single-channel current-limited high-side USB power switch, ACTIVE-HIGH enable, open-drain fault flag",
+ "mpn_check": "FOUND as a wildcard row. DS31562 Rev. 10-2 p12: 'AP21X1WG-7 | W | SOT25 | 3,000/Tape & Reel | -7', with X = 4 Active Low, 5 Active High on the same page, so X = 5 gives AP2151WG-7. p13 marking table: 'AP2151W | SOT25 | HS'.",
+ "package": "SOT25 (Diodes package code W), 5 leads, no exposed pad",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AP2141/AP2151 0.5A Single Channel Current-Limited Power Switch",
+   "doc_no": "DS31562",
+   "rev_date": "Rev. 10-2, January 2017",
+   "url": "https://www.diodes.com/assets/Datasheets/AP2141-51.pdf",
+   "page": "p1 pin assignment drawing (SOT25 top view); p2 application circuit, Available Options (enable polarity) and pin table; p3 absolute maximum and recommended operating; p4 electrical characteristics; p10 supply filtering, flag; p11 dual-purpose port warning; p12 ordering; p13 marking; p15 SOT25 outline; p16 SOT25 land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "OUT",
+   "type": "power_out",
+   "function": "Switched voltage output",
+   "requirement": "0.1 uF plus bulk capacitance to GND (p2 circuit shows 0.1 uF + 120 uF; p10). Absolute maximum VIN +0.3 V (p3): must not be held up by another source while the switch is off and VIN is then applied (p11)."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Must be connected to ground."
+  },
+  {
+   "num": "3",
+   "name": "FLG",
+   "type": "open_drain",
+   "function": "Fault report, open drain, active LOW on overcurrent or overtemperature",
+   "requirement": "Open drain: needs an external pull-up to be readable (10 kOhm to IN in the p2 circuit). An overcurrent or overtemperature fault is reported after a blanking time of 4/7/15 ms min/typ/max (p4, p10). Absolute maximum 6.5 V (p3)."
+  },
+  {
+   "num": "4",
+   "name": "EN",
+   "type": "input",
+   "function": "Enable input, ACTIVE HIGH on AP2151 (active low on AP2141)",
+   "requirement": "Drive HIGH (2.0 V or more, up to VIN) to turn the switch ON; 0 to 0.8 V turns it off (p2, p3). No internal pull-up or pull-down is documented, so it must be driven or tied, not left floating."
+  },
+  {
+   "num": "5",
+   "name": "IN",
+   "type": "power_in",
+   "function": "Voltage input, 2.7 V to 5.5 V",
+   "requirement": "0.01 to 0.1 uF X7R or X5R ceramic between IN and GND close to the device; add 10 uF or more electrolytic bulk when the output load is heavy (p10). Absolute maximum 6.5 V (p3)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on p1 (three pins on the left, two on the right): pin 1 is TOP-LEFT, 2 middle-left, 3 bottom-left, 4 bottom-right, 5 top-right. Numbers run counter-clockwise. The two-pin side has a gap in the middle.",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   3.0,
+   1.6
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "Diodes SOT25 suggested pad layout: 5 pads, X 0.55 (along the row) x Y 0.80 mm, pitch C2 0.95, row centre to row centre C1 2.40, overall Z 3.20, gap between rows G 1.60. Pad centres in mm (x right, y up, top view, pin 1 top-left): 1 (-1.20,+0.95), 2 (-1.20,0), 3 (-1.20,-0.95), 4 (+1.20,-0.95), 5 (+1.20,+0.95). (outline p15, land p16)"
+ },
+ "limits": {
+  "enable_polarity": "ACTIVE HIGH. DS31562 p2 Available Options: 'AP2151 | 1 | Active High | 0.8A | 0.5A'; p2 circuit title: 'AP2151 Enable Active High'",
+  "input_voltage_operating": "2.7 V min, 5.5 V max (p3)",
+  "input_voltage_abs_max": "6.5 V (p3)",
+  "en_threshold": "high 2.0 V min to VIN max, low 0 to 0.8 V max (p3)",
+  "recommended_continuous_load_current": "0.5 A maximum (p2)",
+  "current_limit": "0.6 / 0.8 / 1.0 A over-load limit (p4), short-circuit 0.6 A typ (p4)",
+  "flag_blanking_time": "4 / 7 / 15 ms min/typ/max (p4)",
+  "flag_on_resistance": "20 Ohm typ, 40 Ohm max at 10 mA (p4)",
+  "input_uvlo": "1.6 / 1.9 / 2.5 V min/typ/max (p4)",
+  "on_resistance": "SOT25, VIN 5 V, 25 C: 95 mOhm typ, 115 mOhm max (p4)",
+  "external_parts": "p2 circuit: IN 10 uF + 0.1 uF, OUT 0.1 uF + 120 uF, FLG 10 kOhm to IN. p10: 0.01 to 0.1 uF ceramic at IN and OUT; 10 uF minimum electrolytic on input and output when the load is heavy",
+  "dual_purpose_port": "Not recommended for ports where another source can hold OUT up while the switch is off (p11)",
+  "thermal": "theta JA 157 C/W for SOT25 (p4)"
+ },
+ "uncertainties": [
+  "The exact number is not printed in the ordering table: Diodes prints a wildcard row, 'AP21X1WG-7', with X defined on the same page.",
+  "The sheet states no internal pull resistor on EN and gives only a leakage limit; the behaviour of a floating EN is therefore not specified.",
+  "KiCad has no AP2151 symbol; the KiCad AP2171W symbol (same package and pin table) agrees pin for pin."
+ ]
+}

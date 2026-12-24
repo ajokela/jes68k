@@ -1,0 +1,72 @@
+{
+ "mpn": "SJ-3523-SMT",
+ "manufacturer": "Same Sky (formerly CUI Devices)",
+ "description": "3.5 mm stereo jack, 3 conductors, no switch, right-angle surface mount",
+ "mpn_check": "VALID model. Drawing table p2: Model No. \"SJ-3523-SMT\". Part number key p1: \"SJ-352X-SMT-TR-X\", 3 = no switch, SMT = surface mount, TR = tape and reel, blank = black. The full orderable form is SJ-3523-SMT-TR; \"SJ-3523-SMT\" without -TR is the model name.",
+ "package": "SJ-352X-SMT, 3 terminals + 2 plastic locating bosses",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SERIES: SJ-352X-SMT, DESCRIPTION: AUDIO JACK",
+   "doc_no": "SJ-352X-SMT",
+   "rev_date": "rev 1.07, 04/15/2025",
+   "url": "https://www.sameskydevices.com/product/resource/sj-352x-smt.pdf",
+   "page": "p1 ratings and part number key; p2 mechanical drawing, pin table and \"Recommended PCB Layout, Top View\" (viewed at 400 dpi)"
+  },
+  {
+   "title": "KiCad footprint Jack_3.5mm_CUI_SJ-3523-SMT_Horizontal (cross-check only, agrees after a 180 degree turn)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "SLEEVE",
+   "type": "passive",
+   "function": "Sleeve contact",
+   "requirement": "Front terminal on the right side, 2.4 mm behind the housing front. Pad centre (+3.7, 2.4) mm, 2.8 x 2.2 mm, in the axes given under pin_order_top_view."
+  },
+  {
+   "num": "2",
+   "name": "TIP",
+   "type": "passive",
+   "function": "Tip contact",
+   "requirement": "Rear terminal on the right side, the pad furthest from the plug opening. Pad centre (+3.7, 11.8) mm, 2.8 x 2.8 mm, in the axes given under pin_order_top_view."
+  },
+  {
+   "num": "3",
+   "name": "RING",
+   "type": "passive",
+   "function": "Ring contact",
+   "requirement": "The only terminal on the left side. Pad centre (-3.7, 4.4) mm, 2.8 x 2.2 mm, in the axes given under pin_order_top_view."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Seen from above the board with the plug opening towards you (bottom of the drawing): sleeve (1) right front, tip (2) right rear, ring (3) left. Axes: x = 0 on the centre line, positive to the right; y = 0 at the housing front face, positive towards the rear. The plug enters from the negative y side. The barrel sticks out 2.5 mm in front of the housing, to y = -2.5.",
+ "geometry": {
+  "pitch_mm": 0,
+  "body_mm": [
+   6.0,
+   14.5
+  ],
+  "lead_span_mm": 9.0,
+  "recommended_land": "Same axes, PCB tolerance +/-0.05: pad 1 centre (+3.7, 2.4) size 2.8 x 2.2; pad 2 centre (+3.7, 11.8) size 2.8 x 2.8; pad 3 centre (-3.7, 4.4) size 2.8 x 2.2. Two plain (non-plated) holes 1.70 mm at (0, 3.5) and (0, 10.5) for the 1.5 mm bosses. The fourth pad drawn at the rear (centre x -0.75, y 14.5 to 17.1, 2.8 wide) is only for the SJ-3524."
+ },
+ "limits": {
+  "rating": "12 V DC, 1 A",
+  "contact_resistance": "50 mOhm max",
+  "temperature": "-25 to 85 C",
+  "life": "5,000 cycles",
+  "reflow": "260 C peak max",
+  "mating_plug": "3.5 mm diameter, 14 mm long; order from the end of the plug: tip (2), ring (3), sleeve (1)",
+  "height": "5 mm; barrel 5.00 mm diameter with its axis 2.5 mm above the board, so the barrel underside is level with the board surface"
+ },
+ "uncertainties": [
+  "PCB edge: the drawing neither shows nor dimensions it. The 5 mm barrel reaches down to the board surface, so a board that continues under the barrel would touch it. The natural edge is at the housing front (y = 0) or slightly behind, but that is a deduction.",
+  "Terminal 4 is listed as \"NP\" (not populated) for the SJ-3523. A rear pad 4 belongs to the SJ-3524 (tip switch) and must not be relied on.",
+  "Which of tip and ring is left or right audio is not in this datasheet. The usual convention is tip = left, ring = right."
+ ]
+}

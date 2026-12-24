@@ -1,0 +1,52 @@
+{
+ "mpn": "E3SB12E00004KE",
+ "manufacturer": "Hosonic",
+ "description": "12 MHz crystal, 20 pF load, 50 ohm maximum ESR",
+ "mpn_check": "VALID. The data sheet is written for exactly this order code (p.1). LCSC C2757519.",
+ "package": "4-pad ceramic SMD, 3.2 x 2.5 x 0.75 mm max (HCX-3SB)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SMD Crystal Unit Specifications, 3225 seam sealing crystal, 12.000000 MHz",
+   "doc_no": "E3SB12E00004KE",
+   "rev_date": "Rev. 1.0, 2015-09-06",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/977647445190db50e6b72c7a68dbd611.pdf?productCode=C2757519",
+   "page": "p.3 electrical; p.4 outline, pin table and land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "XTAL1",
+   "type": "passive",
+   "function": "Crystal terminal",
+   "requirement": "Not polarised: pads 1 and 3 may be swapped."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "3",
+   "name": "XTAL2",
+   "type": "passive",
+   "function": "Crystal terminal, diagonally opposite pad 1",
+   "requirement": "As pad 1."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad",
+   "requirement": "Connect to GND."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "TOP VIEW, p.4: 1 bottom left, 2 bottom right, 3 top right, 4 top left (counter-clockwise).",
+ "uncertainties": [
+  "Replacement for ABM8-12.000MHZ-B2-T at the USB hub: that one may have 120 ohm, the FE1.1s allows 50 ohm."
+ ]
+}

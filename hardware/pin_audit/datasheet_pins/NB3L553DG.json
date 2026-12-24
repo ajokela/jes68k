@@ -1,0 +1,134 @@
+{
+ "mpn": "NB3L553DG",
+ "manufacturer": "onsemi",
+ "description": "2.5 V / 3.3 V / 5.0 V 1:4 clock fanout buffer, output enable, up to 200 MHz",
+ "mpn_check": "FOUND in the ordering table, but DISCONTINUED. p1: \"NB3L553DG | SOIC-8 (Pb-Free) | 98 Units/Rail\". D = SOIC-8, G = Pb-free, rail packing. onsemi Product Discontinuance PD26295X (10 Jul 2024) lists NB3L553DG: last time buy 10 Jan 2025, last ship 10 Jul 2025, replacement NB3U1548CDG. The replacement is NOT pin-compatible (see uncertainties).",
+ "package": "SOIC-8 NB, onsemi CASE 751-07 Issue AK (98ASB42564B, 16 Feb 2011)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "NB3L553 2.5 V / 3.3 V / 5.0 V 1:4 Clock Fanout Buffer",
+   "doc_no": "NB3L553/D",
+   "rev_date": "March 2021, Rev. 11",
+   "url": "https://web.archive.org/web/20240127100853id_/https://www.onsemi.com/pdf/datasheet/nb3l553-d.pdf",
+   "page": "p1 pinout and ordering; p2 pin table; p3 ratings; p4-5 DC/AC; p8 package"
+  },
+  {
+   "title": "NB3L553 data sheet, earlier revision (same pin table)",
+   "doc_no": "NB3L553/D",
+   "rev_date": "August 2019, Rev. 10",
+   "url": "https://web.archive.org/web/20201206021218/https://www.onsemi.com/pub/Collateral/NB3L553-D.PDF",
+   "page": "p1-2"
+  },
+  {
+   "title": "onsemi Product Discontinuance PD26295X",
+   "doc_no": "PD26295X",
+   "rev_date": "10 Jul 2024",
+   "url": "https://farnell.com/datasheets/4385454.pdf",
+   "page": "p1"
+  },
+  {
+   "title": "NB3U1548C data sheet (named replacement; read only to compare its pinout)",
+   "doc_no": "NB3U1548C/D",
+   "rev_date": "January 2024, Rev. 5",
+   "url": "https://www.onsemi.com/pdf/datasheet/nb3u1548c-d.pdf",
+   "page": "p2-3"
+  },
+  {
+   "title": "ICS553 Low Skew 1 to 4 Clock Buffer (IDT, now Renesas; a different manufacturer, used as an outside check of the pinout)",
+   "doc_no": "ICS553",
+   "rev_date": "REV N 051310",
+   "url": "https://nonprod.docs.rs-online.com/5518/0900766b80ee2b9f.pdf",
+   "page": "p2"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Positive supply",
+   "requirement": "2.375 V to 5.25 V; absolute maximum 6.0 V. 0.01 uF decoupling capacitor should be connected between VDD and GND (p2, p3, p5 note 3)."
+  },
+  {
+   "num": "2",
+   "name": "Q0",
+   "type": "output",
+   "function": "Clock output 0",
+   "requirement": "Datasheet test load is a 33 ohm external series resistor and 15 pF to GND (p5 note 3)."
+  },
+  {
+   "num": "3",
+   "name": "Q1",
+   "type": "output",
+   "function": "Clock output 1",
+   "requirement": "Datasheet test load is a 33 ohm external series resistor and 15 pF to GND (p5 note 3)."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, 0 V",
+   "requirement": "Connect to ground (p2)."
+  },
+  {
+   "num": "5",
+   "name": "ICLK",
+   "type": "input",
+   "function": "Clock input, 5.0 V tolerant at any VDD",
+   "requirement": "Threshold is VDD/2 with a margin, not TTL: VIH min VDD/2 + 0.7 V at 3.3 V supply, VDD/2 + 1 V at 5 V supply (p4). Absolute maximum 5.75 V (p3). No internal bias resistor is described."
+  },
+  {
+   "num": "6",
+   "name": "Q2",
+   "type": "output",
+   "function": "Clock output 2",
+   "requirement": "Datasheet test load is a 33 ohm external series resistor and 15 pF to GND (p5 note 3)."
+  },
+  {
+   "num": "7",
+   "name": "Q3",
+   "type": "output",
+   "function": "Clock output 3",
+   "requirement": "Datasheet test load is a 33 ohm external series resistor and 15 pF to GND (p5 note 3)."
+  },
+  {
+   "num": "8",
+   "name": "OE",
+   "type": "input",
+   "function": "Output enable, ACTIVE HIGH: 1 = outputs enabled, 0 = outputs disabled (3-state)",
+   "requirement": "Must not be left floating: \"VDD for normal operation. Pin has no internal pullup or pull down resistor for open condition default. Use from 1 to 10 kOhms external resistor to force an open condition default state.\" (p2). Unlike ICLK it is not 5 V tolerant: absolute maximum VDD + 0.5 V (p3)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "As drawn in the pinout diagram (p1) and on CASE 751: pin 1 (VDD) top-left at the dot/bevelled edge, pins 1-4 down the left side, pin 5 (ICLK) bottom-right, pins 5-8 up the right side to pin 8 (OE) top-right (counter-clockwise).",
+ "geometry": {
+  "pitch_mm": 1.27,
+  "body_mm": [
+   4.9,
+   3.9
+  ],
+  "lead_span_mm": 6.0,
+  "recommended_land": "CASE 751 soldering footprint (p8): 8 pads 0.6 x 1.52 mm, 1.270 mm pitch, 7.0 mm between outer pad edges, 4.0 mm between inner pad edges (calculated row centres about 5.5 mm). Body is length along the pin rows x width: 4.80-5.00 x 3.80-4.00 mm; lead span 5.80-6.20 mm."
+ },
+ "limits": {
+  "VDD_V": "2.375 to 5.25; characterised at 2.5 V, 3.3 V and 5.0 V, each +/-5 % (p2, p4)",
+  "abs_max": "VDD 6.0 V; OE input GND - 0.5 to VDD + 0.5 V; ICLK input GND - 0.5 to 5.75 V (p3)",
+  "OE_polarity": "Active HIGH: 0 = disable, 1 = enable (p2 Table 1)",
+  "OE_may_float": "NO. No internal pull resistor; use an external 1 k to 10 k resistor to set the default (p2)",
+  "OE_thresholds": "VIH min 1.8 V / VIL max 0.7 V at 2.5 V supply; 2.0 / 0.8 V at 3.3 V and at 5 V supply; VIH max is VDD (p4)",
+  "ICLK_thresholds": "2.5 V supply: VDD/2 +/-0.5 V. 3.3 V supply (3.15-3.45): VDD/2 +/-0.7 V, calculated 2.35/0.95 V at 3.3 V. 5 V supply (4.75-5.25): VDD/2 +/-1 V, calculated 3.5/1.5 V at 5.0 V. VIH max 5.0 V (p4)",
+  "output_drive": "At 3.3 V: VOH min 2.4 V at -25 mA, VDD - 0.4 V at -12 mA; VOL max 0.4 V at 25 mA. At 5 V: 2.4 V at -35 mA, VDD - 0.4 V at -12 mA; 0.4 V at 35 mA. Output impedance 20 ohm nominal (p4)",
+  "IDD_mA": "No load at 135 MHz: 35 typ / 40 max at 3.3 V; 45 typ / 85 max at 5 V (p4)",
+  "timing": "Up to 200 MHz. ICLK to Qn 2.0-4.0 ns at 3.3 V, 1.7-4.0 ns at 5 V; output-to-output skew 50 ps max (p5)",
+  "decoupling": "0.01 uF between VDD and GND (p5 note 3)",
+  "temperature_C": "-40 to 85 (p3)"
+ },
+ "uncertainties": [
+  "DISCONTINUED part (PD26295X). onsemi names NB3U1548CDG as replacement, but its SOIC-8 pinout is different: 1 CLK_IN, 2 Q1, 3 Q2, 4 Q3, 5 Q4, 6 GND, 7 VDD, 8 OE (its data sheet p2), and its absolute maximum supply is 4.6 V (p3). Only pins 2 and 3 (clock outputs) and 8 (OE) keep the same role. On a board wired for NB3L553 it would get VDD on its clock input and GND on one of its outputs, so it must not be fitted there.",
+  "The onsemi web address for the NB3L553 data sheet no longer returns the document, so Internet Archive copies of the onsemi PDF were used. Rev. 10 and Rev. 11 have identical pin tables. A later revision than 11 could not be ruled out.",
+  "The block diagram (p1) labels the outputs Q1-Q4; the pinout diagram and the pin table use Q0-Q3, which is what is recorded here.",
+  "Table 1 says only \"Disable\" for OE = 0; that the outputs go to 3-state comes from the feature list on p1 (the ICS553 says the same for its OE).",
+  "KiCad has no NB3L553 symbol. As an outside check, the ICS553 from IDT/Renesas (order codes 553MLF, 553MILF, 8-pin SOIC) has the same eight pin assignments. That makes it a candidate substitute, but its electrical limits, stock and life-cycle status were not checked."
+ ]
+}

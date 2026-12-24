@@ -1,0 +1,220 @@
+{
+ "mpn": "USB_C_RECEPTACLE",
+ "manufacturer": "USB-IF / USB 3.0 Promoter Group (interface standard, not a part)",
+ "description": "USB Type-C receptacle contact assignment A1-A12 and B1-B12, with the CC resistor values for sinks and sources",
+ "mpn_check": "Not a part number: this file records the standard receptacle pin assignment, as requested.",
+ "package": "USB Type-C receptacle, 24 contact positions (16 are fitted on USB 2.0-only receptacles)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "USB Type-C Cable and Connector Specification",
+   "doc_no": "USB Type-C specification",
+   "rev_date": "Release 2.0, August 2019",
+   "url": "https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20August%202019.pdf",
+   "page": "Fig 2-1 p.30; shell p.40; Tables 3-4 and 3-5 p.68-69; VBUS p.141-142; Rd rule p.170; Rp rule p.175; Tables 4-24 and 4-25 p.235-236; CC voltages p.240-241"
+  },
+  {
+   "title": "USB Type-C Cable and Connector Specification",
+   "doc_no": "USB Type-C specification",
+   "rev_date": "Release 1.3 (July 2017)",
+   "url": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/138/USB-Type_2D00_C-Specification-Release-1.3.pdf",
+   "page": "Table 4-20 p.197: same Rp values as Release 2.0"
+  }
+ ],
+ "pins": [
+  {
+   "num": "A1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground return",
+   "requirement": "All ground contacts joined together on the board (note 3 p.68)."
+  },
+  {
+   "num": "A2",
+   "name": "TXp1",
+   "type": "passive",
+   "function": "SuperSpeed transmit pair 1, positive",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "A3",
+   "name": "TXn1",
+   "type": "passive",
+   "function": "SuperSpeed transmit pair 1, negative",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "A4",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power",
+   "requirement": "All VBUS contacts joined together on the board (note 2 p.68)."
+  },
+  {
+   "num": "A5",
+   "name": "CC1",
+   "type": "analog",
+   "function": "Configuration channel 1",
+   "requirement": "Sink: its own 5.1k Rd to GND. Source: its own Rp. 'Both CC1 and CC2 pins shall be independently terminated' (p.170, p.175): one resistor per pin, CC1 and CC2 never joined."
+  },
+  {
+   "num": "A6",
+   "name": "Dp1",
+   "type": "bidir",
+   "function": "USB 2.0 D+, position 1",
+   "requirement": "May be joined to B6 (Dp2) close to the receptacle; joining trace no longer than 3.5 mm (note 1 p.68)."
+  },
+  {
+   "num": "A7",
+   "name": "Dn1",
+   "type": "bidir",
+   "function": "USB 2.0 D-, position 1",
+   "requirement": "May be joined to B7 (Dn2) close to the receptacle; joining trace no longer than 3.5 mm (note 1 p.68)."
+  },
+  {
+   "num": "A8",
+   "name": "SBU1",
+   "type": "passive",
+   "function": "Sideband use 1",
+   "requirement": "'shall be not connected unless required for a specified purpose' (note 3 p.69)."
+  },
+  {
+   "num": "A9",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power",
+   "requirement": "All VBUS contacts joined together on the board (note 2 p.68)."
+  },
+  {
+   "num": "A10",
+   "name": "RXn2",
+   "type": "passive",
+   "function": "SuperSpeed receive pair 2, negative",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "A11",
+   "name": "RXp2",
+   "type": "passive",
+   "function": "SuperSpeed receive pair 2, positive",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "A12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground return",
+   "requirement": "All ground contacts joined together on the board (note 3 p.68)."
+  },
+  {
+   "num": "B1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground return",
+   "requirement": "All ground contacts joined together on the board (note 3 p.68)."
+  },
+  {
+   "num": "B2",
+   "name": "TXp2",
+   "type": "passive",
+   "function": "SuperSpeed transmit pair 2, positive",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "B3",
+   "name": "TXn2",
+   "type": "passive",
+   "function": "SuperSpeed transmit pair 2, negative",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "B4",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power",
+   "requirement": "All VBUS contacts joined together on the board (note 2 p.68)."
+  },
+  {
+   "num": "B5",
+   "name": "CC2",
+   "type": "analog",
+   "function": "Configuration channel 2",
+   "requirement": "Sink: its own 5.1k Rd to GND. Source: its own Rp. 'Both CC1 and CC2 pins shall be independently terminated' (p.170, p.175): one resistor per pin, CC1 and CC2 never joined."
+  },
+  {
+   "num": "B6",
+   "name": "Dp2",
+   "type": "bidir",
+   "function": "USB 2.0 D+, position 2",
+   "requirement": "May be joined to A6 (Dp1), see A6."
+  },
+  {
+   "num": "B7",
+   "name": "Dn2",
+   "type": "bidir",
+   "function": "USB 2.0 D-, position 2",
+   "requirement": "May be joined to A7 (Dn1), see A7."
+  },
+  {
+   "num": "B8",
+   "name": "SBU2",
+   "type": "passive",
+   "function": "Sideband use 2",
+   "requirement": "'shall be not connected unless required for a specified purpose' (note 3 p.69)."
+  },
+  {
+   "num": "B9",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power",
+   "requirement": "All VBUS contacts joined together on the board (note 2 p.68)."
+  },
+  {
+   "num": "B10",
+   "name": "RXn1",
+   "type": "passive",
+   "function": "SuperSpeed receive pair 1, negative",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "B11",
+   "name": "RXp1",
+   "type": "passive",
+   "function": "SuperSpeed receive pair 1, positive",
+   "requirement": "USB 2.0-only design: leave unconnected, isolated from power, ground and signals (note 1 p.69)."
+  },
+  {
+   "num": "B12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground return",
+   "requirement": "All ground contacts joined together on the board (note 3 p.68)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Front view, looking into the receptacle (Fig 2-1 p.30): top row A1 to A12 from left to right, bottom row B12 to B1 from left to right, so A1 is above B12 and A12 above B1. Pad positions on the board depend on the connector; see the part's own drawing.",
+ "geometry": {
+  "pitch_mm": 0,
+  "body_mm": [
+   0,
+   0
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": ""
+ },
+ "limits": {
+  "Rd_sink": "5.1 kohm to GND on each CC pin. +/-10 % if the sink reads the source's current level, +/-20 % is allowed if it does not (Table 4-25 p.236)",
+  "Rp_source_pullup_to_5V": "Pull-up to 4.75 to 5.5 V on each CC pin: default USB power 56 kohm +/-20 %; 1.5 A 22 kohm +/-5 %; 3.0 A 10 kohm +/-5 % (Table 4-24 p.235)",
+  "Rp_source_pullup_to_3V3": "Pull-up to 3.3 V +/-5 %: default 36 kohm +/-20 %; 1.5 A 12 kohm +/-5 %; 3.0 A 4.7 kohm +/-5 % (Table 4-24 p.235)",
+  "Rp_as_current_source": "Default 80 uA +/-20 %; 1.5 A 180 uA +/-8 %; 3.0 A 330 uA +/-8 % (Table 4-24 p.235)",
+  "sink_CC_voltage": "Across Rd: default 0.25 to 0.61 V, 1.5 A 0.70 to 1.16 V, 3.0 A 1.31 to 2.04 V (Table 4-36 p.241)",
+  "source_VBUS_rule": "A source receptacle's VBUS 'shall remain unpowered ... until a Sink is attached' and must switch off again when it is detached (p.141)",
+  "VBUS_capacitance": "Sink: 10 uF max between VBUS and GND while not attached (Table 4-3 p.142). Source-only port: 3000 uF max while VBUS is off (Table 4-2 p.141)",
+  "shell": "'The receptacle shell shall be connected to the PCB ground plane' (p.40 note 11)"
+ },
+ "uncertainties": [
+  "Release 2.0 (August 2019) is not the newest release; later ones were not reachable. The Rp values are identical in Release 1.3 and Release 2.0.",
+  "The specification writes the USB 2.0 contacts as Dp1/Dn1 (A6/A7) and Dp2/Dn2 (B6/B7) in the table and as D+/D- in Fig 2-1.",
+  "The shell is not one of the 24 numbered contacts and has no entry in 'pins'."
+ ]
+}

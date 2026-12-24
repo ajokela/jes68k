@@ -1,0 +1,110 @@
+{
+ "mpn": "W25Q32JVSSIQ",
+ "manufacturer": "Winbond Electronics",
+ "description": "32 Mbit (4 MB) serial NOR flash, SPI/Dual/Quad, 2.7-3.6 V, SOIC-8 208 mil",
+ "mpn_check": "FOUND. Valid part number table (PDF p.78): 'SS, SOIC-8 208-mil, 32M-bit, W25Q32JVSSIQ, 25Q32JVSIQ'. Decode (PDF p.77): W Winbond, 25Q SpiFlash, 32J 32 Mbit, V 2.7-3.6 V, SS 8-pin SOIC 208-mil, I industrial -40 to +85 C, Q green package 'with QE = 1 (fixed) in Status register-2'. The 32 Mbit part uses two package letters (SS) where the 128 Mbit part uses one (S). SN would be the narrow 150-mil SOIC-8.",
+ "package": "8-pin SOIC 208-mil, package code SS",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "W25Q32JV datasheet",
+   "doc_no": "",
+   "rev_date": "Revision G, March 27, 2018",
+   "url": "https://www.winbond.com/resource-files/w25q32jv%20revg%2003272018%20plus.pdf",
+   "page": "PDF p.6 (Figure 1a, pin table), p.10 (pin descriptions), p.17 (QE bit), pp.60-62 (electrical), p.68 (package SS), pp.77-78 (ordering)"
+  },
+  {
+   "title": "KiCad library symbol Memory_Flash:W25Q32JVSS (secondary cross-check)",
+   "doc_no": "",
+   "rev_date": "as installed",
+   "url": "",
+   "page": "8 pins, all agree"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "/CS",
+   "type": "input",
+   "function": "Chip select, active low",
+   "requirement": "Must follow VCC at power-up and power-down; a pull-up can be used to do this (PDF p.10)."
+  },
+  {
+   "num": "2",
+   "name": "DO (IO1)",
+   "type": "bidir",
+   "function": "Data output, IO1",
+   "requirement": "Connects to host SD1 / MISO."
+  },
+  {
+   "num": "3",
+   "name": "/WP (IO2)",
+   "type": "bidir",
+   "function": "Write protect input, IO2",
+   "requirement": "On this Q-suffix part QE is fixed at 1, so the pin is always IO2 and the /WP function is not available. Connects to host SD2."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": ""
+  },
+  {
+   "num": "5",
+   "name": "DI (IO0)",
+   "type": "bidir",
+   "function": "Data input, IO0",
+   "requirement": "Connects to host SD0 / MOSI."
+  },
+  {
+   "num": "6",
+   "name": "CLK",
+   "type": "input",
+   "function": "Serial clock",
+   "requirement": ""
+  },
+  {
+   "num": "7",
+   "name": "/HOLD or /RESET (IO3)",
+   "type": "bidir",
+   "function": "Hold or reset input, IO3",
+   "requirement": "On this Q-suffix part QE is fixed at 1, so the pin is always IO3 and /HOLD is disabled. Connects to host SD3."
+  },
+  {
+   "num": "8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "2.7-3.6 V; 3.0-3.6 V for 133 MHz."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view: pin 1 at top left beside the dot, 1-4 down the left side, 5-8 up the right side (counter-clockwise), pin 8 opposite pin 1. The package drawing is turned 90 degrees: there the pin 1 indent is at bottom left.",
+ "geometry": {
+  "pitch_mm": 1.27,
+  "body_mm": [
+   5.28,
+   5.28
+  ],
+  "lead_span_mm": 7.9,
+  "recommended_land": ""
+ },
+ "limits": {
+  "supply": "VCC 2.7-3.6 V (133 MHz needs 3.0-3.6 V; 104 MHz from 2.7 V).",
+  "absolute_maximum": "VCC -0.6 to 4.6 V; any pin -0.6 V to VCC + 0.4 V, so it is not 5 V tolerant.",
+  "thresholds": "VIL 0.3 x VCC max, VIH 0.7 x VCC min.",
+  "package_dimensions": "Body 5.28 x 5.28 (5.18-5.38), lead span H 7.90 (7.70-8.10), pitch 1.27, lead width 0.35-0.48, lead length 0.50-0.80, height 2.16 max. This is the WIDE SOIC-8: it does not fit a 3.9 mm (150 mil) SOIC-8 land pattern.",
+  "secondary_land_pattern": "Winbond gives no land pattern. Raspberry Pi's RP2350B board uses 1.70 x 0.65 mm pads at +/-3.60; KiCad SOIC-8_5.3x5.3mm_P1.27mm uses 1.625 x 0.65 mm at +/-3.5875.",
+  "qe_bit": "QE = 1 from the factory and fixed: 'factory fixed default for part numbers with ordering options IQ & JQ' (PDF p.17). The M suffix (W25Q32JVSSIM) ships with QE = 0.",
+  "marking": "Top mark is 25Q32JVSIQ, with one S, which looks like a different part number but is the SS part (PDF p.78).",
+  "lifecycle": "Octopart lists W25Q32JVSSIQ as end of life, last-time-buy 2026-04-30 and last delivery 2026-07-30 (search-result text, December 2026). LCSC shows it as normal. No Winbond notice was found. Confirm availability before ordering.",
+  "packing": "Tube is the default; tape and reel must be asked for (PDF p.77 note 3)."
+ },
+ "uncertainties": [
+  "Winbond's site lists a newer W25Q32JV data sheet, Version O dated 2026-04-28. Its download link returned a different file, so Revision G (2018) was used; later changes to pins, package or ordering codes could not be checked.",
+  "Lifecycle status is unconfirmed: the sources disagree.",
+  "No recommended land pattern in the datasheet.",
+  "Revision G prints the 104 MHz supply range as 2.7-3.0 V; Winbond corrected the same line to 2.7-3.6 V in the W25Q128JV datasheet."
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "mpn": "BLM18PG121SN1D",
+ "manufacturer": "Murata",
+ "description": "Chip ferrite bead for DC power lines, 120 Ohm at 100 MHz, 2 A, 0603",
+ "mpn_check": "FOUND. JENF243A_0003AN-01 p1 section 3 Part Number and Rating: 'BLM18PG121SN1D | 120+/-25% | 120 | 2000 | 1000 | 0.05 | 0.10 | For DC power line'. Suffix D = taping (p1 section 2), 4000 pieces per reel (p7).",
+ "package": "BLM18, 0603 (1608 metric), 2 terminals",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Chip Ferrite Bead BLM18xxxxxxN1x Reference Specification",
+   "doc_no": "JENF243A_0003AN-01",
+   "rev_date": "Revision AN; no issue date printed, PDF created 18 September 2025",
+   "url": "https://pim.murata.com/asset/pim4/ferriteBeadInductortypefilter/ENFA0003_PDF_FERRITEBEADINDUCTORTYPEFILTER",
+   "page": "p1 part number and rating; p4 derating diagram; p5 dimensions, equivalent circuit (marked no polarity), marking; p7 packaging; p9 rating and inrush cautions; p10 land dimensions"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "T1",
+   "type": "passive",
+   "function": "Terminal 1 (either end)",
+   "requirement": "No polarity: the p5 equivalent-circuit drawing carries the printed words (no polarity). Not numbered by the manufacturer; the two ends are interchangeable."
+  },
+  {
+   "num": "2",
+   "name": "T2",
+   "type": "passive",
+   "function": "Terminal 2 (either end)",
+   "requirement": "No polarity: the p5 equivalent-circuit drawing carries the printed words (no polarity). Not numbered by the manufacturer; the two ends are interchangeable."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "No polarity, no marking and no pin 1 (p5). One terminal at each end of the 1.6 mm length. The numbers 1 and 2 here are arbitrary.",
+ "geometry": {
+  "pitch_mm": 1.35,
+  "body_mm": [
+   1.6,
+   0.8
+  ],
+  "lead_span_mm": 1.6,
+  "recommended_land": "Murata reflow land for BLM18P (p10): gap a 0.7, overall b 2.0, solder-resist opening width c 0.7 mm; so pads are 0.65 x 0.7 mm, 1.35 mm centre to centre. Pad centres in mm: (-0.675,0) and (+0.675,0). Flow soldering: a 0.8, b 2.5, c 0.7. Copper pattern width d for a 1.7 to 2.5 A part: 1.2 mm with 18 um copper, 0.7 mm with 35 um or 70 um copper."
+ },
+ "limits": {
+  "impedance": "120 Ohm +/-25% at 100 MHz (p1)",
+  "rated_current": "2000 mA up to 85 C ambient, falling linearly to 1000 mA at 125 C (p1, p4)",
+  "dc_resistance_max": "0.05 Ohm initial, 0.10 Ohm after testing (p1)",
+  "operating_temperature": "-55 to +125 C (p1)",
+  "copper_width": "at least 1.2 mm of copper at the pads if the outer copper is 18 um (0.5 oz) (p10)",
+  "inrush": "'If an inrush current ... significantly exceeds the rated current ... wire breakage, burning, or other serious fault' (p9)"
+ },
+ "uncertainties": []
+}

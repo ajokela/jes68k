@@ -1,0 +1,127 @@
+{
+ "mpn": "CISCO_RJ45_CONSOLE",
+ "manufacturer": "Cisco Systems (interface pinout, not a part)",
+ "description": "Pinout of the RJ-45 console port of Cisco routers and switches, seen from the ROUTER side: 'output' means the router drives the pin",
+ "mpn_check": "Not a part number: this file records an interface pinout, as requested.",
+ "package": "RJ-45 (8P8C) jack wired as RS-232 DTE",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Cisco Modular Access Router Cable Specifications",
+   "doc_no": "OL-6453-02",
+   "rev_date": "Copyright 2004, 2005; archived January 2012",
+   "url": "https://web.archive.org/web/20120105215859id_/http://www.cisco.com/en/US/docs/routers/access/hardware/notes/marcabl.pdf",
+   "page": "Table 1 p.8 (console with DB-9 adapter), Tables 2 and 3 p.9 (DB-25, auxiliary port), rollover cable definition p.9"
+  },
+  {
+   "title": "Connecting a Terminal to the Console Port on Catalyst Switches",
+   "doc_no": "Document ID 10600",
+   "rev_date": "Updated January 28, 2005; archived October 2022",
+   "url": "https://web.archive.org/web/20221025143322id_/http://www.cisco.com/c/en/us/support/docs/switches/catalyst-6000-series-switches/10600-9.pdf",
+   "page": "Table H-1 PDF p.14 (pin, signal, direction)"
+  },
+  {
+   "title": "Cisco Catalyst 9800-40 Wireless Controller Hardware Installation Guide, Port Signals and Pinouts",
+   "doc_no": "",
+   "rev_date": "archived November 2021",
+   "url": "https://web.archive.org/web/20211129220041id_/https://www.cisco.com/c/en/us/td/docs/wireless/controller/9800/9800-40/installation-guide/b-wlc-ig-9800-40/appendix_b-port-signals-and-pinouts.html",
+   "page": "Console Port Signals and Pinouts (pin, signal, direction)"
+  },
+  {
+   "title": "Catalyst 2960-XR Switch Hardware Installation Guide, Connector and Cable Specifications",
+   "doc_no": "",
+   "rev_date": "PDF dated March 9, 2021",
+   "url": "https://web.archive.org/web/20250331205910id_/https://www.cisco.com/c/en/us/td/docs/switches/lan/catalyst2960xr/hardware/installation/guide/b_c2960xr_hig/m_higcable_hig.pdf",
+   "page": "p.4: 'The RS-232 console port uses an 8-pin RJ-45 connector'; Table 1 (signals in order, no RJ-45 pin numbers)"
+  },
+  {
+   "title": "Cabling Guide for Console and AUX Ports (DISAGREES on pins 1 and 8)",
+   "doc_no": "Document ID 12223",
+   "rev_date": "PDF dated January 4, 2019; archived August 2022",
+   "url": "https://web.archive.org/web/20220819085318id_/http://www.cisco.com/c/en/us/support/docs/routers/7000-series-routers/12223-14.pdf",
+   "page": "RJ-45 Port Pin-outs table p.8"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "RTS",
+   "type": "output",
+   "function": "Request To Send, driven by the router",
+   "requirement": "Joined to pin 8 inside many Cisco routers ('Pin 1 is connected internally to pin 8'). Reaches the terminal's CTS through a rollover cable."
+  },
+  {
+   "num": "2",
+   "name": "DTR",
+   "type": "output",
+   "function": "Data Terminal Ready, driven by the router",
+   "requirement": "Reaches the terminal's DSR through a rollover cable."
+  },
+  {
+   "num": "3",
+   "name": "TXD",
+   "type": "output",
+   "function": "Transmit data, FROM the router",
+   "requirement": "Must end up on the terminal's receive input."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Signal ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "5",
+   "name": "GND",
+   "type": "ground",
+   "function": "Signal ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "6",
+   "name": "RXD",
+   "type": "input",
+   "function": "Receive data, TO the router",
+   "requirement": "Must be driven by the terminal's transmit output."
+  },
+  {
+   "num": "7",
+   "name": "DSR",
+   "type": "input",
+   "function": "Data Set Ready, sensed by the router",
+   "requirement": "Comes from the terminal's DTR through a rollover cable. Unused on some models."
+  },
+  {
+   "num": "8",
+   "name": "CTS",
+   "type": "input",
+   "function": "Clear To Send, sensed by the router",
+   "requirement": "Comes from the terminal's RTS through a rollover cable. Joined to pin 1 inside many Cisco routers."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Contact numbers are those of the RJ45 jack: looking into the jack with the contacts at the top and the latch notch at the bottom, contact 1 is at the left and contact 8 at the right.",
+ "geometry": {
+  "pitch_mm": 0,
+  "body_mm": [
+   0,
+   0
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": ""
+ },
+ "limits": {
+  "signal_levels": "RS-232 (EIA/TIA-232) voltages, not logic levels: a logic-level UART needs an RS-232 transceiver",
+  "rollover_cable": "Joins 1-8, 2-7, 3-6, 4-5 (OL-6453-02 p.9). It swaps every output with the matching input.",
+  "which_pinout_a_board_needs": "Board that copies a router console port, or that connects through a rollover cable to one: use this same table (transmit output on 3, receive input on 6). Board that connects to a router console port through a STRAIGHT cable: use the mirror image (transmit output on 6, receive input on 3).",
+  "terminal_end_with_rollover_and_DB9_adapter": "Router pin to DB-9 pin: 1 to 8 CTS, 2 to 6 DSR, 3 to 2 RxD, 4 and 5 to 5 GND, 6 to 3 TxD, 7 to 4 DTR, 8 to 7 RTS (Table 1 p.8)",
+  "default_line_settings": "9600 baud, 8 data bits, no parity (Document ID 12223 p.3)"
+ },
+ "uncertainties": [
+  "Cisco contradicts itself on pins 1 and 8. Document ID 12223 (p.8) prints pin 1 = CTS and pin 8 = RTS. OL-6453-02, Document ID 10600 and the 9800-40 guide print pin 1 = RTS and pin 8 = CTS, the last two with directions, and that is recorded here. The 2960-XR guide lists the signals in the same order (RTS first, CTS last) but prints no RJ-45 pin numbers. Document 12223's own adapter column supports it: it sends pin 1 to DB-25 pin 4 and pin 8 to DB-25 pin 5, which are RTS and CTS on a modem.",
+  "Pins 2 to 7 agree in every Cisco RJ-45 pin table read. Table G-1 of Document ID 10600 is numbered differently because it describes a DB-25 console port.",
+  "The live cisco.com site refused the download (HTTP 403); archived copies of Cisco's own files were used.",
+  "Document ID 12223 also states that the console port 'does not support modem control or hardware flow control', so pins 1 and 8 rarely matter in practice."
+ ]
+}

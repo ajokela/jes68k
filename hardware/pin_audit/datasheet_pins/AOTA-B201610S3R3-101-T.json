@@ -1,0 +1,75 @@
+{
+ "mpn": "AOTA-B201610S3R3-101-T",
+ "manufacturer": "Abracon",
+ "description": "3.3 uH +/-20% shielded moulded power inductor, 2.0 x 1.6 x 1.0 mm, polarity marked, made for the RP2350 core regulator",
+ "mpn_check": "FOUND. Datasheet p.1: 'AOTA-B201610S3R3-101-T (no orderable options)', the only part in the document; 3000 per reel. 'Approved for use with Raspberry Pi's RP235x range of microcontroller products.'",
+ "package": "2.0 x 1.6 mm (0806 / metric 2016), two bottom terminals",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AOTA-B201610S3R3-101-T datasheet",
+   "doc_no": "",
+   "rev_date": "Revision A, 9/13/2024",
+   "url": "https://abracon.com/datasheets/AOTA-B201610S3R3-101-T.pdf",
+   "page": "PDF p.1 (electrical), p.4 (dimensions, land pattern, polarity dot)"
+  },
+  {
+   "title": "RP2350 Datasheet",
+   "doc_no": "RP-008373-DS-4",
+   "rev_date": "Release 9, build 19/11/2026",
+   "url": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
+   "page": "PDF p.409 (Figure 22), p.412 (Figure 26), p.414 (Figure 28), p.415 (Figure 29)"
+  },
+  {
+   "title": "Hardware design with RP2350",
+   "doc_no": "RP-008280-DS-2",
+   "rev_date": "Release 3, build 20/08/2026",
+   "url": "https://datasheets.raspberrypi.com/rp2350/hardware-design-with-rp2350.pdf",
+   "page": "PDF pp.6-8 (Figures 3 and 4)"
+  },
+  {
+   "title": "RP2350B Minimal KiCad design",
+   "doc_no": "RP-010329-CA-1",
+   "rev_date": "R4-S1, 2026-07-08",
+   "url": "https://pip-assets.raspberrypi.com/categories/1214-rp2350/documents/RP-010329-CA-1-RP2350B%20Minimal%20KiCAD.zip",
+   "page": "L1 pads, nets and dot position"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "DOT",
+   "type": "passive",
+   "function": "Terminal at the end marked with the white polarity dot. Numbered 1 in Raspberry Pi's footprint; Abracon does not number the terminals",
+   "requirement": "On an RP2350 this end goes to the regulator OUTPUT: 1.1 V, COUT, VREG_FB and DVDD."
+  },
+  {
+   "num": "2",
+   "name": "UNMARKED",
+   "type": "passive",
+   "function": "Terminal at the end without the dot. Numbered 2 in Raspberry Pi's footprint",
+   "requirement": "On an RP2350 this end goes to the SWITCH NODE, VREG_LX."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view with the dot at top right (as Abracon draws it): the dotted terminal is on the right, the unmarked one on the left. In Raspberry Pi's layout the part is turned 180 degrees: chip below, dotted 1.1 V end on the left, VREG_LX end on the right, dot at the lower left next to COUT.",
+ "geometry": {
+  "pitch_mm": 2.0,
+  "body_mm": [
+   2.0,
+   1.6
+  ],
+  "lead_span_mm": 2.0,
+  "recommended_land": "Abracon p.4: two pads 1.00 x 1.60 mm with a 1.00 mm gap (centres at +/-1.00 mm, derived). Terminals are 0.60 +/-0.20 wide. Raspberry Pi's board uses 0.70 x 1.70 mm pads at +/-0.70."
+ },
+ "limits": {
+  "electrical": "3.3 uH +/-20% at 1 MHz; DCR 115 mohm typ, 140 max; saturation 2.8 A typ, 2.4 max (30% drop); heating current 2.3 A typ, 2.1 max (40 C rise); SRF 21 MHz min; 20 V; -40 to +125 C (PDF p.1).",
+  "polarity": "Marked, and it matters: 'the inductor has to be the right way around to make sure the regulator operates properly' (RP2350 datasheet PDF p.414). The board needs a silkscreen dot and the assembly file must give the correct rotation.",
+  "polarity_evidence": "Dot at the 1.1 V output end: RP2350 datasheet Figures 22 and 26 (PDF pp.409, 412) and Figure 28 (current leaves at the dotted end); hardware guide Figure 4 (PDF p.7), where pad 1 with the dot is +1V1 and pad 2 is VREG_LX; Raspberry Pi's KiCad file, where L1 pad 1 is on net +1V1 with the silkscreen dot beside it and pad 2 is on /VREG_LX."
+ },
+ "uncertainties": [
+  "THE TWO MANUFACTURERS' DRAWINGS DISAGREE ON CURRENT DIRECTION. Abracon Rev A p.4 labels the dotted end '+' with current entering there; Raspberry Pi Figure 28 labels the other end '+' with current leaving at the dot. Going by Abracon's sign alone would put the dot on VREG_LX, the opposite of every Raspberry Pi drawing. Raspberry Pi's orientation should be followed because it is the one tested with the chip.",
+  "The dot rule is documented only for Raspberry Pi's own arrangement of chip, COUT and inductor. In a mirror-image layout the field would couple the other way round (inference), so the board's regulator layout should be compared with Figure 26, not just the pad net.",
+  "Terminal numbers 1 and 2 come from Raspberry Pi's footprint. Another footprint may number them the other way, so compare the dot position, not the pad number."
+ ]
+}

@@ -1,0 +1,95 @@
+{
+ "mpn": "EVQ-P7A01P",
+ "manufacturer": "Panasonic Industry",
+ "description": "Tactile switch, side push, 3.5 x 2.9 x 1.35 mm, 2.2 N, straight terminals, no boss, black push plate, SPST normally open",
+ "mpn_check": "VALID, written by Panasonic without the hyphen. Catalogue ANCTB21E p2: \"EVQP7A01P | 2.2 N | 1.35 mm | Black | 100,000 cycles\" under \"EVQP7A / EVQP7J, With straight terminals, Without boss\". The 2013 edition explains the letters: 01 = height 1.35 mm, P = black, strength-enhanced push plate.",
+ "package": "EVQP7A, 4 terminals, no locating boss",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Tactile Switches 3.5 mm x 2.9 mm Side-operational SMD, Type EVQP7, EVQP3, EVQ9P7, Product Catalog",
+   "doc_no": "ANCTB21E",
+   "rev_date": "April 2022 (202204)",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/fb5674cee76c22e83ab1de40c514cc87.pdf?productCode=C485515",
+   "page": "catalogue p2 (PDF p3): drawing, circuit diagram, land pattern (viewed); p1 ratings"
+  },
+  {
+   "title": "Light Touch Switches/EVQP7/P3/9P7 (older edition, same drawing)",
+   "doc_no": "EVQP7",
+   "rev_date": "01 Sep. 2013",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/cd320ad03a58425f96262c3c41d4790e.pdf?productCode=C79167",
+   "page": "1-2"
+  },
+  {
+   "title": "Panasonic product page EVQP7A01P",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "https://industry.panasonic.com/global/en/products/control/switch/light-touch/number/evqp7a01p",
+   "page": "web page"
+  },
+  {
+   "title": "KiCad footprint SW_SPST_EVQP7A (cross-check only, agrees within 0.005 mm)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "1",
+   "type": "passive",
+   "function": "Switch side 1, rear left",
+   "requirement": "Permanently joined to 1' inside the switch. Pad centre (-1.8, -0.725) mm, 1.4 x 1.05 mm."
+  },
+  {
+   "num": "1'",
+   "name": "1'",
+   "type": "passive",
+   "function": "Switch side 1, rear right",
+   "requirement": "Permanently joined to 1 inside the switch. Pad centre (+1.8, -0.725) mm, 1.4 x 1.05 mm."
+  },
+  {
+   "num": "2",
+   "name": "2",
+   "type": "passive",
+   "function": "Switch side 2, front left, nearest the button",
+   "requirement": "Permanently joined to 2' inside the switch. Pad centre (-1.8, +0.725) mm, 1.4 x 1.05 mm."
+  },
+  {
+   "num": "2'",
+   "name": "2'",
+   "type": "passive",
+   "function": "Switch side 2, front right, nearest the button",
+   "requirement": "Permanently joined to 2 inside the switch. Pad centre (+1.8, +0.725) mm, 1.4 x 1.05 mm."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Seen from above with the button towards you (bottom of the drawing): 1 rear left, 1' rear right, 2 front left, 2' front right. The left and right pads of a row are common; pressing joins the rear row (1, 1') to the front row (2, 2'). Axes: origin at the centre of the four pads, x positive to the right, y positive towards the button.",
+ "geometry": {
+  "pitch_mm": 1.48,
+  "body_mm": [
+   3.5,
+   2.9
+  ],
+  "lead_span_mm": 4.7,
+  "recommended_land": "\"PWB land pattern for reference\": 5.0 +/-0.1 across the outside, 2.2 +/-0.1 gap between left and right, 2.5 +/-0.1 overall depth, 0.4 +/-0.1 gap between rows. That is four pads 1.4 x 1.05 mm at (+/-1.8, +/-0.725) mm. No holes for this version."
+ },
+ "limits": {
+  "rating": "10 uA at 2 V DC to 50 mA at 12 V DC, resistive load",
+  "contact_resistance": "500 mOhm max",
+  "bounce": "10 ms max",
+  "operating_force": "2.2 N",
+  "travel": "0.2 mm",
+  "push_strength": "30 N for 1 minute",
+  "temperature": "-20 to 70 C",
+  "life": "100,000 cycles min",
+  "button_position": "push plate 1.7 mm wide; body front face 1.45 mm and push plate face 2.10 mm from the pad centre (from the 2.9 and 3.55 mm dimensions), general tolerance +/-0.2 mm"
+ },
+ "uncertainties": [
+  "PCB edge: Panasonic neither shows nor dimensions it. The button must reach past the edge, and pressed it moves in 0.2 mm, so its face is then about 1.9 mm from the pad centre (computed).",
+  "The land pattern drawing does not mark on which side the button is. The pads are symmetrical, so a switch placed the wrong way round still solders and still works, but faces inwards.",
+  "EVQP7C and EVQP7L have two bosses and need two 0.7 mm holes; they are different parts."
+ ]
+}

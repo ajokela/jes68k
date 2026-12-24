@@ -1,0 +1,250 @@
+{
+ "mpn": "LAN8720A-CP-TR",
+ "manufacturer": "Microchip Technology (originally SMSC)",
+ "description": "RMII 10/100 Ethernet transceiver (PHY) with HP Auto-MDIX; extended commercial 0 to +85 C; tape and reel; punch 24-QFN",
+ "mpn_check": "VALID. Current sheet DS00002165C p.75 key: Device 'LAN8720A'; Temperature 'CP = 0C to +85C (Extended Commercial)'; 'TR = Tape and Reel'; Package 'Blank = Punch Package (24-QFN)'. The literal string LAN8720A-CP-TR is not one of its two printed examples (LAN8720Ai-CP-TR and LAN8720A-CP-ABC), but it is printed in the SMSC sheet Rev 1.0 (05-28-09) p.2: 'LAN8720A-CP-TR FOR 24-PIN, QFN LEAD-FREE ROHS COMPLIANT PACKAGE (0 TO +85C TEMP)'.",
+ "package": "24-QFN (Punch), 4 x 4 mm body, 0.50 mm pitch, 2.50 x 2.50 mm exposed pad (section 6.1, p.66)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "LAN8720A/LAN8720Ai Small Footprint RMII 10/100 Ethernet Transceiver with HP Auto-MDIX Support",
+   "doc_no": "DS00002165C",
+   "rev_date": "Revision C, 01-08-24",
+   "url": "https://store.comet.bg/download-file.php?id=8409 (distributor mirror; microchip.com returned HTTP 403)",
+   "page": "Fig 2-1 p.6; Tables 2-1 to 2-9 p.7-12; straps p.26-28; clock modes p.28-31; LEDs p.31-32; power p.37; magnetics p.39 and p.72; limits p.52-56; reset p.58-59; CLKIN p.61-62; package p.66-67; ordering p.75"
+  },
+  {
+   "title": "LAN8720/LAN8720i Small Footprint RMII 10/100 Ethernet Transceiver (SMSC)",
+   "doc_no": "SMSC LAN8720/LAN8720i datasheet",
+   "rev_date": "Revision 1.0, 05-28-09",
+   "url": "https://archive.org/download/manualsonline-id-0845353b-20bd-40d6-be41-456b6af93f4c/0845353b-20bd-40d6-be41-456b6af93f4c.pdf",
+   "page": "p.2 (order numbers)"
+  },
+  {
+   "title": "KiCad symbol Interface_Ethernet:LAN8720A (secondary cross-check only: all 24 pins plus pad 25 agree)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VDD2A",
+   "type": "power_in",
+   "function": "+3.3 V analog supply for channel 2, and the input of the internal 1.2 V regulator",
+   "requirement": "3.0 to 3.6 V with a bypass capacitor to ground (p.11, p.37, p.52). It is also the pull-up rail for nINTSEL (pin 2) and REGOFF (pin 3): use VDD2A, NOT VDDIO (p.26 Note 3-3, p.31)."
+  },
+  {
+   "num": "2",
+   "name": "LED2/nINTSEL",
+   "type": "strap",
+   "function": "Speed LED output (active at 100 Mbps); strap that selects the function of pin 14. Internal pull-up",
+   "requirement": "Float or pull to VDD2A = nINTSEL 1 = REF_CLK In mode, pin 14 is nINT (default). Pull to VSS with 10k = nINTSEL 0 = REF_CLK Out mode, pin 14 is REFCLKO. LED polarity follows the strap: nINTSEL 1 -> LED active LOW, LED from VDD2A through about 270 ohm into the pin; nINTSEL 0 -> active HIGH, LED from the pin through about 270 ohm to ground (Fig 3-11 p.32). An LED to ground on this pin belongs only to REF_CLK Out mode."
+  },
+  {
+   "num": "3",
+   "name": "LED1/REGOFF",
+   "type": "strap",
+   "function": "Link/activity LED output; strap that turns the internal 1.2 V regulator off. Internal pull-down",
+   "requirement": "Float or low = REGOFF 0 = internal 1.2 V regulator ON (default). Pull to VDD2A with 10k = REGOFF 1 = regulator OFF, and 1.2 V must then be supplied to VDDCR. LED polarity follows the strap: REGOFF 0 -> LED active HIGH, LED from the pin through about 270 ohm to ground; REGOFF 1 -> active LOW, LED from VDD2A (Fig 3-10 p.32). An LED to VDD2A on this pin belongs only to regulator-off designs."
+  },
+  {
+   "num": "4",
+   "name": "XTAL2",
+   "type": "output",
+   "function": "Crystal output (25 MHz crystal)",
+   "requirement": "Leave unconnected when XTAL1/CLKIN is driven by a single-ended clock (p.10, p.63). Abs max +2.5 V."
+  },
+  {
+   "num": "5",
+   "name": "XTAL1/CLKIN",
+   "type": "input",
+   "function": "Crystal input, or single-ended clock input",
+   "requirement": "REF_CLK In mode: the external 50 MHz RMII reference clock enters HERE and also goes to the MAC (p.28-29, Fig 3-7). REF_CLK Out mode: 25 MHz crystal or 25 MHz clock only. VIL max 0.35 V, VIH min 0.9 V, max 3.6 V (p.55). The clock must be running during a hardware reset (p.33)."
+  },
+  {
+   "num": "6",
+   "name": "VDDCR",
+   "type": "power_out",
+   "function": "+1.2 V digital core supply; output of the internal regulator when REGOFF is low",
+   "requirement": "1 uF and 470 pF in parallel to ground (p.11, Fig 3-16 p.37). Must never be tied to 3.3 V: abs max 1.5 V (p.52). Becomes a 1.08 to 1.32 V supply input only when REGOFF is high."
+  },
+  {
+   "num": "7",
+   "name": "RXD1/MODE1",
+   "type": "strap",
+   "function": "RMII receive data 1, output to the MAC; MODE[1] strap. Internal pull-up",
+   "requirement": "Level at reset sets MODE[1]; float = 1. If the MAC loads the line, add an external pull-up to VDDIO (or pull-down) to fix the level (p.7-8 Note 2-3, p.26)."
+  },
+  {
+   "num": "8",
+   "name": "RXD0/MODE0",
+   "type": "strap",
+   "function": "RMII receive data 0, output to the MAC; MODE[0] strap. Internal pull-up",
+   "requirement": "Level at reset sets MODE[0]; float = 1. If the MAC loads the line, add an external pull-up to VDDIO (or pull-down) to fix the level."
+  },
+  {
+   "num": "9",
+   "name": "VDDIO",
+   "type": "power_in",
+   "function": "Variable I/O supply for the RMII, SMI, reset and interrupt pins",
+   "requirement": "1.62 to 3.6 V, held within +/-10% after power-up; bulk capacitor CF plus bypass capacitor to ground (p.11, p.33, p.37, p.52)."
+  },
+  {
+   "num": "10",
+   "name": "RXER/PHYAD0",
+   "type": "strap",
+   "function": "RMII receive error, output to the MAC; PHY address bit 0 strap. Internal pull-down",
+   "requirement": "Float or low = SMI address 0 (default). Pull to VDDIO = SMI address 1 (p.26-27)."
+  },
+  {
+   "num": "11",
+   "name": "CRS_DV/MODE2",
+   "type": "strap",
+   "function": "RMII carrier sense / receive data valid, output to the MAC; MODE[2] strap. Internal pull-up",
+   "requirement": "Level at reset sets MODE[2]; float = 1. If the MAC loads the line, add an external pull-up to VDDIO (or pull-down) to fix the level."
+  },
+  {
+   "num": "12",
+   "name": "MDIO",
+   "type": "bidir",
+   "function": "SMI management data; output stage is open-drain (VOD8)",
+   "requirement": "Open-drain with no internal pull-up listed, so an external pull-up is needed. This sheet gives no resistor value."
+  },
+  {
+   "num": "13",
+   "name": "MDC",
+   "type": "input",
+   "function": "SMI management clock, driven by the MAC",
+   "requirement": "Minimum period 400 ns, i.e. 2.5 MHz maximum (p.62)."
+  },
+  {
+   "num": "14",
+   "name": "nINT/REFCLKO",
+   "type": "open_drain",
+   "function": "nINTSEL 1: active-low open-drain interrupt output. nINTSEL 0: 50 MHz push-pull clock output",
+   "requirement": "As nINT: 'Place an external resistor pull-up to VDDIO' (p.10). It carries NO clock in REF_CLK In mode, so it must not be used as the RMII clock there. In REF_CLK Out mode nINT is not available (p.28-30)."
+  },
+  {
+   "num": "15",
+   "name": "nRST",
+   "type": "input",
+   "function": "Active-low hardware reset. Internal pull-up",
+   "requirement": "'A hardware reset (nRST assertion) is required following power-up' (p.33, p.58): keep low until at least 25 ms after all supplies reach 80%, and for at least 100 us; the release must be monotonic (p.59)."
+  },
+  {
+   "num": "16",
+   "name": "TXEN",
+   "type": "input",
+   "function": "RMII transmit enable, from the MAC. Internal pull-down",
+   "requirement": ""
+  },
+  {
+   "num": "17",
+   "name": "TXD0",
+   "type": "input",
+   "function": "RMII transmit data 0, from the MAC",
+   "requirement": "No internal pull listed."
+  },
+  {
+   "num": "18",
+   "name": "TXD1",
+   "type": "input",
+   "function": "RMII transmit data 1, from the MAC",
+   "requirement": "No internal pull listed."
+  },
+  {
+   "num": "19",
+   "name": "VDD1A",
+   "type": "power_in",
+   "function": "+3.3 V analog supply for channel 1",
+   "requirement": "3.0 to 3.6 V with a bypass capacitor to ground (p.11, p.37, p.52)."
+  },
+  {
+   "num": "20",
+   "name": "TXN",
+   "type": "analog",
+   "function": "Ethernet channel 1 negative (transmit pair in MDI mode)",
+   "requirement": "To the magnetics TX pair negative end; 49.9 ohm to the 3.3 V analog supply (Fig 3-18 p.39)."
+  },
+  {
+   "num": "21",
+   "name": "TXP",
+   "type": "analog",
+   "function": "Ethernet channel 1 positive (transmit pair in MDI mode)",
+   "requirement": "To the magnetics TX pair positive end; 49.9 ohm to the 3.3 V analog supply (Fig 3-18 p.39)."
+  },
+  {
+   "num": "22",
+   "name": "RXN",
+   "type": "analog",
+   "function": "Ethernet channel 2 negative (receive pair in MDI mode)",
+   "requirement": "To the magnetics RX pair negative end; 49.9 ohm to the 3.3 V analog supply (Fig 3-18 p.39)."
+  },
+  {
+   "num": "23",
+   "name": "RXP",
+   "type": "analog",
+   "function": "Ethernet channel 2 positive (receive pair in MDI mode)",
+   "requirement": "To the magnetics RX pair positive end; 49.9 ohm to the 3.3 V analog supply (Fig 3-18 p.39)."
+  },
+  {
+   "num": "24",
+   "name": "RBIAS",
+   "type": "analog",
+   "function": "Bias current reference (nominally 1.2 V)",
+   "requirement": "'This pin requires connection of a 12.1k ohm (1%) resistor to ground' (p.11, Fig 3-16 p.37)."
+  },
+  {
+   "num": "EP",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Exposed pad: the ONLY ground connection of the device (no numbered ground pin)",
+   "requirement": "'This exposed pad must be connected to the ground plane with a via array' (p.11; note on Fig 2-1 p.6). KiCad numbers this pad 25."
+  }
+ ],
+ "exposed_pad": {
+  "id": "EP",
+  "connect_to": "GND",
+  "size_mm": [
+   2.5,
+   2.5
+  ]
+ },
+ "pin_order_top_view": "Counter-clockwise seen from above. Fig 2-1 (p.6) is drawn with the pin-1 dot at the LOWER-LEFT corner: 1-6 left to right along the bottom, 7-12 up the right side, 13-18 right to left along the top, 19-24 down the left side. The package drawing (p.66) shows the same part turned 90 degrees clockwise: pin 1 at the top of the left side, 1-6 down the left, 7-12 along the bottom, 13-18 up the right, 19-24 right to left along the top. KiCad uses the p.66 orientation.",
+ "geometry": {
+  "pitch_mm": 0.5,
+  "body_mm": [
+   4.0,
+   4.0
+  ],
+  "lead_span_mm": 4.0,
+  "recommended_land": "p.67: 24 pads 0.28 wide x 0.69 long, 0.50 pitch; inner gap between opposite pad rows GD/GE 3.05 to 3.10; centre pad 2.50 x 2.50, solid or segmented (0.2 min gap), with an array of vias. Terminals are 0.25 x 0.40 (p.66)."
+ },
+ "limits": {
+  "supply_operating": "VDD1A and VDD2A 3.0 to 3.6 V; VDDIO 1.62 to 3.6 V; VDDCR 1.08 to 1.32 V; magnetics supply 2.25 to 3.6 V (p.52)",
+  "abs_max": "VDDIO, VDD1A, VDD2A -0.5 to +3.6 V; VDDCR -0.5 to +1.5 V; signal pins +6 V; XTAL1/CLKIN +3.6 V; XTAL2 +2.5 V. 'device signals are NOT 5 volt tolerant unless specified otherwise' (p.52)",
+  "input_thresholds_VIS": "RMII, SMI and nRST Schmitt inputs, whole VDDIO range: falling 0.64 to 1.76 V, rising 0.81 to 1.90 V; typical at 3.3 V: 1.41 V falling, 1.65 V rising (p.56)",
+  "input_thresholds_IS": "LED1/REGOFF and LED2/nINTSEL: falling 1.01 to 1.39 V, rising 1.39 to 1.79 V (p.55)",
+  "input_thresholds_CLKIN": "VIL max 0.35 V, VIH min 0.9 V, max 3.6 V (p.55)",
+  "strap_rules": "Latched at power-on reset and at nRST release; setup 200 ns, hold 1 ns; straps 'must only be pulled high or low and must not be driven as inputs' (p.59). Internal pulls are 50 uA typical; add an external resistor when the pin is connected to a load (p.12, p.26). High straps go to VDDIO, except REGOFF and nINTSEL which go to VDD2A (Note 3-3 p.26).",
+  "strap_MODE": "MODE2 = pin 11 CRS_DV, MODE1 = pin 7 RXD1, MODE0 = pin 8 RXD0, all internal pull-up. MODE[2:0]: 000 10BASE-T half duplex, no auto-negotiation; 001 10BASE-T full, no AN; 010 100BASE-TX half, no AN; 011 100BASE-TX full, no AN; 100 100BASE-TX half advertised, AN on; 101 repeater mode, AN on, 100 half advertised; 110 power-down (PHY unusable); 111 all capable, AN on = default when floating (Table 3-4 p.27)",
+  "strap_PHYAD0": "Pin 10 RXER, internal pull-down: low or float = address 0 (default), high = address 1 (p.26-27)",
+  "strap_REGOFF": "Pin 3 LED1, internal pull-down: low or float = internal 1.2 V regulator on, LED1 active high; pulled up to VDD2A = regulator off, LED1 active low (p.28, p.32)",
+  "strap_nINTSEL": "Pin 2 LED2, internal pull-up: high or float = REF_CLK In mode, pin 14 = nINT, LED2 active low; pulled low = REF_CLK Out mode, pin 14 = REFCLKO 50 MHz, LED2 active high (p.28, p.32)",
+  "REF_CLK_In_mode": "50 MHz enters XTAL1/CLKIN (pin 5) and feeds the MAC as well; XTAL2 open; +/-50 ppm, duty 40 to 60 %, jitter 150 ps peak-to-peak max (Table 5-12 p.62)",
+  "RBIAS": "12.1 kohm 1 % to ground (p.11, p.37); the simplified Fig 7-3 on p.72 prints 12k",
+  "VDDCR_capacitors": "1 uF and 470 pF in parallel to ground (p.11, p.37)",
+  "magnetics": "BOTH chip-side centre taps (TX and RX) are tied together to the ferrite-filtered 3.3 V analog supply with a bypass capacitor to ground, never to ground directly; four 49.9 ohm resistors run from TXP, TXN, RXP and RXN to the same supply (Fig 3-18 p.39). Centre-tap supply may be 2.5 to 3.3 V (p.71).",
+  "power_sequence": "All supplies up within 50 ms, in any order (p.58). Do not drive inputs before power is applied (p.33, p.52)."
+ },
+ "uncertainties": [
+  "microchip.com refused the download (HTTP 403); the PDF is a distributor mirror of the same Microchip document DS00002165C.",
+  "The datasheet contradicts itself on VDDCR: Table 2-7 (p.11) and Figs 3-16/3-17 require 1 uF + 470 pF, while the simplified Fig 7-3 (p.72) marks VDDCR 'NC'. The detailed table is used here.",
+  "Bypass capacitor values for VDD1A, VDD2A, VDDIO and the centre taps are not given; the sheet points to a separate reference schematic that was not obtained.",
+  "The sheet gives no value for the MDIO or nINT pull-up resistors.",
+  "Table 5-11 allows CLKIN high/low times of 35 to 65 %, Table 5-12 a duty cycle of 40 to 60 %; the tighter figure is recorded."
+ ]
+}

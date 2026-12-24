@@ -1,0 +1,1727 @@
+{
+ "mpn": "MC68030RC",
+ "manufacturer": "Motorola (later Freescale, now NXP)",
+ "description": "32-bit microprocessor with on-chip MMU and caches, 128-pin ceramic pin grid array",
+ "mpn_check": "NOT FOUND as written. 'MC68030RC' has no speed grade, so it is a stem and not an order number. Freescale's 'Orderable Parts Information' table (product page of 27 Oct 2004) lists MC68030RC16C, MC68030RC20C, MC68030RC25C, MC68030RC33C, MC68030RC40C and MC68030RC50C, each as 'PGA 128', plus MC68030CRC25C and MC68030CRC33C. The 1990 manual, p.14-1, lists under 'Pin Grid Array RC Suffix': MC68030RC20, MC68030RC25, MC68030RC33, all 0 to 70 C. RC decodes to the 128-lead ceramic pin grid array, Case 789C-01 (UM p.14-4). NXP also uses 'MC68030RC' as the name of its RC pinout and case sheet.",
+ "package": "RC suffix: ceramic pin grid array (PGA), 128 leads, 13 x 13 grid, Case 789C-01",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "MC68030 Enhanced 32-Bit Microprocessor User's Manual, Third Edition (cited as UM)",
+   "doc_no": "MC68030UM/AD REV 2",
+   "rev_date": "1990 on the cover; Freescale's site lists the file as Rev 3, 1 Jan 1992",
+   "url": "https://web.archive.org/web/20170120063111id_/http://cache.freescale.com/files/32bit/doc/ref_manual/MC68030UM.pdf",
+   "page": "14-2 pin figure and VCC/GND table; 14-4 case; 14-1 ordering; 5-12 signal types; 12-2 pull-ups; 12-46 power"
+  },
+  {
+   "title": "Same manual, separate scan (used for most page images)",
+   "doc_no": "MC68030UM/AD REV 2",
+   "rev_date": "1990",
+   "url": "https://bitsavers.mirrorservice.org/components/motorola/68000/68030/MC68030_Users_Manual_3ed_1990.pdf",
+   "page": "same printed pages"
+  },
+  {
+   "title": "68030 RC Package Pinout and Case Diagram",
+   "doc_no": "MC68030RC",
+   "rev_date": "no date printed",
+   "url": "https://web.archive.org/web/20210304193500id_/https://www.nxp.com/docs/en/package-information/MC68030RC.pdf",
+   "page": "1-2 (reprint of UM p.14-2 and p.14-4)"
+  },
+  {
+   "title": "MC68030 User's Manual, Second Edition",
+   "doc_no": "MC68030UM/AD",
+   "rev_date": "1989",
+   "url": "https://www.vintageapple.org/macprogramming/pdf/MC68030_Enhanced_32_Bit_Microprocessor_Users_Manul_Second_Edition_1989.pdf",
+   "page": "14-2 pin figure"
+  },
+  {
+   "title": "M68000 Family Reference",
+   "doc_no": "FR68K/D",
+   "rev_date": "1988",
+   "url": "https://bitsavers.mirrorservice.org/components/motorola/68000/M68000_Family_Reference_1988.pdf",
+   "page": "3-138 pin figure and VCC/GND table; 9-14 case 789C-01"
+  },
+  {
+   "title": "MC68030 Technical Data",
+   "doc_no": "MC68030/D Rev. 3",
+   "rev_date": "1991",
+   "url": "https://bitsavers.mirrorservice.org/components/motorola/68000/68030/MC68030_Data_Sheet_1991.pdf",
+   "page": "47 pin figure (three misprinted names, see uncertainties)"
+  },
+  {
+   "title": "MC68030 Electrical Specifications (cited as EC)",
+   "doc_no": "MC68030EC/D Rev. 1",
+   "rev_date": "1990",
+   "url": "https://web.archive.org/web/20210304190950id_/https://www.nxp.com/docs/en/data-sheet/MC68030EC.pdf",
+   "page": "1 maximum ratings; 5 DC and clock; 6-9 timing"
+  },
+  {
+   "title": "MC68EC030 Technical Summary, with Freescale's MC68030 product page of 27 Oct 2004 attached",
+   "doc_no": "MC68EC030/D",
+   "rev_date": "1997 PDF; product page 27 Oct 2004",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/8c243ce8f50ae9110739e39e02dffc79.pdf?productCode=C3215493",
+   "page": "34 pin figure (same socket, real text) and guide-pin note; 35 case; PDF p.43 orderable parts"
+  },
+  {
+   "title": "MC68881/MC68882 Floating-Point Coprocessor User's Manual, Second Edition (cited as FUM)",
+   "doc_no": "MC68881UM/AD",
+   "rev_date": "1989",
+   "url": "https://web.archive.org/web/20170120063135id_/http://cache.freescale.com/files/32bit/doc/ref_manual/MC68881UM.pdf",
+   "page": "9-4 holding resistors on ~DSACK0 and ~DSACK1"
+  }
+ ],
+ "pins": [
+  {
+   "num": "A1",
+   "name": "~BR",
+   "type": "input",
+   "function": "Bus request",
+   "requirement": "Hold high if there is no other bus master: the processor keeps the bus only while ~BR and ~BGACK are both high (UM p.7-101). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "A2",
+   "name": "A0",
+   "type": "output",
+   "function": "Address bus bit 0, least significant (three-state)",
+   "requirement": "Not used by an MC68881/MC68882 on a 32-bit bus; that chip's own A0 is tied to VCC instead (UM p.12-6)."
+  },
+  {
+   "num": "A3",
+   "name": "A30",
+   "type": "output",
+   "function": "Address bus bit 30 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A4",
+   "name": "A28",
+   "type": "output",
+   "function": "Address bus bit 28 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A5",
+   "name": "A26",
+   "type": "output",
+   "function": "Address bus bit 26 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A6",
+   "name": "A24",
+   "type": "output",
+   "function": "Address bus bit 24 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A7",
+   "name": "A23",
+   "type": "output",
+   "function": "Address bus bit 23 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A8",
+   "name": "A21",
+   "type": "output",
+   "function": "Address bus bit 21 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A9",
+   "name": "A19",
+   "type": "output",
+   "function": "Address bus bit 19 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A10",
+   "name": "A17",
+   "type": "output",
+   "function": "Address bus bit 17 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A11",
+   "name": "A15",
+   "type": "output",
+   "function": "Address bus bit 15 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A12",
+   "name": "A13",
+   "type": "output",
+   "function": "Address bus bit 13 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "A13",
+   "name": "A10",
+   "type": "output",
+   "function": "Address bus bit 10 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B1",
+   "name": "~RMC",
+   "type": "output",
+   "function": "Read-modify-write cycle in progress (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B2",
+   "name": "~BG",
+   "type": "output",
+   "function": "Bus grant (not three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B3",
+   "name": "A31",
+   "type": "output",
+   "function": "Address bus bit 31, most significant (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B4",
+   "name": "A29",
+   "type": "output",
+   "function": "Address bus bit 29 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B5",
+   "name": "A27",
+   "type": "output",
+   "function": "Address bus bit 27 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B6",
+   "name": "A25",
+   "type": "output",
+   "function": "Address bus bit 25 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B7",
+   "name": "A22",
+   "type": "output",
+   "function": "Address bus bit 22 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B8",
+   "name": "A20",
+   "type": "output",
+   "function": "Address bus bit 20 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B9",
+   "name": "A16",
+   "type": "output",
+   "function": "Address bus bit 16 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B10",
+   "name": "A14",
+   "type": "output",
+   "function": "Address bus bit 14 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B11",
+   "name": "A12",
+   "type": "output",
+   "function": "Address bus bit 12 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B12",
+   "name": "A8",
+   "type": "output",
+   "function": "Address bus bit 8 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "B13",
+   "name": "A7",
+   "type": "output",
+   "function": "Address bus bit 7 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C1",
+   "name": "FC1",
+   "type": "output",
+   "function": "Function code bit 1 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C2",
+   "name": "~CIOUT",
+   "type": "output",
+   "function": "Cache inhibit out (three-state)",
+   "requirement": "May be left open if unused: UM p.12-2 lists it under 'No Connect'."
+  },
+  {
+   "num": "C3",
+   "name": "~BGACK",
+   "type": "input",
+   "function": "Bus grant acknowledge",
+   "requirement": "Hold high if there is no other bus master: ~BGACK low on its own makes the processor release the bus (UM p.7-102). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "C4",
+   "name": "A1",
+   "type": "output",
+   "function": "Address bus bit 1 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C5",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the address bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "C6",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for the address bus",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "C7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the address bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "C8",
+   "name": "A18",
+   "type": "output",
+   "function": "Address bus bit 18 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the address bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "C10",
+   "name": "A11",
+   "type": "output",
+   "function": "Address bus bit 11 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C11",
+   "name": "A9",
+   "type": "output",
+   "function": "Address bus bit 9 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C12",
+   "name": "A5",
+   "type": "output",
+   "function": "Address bus bit 5 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "C13",
+   "name": "A4",
+   "type": "output",
+   "function": "Address bus bit 4 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D1",
+   "name": "FC2",
+   "type": "output",
+   "function": "Function code bit 2 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D2",
+   "name": "FC0",
+   "type": "output",
+   "function": "Function code bit 0 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D3",
+   "name": "~OCS",
+   "type": "output",
+   "function": "Operand cycle start (not three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D4",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for FC0-FC2, ~RMC, ~OCS, ~CIOUT and ~BG",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "D5",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect",
+   "requirement": "'Do not connect to this pin.' (UM p.14-2). The pin exists, so it still needs a hole or socket position. This is one of four pins the MC68EC030 does not have, so a 124-pin MC68EC030 socket will not accept this part (MC68EC030/D p.34)."
+  },
+  {
+   "num": "D10",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for the address bus",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "D11",
+   "name": "A6",
+   "type": "output",
+   "function": "Address bus bit 6 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D12",
+   "name": "A3",
+   "type": "output",
+   "function": "Address bus bit 3 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "D13",
+   "name": "A2",
+   "type": "output",
+   "function": "Address bus bit 2 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "E1",
+   "name": "CLK",
+   "type": "input",
+   "function": "Clock",
+   "requirement": "'A continuous clock must be supplied to the MC68030 when it is powered up.' (EC p.1). It must be stable by the time VCC reaches its minimum operating level (UM p.7-103)."
+  },
+  {
+   "num": "E2",
+   "name": "~AVEC",
+   "type": "input",
+   "function": "Autovector: ends an interrupt acknowledge cycle with an internally generated vector",
+   "requirement": "Hold high unless autovectors are wanted. When it ends an interrupt acknowledge cycle, ~STERM and ~DSACKx must stay high (UM p.7-71). Ignored in all other bus cycles (UM p.7-6). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "E3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for FC0-FC2, ~RMC, ~OCS, ~CIOUT and ~BG",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "E11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the address bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "E12",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect",
+   "requirement": "'Do not connect to this pin.' (UM p.14-2). The pin exists, so it still needs a hole or socket position."
+  },
+  {
+   "num": "E13",
+   "name": "~IPEND",
+   "type": "output",
+   "function": "Interrupt pending (not three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "F1",
+   "name": "~DSACK0",
+   "type": "input",
+   "function": "Data transfer and size acknowledge 0",
+   "requirement": "(~DSACK1,~DSACK0): high,high = wait; high,low = 8-bit port; low,high = 16-bit port; low,low = 32-bit port (UM Table 7-1, p.7-7). Must be high between bus cycles; an MC68881/MC68882 on this line needs an external holding resistor (FUM p.9-4)."
+  },
+  {
+   "num": "F2",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "F3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "F4",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect",
+   "requirement": "'Do not connect to this pin.' (UM p.14-2). The pin exists, so it still needs a hole or socket position. This is one of four pins the MC68EC030 does not have, so a 124-pin MC68EC030 socket will not accept this part (MC68EC030/D p.34)."
+  },
+  {
+   "num": "F10",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect",
+   "requirement": "'Do not connect to this pin.' (UM p.14-2). The pin exists, so it still needs a hole or socket position. This is one of four pins the MC68EC030 does not have, so a 124-pin MC68EC030 socket will not accept this part (MC68EC030/D p.34)."
+  },
+  {
+   "num": "F11",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "F12",
+   "name": "~RESET",
+   "type": "open_drain",
+   "function": "Reset: input, and open-drain output driven by the RESET instruction",
+   "requirement": "Needs a pull-up because the output is open-drain (UM p.5-9); the manual gives no value. External logic must hold it low for at least 520 clocks after VCC is in tolerance (UM p.7-103). Input edges must take no more than 1.5 clocks (EC p.7, spec 32), so a slow RC ramp directly on this pin breaks the specification."
+  },
+  {
+   "num": "F13",
+   "name": "~MMUDIS",
+   "type": "input",
+   "function": "MMU disable",
+   "requirement": "If unused, pull up: UM p.12-2 lists it under 'Pulled Up' (one shared 1 kohm resistor). Low turns off address translation by the MMU (UM p.5-10, p.9-15)."
+  },
+  {
+   "num": "G1",
+   "name": "~STERM",
+   "type": "input",
+   "function": "Synchronous termination: ends a 32-bit synchronous bus cycle",
+   "requirement": "If unused, pull up: UM p.12-2 lists it under 'Pulled Up' (one shared 1 kohm resistor). Must not float: it has to be stable at every rising clock edge while ~AS is low (UM p.7-3). Never low in the same bus cycle as ~DSACK0 or ~DSACK1 (UM p.7-30, p.7-79)."
+  },
+  {
+   "num": "G2",
+   "name": "~DSACK1",
+   "type": "input",
+   "function": "Data transfer and size acknowledge 1",
+   "requirement": "(~DSACK1,~DSACK0): high,high = wait; high,low = 8-bit port; low,high = 16-bit port; low,low = 32-bit port (UM Table 7-1, p.7-7). Must be high between bus cycles; an MC68881/MC68882 on this line needs an external holding resistor (FUM p.9-4)."
+  },
+  {
+   "num": "G3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "G11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "G12",
+   "name": "~IPL2",
+   "type": "input",
+   "function": "Interrupt priority level bit 2 (most significant)",
+   "requirement": "Hold high if unused: all three high = no interrupt, all three low = level 7, which cannot be masked (UM p.8-15, p.8-16). Hold a request until the processor acknowledges it (UM p.8-15). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "G13",
+   "name": "~IPL1",
+   "type": "input",
+   "function": "Interrupt priority level bit 1",
+   "requirement": "Hold high if unused: all three high = no interrupt, all three low = level 7, which cannot be masked (UM p.8-15, p.8-16). Hold a request until the processor acknowledges it (UM p.8-15). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "H1",
+   "name": "~BERR",
+   "type": "input",
+   "function": "Bus error",
+   "requirement": "Hold high when idle. External logic can pull it low when no device answers a cycle (UM p.7-75); this is also how the processor detects a missing coprocessor (UM p.8-10, p.10-68). An open-collector driver needs a properly sized pull-up (UM p.12-35); the manual gives no value."
+  },
+  {
+   "num": "H2",
+   "name": "~HALT",
+   "type": "input",
+   "function": "Halt",
+   "requirement": "Input only on this part, unlike the MC68020 (UM p.12-3). Hold high if unused. An open-collector driver needs a properly sized pull-up (UM p.12-35); the manual gives no value."
+  },
+  {
+   "num": "H3",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "H11",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "H12",
+   "name": "~CDIS",
+   "type": "input",
+   "function": "Cache disable",
+   "requirement": "Hold high for normal use: low disables both on-chip caches whatever the CACR enable bits say (UM p.6-3). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "H13",
+   "name": "~IPL0",
+   "type": "input",
+   "function": "Interrupt priority level bit 0 (least significant)",
+   "requirement": "Hold high if unused: all three high = no interrupt, all three low = level 7, which cannot be masked (UM p.8-15, p.8-16). Hold a request until the processor acknowledges it (UM p.8-15). The manual gives no pull-up value for this pin."
+  },
+  {
+   "num": "J1",
+   "name": "~CBACK",
+   "type": "input",
+   "function": "Cache burst acknowledge",
+   "requirement": "If unused, pull up: UM p.12-2 lists it under 'Pulled Up' (one shared 1 kohm resistor). Must not float: it has to be stable at every rising clock edge while ~AS is low (UM p.7-3). Ignored in cycles that end with ~DSACKx or ~BERR (UM p.7-28)."
+  },
+  {
+   "num": "J2",
+   "name": "~AS",
+   "type": "output",
+   "function": "Address strobe (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "J3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for ~ECS, SIZ0, SIZ1, ~DS, ~AS, ~DBEN, ~CBREQ and R/~W",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "J11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the data bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "J12",
+   "name": "~STATUS",
+   "type": "output",
+   "function": "Internal microsequencer status (not three-state)",
+   "requirement": "May be left open if unused: UM p.12-2 lists it under 'No Connect'."
+  },
+  {
+   "num": "J13",
+   "name": "~REFILL",
+   "type": "output",
+   "function": "Pipeline refill (not three-state)",
+   "requirement": "May be left open if unused: UM p.12-2 lists it under 'No Connect'."
+  },
+  {
+   "num": "K1",
+   "name": "~CBREQ",
+   "type": "output",
+   "function": "Cache burst request (three-state)",
+   "requirement": "May be left open if unused: UM p.12-2 lists it under 'No Connect'."
+  },
+  {
+   "num": "K2",
+   "name": "~DS",
+   "type": "output",
+   "function": "Data strobe (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "K3",
+   "name": "SIZ1",
+   "type": "output",
+   "function": "Transfer size bit 1 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "K4",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for ~ECS, SIZ0, SIZ1, ~DS, ~AS, ~DBEN, ~CBREQ and R/~W",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "K5",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect",
+   "requirement": "'Do not connect to this pin.' (UM p.14-2). The pin exists, so it still needs a hole or socket position. This is one of four pins the MC68EC030 does not have, so a 124-pin MC68EC030 socket will not accept this part (MC68EC030/D p.34)."
+  },
+  {
+   "num": "K10",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for the data bus",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "K11",
+   "name": "D5",
+   "type": "bidir",
+   "function": "Data bus bit 5 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "K12",
+   "name": "D1",
+   "type": "bidir",
+   "function": "Data bus bit 1 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "K13",
+   "name": "D0",
+   "type": "bidir",
+   "function": "Data bus bit 0, least significant (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "L1",
+   "name": "~CIIN",
+   "type": "input",
+   "function": "Cache inhibit in",
+   "requirement": "If unused, pull up: UM p.12-2 lists it under 'Pulled Up' (one shared 1 kohm resistor). Must not float: it has to be stable at every rising clock edge while ~AS is low (UM p.7-3). Low keeps the data being read out of the on-chip caches (UM p.6-3, p.7-29)."
+  },
+  {
+   "num": "L2",
+   "name": "SIZ0",
+   "type": "output",
+   "function": "Transfer size bit 0 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "L3",
+   "name": "R/~W",
+   "type": "output",
+   "function": "Read/write: high = read, low = write (three-state)",
+   "requirement": "Must be part of the byte-select logic if data is cachable, because a cachable read must return the whole port width (UM p.12-3, p.12-9)."
+  },
+  {
+   "num": "L4",
+   "name": "D30",
+   "type": "bidir",
+   "function": "Data bus bit 30 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "L5",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the data bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "L6",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for the data bus",
+   "requirement": "Connect to the VCC plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "L7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the data bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "L8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~RESET, ~STATUS, ~REFILL and misc.",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "L9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for the data bus",
+   "requirement": "Connect to the GND plane; 'a low-impedance connection' is required for all VCC and GND pins (UM p.12-46)."
+  },
+  {
+   "num": "L10",
+   "name": "D10",
+   "type": "bidir",
+   "function": "Data bus bit 10 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "L11",
+   "name": "D7",
+   "type": "bidir",
+   "function": "Data bus bit 7 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "L12",
+   "name": "D4",
+   "type": "bidir",
+   "function": "Data bus bit 4 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "L13",
+   "name": "D2",
+   "type": "bidir",
+   "function": "Data bus bit 2 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M1",
+   "name": "~DBEN",
+   "type": "output",
+   "function": "Data buffer enable (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M2",
+   "name": "~ECS",
+   "type": "output",
+   "function": "External cycle start (not three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M3",
+   "name": "D29",
+   "type": "bidir",
+   "function": "Data bus bit 29 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M4",
+   "name": "D27",
+   "type": "bidir",
+   "function": "Data bus bit 27 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M5",
+   "name": "D24",
+   "type": "bidir",
+   "function": "Data bus bit 24 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M6",
+   "name": "D22",
+   "type": "bidir",
+   "function": "Data bus bit 22 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M7",
+   "name": "D20",
+   "type": "bidir",
+   "function": "Data bus bit 20 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M8",
+   "name": "D17",
+   "type": "bidir",
+   "function": "Data bus bit 17 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "M9",
+   "name": "D14",
+   "type": "bidir",
+   "function": "Data bus bit 14 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M10",
+   "name": "D12",
+   "type": "bidir",
+   "function": "Data bus bit 12 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M11",
+   "name": "D9",
+   "type": "bidir",
+   "function": "Data bus bit 9 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M12",
+   "name": "D6",
+   "type": "bidir",
+   "function": "Data bus bit 6 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "M13",
+   "name": "D3",
+   "type": "bidir",
+   "function": "Data bus bit 3 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "N1",
+   "name": "D31",
+   "type": "bidir",
+   "function": "Data bus bit 31, most significant (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N2",
+   "name": "D28",
+   "type": "bidir",
+   "function": "Data bus bit 28 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N3",
+   "name": "D26",
+   "type": "bidir",
+   "function": "Data bus bit 26 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N4",
+   "name": "D25",
+   "type": "bidir",
+   "function": "Data bus bit 25 (three-state)",
+   "requirement": "An 8-bit port must use D31-D24 and a 16-bit port D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N5",
+   "name": "D23",
+   "type": "bidir",
+   "function": "Data bus bit 23 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N6",
+   "name": "D21",
+   "type": "bidir",
+   "function": "Data bus bit 21 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N7",
+   "name": "D19",
+   "type": "bidir",
+   "function": "Data bus bit 19 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N8",
+   "name": "D18",
+   "type": "bidir",
+   "function": "Data bus bit 18 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N9",
+   "name": "D16",
+   "type": "bidir",
+   "function": "Data bus bit 16 (three-state)",
+   "requirement": "A 16-bit port must use D31-D16 (UM p.7-7)."
+  },
+  {
+   "num": "N10",
+   "name": "D15",
+   "type": "bidir",
+   "function": "Data bus bit 15 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "N11",
+   "name": "D13",
+   "type": "bidir",
+   "function": "Data bus bit 13 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "N12",
+   "name": "D11",
+   "type": "bidir",
+   "function": "Data bus bit 11 (three-state)",
+   "requirement": ""
+  },
+  {
+   "num": "N13",
+   "name": "D8",
+   "type": "bidir",
+   "function": "Data bus bit 8 (three-state)",
+   "requirement": ""
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "The manual's figure is a BOTTOM view: 'BOTTOM VIEW' is printed in its centre square (UM p.14-2), with the pins facing the reader, A1 at lower left, numbers rising to the right and letters rising upwards. Conversion: mirror left to right (component side, A1 now at lower right), then turn 180 degrees. Result, looking down at the component side: A1 is TOP-LEFT, numbers 1 to 13 run left to right, letters A B C D E F G H J K L M N (no I) run top to bottom. The net effect is the printed figure flipped top to bottom. Mirror test: seen from the component side, corners A1, A13, N13, N1 run CLOCKWISE. On a mirrored footprint they run counter-clockwise.",
+ "geometry": {
+  "pitch_mm": 2.54,
+  "body_mm": [
+   34.54,
+   34.54
+  ],
+  "lead_span_mm": 30.48,
+  "recommended_land": "",
+  "body_range_mm": "34.04 to 35.05 each way (UM p.14-4, dims A and B); body_mm holds the midpoint",
+  "lead_span_note": "centre of row 1 to centre of row 13, 12 x 2.54 mm",
+  "lead_diameter_mm": "0.44 to 0.55 (dim D)",
+  "lead_length_mm": "4.32 to 4.95 (dim K)",
+  "body_height_mm": "2.54 to 3.81 (dim C)",
+  "lead_position_tolerance_mm": "0.13 diameter at maximum material",
+  "land_note": "None of the manufacturer documents gives a PCB land pattern or hole size. Holes must clear a 0.55 mm lead, or follow the socket maker's drawing."
+ },
+ "limits": {
+  "vcc_operating": "5.0 V +/-5%, 4.75 to 5.25 V (EC p.5)",
+  "vcc_absolute_maximum": "-0.3 to +7.0 V (EC p.1)",
+  "input_absolute_maximum": "-0.5 to +7.0 V (EC p.1)",
+  "vih": "2.0 V min, VCC max (EC p.5)",
+  "vil": "0.8 V max, -0.5 V min (EC p.5)",
+  "voh": "2.4 V min at 400 uA (EC p.5). No maximum is given, so treat outputs as reaching VCC (own remark).",
+  "vol": "0.5 V max at 3.2 mA for A0-A31, FC0-FC2, SIZ0, SIZ1, ~BG, D0-D31; at 5.3 mA for ~CBREQ, ~AS, ~DS, R/~W, ~RMC, ~DBEN, ~IPEND; at 2.0 mA for ~STATUS, ~REFILL, ~CIOUT, ~ECS, ~OCS; at 10.7 mA for ~RESET (EC p.5)",
+  "input_leakage": "+/-2.5 uA for ~BERR, ~BR, ~BGACK, CLK, ~IPL0-~IPL2, ~AVEC, ~CDIS, ~DSACK0, ~DSACK1; +/-20 uA for ~HALT, ~RESET (EC p.5)",
+  "load_capacitance": "50 pF for ~ECS, ~OCS; 70 pF for ~CIOUT, ~STATUS, ~REFILL; 130 pF for all others (EC p.5)",
+  "power_dissipation": "2.6 W max at 0 C ambient (EC p.5)",
+  "temperature": "0 to 70 C ambient; the 50 MHz part is limited to 80 C case (EC p.1)",
+  "thermal_resistance": "30 C/W junction to ambient, 15 C/W junction to case, both estimated (EC p.1)",
+  "clock_range": "12.5-20, 12.5-25, 20-33.33, 25-40, 25-50 MHz for the 20, 25, 33.33, 40 and 50 MHz grades (EC p.5)",
+  "clock_rise_fall": "5, 4, 3, 2, 2 ns max in the same grade order (EC p.5)",
+  "reset_edge_time": "1.5 clocks max (EC p.7, spec 32). Own arithmetic: 60 ns at 25 MHz, 45 ns at 33.33 MHz, 30 ns at 50 MHz",
+  "reset_low_time": "520 clocks min after VCC is in tolerance (UM p.7-103) and for later resets (UM p.7-104)",
+  "decoupling": "'a set of 10 uF, 0.1 uF, and 330 pF capacitors in parallel', as close as possible (UM p.12-46)",
+  "smallest_reset_pull_up": "Own arithmetic: about 450 ohm in total, from 0.5 V at 10.7 mA and VCC 5.25 V"
+ },
+ "uncertainties": [
+  "The manual gives no termination value or explicit rule for ~BR, ~BGACK, ~IPL0-~IPL2, ~AVEC, ~CDIS, ~BERR, ~HALT, ~DSACK0, ~DSACK1 and ~RESET. 'Hold high' in those entries is my conclusion from what each pin does when low, plus the general rule on unused inputs (EC p.1).",
+  "MC68030/D Rev. 3 (1991), p.47, prints D14, D12 and D8 at B10, B11 and B12. I treat these as misprints: the same figure already has D14, D12 and D8 at M9, M10 and N13, and six other Motorola and Freescale figures print A14, A12 and A8.",
+  "One mirror check could not be closed. The signal order around the FE flat pack (UM p.14-3, 'TOP VIEW') runs the same way round as this BOTTOM VIEW, which is only right if the die faces down in the FE package. No document I found says so. The orientation above does not depend on it.",
+  "UM p.7-7 prints 'data bus bits 16-32' for a 16-bit port. Read as D16-D31.",
+  "The last letter of Freescale's order numbers (for example MC68030RC25C) is not explained in any document I found.",
+  "The leakage table (EC p.5) does not list ~STERM, ~CBACK, ~CIIN or ~MMUDIS.",
+  "NXP's live site returned 404 for these documents, so archived copies of the same files were used.",
+  "No KiCad symbol or footprint exists for this part, so there is no check against that library."
+ ],
+ "grid_top_view": {
+  "A1": {
+   "col": 1,
+   "row": 1
+  },
+  "A2": {
+   "col": 2,
+   "row": 1
+  },
+  "A3": {
+   "col": 3,
+   "row": 1
+  },
+  "A4": {
+   "col": 4,
+   "row": 1
+  },
+  "A5": {
+   "col": 5,
+   "row": 1
+  },
+  "A6": {
+   "col": 6,
+   "row": 1
+  },
+  "A7": {
+   "col": 7,
+   "row": 1
+  },
+  "A8": {
+   "col": 8,
+   "row": 1
+  },
+  "A9": {
+   "col": 9,
+   "row": 1
+  },
+  "A10": {
+   "col": 10,
+   "row": 1
+  },
+  "A11": {
+   "col": 11,
+   "row": 1
+  },
+  "A12": {
+   "col": 12,
+   "row": 1
+  },
+  "A13": {
+   "col": 13,
+   "row": 1
+  },
+  "B1": {
+   "col": 1,
+   "row": 2
+  },
+  "B2": {
+   "col": 2,
+   "row": 2
+  },
+  "B3": {
+   "col": 3,
+   "row": 2
+  },
+  "B4": {
+   "col": 4,
+   "row": 2
+  },
+  "B5": {
+   "col": 5,
+   "row": 2
+  },
+  "B6": {
+   "col": 6,
+   "row": 2
+  },
+  "B7": {
+   "col": 7,
+   "row": 2
+  },
+  "B8": {
+   "col": 8,
+   "row": 2
+  },
+  "B9": {
+   "col": 9,
+   "row": 2
+  },
+  "B10": {
+   "col": 10,
+   "row": 2
+  },
+  "B11": {
+   "col": 11,
+   "row": 2
+  },
+  "B12": {
+   "col": 12,
+   "row": 2
+  },
+  "B13": {
+   "col": 13,
+   "row": 2
+  },
+  "C1": {
+   "col": 1,
+   "row": 3
+  },
+  "C2": {
+   "col": 2,
+   "row": 3
+  },
+  "C3": {
+   "col": 3,
+   "row": 3
+  },
+  "C4": {
+   "col": 4,
+   "row": 3
+  },
+  "C5": {
+   "col": 5,
+   "row": 3
+  },
+  "C6": {
+   "col": 6,
+   "row": 3
+  },
+  "C7": {
+   "col": 7,
+   "row": 3
+  },
+  "C8": {
+   "col": 8,
+   "row": 3
+  },
+  "C9": {
+   "col": 9,
+   "row": 3
+  },
+  "C10": {
+   "col": 10,
+   "row": 3
+  },
+  "C11": {
+   "col": 11,
+   "row": 3
+  },
+  "C12": {
+   "col": 12,
+   "row": 3
+  },
+  "C13": {
+   "col": 13,
+   "row": 3
+  },
+  "D1": {
+   "col": 1,
+   "row": 4
+  },
+  "D2": {
+   "col": 2,
+   "row": 4
+  },
+  "D3": {
+   "col": 3,
+   "row": 4
+  },
+  "D4": {
+   "col": 4,
+   "row": 4
+  },
+  "D5": {
+   "col": 5,
+   "row": 4
+  },
+  "D10": {
+   "col": 10,
+   "row": 4
+  },
+  "D11": {
+   "col": 11,
+   "row": 4
+  },
+  "D12": {
+   "col": 12,
+   "row": 4
+  },
+  "D13": {
+   "col": 13,
+   "row": 4
+  },
+  "E1": {
+   "col": 1,
+   "row": 5
+  },
+  "E2": {
+   "col": 2,
+   "row": 5
+  },
+  "E3": {
+   "col": 3,
+   "row": 5
+  },
+  "E11": {
+   "col": 11,
+   "row": 5
+  },
+  "E12": {
+   "col": 12,
+   "row": 5
+  },
+  "E13": {
+   "col": 13,
+   "row": 5
+  },
+  "F1": {
+   "col": 1,
+   "row": 6
+  },
+  "F2": {
+   "col": 2,
+   "row": 6
+  },
+  "F3": {
+   "col": 3,
+   "row": 6
+  },
+  "F4": {
+   "col": 4,
+   "row": 6
+  },
+  "F10": {
+   "col": 10,
+   "row": 6
+  },
+  "F11": {
+   "col": 11,
+   "row": 6
+  },
+  "F12": {
+   "col": 12,
+   "row": 6
+  },
+  "F13": {
+   "col": 13,
+   "row": 6
+  },
+  "G1": {
+   "col": 1,
+   "row": 7
+  },
+  "G2": {
+   "col": 2,
+   "row": 7
+  },
+  "G3": {
+   "col": 3,
+   "row": 7
+  },
+  "G11": {
+   "col": 11,
+   "row": 7
+  },
+  "G12": {
+   "col": 12,
+   "row": 7
+  },
+  "G13": {
+   "col": 13,
+   "row": 7
+  },
+  "H1": {
+   "col": 1,
+   "row": 8
+  },
+  "H2": {
+   "col": 2,
+   "row": 8
+  },
+  "H3": {
+   "col": 3,
+   "row": 8
+  },
+  "H11": {
+   "col": 11,
+   "row": 8
+  },
+  "H12": {
+   "col": 12,
+   "row": 8
+  },
+  "H13": {
+   "col": 13,
+   "row": 8
+  },
+  "J1": {
+   "col": 1,
+   "row": 9
+  },
+  "J2": {
+   "col": 2,
+   "row": 9
+  },
+  "J3": {
+   "col": 3,
+   "row": 9
+  },
+  "J11": {
+   "col": 11,
+   "row": 9
+  },
+  "J12": {
+   "col": 12,
+   "row": 9
+  },
+  "J13": {
+   "col": 13,
+   "row": 9
+  },
+  "K1": {
+   "col": 1,
+   "row": 10
+  },
+  "K2": {
+   "col": 2,
+   "row": 10
+  },
+  "K3": {
+   "col": 3,
+   "row": 10
+  },
+  "K4": {
+   "col": 4,
+   "row": 10
+  },
+  "K5": {
+   "col": 5,
+   "row": 10
+  },
+  "K10": {
+   "col": 10,
+   "row": 10
+  },
+  "K11": {
+   "col": 11,
+   "row": 10
+  },
+  "K12": {
+   "col": 12,
+   "row": 10
+  },
+  "K13": {
+   "col": 13,
+   "row": 10
+  },
+  "L1": {
+   "col": 1,
+   "row": 11
+  },
+  "L2": {
+   "col": 2,
+   "row": 11
+  },
+  "L3": {
+   "col": 3,
+   "row": 11
+  },
+  "L4": {
+   "col": 4,
+   "row": 11
+  },
+  "L5": {
+   "col": 5,
+   "row": 11
+  },
+  "L6": {
+   "col": 6,
+   "row": 11
+  },
+  "L7": {
+   "col": 7,
+   "row": 11
+  },
+  "L8": {
+   "col": 8,
+   "row": 11
+  },
+  "L9": {
+   "col": 9,
+   "row": 11
+  },
+  "L10": {
+   "col": 10,
+   "row": 11
+  },
+  "L11": {
+   "col": 11,
+   "row": 11
+  },
+  "L12": {
+   "col": 12,
+   "row": 11
+  },
+  "L13": {
+   "col": 13,
+   "row": 11
+  },
+  "M1": {
+   "col": 1,
+   "row": 12
+  },
+  "M2": {
+   "col": 2,
+   "row": 12
+  },
+  "M3": {
+   "col": 3,
+   "row": 12
+  },
+  "M4": {
+   "col": 4,
+   "row": 12
+  },
+  "M5": {
+   "col": 5,
+   "row": 12
+  },
+  "M6": {
+   "col": 6,
+   "row": 12
+  },
+  "M7": {
+   "col": 7,
+   "row": 12
+  },
+  "M8": {
+   "col": 8,
+   "row": 12
+  },
+  "M9": {
+   "col": 9,
+   "row": 12
+  },
+  "M10": {
+   "col": 10,
+   "row": 12
+  },
+  "M11": {
+   "col": 11,
+   "row": 12
+  },
+  "M12": {
+   "col": 12,
+   "row": 12
+  },
+  "M13": {
+   "col": 13,
+   "row": 12
+  },
+  "N1": {
+   "col": 1,
+   "row": 13
+  },
+  "N2": {
+   "col": 2,
+   "row": 13
+  },
+  "N3": {
+   "col": 3,
+   "row": 13
+  },
+  "N4": {
+   "col": 4,
+   "row": 13
+  },
+  "N5": {
+   "col": 5,
+   "row": 13
+  },
+  "N6": {
+   "col": 6,
+   "row": 13
+  },
+  "N7": {
+   "col": 7,
+   "row": 13
+  },
+  "N8": {
+   "col": 8,
+   "row": 13
+  },
+  "N9": {
+   "col": 9,
+   "row": 13
+  },
+  "N10": {
+   "col": 10,
+   "row": 13
+  },
+  "N11": {
+   "col": 11,
+   "row": 13
+  },
+  "N12": {
+   "col": 12,
+   "row": 13
+  },
+  "N13": {
+   "col": 13,
+   "row": 13
+  }
+ },
+ "no_pin_positions": {
+  "count": 41,
+  "positions": [
+   "D6",
+   "D7",
+   "D8",
+   "D9",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "E9",
+   "E10",
+   "F5",
+   "F6",
+   "F7",
+   "F8",
+   "F9",
+   "G4",
+   "G5",
+   "G6",
+   "G7",
+   "G8",
+   "G9",
+   "G10",
+   "H4",
+   "H5",
+   "H6",
+   "H7",
+   "H8",
+   "H9",
+   "H10",
+   "J4",
+   "J5",
+   "J6",
+   "J7",
+   "J8",
+   "J9",
+   "J10",
+   "K6",
+   "K7",
+   "K8",
+   "K9"
+  ],
+  "source": "UM p.14-2 figure and p.14-4 case drawing; both show the same 128 positions"
+ },
+ "figure_view": {
+  "printed_label": "BOTTOM VIEW",
+  "evidence": [
+   "'BOTTOM VIEW' is printed in the pin figure of UM 3rd ed. p.14-2, UM 2nd ed. p.14-2, NXP's MC68030RC sheet, MC68030/D Rev. 3 p.47 and FR68K/D p.3-138, and in the MC68EC030 figure for the same grid (MC68EC030/D p.34, MC68EC030UM/AD p.14-2).",
+   "Case 789C-01 (UM p.14-4) shows both sides: the lid side (no pins, faces up on the board) has the index corner at lower RIGHT, the pin side has A1 at lower LEFT. That is the mirror.",
+   "Atmel's TS68020 sheet (2115A-HIREL-07/02, p.41), same family and same 13 x 13 grid, labels both sides: 'TOP VIEW' has the index corner at top left."
+  ]
+ },
+ "vcc_gnd_table_check": {
+  "table": "UM p.14-2 and Table 12-7, p.12-46",
+  "vcc": {
+   "the address bus": [
+    "C6",
+    "D10"
+   ],
+   "the data bus": [
+    "L6",
+    "K10"
+   ],
+   "~ECS, SIZ0, SIZ1, ~DS, ~AS, ~DBEN, ~CBREQ and R/~W": [
+    "K4"
+   ],
+   "FC0-FC2, ~RMC, ~OCS, ~CIOUT and ~BG": [
+    "D4"
+   ],
+   "internal logic, ~RESET, ~STATUS, ~REFILL and misc.": [
+    "H3",
+    "F2",
+    "F11",
+    "H11"
+   ]
+  },
+  "gnd": {
+   "the address bus": [
+    "C5",
+    "C7",
+    "C9",
+    "E11"
+   ],
+   "the data bus": [
+    "J11",
+    "L9",
+    "L7",
+    "L5"
+   ],
+   "~ECS, SIZ0, SIZ1, ~DS, ~AS, ~DBEN, ~CBREQ and R/~W": [
+    "J3"
+   ],
+   "FC0-FC2, ~RMC, ~OCS, ~CIOUT and ~BG": [
+    "E3"
+   ],
+   "internal logic, ~RESET, ~STATUS, ~REFILL and misc.": [
+    "L8",
+    "G3",
+    "F3",
+    "G11"
+   ]
+  },
+  "result": "Exact match with the figure: 10 VCC and 14 GND pins, the totals given on p.12-44. No disagreement."
+ },
+ "transcription_checks": [
+  "Reading 1 (by rows) against reading 2 (by columns, other scan), the 2nd edition figure, a later fresh reading (by columns, 300 dpi) and the 1988 Family Reference figure: 128 positions, 0 differences each.",
+  "Script comparison with the MC68EC030/D figure, which is real text and needed no transcription: 123 pins match. The other 5 differ as expected for that part: F13 is NC instead of ~MMUDIS, and D5, F4, F10 and K5 do not exist.",
+  "A0-A31 and D0-D31 each appear exactly once; 99 different signals, 24 supply pins, 5 NC."
+ ],
+ "system_connection": {
+  "page_tags": "UM = MC68030 User's Manual, 3rd ed. EC = MC68030EC/D Electrical Specifications. FUM = MC68881/MC68882 User's Manual, 2nd ed. A page such as 12-2 is the printed page number.",
+  "general_rule": "'Reliability of operation is enhanced if unused inputs are tied to an appropriate logic voltage level (e.g., either GND or VCC).' (EC p.1)",
+  "unused_inputs": {
+   "~STERM": {
+    "when_unused": "pull up",
+    "basis": "stated in the manual",
+    "pages": "UM p.12-2; also p.7-3, p.7-30, p.7-79"
+   },
+   "~CBACK": {
+    "when_unused": "pull up",
+    "basis": "stated in the manual",
+    "pages": "UM p.12-2; also p.7-3, p.7-28"
+   },
+   "~CIIN": {
+    "when_unused": "pull up",
+    "basis": "stated in the manual",
+    "pages": "UM p.12-2; also p.7-3, p.7-29, p.7-30"
+   },
+   "~MMUDIS": {
+    "when_unused": "pull up",
+    "basis": "stated in the manual",
+    "pages": "UM p.12-2; also p.5-10, p.9-15"
+   },
+   "~CDIS": {
+    "when_unused": "hold high",
+    "basis": "my conclusion: low disables both caches",
+    "pages": "UM p.6-3, p.6-4"
+   },
+   "~AVEC": {
+    "when_unused": "hold high",
+    "basis": "my conclusion: low during an interrupt acknowledge cycle selects an autovector; ignored otherwise",
+    "pages": "UM p.7-6, p.7-71"
+   },
+   "~BGACK": {
+    "when_unused": "hold high",
+    "basis": "my conclusion: low on its own puts the processor's buses in high impedance",
+    "pages": "UM p.7-101, p.7-102"
+   },
+   "~BR": {
+    "when_unused": "hold high",
+    "basis": "my conclusion: low starts bus arbitration",
+    "pages": "UM p.7-97, p.7-101"
+   },
+   "~IPL0, ~IPL1, ~IPL2": {
+    "when_unused": "hold all three high",
+    "basis": "my conclusion from 'High levels on all three signals correspond to no interrupt requested (level 0)'",
+    "pages": "UM p.8-15, p.8-16"
+   },
+   "~HALT": {
+    "when_unused": "hold high",
+    "basis": "my conclusion: active-low input",
+    "pages": "UM p.5-12, p.12-3"
+   },
+   "~BERR": {
+    "when_unused": "hold high when idle",
+    "basis": "my conclusion: active-low input",
+    "pages": "UM p.5-12, p.7-75"
+   }
+  },
+  "pull_ups": {
+   "asked_for_by_the_manual": "~STERM, ~CBACK, ~CIIN, ~MMUDIS: one shared 1 kohm pull-up in the adapter example (UM p.12-1, p.12-2 Fig. 12-1)",
+   "needed_because_of_the_driver": "~RESET, because it is open-drain (UM p.5-9). ~DSACK0 and ~DSACK1, because an MC68881/MC68882 lets them float between cycles (FUM p.9-4). ~BERR and ~HALT, if their drivers are open collector (UM p.12-35).",
+   "no_value_given": "~RESET, ~DSACK0, ~DSACK1, ~BERR, ~HALT, ~BR, ~BGACK, ~IPL0-~IPL2, ~AVEC, ~CDIS"
+  },
+  "outputs_that_may_stay_open": "~STATUS, ~REFILL, ~CBREQ, ~CIOUT ('No Connect', UM p.12-2)",
+  "termination_signals": "~STERM and ~DSACKx 'must never both be asserted in the same cycle' (UM p.7-79). ~DSACKx still low in state 2 of the next bus cycle can end that cycle early (UM p.7-79).",
+  "dsack_encoding": {
+   "order": "~DSACK1,~DSACK0",
+   "H,H": "insert wait states",
+   "H,L": "8-bit port on D31-D24",
+   "L,H": "16-bit port on D31-D16",
+   "L,L": "32-bit port on D31-D0",
+   "pages": "UM Table 7-1, p.7-7"
+  },
+  "cachable_reads": "A cachable port must return its full width whatever SIZ0 and SIZ1 say (UM p.12-3).",
+  "reset": "520 clocks low after VCC is in tolerance, clock already stable (UM p.7-103). The RESET instruction drives the pin low for 512 clocks (UM p.7-105). Edges no slower than 1.5 clocks (EC p.7).",
+  "bus_arbitration": "Bus requests are recognized even during ~RESET and ~HALT (UM p.7-97).",
+  "power": "10 VCC and 14 GND pins (UM p.12-44), all through low-impedance connections to the planes; 10 uF, 0.1 uF and 330 pF in parallel close to the part (UM p.12-46).",
+  "coprocessor": "The wiring to an MC68881/MC68882 is in MC68882RC.json. ~CIIN plays no part in it, because CPU-space accesses are never cached (UM p.12-6).",
+  "not_an_mc68020_replacement": "The MC68030 is not pin compatible with the MC68020 (UM p.12-1). An MC68020 pin table cannot be used for it."
+ }
+}

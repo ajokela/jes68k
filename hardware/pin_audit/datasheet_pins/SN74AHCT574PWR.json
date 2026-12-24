@@ -1,0 +1,197 @@
+{
+ "mpn": "SN74AHCT574PWR",
+ "manufacturer": "Texas Instruments",
+ "description": "Octal edge-triggered D-type flip-flop with 3-state outputs, TTL-compatible inputs",
+ "mpn_check": "FOUND. Package Option Addendum p13 (dated 23-Oct-2026): \"SN74AHCT574PWR | Active | Production | TSSOP (PW) | 20 | 2000 | LARGE T&R | Yes | NIPDAU | Level-1-260C-UNLIM | -40 to 125 | HB574\". PW = TSSOP-20, R = tape and reel. The tube version SN74AHCT574PW is listed as Obsolete; PWR is Active.",
+ "package": "TSSOP-20, TI package code PW, drawing PW0020A (4220206/A, 02/2017)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SNx4AHCT574 data sheet (title page calls it \"Octal Transparent D-Type Latches With 3-State Outputs\")",
+   "doc_no": "SCLS245N",
+   "rev_date": "October 1995, revised July 2024 (package addendum 23-Oct-2026)",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74ahct574.pdf",
+   "page": "p3 pins; p4-6 limits and timing; p8 function; p9-10 application; p13 ordering; p20-21 package"
+  },
+  {
+   "title": "KiCad library 74xx.kicad_sym, symbol 74HCT574 (SECONDARY cross-check only), all 20 positions agree; KiCad numbers the bits D0-D7/Q0-Q7",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "OE#",
+   "type": "input",
+   "function": "Output enable, ACTIVE LOW (overbar in datasheet). LOW = outputs driven, HIGH = all eight Q outputs Hi-Z",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1). The document gives no pull-up or power-up instruction for this pin."
+  },
+  {
+   "num": "2",
+   "name": "1D",
+   "type": "input",
+   "function": "Data input, bit 1 (output is pin 19)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "3",
+   "name": "2D",
+   "type": "input",
+   "function": "Data input, bit 2 (output is pin 18)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "4",
+   "name": "3D",
+   "type": "input",
+   "function": "Data input, bit 3 (output is pin 17)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "5",
+   "name": "4D",
+   "type": "input",
+   "function": "Data input, bit 4 (output is pin 16)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "6",
+   "name": "5D",
+   "type": "input",
+   "function": "Data input, bit 5 (output is pin 15)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "7",
+   "name": "6D",
+   "type": "input",
+   "function": "Data input, bit 6 (output is pin 14)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "8",
+   "name": "7D",
+   "type": "input",
+   "function": "Data input, bit 7 (output is pin 13)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "9",
+   "name": "8D",
+   "type": "input",
+   "function": "Data input, bit 8 (output is pin 12)",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "11",
+   "name": "CLK",
+   "type": "input",
+   "function": "Clock: data is stored on the RISING edge",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1). Edge-triggered clock, not a latch enable (p8)."
+  },
+  {
+   "num": "12",
+   "name": "8Q",
+   "type": "output",
+   "function": "3-state output, bit 8 (input is pin 9)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "13",
+   "name": "7Q",
+   "type": "output",
+   "function": "3-state output, bit 7 (input is pin 8)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "14",
+   "name": "6Q",
+   "type": "output",
+   "function": "3-state output, bit 6 (input is pin 7)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "15",
+   "name": "5Q",
+   "type": "output",
+   "function": "3-state output, bit 5 (input is pin 6)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "16",
+   "name": "4Q",
+   "type": "output",
+   "function": "3-state output, bit 4 (input is pin 5)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "17",
+   "name": "3Q",
+   "type": "output",
+   "function": "3-state output, bit 3 (input is pin 4)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "18",
+   "name": "2Q",
+   "type": "output",
+   "function": "3-state output, bit 2 (input is pin 3)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "19",
+   "name": "1Q",
+   "type": "output",
+   "function": "3-state output, bit 1 (input is pin 2)",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "20",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "4.5 V to 5.5 V only. 0.1 uF bypass capacitor recommended, as close to the pin as possible (p10)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, as drawn on p3 and on the PW0020A outline: pin 1 (OE#) top-left, pins 1-10 run down the left side, pin 11 (CLK) bottom-right, pins 11-20 run up the right side to pin 20 (VCC) top-right (counter-clockwise). Flow-through: input nD on pin n+1 faces output nQ on pin 20-n, so the Q numbers run backwards against the pin numbers (8Q = pin 12, 1Q = pin 19).",
+ "geometry": {
+  "pitch_mm": 0.65,
+  "body_mm": [
+   6.5,
+   4.4
+  ],
+  "lead_span_mm": 6.4,
+  "recommended_land": "PW0020A example board layout (p21): 20 pads 1.5 x 0.45 mm (long axis across the body), 0.65 mm pitch, rows 5.8 mm centre to centre. Body is length along the pin rows x width: 6.4-6.6 x 4.3-4.5 mm; lead span 6.2-6.6 mm (p20)."
+ },
+ "limits": {
+  "VCC_V": "4.5 to 5.5 (p4)",
+  "VIH_min_V": "2.0 (p4)",
+  "VIL_max_V": "0.8 (p4)",
+  "VI_V": "0 to 5.5; inputs may go to 5.5 V at any valid VCC (p4, p9)",
+  "VO_V": "0 to VCC (p4)",
+  "abs_max": "VCC -0.5 to 7 V; VI -0.5 to 7 V; VO -0.5 to VCC + 0.5 V; IIK -20 mA; IOK +/-20 mA; IO +/-25 mA per output; +/-50 mA through VCC or GND (p4)",
+  "IOH_IOL_mA": "-8 / +8 (p4)",
+  "VOH_VOL": "VOH min 3.8 V at -8 mA, VOL max 0.44 V at 8 mA, VCC 4.5 V, over temperature (p5)",
+  "input_edge_rate_max_ns_per_V": "20 (p4)",
+  "delta_ICC": "1.5 mA max for each input held at 3.4 V instead of 0 V or VCC (p5)",
+  "function_table": "OE# L, CLK rising: Q = D. OE# L, CLK steady H or L: Q holds. OE# H: Q = Hi-Z (p8)",
+  "timing_VCC_5V": "clock pulse 5.5 ns min, setup 3.5 ns min, hold 1.5 ns min (p5); CLK to Q 1-12 ns at 50 pF for -40 to 85 C, 1-13 ns to 125 C; OE# enable 1-12.5 ns, disable 1-11.5 ns (-40 to 85 C); fmax 75 MHz at 50 pF (p6)",
+  "bypass": "0.1 uF at VCC (p10)",
+  "temperature_C": "-40 to 125 (p4)"
+ },
+ "uncertainties": [
+  "Contradictory wording inside the TI document: the title says \"Transparent D-Type Latches\" and the timing table (p5) speaks of \"LE high\" and \"LE falling\", but the pin table, description, block diagram and function table (p3, p8) all describe a rising-edge clocked flip-flop (the established 574 function). Recorded as rising-edge CLK.",
+  "p9 allows \"75 mA total for the part\" while the absolute maximum on p4 is +/-50 mA through VCC or GND. Use the 50 mA limit."
+ ]
+}

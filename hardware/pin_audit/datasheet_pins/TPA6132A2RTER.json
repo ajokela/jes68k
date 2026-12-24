@@ -1,0 +1,192 @@
+{
+ "mpn": "TPA6132A2RTER",
+ "manufacturer": "Texas Instruments",
+ "description": "25 mW DirectPath stereo headphone amplifier with pop suppression, ground-centred outputs, fixed gains set by two pins",
+ "mpn_check": "VALID. Packaging addendum p20: \"TPA6132A2RTER  Active  Production  WQFN (RTE) | 16  3000 | LARGE T&R  Yes  NIPDAU  Level-2-260C-1 YEAR  -40 to 85  AIWI\". Decodes to the 16-pin WQFN (RTE), tape and reel.",
+ "package": "WQFN (RTE), 16 pins + exposed pad. The current PDF attaches two outlines: RTE0016C (4219117/B 04/2022) and RTE0016B (4230836/A 07/2025)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "TPA6132A2 25-mW DirectPath Stereo Headphone Amplifier with Pop Suppression",
+   "doc_no": "SLOS597B",
+   "rev_date": "December 2008, revised July 2017 (packaging addendum August 2026)",
+   "url": "https://www.ti.com/lit/ds/symlink/tpa6132a2.pdf",
+   "page": "p3 pin drawing and table (both viewed, they agree); p4-5 limits; p12 EN; p13 gain table; p15-16 capacitors and Fig. 27; p17 HPVDD warning; p18 layout and thermal pad; p20 ordering; p25-27 RTE0016C; p28-30 RTE0016B"
+  },
+  {
+   "title": "KiCad symbol Amplifier_Audio:TPA6132A2RTE (cross-check only, all 17 agree)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "INL-",
+   "type": "input",
+   "function": "Inverting left input; left input for single-ended signals",
+   "requirement": "Single-ended source: through a series capacitor, 1 uF in Fig. 27 (p16); at least 0.6 uF for 20 Hz at +6 dB (p15). Voltage on the pin must stay within HPVSS - 0.3 V to HPVDD + 0.3 V (abs. max, p4)."
+  },
+  {
+   "num": "2",
+   "name": "INL+",
+   "type": "input",
+   "function": "Non-inverting left input for differential signals",
+   "requirement": "Connect to ground for single-ended input (p3); Fig. 27 (p16) grounds it directly, with no capacitor."
+  },
+  {
+   "num": "3",
+   "name": "INR+",
+   "type": "input",
+   "function": "Non-inverting right input for differential signals",
+   "requirement": "Connect to ground for single-ended input (p3); Fig. 27 (p16) grounds it directly, with no capacitor."
+  },
+  {
+   "num": "4",
+   "name": "INR-",
+   "type": "input",
+   "function": "Inverting right input; right input for single-ended signals",
+   "requirement": "Single-ended source: through a series capacitor, 1 uF in Fig. 27 (p16); at least 0.6 uF for 20 Hz at +6 dB (p15). Voltage on the pin must stay within HPVSS - 0.3 V to HPVDD + 0.3 V (abs. max, p4)."
+  },
+  {
+   "num": "5",
+   "name": "OUTR",
+   "type": "output",
+   "function": "Right headphone amplifier output",
+   "requirement": "To the right terminal of the headphone jack (p3). No DC-blocking capacitor needed (p12). With EN = 0 V, external voltage on it must stay within -0.3 to 3.6 V (p4)."
+  },
+  {
+   "num": "6",
+   "name": "G0",
+   "type": "strap",
+   "function": "Gain select 0",
+   "requirement": "Logic input, see gain table in limits. No internal pull resistor is stated: tie or drive it."
+  },
+  {
+   "num": "7",
+   "name": "G1",
+   "type": "strap",
+   "function": "Gain select 1",
+   "requirement": "Logic input, see gain table in limits. No internal pull resistor is stated: tie or drive it."
+  },
+  {
+   "num": "8",
+   "name": "HPVSS",
+   "type": "power_out",
+   "function": "Charge pump output and negative supply for the output amplifiers",
+   "requirement": "Connect a 1 uF capacitor to GND (p3). At least equal to the flying capacitor, 1 to 2.2 uF typical (p15). It is a generated negative rail, so it must not be tied to ground or to a supply."
+  },
+  {
+   "num": "9",
+   "name": "CPN",
+   "type": "analog",
+   "function": "Charge pump negative flying capacitor terminal",
+   "requirement": "1 uF capacitor between CPP (pin 11) and CPN; this is its negative side (p3)."
+  },
+  {
+   "num": "10",
+   "name": "PGND",
+   "type": "ground",
+   "function": "Power ground",
+   "requirement": "Supply decoupling capacitors for VDD, HPVDD and HPVSS return here (p18)."
+  },
+  {
+   "num": "11",
+   "name": "CPP",
+   "type": "analog",
+   "function": "Charge pump positive flying capacitor terminal",
+   "requirement": "1 uF capacitor between CPP and CPN (pin 9); this is its positive side (p3)."
+  },
+  {
+   "num": "12",
+   "name": "HPVDD",
+   "type": "power_out",
+   "function": "Internally generated positive supply for the headphone amplifiers",
+   "requirement": "Capacitor only: 2.2 uF X5R or better to ground, within 5 mm. \"DO NOT connect HPVDD directly to VDD or an external supply voltage\"; doing so can damage the device (p3, p4, p17). Abs. max 1.9 V."
+  },
+  {
+   "num": "13",
+   "name": "EN",
+   "type": "input",
+   "function": "Amplifier enable: Low = shutdown, High = active",
+   "requirement": "0.6 V or lower turns it off, 1.3 V or higher turns it on (p12). No internal pull resistor is stated: tie or drive it. Turn on after the audio source has settled (p12)."
+  },
+  {
+   "num": "14",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Positive power supply, 2.3 to 5.5 V",
+   "requirement": "2.2 uF X5R or better within 5 mm (p17). Figs. 24 and 27 label this pin \"PVDD\"."
+  },
+  {
+   "num": "15",
+   "name": "SGND",
+   "type": "ground",
+   "function": "Amplifier reference voltage",
+   "requirement": "Must be connected to the ground terminal of the headphone jack (p3, p18). Not more than +/-0.3 V on it (p18)."
+  },
+  {
+   "num": "16",
+   "name": "OUTL",
+   "type": "output",
+   "function": "Left headphone amplifier output",
+   "requirement": "To the left terminal of the headphone jack (p3). No DC-blocking capacitor needed (p12). With EN = 0 V, external voltage on it must stay within -0.3 to 3.6 V (p4)."
+  },
+  {
+   "num": "17",
+   "name": "EP",
+   "type": "ground",
+   "function": "Thermal pad under the package (TI drawings number it 17)",
+   "requirement": "Must be soldered. Connect to ground or leave unconnected (p3, p18). If grounded, use the same ground as PGND, pin 10 (p18). Never connect it to VDD or any other supply (p18 warning)."
+  }
+ ],
+ "exposed_pad": {
+  "id": "EP",
+  "connect_to": "GND",
+  "size_mm": [
+   1.68,
+   1.68
+  ]
+ },
+ "pin_order_top_view": "Seen from above with pin 1 at the top of the left side: 1 to 4 down the left, 5 to 8 along the bottom left to right, 9 to 12 up the right, 13 to 16 along the top right to left (counter-clockwise). Pad 17 is the centre pad.",
+ "geometry": {
+  "pitch_mm": 0.5,
+  "body_mm": [
+   3.0,
+   3.0
+  ],
+  "lead_span_mm": 3.0,
+  "recommended_land": "16 pads 0.6 x 0.24 mm, corner radius 0.05, pitch 0.5; opposite rows 2.8 mm apart centre to centre, so pad centres sit 1.4 mm from the middle. Exposed pad land: square 1.68 mm (RTE0016C, p26) or 1.6 mm (RTE0016B, p29). Optional vias 0.2 mm at the centre and at (+/-0.58, +/-0.58) mm, filled, plugged or tented if under paste. Stencil 0.125 mm thick with one square aperture: 1.55 mm, 85 % (RTE0016C, p27) or 1.51 mm (RTE0016B, p30)."
+ },
+ "limits": {
+  "VDD": "2.3 to 5.5 V; abs. max -0.3 to 6 V",
+  "HPVDD": "internal; abs. max 1.9 V; do not connect to an external supply",
+  "logic_inputs_EN_G0_G1": "VIH 1.3 V min, VIL 0.6 V max (p4); the gain table on p13 asks for 0.5 V or less for a low; abs. max VDD + 0.3 V",
+  "gain_table_G0_G1": {
+   "G0 low, G1 low": "-6 dB",
+   "G0 high, G1 low": "0 dB",
+   "G0 low, G1 high": "+3 dB",
+   "G0 high, G1 high": "+6 dB"
+  },
+  "input_pins": "abs. max HPVSS - 0.3 V to HPVDD + 0.3 V; recommended 0 to HPVDD + 0.3 V; common mode -0.5 to 1.5 V (p4-5)",
+  "input_impedance": "26.4 / 19.8 / 16.5 / 13.2 kOhm at -6 / 0 / +3 / +6 dB (p5)",
+  "max_output": "1.1 Vrms into 100 Ohm at 3.6 V; 25 mW into 16 Ohm, 22 mW into 32 Ohm (p5)",
+  "max_useful_input_computed": "Computed, not printed by TI: 1.1 Vrms output is reached with 2.2 / 1.1 / 0.78 / 0.55 Vrms input at -6 / 0 / +3 / +6 dB",
+  "warning_with_2Vrms_sources_computed": "Computed, not printed by TI: a 2.1 Vrms line source peaks at about 2.97 V. HPVDD can be at most 1.9 V, so the input pin limit is at most 2.2 V. A series capacitor does not reduce this, and neither does a lower gain setting, because the limit is on the pin itself. Such a source needs a divider or a reduced signal level.",
+  "capacitors": {
+   "VDD (14)": "2.2 uF within 5 mm",
+   "HPVDD (12)": "2.2 uF within 5 mm",
+   "CPP-CPN (11-9)": "1 uF (0.47 uF works with more distortion)",
+   "HPVSS (8)": "1 to 2.2 uF, not smaller than the flying capacitor",
+   "inputs": "1 uF in Fig. 27"
+  }
+ },
+ "uncertainties": [
+  "Exposed pad size: the PDF contains two outline drawings and does not say which one a TPA6132A2RTER reel follows. RTE0016C: 1.68 +/-0.07 mm square. RTE0016B: 1.6 +/-0.1 mm square. size_mm above is the RTE0016C value; a square land of 1.60 to 1.68 mm suits both.",
+  "KiCad 16-pin RTE footprints with a 1.2 x 0.8 mm or 0.8 x 0.8 mm exposed pad belong to other parts and do not match this one.",
+  "The RTE0016B stencil page prints 84 % coverage, but 1.51 mm in a 1.6 mm pad computes to 89 %. This is a mismatch inside the TI drawing.",
+  "TI prints no maximum input signal as such; the two entries marked \"computed\" are arithmetic from TI limits."
+ ]
+}

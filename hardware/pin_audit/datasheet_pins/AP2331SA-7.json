@@ -1,0 +1,68 @@
+{
+ "mpn": "AP2331SA-7",
+ "manufacturer": "Diodes Incorporated",
+ "description": "0.2 A single-channel current-limited load switch, always on (no enable pin), with reverse-current and output overvoltage protection",
+ "mpn_check": "FOUND. DS35529 Rev. 5-2 p8 ordering table, columns Part Number | Package Code | Packaging | Quantity | Part Number Suffix: 'AP2331SA-7 | SA | SOT23 | 3000/Tape & Reel | -7'. Marking code KJ (p8). AP2331W-7 is the same circuit in SC59 (different body size).",
+ "package": "SOT23 (Diodes package code SA), 3 leads, no exposed pad",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AP2331 0.2A Single Channel Current-Limited Load Switch",
+   "doc_no": "DS35529",
+   "rev_date": "Rev. 5-2, September 2014",
+   "url": "https://www.diodes.com/assets/Datasheets/AP2331.pdf",
+   "page": "p1 pin assignment drawing (SOT23 top view); p2 application circuit, pin table, absolute maximum and recommended operating; p3 electrical characteristics; p7 protection text; p8 ordering and marking (second top view); p9 SOT23 outline; p10 SOT23 land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Must be connected to ground."
+  },
+  {
+   "num": "2",
+   "name": "OUT",
+   "type": "power_out",
+   "function": "Switched output, 0.2 A",
+   "requirement": "0.1 uF to GND (p2 circuit). Absolute maximum VIN +0.3 V (p2). Trips on output overvoltage at 5.3 to 5.6 V (p3)."
+  },
+  {
+   "num": "3",
+   "name": "IN",
+   "type": "power_in",
+   "function": "Voltage input, 2.7 V to 5.2 V",
+   "requirement": "0.1 uF to GND (p2 circuit). There is no enable pin: the output is on whenever IN is above the undervoltage lockout. Absolute maximum 6.5 V (p2)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "SOT23, TOP view. With the two-pin side at the BOTTOM: pin 1 (GND) is bottom-LEFT, pin 2 (OUT) is bottom-RIGHT, pin 3 (IN) is alone at top-centre (p8 marking drawing). With the two-pin side on the LEFT, as drawn on p1: pin 1 (GND) is TOP-left, pin 2 (OUT) is BOTTOM-left, pin 3 (IN) is alone on the right. Numbers run counter-clockwise.",
+ "geometry": {
+  "pitch_mm": 1.9,
+  "body_mm": [
+   2.9,
+   1.3
+  ],
+  "lead_span_mm": 2.4,
+  "recommended_land": "Diodes SOT23 suggested pad layout (p10): 3 pads, X 0.8 (along the row) x Y 1.0 mm, row centre to row centre C 2.4, overall Z 3.4, E 1.35 from the centre line to the outer edge of a pad on the two-pad side. Pad centres in mm (x right, y up, top view, two-pin side at the bottom): 1 (-0.95,-1.2), 2 (+0.95,-1.2), 3 (0,+1.2)."
+ },
+ "limits": {
+  "input_voltage_operating": "2.7 V min, 5.2 V max (p2) - lower than the usual 5.5 V, so a USB rail at 5.25 V is already outside the recommended range",
+  "input_voltage_abs_max": "6.5 V (p2)",
+  "output_current": "0 to 0.2 A (p2)",
+  "current_limit": "0.3 / 0.4 / 0.5 A min/typ/max over-load limit; short-circuit limit the same range (p3)",
+  "on_resistance": "100 / 250 / 350 mOhm min/typ/max at VIN 5 V, 0.2 A (p3)",
+  "input_uvlo": "VIN rising 2.35 V min, 2.65 V max (p3)",
+  "output_overvoltage_trip": "5.3 V to 5.6 V (p3)",
+  "reverse_current_trip": "0.20 A typ, 0.25 A max after 0.5 / 0.7 / 1.0 ms; recovers when the output falls to 101% of VIN (p3, p7)",
+  "output_discharge": "800 Ohm when the input is below undervoltage lockout (p7)",
+  "input_capacitor": "0.1 uF (p2)",
+  "output_capacitor": "0.1 uF (p2)",
+  "thermal": "theta JA 215 C/W for SOT23 (p3); ambient -40 to +85 C (p2)"
+ },
+ "uncertainties": [
+  "KiCad has no AP2331 symbol, so there was no secondary cross-check; pins 1, 2 and 3 agree between the p1 drawing, the p2 pin table and the p8 top view."
+ ]
+}

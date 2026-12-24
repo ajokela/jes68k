@@ -1,0 +1,64 @@
+{
+ "mpn": "1812L350SLPR",
+ "manufacturer": "Littelfuse",
+ "description": "PolySwitch resettable PPTC fuse, Low Rho series, 3.5 A hold, 6 V, 1812",
+ "mpn_check": "FOUND, the exact number exists. Low Rho Series sheet (Revised GD. 04/29/24) p10 ordering table: Part Number 1812L350SL, Ordering Number 1812L350SLPR, I hold 3.50 A, I hold Code 350, Tape & Reel, Quantity 2,000, Packaging Option PR. It is in the LOW RHO series, not in the standard 1812L series sheet, whose largest hold current is 3.0 A (1812L300).",
+ "package": "1812 (4532 metric), 2 terminals",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "PolySwitch Resettable PPTC, Low Rho Series datasheet",
+   "doc_no": "Low Rho Series",
+   "rev_date": "Revised: GD. 04/29/24",
+   "url": "https://cdn.eicom.ru/media/PDF24/115107.pdf",
+   "page": "p3 electrical characteristics and footnote; p5 temperature rerating; p6 dimension figures and solder pad layout; p8 dimension values; p10 ordering"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "T1",
+   "type": "passive",
+   "function": "Terminal 1 (either end)",
+   "requirement": "Not polarised and not numbered by the manufacturer; the two ends are interchangeable. Wire in series with the protected supply."
+  },
+  {
+   "num": "2",
+   "name": "T2",
+   "type": "passive",
+   "function": "Terminal 2 (either end)",
+   "requirement": "Not polarised and not numbered by the manufacturer; the two ends are interchangeable."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "No polarity and no pin 1. One terminal at each end of the 4.5 mm length. The numbers 1 and 2 here are arbitrary.",
+ "geometry": {
+  "pitch_mm": 5.23,
+  "body_mm": [
+   4.55,
+   3.24
+  ],
+  "lead_span_mm": 4.55,
+  "recommended_land": "Littelfuse solder pad layout (drawing p6, values p8): pad length F 1.78, gap between pads G 3.45, pad width H 3.15 mm. So pads are 1.78 x 3.15 mm, 5.23 mm centre to centre. Pad centres in mm: (-2.615,0) and (+2.615,0)."
+ },
+ "limits": {
+  "hold_current": "3.50 A at 20 C (p3)",
+  "trip_current": "8.10 A at 20 C (p3)",
+  "voltage_max": "6 V DC (p3). It must not be used on a supply above 6 V",
+  "fault_current_max": "50 A (p3)",
+  "resistance": "Rmin 0.003 Ohm, R1max 0.020 Ohm in the table; its footnote says 'R1min=0.015ohm (resistance range 0.015-0.025ohm)' (p3)",
+  "time_to_trip": "5.0 s maximum at 8.0 A; typical 0.013 to 0.020 s at 50 A (p3)",
+  "power_dissipation": "1.0 W typ when tripped (p3)",
+  "hold_current_versus_ambient": "-40 C 5.40 A, -20 C 4.95 A, 0 C 3.90 A, 20 C 3.50 A, 40 C 2.60 A, 60 C 2.15 A, 70 C 1.65 A, 85 C 1.20 A (p5)",
+  "hold_current_at_50C": "NOT TABULATED. Straight line between 40 C and 60 C gives about 2.38 A (own interpolation). The sheet says its rerating data is 'for reference only' (p5)",
+  "surface_temperature_tripped_max": "125 C (p6)",
+  "package_dimensions": "length A 4.37 to 4.73, width B 3.07 to 3.41, height C 0.40 to 0.70 mm (p8). body_mm above holds the midpoints.",
+  "nearest_real_numbers": "1812L300SLPR (3.0 A, 6 V), 1812L260SLPR (2.6 A, 6 V), 1812L300/24SLER (3.0 A, 24 V), 1812L750/12SLDR (7.5 A, 12 V) (p10); smaller body with the same hold current: 1210L350SL (3.5 A, 6 V) (p3)"
+ },
+ "uncertainties": [
+  "Hold current at 50 C is not in the table; 2.38 A is a straight-line interpolation.",
+  "The 03/22/17 revision lists different derating values (2.80 A at 40 C, 2.10 A at 60 C, 1.75 A at 70 C, 1.12 A at 85 C). The 10/22/20, 05.07.21 and 04/29/24 revisions all agree with the values used here.",
+  "R1max is 0.020 Ohm in the table but the footnote gives a range up to 0.025 Ohm.",
+  "littelfuse.com refused the download; the PDF is the manufacturer's own document taken from a distributor mirror."
+ ]
+}

@@ -1,0 +1,708 @@
+{
+ "mpn": "GENESIS_CART_SLOT",
+ "manufacturer": "Sega (console slot; the maker of the connector itself was not found)",
+ "description": "Sega Genesis / Mega Drive cartridge slot, 64 contacts. Types and directions are as seen from the CONSOLE. A cartridge reader takes the place of the console, so it drives the contacts typed output and reads the ones typed input.",
+ "mpn_check": "NOT FOUND: this is an interface, not an orderable part. Sega's Genesis II schematic calls the slot CN3, '64P CON' (Service Manual No. 001, p.8) and gives no connector part number.",
+ "package": "64-contact card-edge slot, 2 rows of 32, 2.54 mm pitch (Sega CN3, 64P CON)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Sega Service Manual, GENESIS II / MEGA DRIVE II",
+   "doc_no": "No. 001",
+   "rev_date": "June 1993",
+   "url": "https://consolemods.org/wiki/images/b/b5/Sega_Genesis_Model_2_VA0_Service_Manual.pdf (archived copy, December 2024)",
+   "page": "p.8 (CN3 signals), p.9 (CN3 power and ground), p.12 (board top view, row and number direction), p.7 (block diagram, clocks, adapter), p.11 (5 V regulator, reset, audio)"
+  },
+  {
+   "title": "Sega Service Manual, GENESIS 32X / MEGA DRIVE 32X",
+   "doc_no": "No. 012",
+   "rev_date": "June 1995",
+   "url": "https://consolemods.org/wiki/images/1/10/Sega_32X_Service_Manual.pdf (archived copy, December 2024)",
+   "page": "PDF p.8 (P1, the 32X card edge), PDF p.12 (CN3, the 32X cartridge slot)"
+  },
+  {
+   "title": "Sega Service Manual, GENESIS / MEGA DRIVE PAL / MEGA CD",
+   "doc_no": "No. 010",
+   "rev_date": "April 1994",
+   "url": "https://segaretro.org/images/0/08/Sega_Service_Manual_-_Genesis_-_Mega_Drive_PAL_-_Mega_CD_-_Sega_CD_-_010_-_April_1994.pdf (archived copy)",
+   "page": "p.6-7 (pin directions of console chip 315-5487)"
+  },
+  {
+   "title": "Sega IC BD 32M SRAM + 256K BUP 32X R/D, 837-11068 User's Manual",
+   "doc_no": "MAR-46-081594",
+   "rev_date": "1994",
+   "url": "https://segaretro.org/images/0/00/IC_BD_32M_SRAM_256K_BUP_32X_RD_User%27s_Manual.pdf (archived copy)",
+   "page": "printed p.1 (+5 V, 100 ns SRAM), p.7 (/CART switch), p.9 (front view, B1 at left)"
+  },
+  {
+   "title": "Sega IC BD 16M 42 PIN*4 EPROM 32X R/D, 837-11070 User's Manual",
+   "doc_no": "MAR-48-081594",
+   "rev_date": "1994",
+   "url": "https://segaretro.org/images/7/78/IC_BD_16M_42PIN_x_4_EPROM_32X_RD_User%27s_Manual.pdf (archived copy)",
+   "page": "printed p.1-2 (+5 V, 150 ns EPROM, board size), p.3-4 (bank registers)"
+  },
+  {
+   "title": "Sega Genesis Technical Bulletins",
+   "doc_no": "Mega Drive Technical Information",
+   "rev_date": "translated 28 June 1993",
+   "url": "https://segaretro.org/images/2/27/GenesisTechnicalBulletins.pdf (archived copy)",
+   "page": "PDF p.49-50 (power consumption), p.51-52 (bank registers)"
+  },
+  {
+   "title": "Plutiedev: Cartridge slot",
+   "doc_no": "",
+   "rev_date": "web page",
+   "url": "https://plutiedev.com/cartridge-slot",
+   "page": "whole page"
+  },
+  {
+   "title": "ConsoleMods Wiki: Genesis Connector Pinouts",
+   "doc_no": "",
+   "rev_date": "archived 22 December 2024",
+   "url": "https://consolemods.org/wiki/Genesis:Connector_Pinouts",
+   "page": "Cartridge Port"
+  },
+  {
+   "title": "Rick McTeague: Sega Genesis Hardware Internals",
+   "doc_no": "hardware.txt",
+   "rev_date": "7 April 1993",
+   "url": "http://www.textfiles.com/games/CONSOLES/hardware.txt",
+   "page": "The Cartridge Port"
+  },
+  {
+   "title": "OSCR cartridge reader: Mega Drive adapter V1 and firmware MD.ino",
+   "doc_no": "",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/sanni/cartreader",
+   "page": "megadrive_adapter.kicad_pcb, MD_Slot.kicad_mod, MD.ino"
+  },
+  {
+   "title": "db-electronics UMDv3 Genesis adapter and firmware",
+   "doc_no": "v3.1",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/db-electronics/UMDv3-genesis-kicad and https://github.com/db-electronics/UMDv3",
+   "page": "genesis-umd.kicad_pcb, bom/genesis-umd_v3.1.csv, src/cartridges/Genesis.cpp"
+  },
+  {
+   "title": "db-electronics UMDv2 Genesis adapter",
+   "doc_no": "",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/db-electronics/UMDv2-genesis-kicad",
+   "page": "genesis-umd.kicad_pcb"
+  },
+  {
+   "title": "Krikzz Open-ED flash cartridge",
+   "doc_no": "Rev B",
+   "rev_date": "29 December 2023",
+   "url": "https://github.com/krikzz/open-ed",
+   "page": "open-ed_rev.b.pdf p.2 (all 64 contacts named), open-ed-Rev.B.kicad_pcb, readme.md"
+  },
+  {
+   "title": "smdCart Mega Drive cartridge and slot footprint",
+   "doc_no": "",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/tehKaiN/smdCart",
+   "page": "megadrive.lib, cart_slot.kicad_mod, smd_cart_2m_29f800.kicad_pcb, README.md"
+  },
+  {
+   "title": "Genesis-FeRAM-Cart",
+   "doc_no": "",
+   "rev_date": "git, retrieved December 2026",
+   "url": "https://github.com/soniccd123/Genesis-FeRAM-Cart",
+   "page": "Cart_FeRAM.kicad_pcb"
+  },
+  {
+   "title": "SpritesMind forum: Most up to date Mega Drive cart pinout?",
+   "doc_no": "",
+   "rev_date": "2020",
+   "url": "https://gendev.spritesmind.net/forum/viewtopic.php?p=36227",
+   "page": "thread (B side is the front; /TIME and /CAS0 use; Sonic 3 latch)"
+  },
+  {
+   "title": "SpritesMind forum: Gen cart pinout, page 2",
+   "doc_no": "",
+   "rev_date": "forum thread",
+   "url": "https://gendev.spritesmind.net/forum/viewtopic.php?p=10529",
+   "page": "post on /AS during DMA"
+  },
+  {
+   "title": "db-electronics: Genesis Game Cart Current Consumption Measurements",
+   "doc_no": "",
+   "rev_date": "19 November 2014",
+   "url": "https://web.archive.org/web/20150726155528/http://www.db-elec.com/home/lab-posts/genesisgamecartcurrentconsumptionmeasurements",
+   "page": "whole page"
+  },
+  {
+   "title": "ConsoleMods Wiki: Dimensions for Game Cartridges",
+   "doc_no": "",
+   "rev_date": "archived 31 December 2024",
+   "url": "https://consolemods.org/wiki/Dimensions_for_Game_Cartridges",
+   "page": "Mega Drive and Genesis rows"
+  }
+ ],
+ "pins": [
+  {
+   "num": "A1",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground, 0 V",
+   "requirement": "Connect to ground. A1, A18 and A32 are the only ground contacts."
+  },
+  {
+   "num": "A2",
+   "name": "+5V",
+   "type": "power_out",
+   "function": "+5 V supply from the console to the cartridge",
+   "requirement": "A reader must supply +5 V here. A2 and A31 are the only power contacts."
+  },
+  {
+   "num": "A3",
+   "name": "VA8",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A8 (called A7 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A4",
+   "name": "VA11",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A11 (called A10 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A5",
+   "name": "VA7",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A7 (called A6 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A6",
+   "name": "VA12",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A12 (called A11 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A7",
+   "name": "VA6",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A6 (called A5 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A8",
+   "name": "VA13",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A13 (called A12 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A9",
+   "name": "VA5",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A5 (called A4 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A10",
+   "name": "VA14",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A14 (called A13 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A11",
+   "name": "VA4",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A4 (called A3 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A12",
+   "name": "VA15",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A15 (called A14 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A13",
+   "name": "VA3",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A3 (called A2 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A14",
+   "name": "VA16",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A16 (called A15 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A15",
+   "name": "VA2",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A2 (called A1 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A16",
+   "name": "VA17",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A17 (called A16 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A17",
+   "name": "VA1",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A1 (called A0 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "A18",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground, 0 V",
+   "requirement": "Connect to ground. A1, A18 and A32 are the only ground contacts."
+  },
+  {
+   "num": "A19",
+   "name": "VD7",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D7 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A20",
+   "name": "VD0",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D0 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A21",
+   "name": "VD8",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D8 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A22",
+   "name": "VD6",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D6 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A23",
+   "name": "VD1",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D1 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A24",
+   "name": "VD9",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D9 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A25",
+   "name": "VD5",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D5 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A26",
+   "name": "VD2",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D2 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A27",
+   "name": "VD10",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D10 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A28",
+   "name": "VD4",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D4 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A29",
+   "name": "VD3",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D3 (low byte, odd addresses, written with /LWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A30",
+   "name": "VD11",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D11 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "A31",
+   "name": "+5V",
+   "type": "power_out",
+   "function": "+5 V supply from the console to the cartridge",
+   "requirement": "A reader must supply +5 V here. A2 and A31 are the only power contacts."
+  },
+  {
+   "num": "A32",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground, 0 V",
+   "requirement": "Connect to ground. A1, A18 and A32 are the only ground contacts."
+  },
+  {
+   "num": "B1",
+   "name": "SL1",
+   "type": "analog",
+   "function": "input to console; analog, no active level; left-channel audio mixed into the console sound (AC-coupled through 10 uF and 47k in the Genesis II)",
+   "requirement": "Not needed to read a cartridge. OSCR and UMDv3 leave it open."
+  },
+  {
+   "num": "B2",
+   "name": "/MRES",
+   "type": "open_drain",
+   "function": "both directions (asserted by the console at power-on; a cartridge may pull it low); active low; 5 V logic; hard reset of the whole console",
+   "requirement": "A cartridge must only pull it low, never drive it high (Plutiedev). In a reader: OSCR drives it HIGH together with /VRES; UMDv3 only senses it."
+  },
+  {
+   "num": "B3",
+   "name": "SR1",
+   "type": "analog",
+   "function": "input to console; analog, no active level; right-channel audio mixed into the console sound (AC-coupled through 10 uF and 47k in the Genesis II)",
+   "requirement": "Not needed to read a cartridge. OSCR and UMDv3 leave it open."
+  },
+  {
+   "num": "B4",
+   "name": "VA9",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A9 (called A8 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B5",
+   "name": "VA10",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A10 (called A9 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B6",
+   "name": "VA18",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A18 (called A17 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B7",
+   "name": "VA19",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A19 (called A18 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B8",
+   "name": "VA20",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A20 (called A19 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B9",
+   "name": "VA21",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A21 (called A20 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B10",
+   "name": "VA22",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A22 (called A21 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B11",
+   "name": "VA23",
+   "type": "output",
+   "function": "output from console; active high; 5 V logic; 68000 address line A23 (called A22 in sources that count from 0)",
+   "requirement": ""
+  },
+  {
+   "num": "B12",
+   "name": "/YS",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; low while the video chip outputs the background colour",
+   "requirement": "Not needed to read a cartridge."
+  },
+  {
+   "num": "B13",
+   "name": "/VSYNC",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; vertical sync",
+   "requirement": "Not needed to read a cartridge."
+  },
+  {
+   "num": "B14",
+   "name": "/HSYNC",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; horizontal sync (the console chip pin itself is input/output)",
+   "requirement": "Not needed to read a cartridge."
+  },
+  {
+   "num": "B15",
+   "name": "EDCLK",
+   "type": "output",
+   "function": "output from console; clock, no active level; 5 V logic; video dot clock, 13.3 MHz, two cycles per pixel in 40-column mode (Sega prints EDCK; the console chip pin itself is input/output)",
+   "requirement": "Not needed to read a cartridge."
+  },
+  {
+   "num": "B16",
+   "name": "/CAS0",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; output enable, low on reads from $000000 to $DFFFFF",
+   "requirement": "A reader must drive it: LOW to read, HIGH at all other times."
+  },
+  {
+   "num": "B17",
+   "name": "/CE0",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; ROM chip enable: $000000-$3FFFFF when /CART is low, $400000-$7FFFFF when /CART is high",
+   "requirement": "A reader must drive it: LOW during an access, HIGH when idle."
+  },
+  {
+   "num": "B18",
+   "name": "/AS",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; 68000 address strobe",
+   "requirement": "A cartridge should not decode with it, because it is not asserted during video DMA (SpritesMind forum). In a reader: HIGH when idle; OSCR and UMDv3 both pull it LOW with each read."
+  },
+  {
+   "num": "B19",
+   "name": "VCLK",
+   "type": "output",
+   "function": "output from console; clock, no active level; 5 V logic; 68000 clock, 7.6 MHz",
+   "requirement": "Ordinary ROM cartridges do not use it. OSCR sends 10 pulses before and after each read, noted as needed for cartridges with the SVP chip."
+  },
+  {
+   "num": "B20",
+   "name": "/DTACK",
+   "type": "input",
+   "function": "input to console; active low; shared line, also driven by the console; 5 V logic; 68000 data acknowledge (Sega prints DTAK); 2.2k pull-up to +5 V in the Genesis II",
+   "requirement": "A cartridge must pull it low itself for $800000-$9FFFFF, $A15000-$A15FFF and $B00000-$BFFFFF (Plutiedev). In a reader: OSCR leaves it open, UMDv3 holds it HIGH."
+  },
+  {
+   "num": "B21",
+   "name": "/CAS2",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; column address strobe for DRAM cartridges",
+   "requirement": "Not needed to read a ROM cartridge. OSCR and UMDv3 do not use it."
+  },
+  {
+   "num": "B22",
+   "name": "VD15",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D15 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "B23",
+   "name": "VD14",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D14 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "B24",
+   "name": "VD13",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D13 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "B25",
+   "name": "VD12",
+   "type": "bidir",
+   "function": "both directions; active high; 5 V logic; 68000 data line D12 (high byte, even addresses, written with /UWR)",
+   "requirement": ""
+  },
+  {
+   "num": "B26",
+   "name": "/ASEL",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; row/column address select for DRAM cartridges; low for $000000-$7FFFFF",
+   "requirement": "Not needed for plain ROM reads: UMDv3 holds it HIGH, OSCR pulls it LOW with each read. Keep HIGH when idle."
+  },
+  {
+   "num": "B27",
+   "name": "/VRES",
+   "type": "open_drain",
+   "function": "both directions; active low; 5 V logic; soft reset, wired straight to the 68000 RESET pin",
+   "requirement": "A cartridge must only pull it low, never drive it high (Plutiedev). A reader must hold it HIGH: Open-ED needs a 10k pull-up added to a reader that lacks one, and OSCR needs it for writes to Sega CD backup RAM cartridges."
+  },
+  {
+   "num": "B28",
+   "name": "/LWR",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; write strobe for the low byte, VD0-VD7, odd addresses",
+   "requirement": "A reader must drive it: HIGH when idle and during reads. Used for save RAM on odd bytes and for the $A130xx registers."
+  },
+  {
+   "num": "B29",
+   "name": "/UWR",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; write strobe for the high byte, VD8-VD15, even addresses",
+   "requirement": "A reader must drive it: HIGH when idle and during reads."
+  },
+  {
+   "num": "B30",
+   "name": "/M3",
+   "type": "strap",
+   "function": "input to console; active low; 5 V logic; mode select: open = Mega Drive mode, low = Master System mode",
+   "requirement": "A Mega Drive cartridge must leave it unconnected. A Master System adapter ties it to ground, so a reader must not drive it HIGH; UMDv3 reads it with a pull-up. It is not a reset line."
+  },
+  {
+   "num": "B31",
+   "name": "/TIME",
+   "type": "output",
+   "function": "output from console; active low; 5 V logic; chip enable for cartridge registers, $A13000-$A130FF",
+   "requirement": "A reader must drive it: HIGH when idle and free of glitches, because Sonic 3 clocks its bank latch from this line alone (SpritesMind forum)."
+  },
+  {
+   "num": "B32",
+   "name": "/CART",
+   "type": "strap",
+   "function": "input to console; active low; 5 V logic; low = a bootable cartridge is present",
+   "requirement": "A bootable cartridge ties it to ground; Mega CD backup RAM cartridges leave it open. A reader may use it to detect a cartridge with its own pull-up, but must not drive it HIGH."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Looking down into the slot from above, with the controller ports (front of the console) toward you: row B is the near row, row A is the far row, contact 1 is at the left and 32 at the right, and A1 is directly behind B1. The label side of a cartridge faces the front, so row B is on the label side of the cartridge board. Looking at the front face of a cartridge board with the fingers down, B1 is at the left; looking at its back face, A1 is at the right. Check by coordinates on a board, component side up, x to the right and y down: with A1 at (0, 0) and A32 at (0, +78.74), B1 is at (-5.08, 0). A footprint with B1 at (+5.08, 0) is mirrored. Sources: Sega Service Manual No. 001 p.12, Sega 837-11068 manual p.9, McTeague, ConsoleMods, Plutiedev, SpritesMind forum (B side is the front of the cartridge), and four published slot footprints.",
+ "geometry": {
+  "pitch_mm": 2.54,
+  "body_mm": null,
+  "lead_span_mm": 5.08,
+  "recommended_land": "Sega gives no land pattern. Slot footprints in published designs: two rows of 32 holes, 2.54 mm pitch, rows 5.08 mm apart; pad 1.524 mm with 0.762 mm drill (OSCR), pad 1.524 mm with 1.016 mm drill (UMDv2, UMDv3), pad 1.7 mm with 1.0 mm drill (smdCart). Use the hole size of the connector actually bought, not these. Sega's board also has two mounting holes about 96 mm apart, about 8.6 mm beyond the end contacts (scaled from the p.12 drawing, about 1 % accuracy).",
+  "contact_span_mm": 78.74,
+  "body_note": "Sega gives no size for the slot body. The UMDv3 and UMDv2 footprints draw it as 87.63 x 8.89 mm.",
+  "card_thickness_mm": 1.6,
+  "card_thickness_source": "smdCart README: 'MegaDrive carts have thickness of 1.6mm'; the Open-ED, smdCart and FeRAM board files are also set to 1.6 mm. No Sega figure found.",
+  "cartridge_pcb": {
+   "edge_width_mm": {
+    "Open-ED Rev B": 83.5,
+    "smdCart 2M": 83.8,
+    "Genesis-FeRAM-Cart (db-electronics edge)": 83.82,
+    "commercial cartridges (ConsoleMods)": "about 83",
+    "Sega 837-11070 edge tongue": "about 83.3 (scaled from the drawing)",
+    "Sega 837-11068 edge tongue": "about 83.6, +/-0.5 (scaled from the drawing)"
+   },
+   "fingers_mm": "Open-ED 2.0 x 6.5, about 0.95 from the edge; db-electronics 1.905 x 6.858, about 1.0 from the edge; smdCart 1.524 x 6.0, 0.5 from the edge",
+   "corners": "Open-ED 2 mm radius; db-electronics 1.27 mm chamfer",
+   "board_side_to_end_contact_centre_mm": "2.38 to 2.54",
+   "shell_fixing_holes": "69.3 to 70 mm apart, 5.6 to 6.75 mm diameter (open designs)",
+   "maximum_height_in_a_standard_shell_mm": "about 60 (smdCart README)"
+  },
+  "slot_width": "No Sega figure found. ConsoleMods: 'The PCBs are always ~83 mm since the receiver is around 85 mm.' The published UMDv3 reader uses TE 1761469-1 (Digi-Key 1761469-1-ND, 64 positions, 0.100 in, dual).",
+  "cartridge_shell_mm_height_width_thickness": {
+   "Japanese": [
+    67,
+    93,
+    17
+   ],
+   "Genesis and PAL standard": "70 (67 in the text of the same entry) x 109 x 17; about 95 wide at the base",
+   "Electronic Arts": [
+    88,
+    95,
+    17
+   ],
+   "Virtua Racing": [
+    108,
+    109,
+    17
+   ],
+   "Codemasters": "75 x 98 at the base, 65 at the top x 17",
+   "source": "ConsoleMods Wiki, community measurements"
+  },
+  "cartridge_reader": {
+   "minimum_to_read_rom": "+5 V on A2 and A31; ground on A1, A18 and A32; drive VA1-VA23, /CE0 (B17) and /CAS0 (B16); read VD0-VD15.",
+   "hold_high_when_not_in_use": "/LWR (B28), /UWR (B29), /TIME (B31), /VRES (B27), /CE0 (B17), /CAS0 (B16), /AS (B18), /ASEL (B26). OSCR also holds /MRES (B2) HIGH, tied to /VRES; UMDv3 only senses /MRES.",
+   "never_drive_high": "/M3 (B30) and /CART (B32): a cartridge or adapter may tie them straight to ground. Leave open or read them through a pull-up.",
+   "not_needed_for_rom": "SL1, SR1, /YS, /VSYNC, /HSYNC, EDCLK, /CAS2, /DTACK",
+   "read_sequence_oscr": "Set the address; /CE0, /CAS0, /AS and /ASEL LOW; 10 VCLK pulses (only for SVP cartridges); wait 375 ns; read VD0-VD15; all HIGH again. Its comment: most MD ROMs are 200ns.",
+   "read_sequence_umdv3": "Set the address; /CE0, /AS and /CAS0 LOW; wait 200 ns; read; all HIGH. /ASEL stays HIGH. The data inputs have pull-ups.",
+   "save_ram": "Usually at $200001 and up on odd bytes only. The ROM header at $1B0 says so: RA, then a type byte (even only, odd only or both), then start and end addresses at $1B4. Cartridges whose ROM overlaps it need register $A130F1 bit 0 set to 1 first. Write with /LWR LOW (odd bytes) or /UWR LOW (even bytes) while /CE0 is LOW, for at least 200 ns.",
+   "select_ram_or_rom": "UMDv3: put $A130F1 on the address bus and 1 (RAM) or 0 (ROM) on VD0-VD7, then /TIME and /LWR LOW for 200 ns, then HIGH. (It also pulls /CE0 LOW, which its own source comment marks for removal.) OSCR pulses /TIME alone with VD0 set and gives no address.",
+   "bank_switching": "Sega mapper: write a bank number (0-63, 512 KB each) to $A130F3, F5, F7, F9, FB, FD or FF for the 512 KB areas starting at $080000, $100000, $180000, $200000, $280000, $300000 and $380000. Area 0 ($000000-$07FFFF) is fixed. Each write uses /TIME LOW with /LWR LOW.",
+   "reset_writes": "OSCR MD.ino: 'Writes to Sega CD Backup RAM Cart require an extra wire from MRES (B02) to VRES (B27)'.",
+   "levels": "Derived: cartridge parts run from +5 V, so they can drive VD0-VD15 up to 5 V. A 3.3 V host needs inputs that tolerate that, or level translation, and its outputs must meet the input levels of the 5 V parts."
+  }
+ },
+ "limits": {
+  "supply": "+5 V DC, supplied by the console on A2 and A31 (Sega 837-11070 manual, printed p.1 and p.2; 837-11068 manual, printed p.1).",
+  "logic_levels": "5 V logic. None of the sources gives input thresholds or drive currents for the slot; take them from the data sheets of the actual parts.",
+  "absolute_maximum": "Not given in any source found.",
+  "measured_cartridge_current_mA": {
+   "Sonic 3": 13.2,
+   "Sonic 3 & Knuckles": 11.9,
+   "Super Street Fighter 2": 19.1,
+   "Virtua Racing (SVP chip)": 120.4,
+   "note": "One hobbyist's measurements (db-electronics, 2014). The author suggests the Virtua Racing figure as the limit to design to."
+  },
+  "console_supply": "The Genesis II makes its 5 V from one TA7805HF regulator, fed by a 9 or 10 V, 850 mA adapter; the cartridge shares it with the whole console (Service Manual No. 001, p.7 and p.11). Sega gives no cartridge current limit.",
+  "sega_power_advice": "Mega Drive 2 \"has a severe design on the electric power consumption\"; keep development boards to about 4 EPROMs (Technical Bulletins, PDF p.49-50).",
+  "access_time_ns": {
+   "Sega EPROM board 837-11070": "150 or less",
+   "Sega SRAM board 837-11068": "100 or less",
+   "most mask ROMs, per OSCR": "200"
+  },
+  "clocks_MHz": {
+   "VCLK": 7.6,
+   "EDCLK": 13.3,
+   "source": "Service Manual No. 001 p.7"
+  },
+  "audio_inputs": "The 32X drives SL1 and SR1 at about +/-2 V (Plutiedev).",
+  "bank_register_0": "$A130F1: bit 0 selects ROM (0) or RAM (1) from $200000 up; bit 1 allows (0) or blocks (1) RAM writes. After power-on or reset: ROM selected, writes allowed (837-11070 manual, printed p.3-4).",
+  "cross_checks": "Compared by script, contact by contact: Plutiedev 64 of 64 equal; ConsoleMods 64 of 64; Open-ED schematic 64 of 64; Open-ED board 63 (1 unnamed); smdCart symbol 62 (2 named differently); McTeague 59 (4 unknown, 1 named differently); UMDv3 57, UMDv2 55, OSCR 54, FeRAM 48 and smdCart board 44 (the rest have no signal name in those files). No source puts any signal, supply or ground on a different contact. Row and number direction agree in all four slot footprints checked."
+ },
+ "uncertainties": [
+  "No source disagrees about which contact carries which signal. The disagreements below are about names or direction only.",
+  "B1 and B3: McTeague marks both unknown; smdCart says SND_L and SND_R; the UMDv3 symbol draws them active low, though they are analog. The text version of the Plutiedev picture says SR2 for B3; the picture, the Sega schematics and all other sources say SR1.",
+  "A19: the text version of the Plutiedev picture says VAD7, a typing error for VD7.",
+  "B2: called /H_RESET by McTeague and smdCart; Sega says /MRES. McTeague lists it as an input only, while Plutiedev says the console also asserts it at power-on.",
+  "B12: called VIDEO by McTeague, smdCart and UMDv3; Sega says /YS.",
+  "B13 and B14: McTeague, smdCart and UMDv3 print VSYNC and HSYNC without an active-low mark; Sega prints an overbar on both.",
+  "B15: called HS_CLK by McTeague and smdCart; Sega prints EDCK, others EDCLK.",
+  "B16: called /C_OE (McTeague, smdCart), /RD (UMDv2, UMDv3) or /OE; a forum post also lists /RAS0, /ROMO and /REF. Sega says /CAS0. One forum post quotes $000000-$7FFFFF for it, which is the range of /ASEL.",
+  "B17: called /C_CE (McTeague, smdCart), /CE (UMDv2, UMDv3) or CE_0 (Plutiedev, ConsoleMods, Open-ED); Sega prints /CE0.",
+  "B19: called CLK by McTeague, smdCart and UMDv3; Sega says VCLK.",
+  "B20: Sega and Open-ED print DTAK; others DTACK. McTeague advises cartridges not to drive it, while Plutiedev says a cartridge must for some address ranges.",
+  "B21: unknown to McTeague; /CAS1 in smdCart; Sega says /CAS2.",
+  "B26: called /LO_MEM (McTeague, smdCart) or CE_HI_N (a net name on the Open-ED board); Sega says /ASEL.",
+  "B27: called /RESET by McTeague, who lists it as output only, and /68K_RESET by smdCart. Plutiedev describes it as open drain in both directions, and in the Genesis II it connects to the 68000 RESET pin.",
+  "B28 and B29: no source swaps them. McTeague and smdCart call them /LDSW and /UDSW; UMDv2 and UMDv3 call B29 /WR.",
+  "B30: McTeague and smdCart call it /S_RESET and describe a soft reset. Sega calls it /M3, and Plutiedev and ConsoleMods describe it as the Master System mode select. Sega is followed here.",
+  "B31: unknown to McTeague, who only saw it high; Sega says /TIME.",
+  "B32: called /CART_IN by McTeague and smdCart; Sega says /CART.",
+  "Address names: Sega, Plutiedev, ConsoleMods, McTeague, UMDv2, UMDv3 and Open-ED use the 68000 numbers (A17 = VA1). smdCart, the FeRAM cartridge and the OSCR port names count from 0, so their A0 is VA1. Compare by contact, not by address name.",
+  "Pull-ups inside the console on /M3 and /CART are not shown in the Genesis II schematic. They are inferred from the fact that both work when left open.",
+  "No Sega schematic for a model 1 console was found; the table rests on the Genesis II and 32X schematics.",
+  "On the Genesis 3, SL1, SR1, /YS, /VSYNC, /HSYNC, EDCLK, VCLK, /CAS2, /M3 and /CART are unused, and /M3 is also unused on the Nomad (ConsoleMods). In the 32X slot, EDCLK is not connected, and VCLK and /DTACK reach only test points (Service Manual No. 012).",
+  "Timing of /CAS2 and /ASEL is not documented in any source found.",
+  "Slot body size, slot width, card thickness, shell sizes and cartridge current are community figures, not Sega figures.",
+  "The maker and part number of the slot connector used by Sega were not found."
+ ]
+}

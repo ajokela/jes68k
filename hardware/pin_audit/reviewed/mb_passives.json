@@ -1,0 +1,2288 @@
+{
+ "C_5V_IN": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "note",
+  "why": "22 uF 16 V on the 5 V input. The value is fine, but together with the other capacitors about 77 uF sits on USB VBUS; the USB-C specification allows 10 uF before the connection is made."
+ },
+ "C_AC_L": {
+  "nets": [
+   "AMP_INL",
+   "DAC_ATT_L"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF couples the audio signal into the headphone amplifier, as in its application circuit."
+ },
+ "C_AC_R": {
+  "nets": [
+   "AMP_INR",
+   "DAC_ATT_R"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF couples the audio signal into the headphone amplifier, as in its application circuit."
+ },
+ "C_AMP_CP": {
+  "nets": [
+   "AMP_CPN",
+   "AMP_CPP"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF flying capacitor between CPP and CPN, as the amplifier datasheet asks."
+ },
+ "C_AMP_HPVDD": {
+  "nets": [
+   "AMP_HPVDD",
+   "GND"
+  ],
+  "value": "2.2uF",
+  "verdict": "ok",
+  "why": "2.2 uF from HPVDD to GND, as the amplifier datasheet asks."
+ },
+ "C_AMP_VDD": {
+  "nets": [
+   "+3V3_ANA",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the amplifier supply; the datasheet asks for 2.2 uF within 5 mm (p17)."
+ },
+ "C_AMP_VSS": {
+  "nets": [
+   "AMP_HPVSS",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF from the negative rail HPVSS to GND, as the amplifier datasheet asks."
+ },
+ "C_B11_BST": {
+  "nets": [
+   "BST_1V1",
+   "SW_1V1"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF between BST and SW, the bootstrap value in the regulator datasheet."
+ },
+ "C_B11_EN": {
+  "nets": [
+   "BUCK11_EN",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF with R_B11_EN delays the start of the 1.1 V regulator by about 4 ms."
+ },
+ "C_B11_IN": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF 25 V at the regulator input, the value in the datasheet's Table 1."
+ },
+ "C_B11_O1": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "One of two 22 uF 16 V output capacitors, the 2 x 22 uF of the datasheet's Table 1."
+ },
+ "C_B11_O2": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "One of two 22 uF 16 V output capacitors, the 2 x 22 uF of the datasheet's Table 1."
+ },
+ "C_B33_BST": {
+  "nets": [
+   "BST_3V3",
+   "SW_3V3"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF between BST and SW, the bootstrap value in the regulator datasheet."
+ },
+ "C_B33_IN": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF 25 V at the regulator input, the value in the datasheet's Table 1."
+ },
+ "C_B33_O1": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "One of two 22 uF 16 V output capacitors, the 2 x 22 uF of the datasheet's Table 1."
+ },
+ "C_B33_O2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "One of two 22 uF 16 V output capacitors, the 2 x 22 uF of the datasheet's Table 1."
+ },
+ "C_BT_IO": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF bypass for the radio module."
+ },
+ "C_BT_VIN1": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF bulk capacitor for the radio module's supply, which draws up to about 270 mA when sending."
+ },
+ "C_BT_VIN2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF bypass for the radio module."
+ },
+ "C_CLK50": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_CLK50.1 (VDD)."
+ },
+ "C_CLKBUF": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_CLKBUF.5 (VCC)."
+ },
+ "C_CPU1": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_BUCK11.3 (VIN)."
+ },
+ "C_CPU2": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_BUCK11.3 (VIN)."
+ },
+ "C_CPU3": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LDO33A.1 (VIN)."
+ },
+ "C_CPU4": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS4.7 (VCCB)."
+ },
+ "C_CPU5": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU.A1 (VCC)."
+ },
+ "C_CPU6": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U1.L6 (VCC)."
+ },
+ "C_CPU7": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS2.18 (VCCB)."
+ },
+ "C_CPU_BULK": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "Bulk capacitor on +5V beside the socket; Motorola asks for 10 uF with the small bypass capacitors."
+ },
+ "C_DAC_AV": {
+  "nets": [
+   "+3V3_ANA",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF is the only capacitor near AVDD and CPVDD of the audio converter; its datasheet shows 0.1 uF + 10 uF at each of the two pins (Fig. 33, p26)."
+ },
+ "C_DAC_CP": {
+  "nets": [
+   "DAC_CAPM",
+   "DAC_CAPP"
+  ],
+  "value": "2.2uF",
+  "verdict": "ok",
+  "why": "2.2 uF flying capacitor between CAPP and CAPM, as in Fig. 33."
+ },
+ "C_DAC_DV": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on DVDD; Fig. 33 also shows 10 uF there, which the +3V3 rail only offers further away."
+ },
+ "C_DAC_LDO": {
+  "nets": [
+   "DAC_LDOO",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on LDOO, the value of Table 12 (p28)."
+ },
+ "C_DAC_VN": {
+  "nets": [
+   "DAC_VNEG",
+   "GND"
+  ],
+  "value": "2.2uF",
+  "verdict": "ok",
+  "why": "2.2 uF from the negative rail VNEG to GND, as in Fig. 33."
+ },
+ "C_ESD_H0": {
+  "nets": [
+   "GND",
+   "HDMI_ESD_V0"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the VCC pin of the ESD part, which has no supply. Nexperia says the part protects the lines without a supply too (datasheet p.1)."
+ },
+ "C_ESD_H1": {
+  "nets": [
+   "GND",
+   "HDMI_ESD_V1"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the VCC pin of the ESD part, which has no supply. Nexperia says the part protects the lines without a supply too (datasheet p.1)."
+ },
+ "C_ESD_H2": {
+  "nets": [
+   "GND",
+   "HDMI_ESD_V2"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the VCC pin of the ESD part, which has no supply. Nexperia says the part protects the lines without a supply too (datasheet p.1)."
+ },
+ "C_ETH1_CHS": {
+  "nets": [
+   "ETH1_CHS_GND",
+   "GND"
+  ],
+  "value": "1nF",
+  "verdict": "note",
+  "why": "1 nF 1000 V between the jack's CHS GND pin and board ground; the jack's datasheet says to connect this pin to board ground directly."
+ },
+ "C_ETH1_CR": {
+  "nets": [
+   "ETH1_VDDCR",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF on VDDCR, the value the LAN8720A datasheet asks for."
+ },
+ "C_ETH1_CR_HF": {
+  "nets": [
+   "ETH1_VDDCR",
+   "GND"
+  ],
+  "value": "470pF",
+  "verdict": "ok",
+  "why": "470 pF on VDDCR beside the 1 uF, as the LAN8720A datasheet asks."
+ },
+ "C_ETH1_CT": {
+  "nets": [
+   "+3V3_ETH",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the transformer centre taps, which are fed from the Ethernet 3.3 V."
+ },
+ "C_ETH1_V1": {
+  "nets": [
+   "+3V3_ETH",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3_ETH to GND; the nearest supply pin on this rail is U_ETH1.1 (VDD2A)."
+ },
+ "C_ETH1_V2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_ETH1.9 (VDDIO)."
+ },
+ "C_ETH_BULK": {
+  "nets": [
+   "+3V3_ETH",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF behind the ferrite bead of the Ethernet 3.3 V."
+ },
+ "C_ETH_CHS": {
+  "nets": [
+   "ETH_CHS_GND",
+   "GND"
+  ],
+  "value": "1nF",
+  "verdict": "note",
+  "why": "1 nF 1000 V between the jack's CHS GND pin and board ground; the jack's datasheet says to connect this pin to board ground directly."
+ },
+ "C_ETH_CR": {
+  "nets": [
+   "ETH_VDDCR",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF on VDDCR, the value the LAN8720A datasheet asks for."
+ },
+ "C_ETH_CR_HF": {
+  "nets": [
+   "ETH_VDDCR",
+   "GND"
+  ],
+  "value": "470pF",
+  "verdict": "ok",
+  "why": "470 pF on VDDCR beside the 1 uF, as the LAN8720A datasheet asks."
+ },
+ "C_ETH_CT": {
+  "nets": [
+   "+3V3_ETH",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the transformer centre taps, which are fed from the Ethernet 3.3 V."
+ },
+ "C_ETH_V1": {
+  "nets": [
+   "+3V3_ETH",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3_ETH to GND; the nearest supply pin on this rail is U_ETH.1 (VDD2A)."
+ },
+ "C_ETH_V2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_ETH.9 (VDDIO)."
+ },
+ "C_FB11_FF": {
+  "nets": [
+   "+1V1",
+   "FB_1V1"
+  ],
+  "value": "68pF",
+  "verdict": "ok",
+  "why": "68 pF across the upper divider resistor, inside the 10 to 220 pF the datasheet allows; it has little effect with 3.74 k."
+ },
+ "C_FB33_FF": {
+  "nets": [
+   "+3V3",
+   "FB_3V3"
+  ],
+  "value": "47pF",
+  "verdict": "ok",
+  "why": "47 pF across the upper divider resistor, inside the 10 to 220 pF the datasheet allows (Table 1 shows 56 pF for 3.3 V)."
+ },
+ "C_FCLKBUF": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_CLKBUF.5 (VCC)."
+ },
+ "C_FCOMB": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_COMB.14 (VCC)."
+ },
+ "C_FCSG": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_CS_GATE.5 (VCC)."
+ },
+ "C_FDEC1": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_DEC1.16 (VCC)."
+ },
+ "C_FDEC2": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_DEC2.16 (VCC)."
+ },
+ "C_FDEC3": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU_DEC3.16 (VCC)."
+ },
+ "C_FL_FPGA": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_FL_FPGA.8 (VCC)."
+ },
+ "C_FL_RP": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_FL_RP.8 (VCC)."
+ },
+ "C_FPGA1": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+ },
+ "C_FPGA10": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA11": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA12": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA13": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA14": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA2": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+ },
+ "C_FPGA3": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+ },
+ "C_FPGA4": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+ },
+ "C_FPGA5": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+ },
+ "C_FPGA6": {
+  "nets": [
+   "+2V5",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 2.5 V supply; there are 2 for 4 balls, with 4.7 uF and no ferrite bead, and Lattice asks for one per ball, 10 uF and a 120 ohm bead (TN-02038 p10)."
+ },
+ "C_FPGA7": {
+  "nets": [
+   "+2V5",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 2.5 V supply; there are 2 for 4 balls, with 4.7 uF and no ferrite bead, and Lattice asks for one per ball, 10 uF and a 120 ohm bead (TN-02038 p10)."
+ },
+ "C_FPGA8": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA9": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
+ },
+ "C_FPGA_1V1B": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF on +1V1; with the 2 x 22 uF of the regulator the rail has more than the 3 x 10 uF Lattice asks for."
+ },
+ "C_FPGA_3V3B": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "note",
+  "why": "The only 10 uF beside the FPGA on +3V3; Lattice asks for 10 uF per I/O bank (TN-02038 p10)."
+ },
+ "C_FPU1": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU.A1 (VCC)."
+ },
+ "C_FPU2": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU.J2 (VCC)."
+ },
+ "C_FPU3": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS1.7 (VCCB)."
+ },
+ "C_FPU4": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_FPU.H8 (VCC)."
+ },
+ "C_FPU_BULK": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "Bulk capacitor on +5V beside the socket; Motorola asks for 10 uF with the small bypass capacitors."
+ },
+ "C_HDMI_5V": {
+  "nets": [
+   "+5V_HDMI",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF at the output of the HDMI 5 V switch (its datasheet shows 0.1 uF)."
+ },
+ "C_HUB_18": {
+  "nets": [
+   "GND",
+   "HUB_VD18"
+  ],
+  "value": "10uF",
+  "verdict": "note",
+  "why": "On hub pins 12 and 28, which revision B recommends to leave open in new designs; this older wiring is still allowed (p7)."
+ },
+ "C_HUB_18HF": {
+  "nets": [
+   "GND",
+   "HUB_VD18"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "On hub pins 12 and 28, which revision B recommends to leave open in new designs; this older wiring is still allowed (p7)."
+ },
+ "C_HUB_33": {
+  "nets": [
+   "GND",
+   "HUB_VD33"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF on the hub's own 3.3 V regulator output."
+ },
+ "C_HUB_33HF": {
+  "nets": [
+   "GND",
+   "HUB_VD33"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF beside the 10 uF on the hub's own 3.3 V."
+ },
+ "C_L25_I": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF at the input of the linear regulator, the value of its datasheet."
+ },
+ "C_L25_O": {
+  "nets": [
+   "+2V5",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF at the output of the linear regulator, which needs at least 1 uF."
+ },
+ "C_L33A_I": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF at the input of the linear regulator, the value of its datasheet."
+ },
+ "C_L33A_O": {
+  "nets": [
+   "+3V3_ANA",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF at the output of the linear regulator, which needs at least 1 uF."
+ },
+ "C_LS1A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_LS4.42 (VCCA)."
+ },
+ "C_LS1B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS5.18 (VCCB)."
+ },
+ "C_LS2A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_LS3.42 (VCCA)."
+ },
+ "C_LS2B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS3.7 (VCCB)."
+ },
+ "C_LS3A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_LS2.42 (VCCA)."
+ },
+ "C_LS3B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS2.7 (VCCB)."
+ },
+ "C_LS4A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_LS1.42 (VCCA)."
+ },
+ "C_LS4B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS1.7 (VCCB)."
+ },
+ "C_LS5A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_ETH.9 (VDDIO)."
+ },
+ "C_LS5B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS5.7 (VCCB)."
+ },
+ "C_LS6A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_LS6.42 (VCCA)."
+ },
+ "C_LS6B": {
+  "nets": [
+   "+5V",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS6.7 (VCCB)."
+ },
+ "C_RP_3V1": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF for the RP2350's 3.3 V pins; there are 3 for 11 supply pins and Raspberry Pi normally asks for one per pin."
+ },
+ "C_RP_3V2": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF for the RP2350's 3.3 V pins; there are 3 for 11 supply pins and Raspberry Pi normally asks for one per pin."
+ },
+ "C_RP_3V3": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "note",
+  "why": "100 nF for the RP2350's 3.3 V pins; there are 3 for 11 supply pins and Raspberry Pi normally asks for one per pin."
+ },
+ "C_RP_AVDD": {
+  "nets": [
+   "GND",
+   "RP_VREG_AVDD"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF behind 33 ohm on VREG_AVDD, as in Raspberry Pi's reference circuit."
+ },
+ "C_RP_DV": {
+  "nets": [
+   "GND",
+   "RP_DVDD"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF output capacitor of the RP2350 regulator, the required value."
+ },
+ "C_RP_DV1": {
+  "nets": [
+   "GND",
+   "RP_DVDD"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the RP2350 core supply; the datasheet also asks for a second 4.7 uF at the DVDD pin furthest from the regulator (p401)."
+ },
+ "C_RP_DV2": {
+  "nets": [
+   "GND",
+   "RP_DVDD"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF on the RP2350 core supply; the datasheet also asks for a second 4.7 uF at the DVDD pin furthest from the regulator (p401)."
+ },
+ "C_RP_VIN": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "4.7uF",
+  "verdict": "ok",
+  "why": "4.7 uF at the input of the RP2350 regulator, the required value."
+ },
+ "C_RS_C1": {
+  "nets": [
+   "RS_C1N",
+   "RS_C1P"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF flying capacitor of the MAX3232E, its value for a 3.3 V supply."
+ },
+ "C_RS_C2": {
+  "nets": [
+   "RS_C2N",
+   "RS_C2P"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF flying capacitor of the MAX3232E, its value for a 3.3 V supply."
+ },
+ "C_RS_VCC": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_RS232.16 (VCC)."
+ },
+ "C_RS_VN": {
+  "nets": [
+   "GND",
+   "RS_VN"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF from the MAX3232E's pumped supply to GND, its value for a 3.3 V supply."
+ },
+ "C_RS_VP": {
+  "nets": [
+   "GND",
+   "RS_VP"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF from the MAX3232E's pumped supply to GND, its value for a 3.3 V supply."
+ },
+ "C_SD1A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM0.1 (VDD)."
+ },
+ "C_SD1B": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM0.49 (VDDQ)."
+ },
+ "C_SD1C": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM0.27 (VDD)."
+ },
+ "C_SD1D": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM0.27 (VDD)."
+ },
+ "C_SD1E": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF bulk capacitor beside the SDRAM."
+ },
+ "C_SD2A": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM1.1 (VDD)."
+ },
+ "C_SD2B": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM1.49 (VDDQ)."
+ },
+ "C_SD2C": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM1.27 (VDD)."
+ },
+ "C_SD2D": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF 50 V bypass from +3V3 to GND; the nearest supply pin on this rail is U_SDRAM1.27 (VDD)."
+ },
+ "C_SD2E": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF bulk capacitor beside the SDRAM."
+ },
+ "C_SD_3V": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "10uF",
+  "verdict": "ok",
+  "why": "10 uF for the memory card supply."
+ },
+ "C_VACC": {
+  "nets": [
+   "GND",
+   "VBUS_ACC"
+  ],
+  "value": "47uF",
+  "verdict": "note",
+  "why": "47 uF 10 V on a USB port behind its power switch, whose datasheet shows 120 uF (p2). USB 2.0 asks for 120 uF in total per hub; the three ports add up to 141 uF on paper, but ceramic capacitors lose part of it at 5 V."
+ },
+ "C_VUA1": {
+  "nets": [
+   "GND",
+   "VBUS_UA1"
+  ],
+  "value": "47uF",
+  "verdict": "note",
+  "why": "47 uF 10 V on a USB port behind its power switch, whose datasheet shows 120 uF (p2). USB 2.0 asks for 120 uF in total per hub; the three ports add up to 141 uF on paper, but ceramic capacitors lose part of it at 5 V."
+ },
+ "C_VUA2": {
+  "nets": [
+   "GND",
+   "VBUS_UA2"
+  ],
+  "value": "47uF",
+  "verdict": "note",
+  "why": "47 uF 10 V on a USB port behind its power switch, whose datasheet shows 120 uF (p2). USB 2.0 asks for 120 uF in total per hub; the three ports add up to 141 uF on paper, but ceramic capacitors lose part of it at 5 V."
+ },
+ "C_Y1": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the 50 MHz oscillator (its datasheet asks for about 10 nF)."
+ },
+ "C_Y2A": {
+  "nets": [
+   "GND",
+   "RP_XIN"
+  ],
+  "value": "15pF",
+  "verdict": "ok",
+  "why": "15 pF load capacitor, Raspberry Pi's value for this 10 pF crystal."
+ },
+ "C_Y2B": {
+  "nets": [
+   "GND",
+   "RP_XOUT"
+  ],
+  "value": "15pF",
+  "verdict": "ok",
+  "why": "15 pF load capacitor, Raspberry Pi's value for this 10 pF crystal."
+ },
+ "F1": {
+  "nets": [
+   "+5V",
+   "VBUS_RAW"
+  ],
+  "value": "3.5A_Polyfuse",
+  "verdict": "note",
+  "why": "3.5 A resettable fuse, 6 V, in the 5 V input. It holds 3.5 A at 20 C but only 2.6 A at 40 C and 2.15 A at 60 C."
+ },
+ "FB_ETH": {
+  "nets": [
+   "+3V3",
+   "+3V3_ETH"
+  ],
+  "value": "120R_2A_FB",
+  "verdict": "ok",
+  "why": "120 ohm, 2 A bead between +3V3 and the Ethernet 3.3 V; the two chips need less than 0.3 A."
+ },
+ "L1": {
+  "nets": [
+   "+3V3",
+   "SW_3V3"
+  ],
+  "value": "3.3uH",
+  "verdict": "ok",
+  "why": "3.3 uH from the switch node to +3V3, 5 A / 8 A. Table 1 lists 4.7 uH for 3.3 V, but at 5 V input the ripple is 0.67 A, 22 % of 3 A."
+ },
+ "L2": {
+  "nets": [
+   "+1V1",
+   "SW_1V1"
+  ],
+  "value": "3.3uH",
+  "verdict": "ok",
+  "why": "3.3 uH from the switch node to +1V1, 2.2 A / 2.3 A; the ripple is 0.52 A. Enough for the FPGA core, but less than 1.35 x the regulator's full 2 A."
+ },
+ "R_AS_PU": {
+  "nets": [
+   "+5V",
+   "CPU_AS_N"
+  ],
+  "value": "1.5K",
+  "verdict": "ok",
+  "why": "1.5 k holds the CPU's three-state ~AS high when it is released; 3.3 mA is below the 5.3 mA the CPU can sink and strong enough to overrule the bus hold in U_LS5."
+ },
+ "R_AUD_GL": {
+  "nets": [
+   "DAC_ATT_L",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Lower half of the 10 k / 10 k divider between converter and headphone amplifier."
+ },
+ "R_AUD_GR": {
+  "nets": [
+   "DAC_ATT_R",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Lower half of the 10 k / 10 k divider between converter and headphone amplifier."
+ },
+ "R_AUD_SL": {
+  "nets": [
+   "DAC_ATT_L",
+   "DAC_OUTL"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k from the converter output, with 10 k to ground and the amplifier's 19.8 k input behind it, cuts 2.1 Vrms to about 0.84 Vrms; the converter needs at least a 1 k load and sees about 16.6 k."
+ },
+ "R_AUD_SR": {
+  "nets": [
+   "DAC_ATT_R",
+   "DAC_OUTR"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k from the converter output, with 10 k to ground and the amplifier's 19.8 k input behind it, cuts 2.1 Vrms to about 0.84 Vrms; the converter needs at least a 1 k load and sees about 16.6 k."
+ },
+ "R_B11_EN": {
+  "nets": [
+   "+3V3",
+   "BUCK11_EN"
+  ],
+  "value": "47K",
+  "verdict": "ok",
+  "why": "47 k with 100 nF delays the 1.1 V regulator: EN crosses 1.18 V about 4.2 ms after the 3.3 V rail starts to rise."
+ },
+ "R_BERR_PU": {
+  "nets": [
+   "+5V",
+   "BERR_FPGA_N"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k pull-up to +5V holds the FPGA's bus-error line inactive while U_LS6 is off; the line only reaches 5 V parts."
+ },
+ "R_BT_DO": {
+  "nets": [
+   "BT_WL_DIO",
+   "BT_WL_DO"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm between module data out and the shared data line, as in the RM2 datasheet (Tables 1 and 2)."
+ },
+ "R_BT_IRQ": {
+  "nets": [
+   "BT_WL_DIO",
+   "BT_WL_IRQ"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k between nIRQ and the shared data line; the RM2 datasheet asks for 10 k (Tables 1 and 2). The levels still stay inside the limits, so 10 k is optional."
+ },
+ "R_BT_ON_PD": {
+  "nets": [
+   "BT_WL_ON",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the radio module off until GPIO37 switches it on."
+ },
+ "R_CBACK_PU": {
+  "nets": [
+   "+5V",
+   "CPU_CBACK_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +5V holds the CPU's burst acknowledge inactive while U_LS6 is off."
+ },
+ "R_CC_A1": {
+  "nets": [
+   "ACC_CC1",
+   "VBUS_ACC"
+  ],
+  "value": "56K",
+  "verdict": "note",
+  "why": "56 k from the port's 5 V to its own CC pin is right for default USB power. But nothing reads the CC pins, so the port is powered with nothing plugged in, which the USB-C specification does not allow (R2.0 p141)."
+ },
+ "R_CC_A2": {
+  "nets": [
+   "ACC_CC2",
+   "VBUS_ACC"
+  ],
+  "value": "56K",
+  "verdict": "note",
+  "why": "56 k from the port's 5 V to its own CC pin is right for default USB power. But nothing reads the CC pins, so the port is powered with nothing plugged in, which the USB-C specification does not allow (R2.0 p141)."
+ },
+ "R_CC_ADC1": {
+  "nets": [
+   "PWR_CC1",
+   "PWR_CC1_ADC"
+  ],
+  "value": "47K",
+  "verdict": "ok",
+  "why": "47 k in series from a CC pin to an RP2350 analogue input; CC stays below about 2.1 V with 5.1 k to GND, so the input is safe."
+ },
+ "R_CC_ADC2": {
+  "nets": [
+   "PWR_CC2",
+   "PWR_CC2_ADC"
+  ],
+  "value": "47K",
+  "verdict": "ok",
+  "why": "47 k in series from a CC pin to an RP2350 analogue input; CC stays below about 2.1 V with 5.1 k to GND, so the input is safe."
+ },
+ "R_CC_P1": {
+  "nets": [
+   "GND",
+   "PWR_CC1"
+  ],
+  "value": "5.1K",
+  "verdict": "ok",
+  "why": "5.1 k to GND on its own CC pin, as the USB-C specification asks from a power sink."
+ },
+ "R_CC_P2": {
+  "nets": [
+   "GND",
+   "PWR_CC2"
+  ],
+  "value": "5.1K",
+  "verdict": "ok",
+  "why": "5.1 k to GND on its own CC pin, as the USB-C specification asks from a power sink."
+ },
+ "R_CDIS": {
+  "nets": [
+   "+5V",
+   "CPU_CDIS_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +5V keeps the CPU caches enabled (active-low disable input, 5 V part only)."
+ },
+ "R_CEC_3V": {
+  "nets": [
+   "+3V3",
+   "HDMI_CEC_3V3"
+  ],
+  "value": "27K",
+  "verdict": "note",
+  "why": "27 k is the HDMI value for CEC, but there are two of them; when the line is low they are joined by Q_HDMI_CEC and act as 13.5 k. HDMI asks for one 27 k +/-5 %."
+ },
+ "R_CEC_EXT": {
+  "nets": [
+   "CEC_3V3_ISO",
+   "HDMI_CEC"
+  ],
+  "value": "27K",
+  "verdict": "note",
+  "why": "27 k is the HDMI value for CEC, but there are two of them; when the line is low they are joined by Q_HDMI_CEC and act as 13.5 k. HDMI asks for one 27 k +/-5 %."
+ },
+ "R_CFG0": {
+  "nets": [
+   "FPGA_CFG0",
+   "GND"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15). The FPGA's own pull-up of up to 150 uA can lift the pin to 0.71 V, close to the 0.8 V limit for a low."
+ },
+ "R_CFG1": {
+  "nets": [
+   "+3V3",
+   "FPGA_CFG1"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 sets CFG1 high; with CFG0 and CFG2 low this selects Master SPI (010)."
+ },
+ "R_CFG2": {
+  "nets": [
+   "FPGA_CFG2",
+   "GND"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15). The FPGA's own pull-up of up to 150 uA can lift the pin to 0.71 V, close to the 0.8 V limit for a low."
+ },
+ "R_CLK_PD": {
+  "nets": [
+   "FPGA_CPU_CLK",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the CPU and FPU clock buffers at a fixed level while the FPGA is not configured."
+ },
+ "R_CLK_SER": {
+  "nets": [
+   "CPU_CLK_5V",
+   "CPU_CLK_5V_RAW"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm series termination at the output of the 5 V clock buffer."
+ },
+ "R_DATA_OE": {
+  "nets": [
+   "+3V3",
+   "FPGA_DATA_OE_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 keeps the data-bus level shifters U_LS1 and U_LS2 off (active-low enable) while the FPGA is not configured."
+ },
+ "R_DDC_SCL": {
+  "nets": [
+   "+5V_HDMI",
+   "HDMI_DDC_SCL"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k pull-up to the HDMI 5 V; HDMI asks for 1.5 to 2.0 k on the source side (Table 4-24). Short cables should work."
+ },
+ "R_DDC_SCL_3V": {
+  "nets": [
+   "+3V3",
+   "HDMI_DDC_SCL_3V3"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the RP2350 side of the level-shifting transistor."
+ },
+ "R_DDC_SDA": {
+  "nets": [
+   "+5V_HDMI",
+   "HDMI_DDC_SDA"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k pull-up to the HDMI 5 V; HDMI asks for 1.5 to 2.0 k on the source side (Table 4-24). Short cables should work."
+ },
+ "R_DDC_SDA_3V": {
+  "nets": [
+   "+3V3",
+   "HDMI_DDC_SDA_3V3"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the RP2350 side of the level-shifting transistor."
+ },
+ "R_DONE": {
+  "nets": [
+   "+3V3",
+   "FPGA_DONE"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the open-drain DONE pin, as in TN-02038 Fig. 6.3."
+ },
+ "R_DONE_N": {
+  "nets": [
+   "+3V3",
+   "FPGA_NOT_DONE"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 makes FPGA_NOT_DONE high until Q_DONE pulls it low, so U_LS6 stays off until then."
+ },
+ "R_DS0_PU": {
+  "nets": [
+   "+5V",
+   "DSACK0_FPGA_N"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k pull-up to +5V holds the FPGA's bus acknowledge inactive while U_LS6 is off; the line only reaches 5 V parts."
+ },
+ "R_DS1_PU": {
+  "nets": [
+   "+5V",
+   "DSACK1_FPGA_N"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k pull-up to +5V holds the FPGA's bus acknowledge inactive while U_LS6 is off; the line only reaches 5 V parts."
+ },
+ "R_D_68K": {
+  "nets": [
+   "LED_68K",
+   "LED_68K_A"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm from an FPGA output to a green or orange LED: about 3 mA."
+ },
+ "R_D_BT": {
+  "nets": [
+   "+5V",
+   "LED_BT_A"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k from +5V to the blue LED D_BT: about 2 mA (limit 20 mA)."
+ },
+ "R_D_BT_PD": {
+  "nets": [
+   "GND",
+   "LED_BT"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the LED transistor off while its driver is in reset or not configured."
+ },
+ "R_D_ETH": {
+  "nets": [
+   "LED_ETH",
+   "LED_ETH_A"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm from an FPGA output to a green or orange LED: about 3 mA."
+ },
+ "R_D_PWR": {
+  "nets": [
+   "+3V3",
+   "LED_PWR_A"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm from +3V3 to the green power LED: about 3 mA."
+ },
+ "R_D_Z80": {
+  "nets": [
+   "+5V",
+   "LED_Z80_A"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k from +5V gives the LED about 2 mA."
+ },
+ "R_D_Z80_PD": {
+  "nets": [
+   "GND",
+   "LED_Z80"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the LED transistor off while its driver is in reset or not configured."
+ },
+ "R_ETH1_AD0": {
+  "nets": [
+   "+3V3",
+   "ETH1_PHYAD0"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 on RXER/PHYAD0 gives the second Ethernet chip address 1; the first one has address 0."
+ },
+ "R_ETH1_BIAS": {
+  "nets": [
+   "ETH1_RBIAS",
+   "GND"
+  ],
+  "value": "12.1K",
+  "verdict": "ok",
+  "why": "12.1 k 1 % to GND on RBIAS, the value the LAN8720A datasheet asks for."
+ },
+ "R_ETH1_L1": {
+  "nets": [
+   "ETH1_LED1_REGOFF",
+   "ETH1_YLED_A"
+  ],
+  "value": "330R",
+  "verdict": "ok",
+  "why": "330 ohm from LED1 to the anode of the yellow jack LED; the 10 k strap to GND makes this LED active high."
+ },
+ "R_ETH1_L2": {
+  "nets": [
+   "ETH1_GLED_K",
+   "ETH1_LED2_INTSEL"
+  ],
+  "value": "330R",
+  "verdict": "ok",
+  "why": "330 ohm from the cathode of the green jack LED to LED2; the 10 k strap to 3.3 V makes this LED active low."
+ },
+ "R_ETH1_RXN": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH1_RXN"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH1_RXP": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH1_RXP"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH1_S1": {
+  "nets": [
+   "ETH1_LED1_REGOFF",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND on LED1/REGOFF keeps the chip's 1.2 V regulator on, as needed because VDDCR has no outside supply."
+ },
+ "R_ETH1_S2": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH1_LED2_INTSEL"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to the Ethernet 3.3 V on LED2/nINTSEL selects 50 MHz clock input mode, which fits the clock from U_CLK50."
+ },
+ "R_ETH1_TXN": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH1_TXN"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH1_TXP": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH1_TXP"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH_AD0": {
+  "nets": [
+   "ETH_RXER",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND on RXER/PHYAD0 gives the first Ethernet chip address 0."
+ },
+ "R_ETH_BIAS": {
+  "nets": [
+   "ETH_RBIAS",
+   "GND"
+  ],
+  "value": "12.1K",
+  "verdict": "ok",
+  "why": "12.1 k 1 % to GND on RBIAS, the value the LAN8720A datasheet asks for."
+ },
+ "R_ETH_L1": {
+  "nets": [
+   "ETH_LED1_REGOFF",
+   "ETH_YLED_A"
+  ],
+  "value": "330R",
+  "verdict": "ok",
+  "why": "330 ohm from LED1 to the anode of the yellow jack LED; the 10 k strap to GND makes this LED active high."
+ },
+ "R_ETH_L2": {
+  "nets": [
+   "ETH_GLED_K",
+   "ETH_LED2_INTSEL"
+  ],
+  "value": "330R",
+  "verdict": "ok",
+  "why": "330 ohm from the cathode of the green jack LED to LED2; the 10 k strap to 3.3 V makes this LED active low."
+ },
+ "R_ETH_MDIO": {
+  "nets": [
+   "+3V3",
+   "ETH_MDIO"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the shared open-drain MDIO line."
+ },
+ "R_ETH_RST_PD": {
+  "nets": [
+   "ETH_RST_N",
+   "GND"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k to GND holds both Ethernet chips in reset until the FPGA releases them; it overrules their weak internal pull-ups."
+ },
+ "R_ETH_RXN": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH_RXN"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH_RXP": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH_RXP"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH_S1": {
+  "nets": [
+   "ETH_LED1_REGOFF",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND on LED1/REGOFF keeps the chip's 1.2 V regulator on, as needed because VDDCR has no outside supply."
+ },
+ "R_ETH_S2": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH_LED2_INTSEL"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to the Ethernet 3.3 V on LED2/nINTSEL selects 50 MHz clock input mode, which fits the clock from U_CLK50."
+ },
+ "R_ETH_TXN": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH_TXN"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_ETH_TXP": {
+  "nets": [
+   "+3V3_ETH",
+   "ETH_TXP"
+  ],
+  "value": "49.9R",
+  "verdict": "ok",
+  "why": "49.9 ohm from one line of the pair to the Ethernet 3.3 V supply, the termination the LAN8720A needs."
+ },
+ "R_FB11_B": {
+  "nets": [
+   "FB_1V1",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Divider 3.74 k over 10 k with a 0.8 V reference gives 1.099 V (1.082 to 1.116 V), inside the FPGA's 1.045 to 1.155 V."
+ },
+ "R_FB11_T": {
+  "nets": [
+   "+1V1",
+   "FB_1V1"
+  ],
+  "value": "3.74K",
+  "verdict": "ok",
+  "why": "Divider 3.74 k over 10 k with a 0.8 V reference gives 1.099 V (1.082 to 1.116 V), inside the FPGA's 1.045 to 1.155 V."
+ },
+ "R_FB33_B": {
+  "nets": [
+   "FB_3V3",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Bottom of the 3.3 V divider: 0.8 V x (1 + 31.6 / 10) = 3.33 V."
+ },
+ "R_FB33_T": {
+  "nets": [
+   "+3V3",
+   "FB_3V3"
+  ],
+  "value": "31.6K",
+  "verdict": "ok",
+  "why": "Top of the 3.3 V divider: 0.8 V x (1 + 31.6 / 10) = 3.33 V."
+ },
+ "R_FL_CS": {
+  "nets": [
+   "+3V3",
+   "FPGA_FL_CS_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps the FPGA flash deselected (Lattice: 4.7 to 10 k)."
+ },
+ "R_FL_HOLD": {
+  "nets": [
+   "+3V3",
+   "FPGA_FL_HOLD_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps the flash's hold or write-protect input inactive, as Lattice asks for IO2 and IO3."
+ },
+ "R_FL_WP": {
+  "nets": [
+   "+3V3",
+   "FPGA_FL_WP_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps the flash's hold or write-protect input inactive, as Lattice asks for IO2 and IO3."
+ },
+ "R_FPU_CLK": {
+  "nets": [
+   "FPU_CLK_5V",
+   "FPU_CLK_5V_RAW"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm series termination at the output of the 5 V clock buffer."
+ },
+ "R_FPU_DS0": {
+  "nets": [
+   "+5V",
+   "FPU_DSACK0_N"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k pull-up to +5V holds the FPU's three-state acknowledge high; 1.9 mA is below its 5.3 mA limit."
+ },
+ "R_FPU_DS1": {
+  "nets": [
+   "+5V",
+   "FPU_DSACK1_N"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k pull-up to +5V holds the FPU's three-state acknowledge high; 1.9 mA is below its 5.3 mA limit."
+ },
+ "R_FPU_SENSE": {
+  "nets": [
+   "+5V",
+   "FPU_SENSE_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +5V on ~SENSE, the value the 68882 manual draws itself (Figure 9-2, p.9-5)."
+ },
+ "R_HCKN": {
+  "nets": [
+   "HDMI_CLK_N",
+   "HDMI_CLK_N_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HCKP": {
+  "nets": [
+   "HDMI_CLK_P",
+   "HDMI_CLK_P_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD0N": {
+  "nets": [
+   "HDMI_D0_N",
+   "HDMI_D0_N_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD0P": {
+  "nets": [
+   "HDMI_D0_P",
+   "HDMI_D0_P_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD1N": {
+  "nets": [
+   "HDMI_D1_N",
+   "HDMI_D1_N_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD1P": {
+  "nets": [
+   "HDMI_D1_P",
+   "HDMI_D1_P_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD2N": {
+  "nets": [
+   "HDMI_D2_N",
+   "HDMI_D2_N_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HD2P": {
+  "nets": [
+   "HDMI_D2_P",
+   "HDMI_D2_P_RAW"
+  ],
+  "value": "270R",
+  "verdict": "ok",
+  "why": "270 ohm in series from a 3.3 V FPGA output to one HDMI line; against the 50 ohm in the display this gives a swing of about 0.5 V."
+ },
+ "R_HOST_DM_PD": {
+  "nets": [
+   "GND",
+   "RP_HOST_DM"
+  ],
+  "value": "15K",
+  "verdict": "ok",
+  "why": "15 k to GND is the USB host pull-down on the RP2350 host port to the hub."
+ },
+ "R_HOST_DP_PD": {
+  "nets": [
+   "GND",
+   "RP_HOST_DP"
+  ],
+  "value": "15K",
+  "verdict": "ok",
+  "why": "15 k to GND is the USB host pull-down on the RP2350 host port to the hub."
+ },
+ "R_HPD_B": {
+  "nets": [
+   "GND",
+   "HDMI_HPD"
+  ],
+  "value": "10K",
+  "verdict": "note",
+  "why": "4.7 k over 10 k, with the display's own 1 k in series, turns 5 V into about 3.2 V for GPIO19. A display that only sends the lowest allowed 2.4 V gives about 1.5 V, below the 2.0 V the pin needs. Keep the values: a higher ratio could exceed 3.63 V while the board powers up."
+ },
+ "R_HPD_T": {
+  "nets": [
+   "HDMI_HPD",
+   "HDMI_HPD_5V"
+  ],
+  "value": "4.7K",
+  "verdict": "note",
+  "why": "4.7 k over 10 k, with the display's own 1 k in series, turns 5 V into about 3.2 V for GPIO19. A display that only sends the lowest allowed 2.4 V gives about 1.5 V, below the 2.0 V the pin needs. Keep the values: a higher ratio could exceed 3.63 V while the board powers up."
+ },
+ "R_HUB_EXT": {
+  "nets": [
+   "GND",
+   "HUB_REXT"
+  ],
+  "value": "2.7K",
+  "verdict": "ok",
+  "why": "2.7 k 1 % to GND on REXT, the value the hub datasheet asks for."
+ },
+ "R_HUB_RST": {
+  "nets": [
+   "HUB_RST_N",
+   "HUB_VD33"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to the hub's own 3.3 V releases its active-low reset; GPIO26 can still pull it low."
+ },
+ "R_INITN": {
+  "nets": [
+   "+3V3",
+   "FPGA_INIT_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the open-drain INITN pin, as Lattice asks."
+ },
+ "R_IPC_RX_PU": {
+  "nets": [
+   "+3V3",
+   "IPC_UART_RX"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the anodes of the BAT54A; either serial source can pull the line low through its diode."
+ },
+ "R_MMUDIS": {
+  "nets": [
+   "+5V",
+   "CPU_MMUDIS_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +5V keeps the CPU's memory management enabled (active-low disable input, 5 V part only)."
+ },
+ "R_MUTE_PD": {
+  "nets": [
+   "AUDIO_MUTE_N",
+   "GND"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps the audio converter muted and the headphone amplifier off until the FPGA drives the line high."
+ },
+ "R_OD1A": {
+  "nets": [
+   "+3V3",
+   "FPGA_CPU_RST_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the 3.3 V side of the open-drain level shifter."
+ },
+ "R_OD1B": {
+  "nets": [
+   "+5V",
+   "CPU_RESET_5V_N"
+  ],
+  "value": "1.5K",
+  "verdict": "ok",
+  "why": "1.5 k pull-up to +5V on the open-drain CPU reset; 3.3 mA is far below the 10.7 mA the CPU can sink on ~RESET."
+ },
+ "R_OD2A": {
+  "nets": [
+   "+3V3",
+   "FPGA_CPU_HALT_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on the 3.3 V side of the open-drain level shifter."
+ },
+ "R_OD2B": {
+  "nets": [
+   "+5V",
+   "CPU_HALT_5V_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +5V on the CPU's ~HALT input behind the open-drain level shifter."
+ },
+ "R_OSC_ETH": {
+  "nets": [
+   "CLK50_Q1",
+   "ETH_REFCLK"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm series termination at one output of the 50 MHz clock buffer."
+ },
+ "R_OSC_ETH1": {
+  "nets": [
+   "CLK50_Q2",
+   "ETH1_REFCLK"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm series termination at one output of the 50 MHz clock buffer."
+ },
+ "R_OSC_FPGA": {
+  "nets": [
+   "CLK50_Q0",
+   "CLK_50M"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm series termination at one output of the 50 MHz clock buffer."
+ },
+ "R_PROGN": {
+  "nets": [
+   "+3V3",
+   "FPGA_PROGRAM_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on PROGRAMN, as Lattice asks."
+ },
+ "R_RP_AVDD": {
+  "nets": [
+   "+3V3",
+   "RP_VREG_AVDD"
+  ],
+  "value": "33R",
+  "verdict": "ok",
+  "why": "33 ohm from +3V3 into VREG_AVDD, with 4.7 uF behind it, as in Raspberry Pi's reference circuit."
+ },
+ "R_RP_BOOT": {
+  "nets": [
+   "RP_BOOTSEL_N",
+   "RP_QSPI_CS_N"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k from the flash chip select to the BOOTSEL jumper, as in Raspberry Pi's reference circuit."
+ },
+ "R_RP_H1": {
+  "nets": [
+   "RP_HOST_DP",
+   "RP_HOST_DP_R"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line from the RP2350 host port to the hub."
+ },
+ "R_RP_H2": {
+  "nets": [
+   "RP_HOST_DM",
+   "RP_HOST_DM_R"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line from the RP2350 host port to the hub."
+ },
+ "R_RP_QSPI_CS": {
+  "nets": [
+   "+3V3",
+   "RP_QSPI_CS_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 keeps the controller's flash deselected during reset."
+ },
+ "R_RP_RUN": {
+  "nets": [
+   "+3V3",
+   "RP_RUN_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 lets the controller run."
+ },
+ "R_RP_U1": {
+  "nets": [
+   "RP_USB_DP_R",
+   "USB_DBG_DP"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line, as the RP2350 datasheet asks."
+ },
+ "R_RP_U2": {
+  "nets": [
+   "RP_USB_DM_R",
+   "USB_DBG_DM"
+  ],
+  "value": "27R",
+  "verdict": "ok",
+  "why": "27 ohm in series in one USB line, as the RP2350 datasheet asks."
+ },
+ "R_RP_XOUT": {
+  "nets": [
+   "RP_XOUT",
+   "RP_XOUT_R"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1 k in series on XOUT, as in Raspberry Pi's circuit for this crystal."
+ },
+ "R_SD_CD": {
+  "nets": [
+   "+3V3",
+   "SD_CD_N"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 for the card-detect switch, which closes to GND."
+ },
+ "R_SD_CMD": {
+  "nets": [
+   "+3V3",
+   "SD_CMD"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on purpose: with an unconfigured FPGA, whose pins pull down weakly, 10 k could leave the line below the 2.06 V the card needs. It costs the card only 0.7 mA."
+ },
+ "R_SD_D0": {
+  "nets": [
+   "+3V3",
+   "SD_D0"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on purpose: with an unconfigured FPGA, whose pins pull down weakly, 10 k could leave the line below the 2.06 V the card needs. It costs the card only 0.7 mA."
+ },
+ "R_SD_D1": {
+  "nets": [
+   "+3V3",
+   "SD_D1"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on purpose: with an unconfigured FPGA, whose pins pull down weakly, 10 k could leave the line below the 2.06 V the card needs. It costs the card only 0.7 mA."
+ },
+ "R_SD_D2": {
+  "nets": [
+   "+3V3",
+   "SD_D2"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on purpose: with an unconfigured FPGA, whose pins pull down weakly, 10 k could leave the line below the 2.06 V the card needs. It costs the card only 0.7 mA."
+ },
+ "R_SD_D3": {
+  "nets": [
+   "+3V3",
+   "SD_D3"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k pull-up to +3V3 on purpose: with an unconfigured FPGA, whose pins pull down weakly, 10 k could leave the line below the 2.06 V the card needs. It costs the card only 0.7 mA."
+ },
+ "R_TCK_PD": {
+  "nets": [
+   "GND",
+   "JTAG_TCK"
+  ],
+  "value": "4.7K",
+  "verdict": "ok",
+  "why": "4.7 k to GND on TCK, as Lattice asks."
+ },
+ "R_USB_EN": {
+  "nets": [
+   "GND",
+   "RP_USB_PWR_EN"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k to GND keeps all three USB power switches off (active-high enable) until GPIO20 switches them on."
+ },
+ "R_USB_FLG": {
+  "nets": [
+   "+3V3",
+   "USB_FLG_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3 on the shared open-drain fault line of the three USB power switches."
+ }
+}

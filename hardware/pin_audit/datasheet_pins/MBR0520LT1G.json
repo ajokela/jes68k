@@ -1,0 +1,53 @@
+{
+ "mpn": "MBR0520LT1G",
+ "manufacturer": "onsemi",
+ "description": "Schottky power rectifier, 20 V, 0.5 A",
+ "mpn_check": "FOUND. MBR0520LT1/D Rev. 7 p1 ordering table: 'MBR0520LT1G | SOD-123 (Pb-Free) | 3,000 / Tape & Reel' (8 mm tape, 7 inch reel). Device code B2.",
+ "package": "SOD-123, onsemi CASE 425, STYLE 1",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Surface Mount Schottky Power Rectifier: MBR0520LT1G, SBR80520LT1G, MBR0520LT3G, SBR80520LT3G",
+   "doc_no": "MBR0520LT1/D",
+   "rev_date": "Rev. 7, October 2024 (case outline 98ASB42927B issue H, 29 Feb 2024)",
+   "url": "https://www.onsemi.com/pdf/datasheet/mbr0520lt1-d.pdf",
+   "page": "p1 marking diagram, ordering, polarity statement; p2 ratings and electrical; p4 case outline, STYLE 1 pin list, mounting footprint"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "CATHODE",
+   "type": "passive",
+   "function": "Cathode, the banded end",
+   "requirement": "'Polarity Designator: Cathode Band' (p1). The band is drawn at the pin 1 end (p4). Current flows from pin 2 to pin 1."
+  },
+  {
+   "num": "2",
+   "name": "ANODE",
+   "type": "passive",
+   "function": "Anode, the plain end",
+   "requirement": ""
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on p4: pin 1 (cathode, banded end) on the LEFT, pin 2 (anode) on the RIGHT.",
+ "geometry": {
+  "pitch_mm": 3.27,
+  "body_mm": [
+   2.69,
+   1.6
+  ],
+  "lead_span_mm": 3.68,
+  "recommended_land": "onsemi mounting footprint (p4): 2 pads 0.91 (along the part) x 1.22 mm, 3.27 mm centre to centre. Pad centres in mm (x right, y up, top view, band on the left): 1 (-1.635,0), 2 (+1.635,0)."
+ },
+ "limits": {
+  "reverse_voltage_max": "20 V (p2)",
+  "forward_current_max": "0.5 A average at lead temperature 90 C, 5.5 A single surge (p2)",
+  "forward_voltage_max": "0.300 V at 0.1 A, 0.385 V at 0.5 A, 25 C (p2)",
+  "reverse_current_max": "75 uA at 10 V and 250 uA at 20 V at 25 C; 5 mA and 8 mA at 100 C (p2)",
+  "junction_temperature_max": "125 C (p2)",
+  "thermal": "theta JA 206 C/W on 1 square inch of copper (p2)"
+ },
+ "uncertainties": []
+}

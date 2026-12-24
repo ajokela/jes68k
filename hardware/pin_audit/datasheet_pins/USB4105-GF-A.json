@@ -1,0 +1,189 @@
+{
+ "mpn": "USB4105-GF-A",
+ "manufacturer": "GCT (Global Connector Technology)",
+ "description": "USB Type-C receptacle for USB 2.0, 16 contacts, horizontal, top-mount SMT with through-hole shell stakes",
+ "mpn_check": "VALID. Ordering grid, sheet 1: 'USB4105-XX-A-XXX'; 'GF = Gold Flash (standard)'; 'A = Tape & Reel'; shell stake length 'Blank = 0.95mm'. The reel label on sheet 2 reads 'Item No.: USB4105-GF-A'.",
+ "package": "USB Type-C 16-contact receptacle: 12 SMT pads (4 of them shared by two contacts) + 4 shell stakes + 2 plastic pegs",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "USB4105 USB Type C Receptacle for USB 2.0, SMT Type, PCB Top Mount",
+   "doc_no": "USB4105 drawing",
+   "rev_date": "Revision B4, 18/12/23 (drawing date 4 October 2019)",
+   "url": "https://gct.co/files/drawings/usb4105.pdf",
+   "page": "sheet 1/2: pin table, PCB layout, front view, ratings, ordering grid; sheet 2/2: reel label"
+  },
+  {
+   "title": "USB4105 USB Type C Receptacle drawing, earlier Revision B issue (all 54 dimension strings on sheet 1 equal those of Revision B4)",
+   "doc_no": "USB4105 drawing",
+   "rev_date": "Revision B",
+   "url": "https://www.farnell.com/cad/3307614.pdf",
+   "page": "sheet 1/2"
+  },
+  {
+   "title": "GCT Product Change Notice USB4105 B",
+   "doc_no": "USB4105 B PCN 20210607b",
+   "rev_date": "7 May 2021",
+   "url": "https://www.farnell.com/datasheets/3277313.pdf",
+   "page": "p.1: 'Product Identifier: USB4105-GF-A'; 'FOOTPRINT/LAYOUT: NO CHANGE'"
+  },
+  {
+   "title": "USB Type-C Cable and Connector Specification",
+   "doc_no": "USB Type-C specification",
+   "rev_date": "Release 2.0, August 2019",
+   "url": "https://www.usb.org/sites/default/files/USB%20Type-C%20Spec%20R2.0%20-%20August%202019.pdf",
+   "page": "Fig 2-1 p.30; shell p.40; Tables 3-4 and 3-5 p.68-69; VBUS p.141-142; Rd rule p.170; Rp rule p.175; Tables 4-24 and 4-25 p.235-236; CC voltages p.240-241"
+  },
+  {
+   "title": "KiCad footprint Connector_USB:USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal (secondary cross-check: all pads agree)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "A1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground; shares one pad with B12",
+   "requirement": "Connect to GND; all GND contacts joined on the board."
+  },
+  {
+   "num": "A4",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power; shares one pad with B9",
+   "requirement": "All four VBUS contacts joined on the board."
+  },
+  {
+   "num": "A5",
+   "name": "CC1",
+   "type": "analog",
+   "function": "Configuration channel 1",
+   "requirement": "Needs its own termination: 5.1k to GND for a sink, or Rp for a source. Do not join to CC2 (B5)."
+  },
+  {
+   "num": "A6",
+   "name": "Dp1",
+   "type": "bidir",
+   "function": "USB 2.0 D+, position 1",
+   "requirement": "Join to B6 (Dp2) close to the connector for USB 2.0."
+  },
+  {
+   "num": "A7",
+   "name": "Dn1",
+   "type": "bidir",
+   "function": "USB 2.0 D-, position 1",
+   "requirement": "Join to B7 (Dn2) close to the connector for USB 2.0."
+  },
+  {
+   "num": "A8",
+   "name": "SBU1",
+   "type": "passive",
+   "function": "Sideband use 1",
+   "requirement": "Leave unconnected in a USB 2.0 design (Type-C specification Table 3-5 note 3)."
+  },
+  {
+   "num": "A9",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power; shares one pad with B4",
+   "requirement": "All four VBUS contacts joined on the board."
+  },
+  {
+   "num": "A12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground; shares one pad with B1",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "B1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground; shares one pad with A12",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "B4",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power; shares one pad with A9",
+   "requirement": "All four VBUS contacts joined on the board."
+  },
+  {
+   "num": "B5",
+   "name": "CC2",
+   "type": "analog",
+   "function": "Configuration channel 2",
+   "requirement": "Needs its own termination: 5.1k to GND for a sink, or Rp for a source. Do not join to CC1 (A5)."
+  },
+  {
+   "num": "B6",
+   "name": "Dp2",
+   "type": "bidir",
+   "function": "USB 2.0 D+, position 2",
+   "requirement": "Join to A6 (Dp1)."
+  },
+  {
+   "num": "B7",
+   "name": "Dn2",
+   "type": "bidir",
+   "function": "USB 2.0 D-, position 2",
+   "requirement": "Join to A7 (Dn1)."
+  },
+  {
+   "num": "B8",
+   "name": "SBU2",
+   "type": "passive",
+   "function": "Sideband use 2",
+   "requirement": "Leave unconnected in a USB 2.0 design."
+  },
+  {
+   "num": "B9",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Bus power; shares one pad with A4",
+   "requirement": "All four VBUS contacts joined on the board."
+  },
+  {
+   "num": "B12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground; shares one pad with A1",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "SH",
+   "name": "SHELL",
+   "type": "ground",
+   "function": "Metal shell, four through-hole stakes (KiCad pad name SH)",
+   "requirement": "The GCT pin table lists 'SHELL = GND'. The Type-C specification says 'The receptacle shell shall be connected to the PCB ground plane' (p.40 note 11)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Seen from the component side with the PCB edge / mating face at the BOTTOM, the pads read from left to right: A1+B12, A4+B9, B8, A5, B7, A6, A7, B6, A8, B5, B4+A9, B1+A12. The D lines therefore run D- (B7), D+ (A6), D- (A7), D+ (B6). Front view into the opening: A1 top left, A12 top right, B12 bottom left, B1 bottom right.",
+ "geometry": {
+  "pitch_mm": 0.5,
+  "body_mm": [
+   8.94,
+   7.35
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "Sheet 1, component side, mating face at the bottom, x from the centreline: A1/B12 -3.20, A4/B9 -2.40 (each 0.60 wide); B8 -1.75, A5 -1.25, B7 -0.75, A6 -0.25, A7 +0.25, B6 +0.75, A8 +1.25, B5 +1.75 (each 0.30 wide); B4/A9 +2.40, B1/A12 +3.20 (each 0.60 wide). All pads 1.15 long, near edge 4.18 behind the front shell stakes. Shell slots at x +/-4.32: front 1.00 x 1.80 (hole 0.60 x 1.40) at 2.60 from the PCB edge, rear 1.00 x 2.10 (hole 0.60 x 1.70) 4.18 further back. Pegs 2 x dia 0.65 at x +/-2.89, 3.68 behind the front stakes. Tolerance +/-0.05."
+ },
+ "limits": {
+  "current": "5.00 A total for the VBUS contacts, 6.25 A total for GND, 1.25 A for A5 and B5, 0.25 A for each other contact",
+  "voltage": "48 V DC; 240 W; withstand 100 V AC",
+  "temperature": "-40 to +85 C",
+  "contacts_not_fitted": "A2, A3, A10, A11, B2, B3, B10 and B11 do not exist on this part (USB 2.0 only)",
+  "CC_termination": "Sink: 5.1 kohm to GND on EACH of A5 and B5. Source pulled to 5 V: 56k (default), 22k (1.5 A) or 10k (3 A) on EACH. See USB_C_RECEPTACLE.json",
+  "height": "3.31 mm above the board"
+ },
+ "uncertainties": [
+  "The D+/D- joining, CC and SBU requirements come from the USB Type-C specification, not from the GCT drawing.",
+  "The land pattern was compared for Revision B and Revision B4 only (identical). For Revision A the only evidence is GCT's change notice, which states 'FOOTPRINT/LAYOUT: NO CHANGE'."
+ ]
+}

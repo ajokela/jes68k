@@ -1,0 +1,1047 @@
+{
+ "mpn": "MC68882RC",
+ "manufacturer": "Motorola (later Freescale, now NXP)",
+ "description": "Floating-point coprocessor for the MC68020/MC68030, 68-pin ceramic pin grid array",
+ "mpn_check": "NOT FOUND as written. 'MC68882RC' has no speed grade, so it is a stem and not an order number. Freescale's orderable-parts table (product page archived 16 Dec 2004) lists MC68882RC16A, MC68882RC20A, MC68882RC25A, MC68882RC33A, MC68882RC40A and MC68882RC50A, each as 'PGA 68 27*27 10*10 GRID', plus MC68882CRC16A, CRC20A, CRC25A and CRC33A. The 1989 manual, p.13-1, lists under 'Pin Grid Array RC Suffix': MC68882RC16, MC68882RC20, MC68882RC25, MC68882RC33, all 0 to 70 C. BR509 p.26 decodes 'MC68882 RC 33' as Device, Package Designation, Operating Frequency. RC is the 68-lead ceramic pin grid array, Case 765A (FUM p.13-3).",
+ "package": "RC suffix: ceramic pin grid array (PGA), 68 leads, 10 x 10 grid, Case 765A-03",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "MC68881/MC68882 Floating-Point Coprocessor User's Manual, Second Edition (cited as FUM)",
+   "doc_no": "MC68881UM/AD",
+   "rev_date": "1989",
+   "url": "https://web.archive.org/web/20170120063135id_/http://cache.freescale.com/files/32bit/doc/ref_manual/MC68881UM.pdf",
+   "page": "13-2 pin figure and VCC/GND table; 13-3 case; 13-1 ordering; 9-1 to 9-7 signals; 10-5 to 10-9 reset and ~CS; 11-1 32-bit connection; 12-1 to 12-5 electrical"
+  },
+  {
+   "title": "MC68881/MC68882 User's Manual, First Edition",
+   "doc_no": "MC68881UM/AD",
+   "rev_date": "1987",
+   "url": "https://bitsavers.mirrorservice.org/components/motorola/68000/68020/MC68881_MC68882_Floating-Point_Coprocessor_Users_Manual_1ed_1987.pdf",
+   "page": "13-2 pin figure; 13-3 case"
+  },
+  {
+   "title": "MC68882 Technical Summary (cited as BR509)",
+   "doc_no": "BR509/Rev. 3",
+   "rev_date": "1988 (print code 9-88); Freescale's site lists 25 Mar 2004",
+   "url": "https://web.archive.org/web/20210325084149id_/https://www.nxp.com/docs/en/data-sheet/BR509.pdf",
+   "page": "12-13 signals; 14 connection; 16 ratings; 23 pin figure; 24 case; 26 ordering"
+  },
+  {
+   "title": "MC68882 Pin-Out Diagrams (clean scan of BR509 p.23)",
+   "doc_no": "MC68882PP",
+   "rev_date": "none printed",
+   "url": "https://web.archive.org/web/20190821174227id_/https://www.nxp.com/docs/en/package-information/MC68882PP.html",
+   "page": "image 68882PP2.gif"
+  },
+  {
+   "title": "M68000 Family Reference",
+   "doc_no": "FR68K/D",
+   "rev_date": "1988",
+   "url": "https://bitsavers.mirrorservice.org/components/motorola/68000/M68000_Family_Reference_1988.pdf",
+   "page": "4-83 MC68882 pin figure; 4-60 MC68881 pin figure; 9-11 case 765A-05"
+  },
+  {
+   "title": "MC68882 product page, orderable parts",
+   "doc_no": "prod_summary.jsp?code=MC68882",
+   "rev_date": "archived 16 Dec 2004",
+   "url": "https://web.archive.org/web/20041216033503id_/http://www.freescale.com/webapp/sps/site/prod_summary.jsp?code=MC68882",
+   "page": "orderable parts table"
+  },
+  {
+   "title": "TS68882 data sheet (Atmel, second source)",
+   "doc_no": "2119A-HIREL-04/02",
+   "rev_date": "Apr 2002",
+   "url": "https://web.archive.org/web/20040418052008id_/http://www.atmel.com:80/dyn/resources/prod_documents/DOC2119.PDF",
+   "page": "4 pin figure; 39 outline with TOP VIEW and BOTTOM VIEW labels"
+  },
+  {
+   "title": "MC68030 User's Manual, Third Edition (cited as UM)",
+   "doc_no": "MC68030UM/AD REV 2",
+   "rev_date": "1990",
+   "url": "https://web.archive.org/web/20170120063111id_/http://cache.freescale.com/files/32bit/doc/ref_manual/MC68030UM.pdf",
+   "page": "12-5 to 12-8 connection and ~CS equations; 10-8 address map; 8-10 and 10-68 missing coprocessor"
+  },
+  {
+   "title": "MC68030 Electrical Specifications (cited as EC)",
+   "doc_no": "MC68030EC/D Rev. 1",
+   "rev_date": "1990",
+   "url": "https://web.archive.org/web/20210304190950id_/https://www.nxp.com/docs/en/data-sheet/MC68030EC.pdf",
+   "page": "6 specs 9B, 11, 13, 15A; 9 note 14"
+  },
+  {
+   "title": "SN74ALS05A hex inverters with open-collector outputs (Texas Instruments)",
+   "doc_no": "SDAS190A",
+   "rev_date": "Dec 1994",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74als05a.pdf",
+   "page": "1"
+  }
+ ],
+ "pins": [
+  {
+   "num": "A1",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply, extra pin",
+   "requirement": "Connect to VCC even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "A2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6). Printed with * = new assignment for the A93N mask (FUM p.13-2)."
+  },
+  {
+   "num": "A3",
+   "name": "D0",
+   "type": "bidir",
+   "function": "Data bus bit 0, least significant (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D0 (FUM p.11-1)."
+  },
+  {
+   "num": "A4",
+   "name": "D1",
+   "type": "bidir",
+   "function": "Data bus bit 1 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D1 (FUM p.11-1)."
+  },
+  {
+   "num": "A5",
+   "name": "D3",
+   "type": "bidir",
+   "function": "Data bus bit 3 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D3 (FUM p.11-1)."
+  },
+  {
+   "num": "A6",
+   "name": "D4",
+   "type": "bidir",
+   "function": "Data bus bit 4 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D4 (FUM p.11-1)."
+  },
+  {
+   "num": "A7",
+   "name": "D6",
+   "type": "bidir",
+   "function": "Data bus bit 6 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D6 (FUM p.11-1)."
+  },
+  {
+   "num": "A8",
+   "name": "D7",
+   "type": "bidir",
+   "function": "Data bus bit 7 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D7 (FUM p.11-1)."
+  },
+  {
+   "num": "A9",
+   "name": "D8",
+   "type": "bidir",
+   "function": "Data bus bit 8 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D8 (FUM p.11-1)."
+  },
+  {
+   "num": "A10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, extra pin",
+   "requirement": "Connect to GND even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "B1",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply, extra pin",
+   "requirement": "Connect to VCC even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with * = new assignment for the A93N mask (FUM p.13-2)."
+  },
+  {
+   "num": "B2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6). Printed with * = new assignment for the A93N mask (FUM p.13-2)."
+  },
+  {
+   "num": "B3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6). Printed with * = new assignment for the A93N mask (FUM p.13-2)."
+  },
+  {
+   "num": "B4",
+   "name": "~SENSE",
+   "type": "output",
+   "function": "Presence indicator, connected to the die ground inside the package",
+   "requirement": "May be left open, tied to GND as an extra ground pin, or pulled up as a presence signal (FUM p.9-5). If pulled up, use more than 10 kohm (BR509 p.13); it may sink 500 uA at most (FUM p.12-2). Never tie it to VCC or drive it high."
+  },
+  {
+   "num": "B5",
+   "name": "D2",
+   "type": "bidir",
+   "function": "Data bus bit 2 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D2 (FUM p.11-1)."
+  },
+  {
+   "num": "B6",
+   "name": "D5",
+   "type": "bidir",
+   "function": "Data bus bit 5 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D5 (FUM p.11-1)."
+  },
+  {
+   "num": "B7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for D15-D0",
+   "requirement": "Connect to GND; this pin 'must have very low resistance' to ground because the data bus drivers return through it (FUM p.9-6)."
+  },
+  {
+   "num": "B8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for D15-D0",
+   "requirement": "Connect to VCC through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "B9",
+   "name": "D10",
+   "type": "bidir",
+   "function": "Data bus bit 10 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D10 (FUM p.11-1)."
+  },
+  {
+   "num": "B10",
+   "name": "D11",
+   "type": "bidir",
+   "function": "Data bus bit 11 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D11 (FUM p.11-1)."
+  },
+  {
+   "num": "C1",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, listed as 'Separate'",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "C2",
+   "name": "CLK",
+   "type": "input",
+   "function": "Clock",
+   "requirement": "TTL-compatible, constant frequency, never gated off (FUM p.9-4). It may differ from the processor clock (UM p.12-5)."
+  },
+  {
+   "num": "C3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "C8",
+   "name": "D9",
+   "type": "bidir",
+   "function": "Data bus bit 9 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D9 (FUM p.11-1)."
+  },
+  {
+   "num": "C9",
+   "name": "D13",
+   "type": "bidir",
+   "function": "Data bus bit 13 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D13 (FUM p.11-1)."
+  },
+  {
+   "num": "C10",
+   "name": "D14",
+   "type": "bidir",
+   "function": "Data bus bit 14 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D14 (FUM p.11-1)."
+  },
+  {
+   "num": "D1",
+   "name": "~RESET",
+   "type": "input",
+   "function": "Reset",
+   "requirement": "Hold low for at least 4 clocks after VCC is in tolerance, or 100 ms to suit the whole M68000 family (FUM p.9-4). The manual recommends that it not react to a RESET instruction (FUM p.10-6, Fig. 10-3). Sharing the processor's ~RESET line goes against that advice, because the instruction drives that line low (UM p.7-105)."
+  },
+  {
+   "num": "D2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, extra pin",
+   "requirement": "Connect to GND even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "D9",
+   "name": "D12",
+   "type": "bidir",
+   "function": "Data bus bit 12 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D12 (FUM p.11-1)."
+  },
+  {
+   "num": "D10",
+   "name": "D15",
+   "type": "bidir",
+   "function": "Data bus bit 15 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D15 (FUM p.11-1)."
+  },
+  {
+   "num": "E1",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "No connect, reserved",
+   "requirement": "Leave open. It 'should neither be used for signal routing nor connected to VCC or GND' (FUM p.9-6)."
+  },
+  {
+   "num": "E2",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to VCC through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "E9",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to VCC through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "E10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "F1",
+   "name": "~SIZE",
+   "type": "strap",
+   "function": "Bus-width strap",
+   "requirement": "32-bit or 16-bit bus: tie to VCC. 8-bit bus: tie low (FUM Table 9-2, p.9-2; p.11-1)."
+  },
+  {
+   "num": "F2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, extra pin",
+   "requirement": "Connect to GND even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "F9",
+   "name": "D17",
+   "type": "bidir",
+   "function": "Data bus bit 17 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D17 (FUM p.11-1)."
+  },
+  {
+   "num": "F10",
+   "name": "D16",
+   "type": "bidir",
+   "function": "Data bus bit 16 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D16 (FUM p.11-1)."
+  },
+  {
+   "num": "G1",
+   "name": "~DS",
+   "type": "input",
+   "function": "Data strobe",
+   "requirement": "Connect to the processor's ~DS (FUM p.11-1)."
+  },
+  {
+   "num": "G2",
+   "name": "A4",
+   "type": "input",
+   "function": "Address bit 4: selects the coprocessor interface register",
+   "requirement": "Connect to the processor's A4 (FUM p.11-1)."
+  },
+  {
+   "num": "G9",
+   "name": "D20",
+   "type": "bidir",
+   "function": "Data bus bit 20 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D20 (FUM p.11-1)."
+  },
+  {
+   "num": "G10",
+   "name": "D18",
+   "type": "bidir",
+   "function": "Data bus bit 18 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D18 (FUM p.11-1)."
+  },
+  {
+   "num": "H1",
+   "name": "~AS",
+   "type": "input",
+   "function": "Address strobe",
+   "requirement": "Connect to the processor's ~AS (FUM p.11-1). An unbuffered connection helps to avoid wait states (UM p.12-7)."
+  },
+  {
+   "num": "H2",
+   "name": "A2",
+   "type": "input",
+   "function": "Address bit 2: selects the coprocessor interface register",
+   "requirement": "Connect to the processor's A2 (FUM p.11-1)."
+  },
+  {
+   "num": "H3",
+   "name": "A0",
+   "type": "strap",
+   "function": "Address bit 0 on an 8-bit bus; bus-width strap on a 16-bit or 32-bit bus",
+   "requirement": "32-bit bus: tie to VCC (FUM Table 9-2, p.9-2; p.11-1). Do not connect it to the processor's A0, which Fig. 11-1 leaves unused. 16-bit bus: tie low."
+  },
+  {
+   "num": "H8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply for D31-D16",
+   "requirement": "Connect to VCC through a low-resistance path (FUM p.9-6)."
+  },
+  {
+   "num": "H9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground, extra pin",
+   "requirement": "Connect to GND even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "H10",
+   "name": "D19",
+   "type": "bidir",
+   "function": "Data bus bit 19 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D19 (FUM p.11-1)."
+  },
+  {
+   "num": "J1",
+   "name": "A3",
+   "type": "input",
+   "function": "Address bit 3: selects the coprocessor interface register",
+   "requirement": "Connect to the processor's A3 (FUM p.11-1)."
+  },
+  {
+   "num": "J2",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "+5 V supply, extra pin",
+   "requirement": "Connect to VCC even though it is reserved: the manual says these pins 'should be connected appropriately' for compatibility with future versions (FUM p.9-5). Printed with ** = reserved for future use (FUM p.13-2)."
+  },
+  {
+   "num": "J3",
+   "name": "~CS",
+   "type": "input",
+   "function": "Chip select",
+   "requirement": "Decode from FC2-FC0 = 7, A19-A16 = 2 and A15-A13 = 1 (FUM p.10-7). Should go low before ~AS does; going low later is allowed but may add wait states (FUM p.10-6, p.10-7). Must be high again before ~AS of the next access to another device (FUM p.10-7). If ~AS is used, make it an input of the decoder; do not AND it with the output of a slow decoder (FUM p.10-7; Fig. 10-5, p.10-9). Details are in system_connection."
+  },
+  {
+   "num": "J4",
+   "name": "~DSACK0",
+   "type": "output",
+   "function": "Data transfer and size acknowledge 0 (three-state, not open-drain)",
+   "requirement": "Connect to the processor's ~DSACK0 (FUM p.11-1). Needs an external holding resistor to stay high between bus cycles (FUM p.9-4); no value is given."
+  },
+  {
+   "num": "J5",
+   "name": "D31",
+   "type": "bidir",
+   "function": "Data bus bit 31, most significant (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D31 (FUM p.11-1)."
+  },
+  {
+   "num": "J6",
+   "name": "D28",
+   "type": "bidir",
+   "function": "Data bus bit 28 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D28 (FUM p.11-1)."
+  },
+  {
+   "num": "J7",
+   "name": "D25",
+   "type": "bidir",
+   "function": "Data bus bit 25 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D25 (FUM p.11-1)."
+  },
+  {
+   "num": "J8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for D31-D16",
+   "requirement": "Connect to GND; this pin 'must have very low resistance' to ground because the data bus drivers return through it (FUM p.9-6)."
+  },
+  {
+   "num": "J9",
+   "name": "D23",
+   "type": "bidir",
+   "function": "Data bus bit 23 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D23 (FUM p.11-1)."
+  },
+  {
+   "num": "J10",
+   "name": "D21",
+   "type": "bidir",
+   "function": "Data bus bit 21 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D21 (FUM p.11-1)."
+  },
+  {
+   "num": "K1",
+   "name": "A1",
+   "type": "input",
+   "function": "Address bit 1: selects the coprocessor interface register",
+   "requirement": "Connect to the processor's A1 (FUM p.11-1)."
+  },
+  {
+   "num": "K2",
+   "name": "R/~W",
+   "type": "input",
+   "function": "Read/write: high = read from this chip, low = write",
+   "requirement": "Connect to the processor's R/~W (FUM p.11-1). Must be valid when ~AS goes low (FUM p.9-3)."
+  },
+  {
+   "num": "K3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground for internal logic, ~DSACK1 and ~DSACK0",
+   "requirement": "Connect to GND through a low-resistance path (FUM p.9-6). Printed with * = new assignment for the A93N mask (FUM p.13-2)."
+  },
+  {
+   "num": "K4",
+   "name": "~DSACK1",
+   "type": "output",
+   "function": "Data transfer and size acknowledge 1 (three-state, not open-drain)",
+   "requirement": "Connect to the processor's ~DSACK1 (FUM p.11-1). Needs an external holding resistor to stay high between bus cycles (FUM p.9-4); no value is given."
+  },
+  {
+   "num": "K5",
+   "name": "D30",
+   "type": "bidir",
+   "function": "Data bus bit 30 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D30 (FUM p.11-1)."
+  },
+  {
+   "num": "K6",
+   "name": "D29",
+   "type": "bidir",
+   "function": "Data bus bit 29 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D29 (FUM p.11-1)."
+  },
+  {
+   "num": "K7",
+   "name": "D27",
+   "type": "bidir",
+   "function": "Data bus bit 27 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D27 (FUM p.11-1)."
+  },
+  {
+   "num": "K8",
+   "name": "D26",
+   "type": "bidir",
+   "function": "Data bus bit 26 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D26 (FUM p.11-1)."
+  },
+  {
+   "num": "K9",
+   "name": "D24",
+   "type": "bidir",
+   "function": "Data bus bit 24 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D24 (FUM p.11-1)."
+  },
+  {
+   "num": "K10",
+   "name": "D22",
+   "type": "bidir",
+   "function": "Data bus bit 22 (three-state)",
+   "requirement": "32-bit bus: connect to the processor's D22 (FUM p.11-1)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "The manual's figure is a BOTTOM view, but it does NOT say so: its caption is only '68-PIN GRID ARRAY' (FUM p.13-2), and BR509 p.23 says only 'PIN GRID ARRAY', right above a PLCC figure that is marked 'TOP VIEW'. figure_view lists the proof. As printed, the pins face the reader, A1 is at lower left, numbers rise to the right and letters rise upwards. Conversion: mirror left to right (component side, A1 now at lower right), then turn 180 degrees. Result, looking down at the component side: A1 is TOP-LEFT, numbers 1 to 10 run left to right, letters A B C D E F G H J K (no I) run top to bottom. The net effect is the printed figure flipped top to bottom. Mirror test: seen from the component side, corners A1, A10, K10, K1 run CLOCKWISE. On a mirrored footprint they run counter-clockwise.",
+ "geometry": {
+  "pitch_mm": 2.54,
+  "body_mm": [
+   26.92,
+   26.92
+  ],
+  "lead_span_mm": 22.86,
+  "recommended_land": "",
+  "body_range_mm": "26.67 to 27.17 each way (FUM p.13-3, dims A and B); body_mm holds the midpoint",
+  "lead_span_note": "centre of row 1 to centre of row 10, 9 x 2.54 mm",
+  "lead_diameter_mm": "0.43 to 0.60 (Case 765A-03, FUM p.13-3). Other revisions give a smaller maximum: 0.55 (BR509 p.24) and 0.50 (765A-05, FR68K/D p.9-11)",
+  "lead_length_mm": "4.32 to 4.82 (dim K)",
+  "body_height_mm": "1.91 to 2.66 (dim C)",
+  "lead_position_tolerance_mm": "0.13 diameter at maximum material",
+  "land_note": "None of the manufacturer documents gives a PCB land pattern or hole size. Holes must clear a 0.60 mm lead, or follow the socket maker's drawing."
+ },
+ "limits": {
+  "vcc_operating": "5.0 V +/-5%, 4.75 to 5.25 V (FUM p.12-2)",
+  "vcc_absolute_maximum": "-0.3 to +7.0 V (FUM p.12-1)",
+  "input_absolute_maximum": "-0.5 to +7.0 V (FUM p.12-1). BR509 p.16 gives -0.3 to +7.0 V",
+  "vih": "2.0 V min, VCC max (FUM p.12-2)",
+  "vil": "0.8 V max, -0.5 V min (FUM p.12-2)",
+  "voh": "2.4 V min at 400 uA for ~DSACK0, ~DSACK1, D0-D31 (FUM p.12-2). No maximum is given, so treat outputs as reaching VCC (own remark).",
+  "vol": "0.5 V max at 5.3 mA for ~DSACK0, ~DSACK1, D0-D31 (FUM p.12-2)",
+  "sense_sink_current": "500 uA max (FUM p.12-2)",
+  "input_leakage": "10 uA max; high-impedance state 20 uA max (FUM p.12-2)",
+  "load_capacitance": "130 pF (FUM p.12-2)",
+  "power_dissipation": "0.75 W max (FUM p.12-2)",
+  "temperature": "0 to 70 C ambient (FUM p.12-1)",
+  "thermal_resistance": "30 C/W junction to ambient, 15 C/W junction to case, both estimated (FUM p.12-1). BR509 p.16 gives 33 C/W to ambient",
+  "clock_range": "8-16.67, 12.5-20, 12.5-25, 16.7-33.33 MHz for the 16.67, 20, 25 and 33.33 MHz grades (FUM p.12-3)",
+  "clock_rise_fall": "5, 5, 4, 3 ns max in the same grade order (FUM p.12-3)",
+  "reset_low_time": "4 clocks min after VCC is in tolerance, 100 ms for family compatibility; later resets more than 2 clocks, 10 for compatibility (FUM p.9-4)",
+  "decoupling": "'a set of 10 uF, 0.1 uF, and 330 pF capacitors in parallel', close to the chip (FUM p.9-6)",
+  "smallest_dsack_pull_up": "Own arithmetic: about 900 ohm in total on each ~DSACKx line, from 0.5 V at 5.3 mA and VCC 5.25 V",
+  "smallest_sense_pull_up": "More than 10 kohm. Own arithmetic: exactly 10 kohm draws 525 uA at 5.25 V, above the 500 uA limit"
+ },
+ "uncertainties": [
+  "No Motorola pin figure for this grid carries a view label. BOTTOM view is proven from the case drawing, Atmel's labelled outline and the PLCC comparison (see figure_view), not read from a caption.",
+  "Neither manual edition nor BR509 gives a value for the ~DSACK0 and ~DSACK1 holding resistors.",
+  "The manual refers designers of 25 and 33 MHz systems to EB116, 'Chip-Select Generation for a 33.33-MHz MC68030 Microprocessor and a 33.33-MHz MC68882 Floating-Point Coprocessor' (FUM p.10-7). I could not obtain it.",
+  "The documents disagree on the ~SENSE pull-up: FUM Fig. 9-2 draws 10 kohm, BR509 p.13 says it should be larger than 10 kohm. The larger value also respects the 500 uA limit.",
+  "~SENSE is called an 'output pin' on FUM p.9-5 but 'Input/Output' in Table 9-5 (p.9-7).",
+  "B1 is printed with * (new assignment) but listed in the 'Extra' group with the ** pins (FUM p.13-2). Either way it is VCC.",
+  "The last letter of Freescale's order numbers (for example MC68882RC25A) is not explained in any document I found.",
+  "FUM gives electrical limits only up to 33.33 MHz. I found none for the 40 and 50 MHz grades that Freescale also sold.",
+  "FUM Fig. 10-3 (p.10-6) labels its reset gate SN74ALS05, an inverter, but draws a non-inverting buffer. Copied as labelled, it would reverse the reset polarity.",
+  "The US military drawing 5962-89463, another source with labelled views, could not be obtained.",
+  "NXP's live site returned 404 for these documents, so archived copies of the same files were used.",
+  "No KiCad symbol or footprint exists for this part, so there is no check against that library."
+ ],
+ "grid_top_view": {
+  "A1": {
+   "col": 1,
+   "row": 1
+  },
+  "A2": {
+   "col": 2,
+   "row": 1
+  },
+  "A3": {
+   "col": 3,
+   "row": 1
+  },
+  "A4": {
+   "col": 4,
+   "row": 1
+  },
+  "A5": {
+   "col": 5,
+   "row": 1
+  },
+  "A6": {
+   "col": 6,
+   "row": 1
+  },
+  "A7": {
+   "col": 7,
+   "row": 1
+  },
+  "A8": {
+   "col": 8,
+   "row": 1
+  },
+  "A9": {
+   "col": 9,
+   "row": 1
+  },
+  "A10": {
+   "col": 10,
+   "row": 1
+  },
+  "B1": {
+   "col": 1,
+   "row": 2
+  },
+  "B2": {
+   "col": 2,
+   "row": 2
+  },
+  "B3": {
+   "col": 3,
+   "row": 2
+  },
+  "B4": {
+   "col": 4,
+   "row": 2
+  },
+  "B5": {
+   "col": 5,
+   "row": 2
+  },
+  "B6": {
+   "col": 6,
+   "row": 2
+  },
+  "B7": {
+   "col": 7,
+   "row": 2
+  },
+  "B8": {
+   "col": 8,
+   "row": 2
+  },
+  "B9": {
+   "col": 9,
+   "row": 2
+  },
+  "B10": {
+   "col": 10,
+   "row": 2
+  },
+  "C1": {
+   "col": 1,
+   "row": 3
+  },
+  "C2": {
+   "col": 2,
+   "row": 3
+  },
+  "C3": {
+   "col": 3,
+   "row": 3
+  },
+  "C8": {
+   "col": 8,
+   "row": 3
+  },
+  "C9": {
+   "col": 9,
+   "row": 3
+  },
+  "C10": {
+   "col": 10,
+   "row": 3
+  },
+  "D1": {
+   "col": 1,
+   "row": 4
+  },
+  "D2": {
+   "col": 2,
+   "row": 4
+  },
+  "D9": {
+   "col": 9,
+   "row": 4
+  },
+  "D10": {
+   "col": 10,
+   "row": 4
+  },
+  "E1": {
+   "col": 1,
+   "row": 5
+  },
+  "E2": {
+   "col": 2,
+   "row": 5
+  },
+  "E9": {
+   "col": 9,
+   "row": 5
+  },
+  "E10": {
+   "col": 10,
+   "row": 5
+  },
+  "F1": {
+   "col": 1,
+   "row": 6
+  },
+  "F2": {
+   "col": 2,
+   "row": 6
+  },
+  "F9": {
+   "col": 9,
+   "row": 6
+  },
+  "F10": {
+   "col": 10,
+   "row": 6
+  },
+  "G1": {
+   "col": 1,
+   "row": 7
+  },
+  "G2": {
+   "col": 2,
+   "row": 7
+  },
+  "G9": {
+   "col": 9,
+   "row": 7
+  },
+  "G10": {
+   "col": 10,
+   "row": 7
+  },
+  "H1": {
+   "col": 1,
+   "row": 8
+  },
+  "H2": {
+   "col": 2,
+   "row": 8
+  },
+  "H3": {
+   "col": 3,
+   "row": 8
+  },
+  "H8": {
+   "col": 8,
+   "row": 8
+  },
+  "H9": {
+   "col": 9,
+   "row": 8
+  },
+  "H10": {
+   "col": 10,
+   "row": 8
+  },
+  "J1": {
+   "col": 1,
+   "row": 9
+  },
+  "J2": {
+   "col": 2,
+   "row": 9
+  },
+  "J3": {
+   "col": 3,
+   "row": 9
+  },
+  "J4": {
+   "col": 4,
+   "row": 9
+  },
+  "J5": {
+   "col": 5,
+   "row": 9
+  },
+  "J6": {
+   "col": 6,
+   "row": 9
+  },
+  "J7": {
+   "col": 7,
+   "row": 9
+  },
+  "J8": {
+   "col": 8,
+   "row": 9
+  },
+  "J9": {
+   "col": 9,
+   "row": 9
+  },
+  "J10": {
+   "col": 10,
+   "row": 9
+  },
+  "K1": {
+   "col": 1,
+   "row": 10
+  },
+  "K2": {
+   "col": 2,
+   "row": 10
+  },
+  "K3": {
+   "col": 3,
+   "row": 10
+  },
+  "K4": {
+   "col": 4,
+   "row": 10
+  },
+  "K5": {
+   "col": 5,
+   "row": 10
+  },
+  "K6": {
+   "col": 6,
+   "row": 10
+  },
+  "K7": {
+   "col": 7,
+   "row": 10
+  },
+  "K8": {
+   "col": 8,
+   "row": 10
+  },
+  "K9": {
+   "col": 9,
+   "row": 10
+  },
+  "K10": {
+   "col": 10,
+   "row": 10
+  }
+ },
+ "no_pin_positions": {
+  "count": 32,
+  "positions": [
+   "C4",
+   "C5",
+   "C6",
+   "C7",
+   "D3",
+   "D4",
+   "D5",
+   "D6",
+   "D7",
+   "D8",
+   "E3",
+   "E4",
+   "E5",
+   "E6",
+   "E7",
+   "E8",
+   "F3",
+   "F4",
+   "F5",
+   "F6",
+   "F7",
+   "F8",
+   "G3",
+   "G4",
+   "G5",
+   "G6",
+   "G7",
+   "G8",
+   "H4",
+   "H5",
+   "H6",
+   "H7"
+  ],
+  "source": "FUM p.13-2 figure and p.13-3 case drawing; both show the same 68 positions"
+ },
+ "figure_view": {
+  "printed_label": "none ('68-PIN GRID ARRAY' in FUM p.13-2, 'PIN GRID ARRAY' in BR509 p.23)",
+  "evidence": [
+   "Case 765A-03 (FUM p.13-3) shows both sides. On the lid side (no pins, faces up on the board), 'PIN A1' points to the lower RIGHT corner. On the pin side, A1 is at lower LEFT, with the same rows and columns as the pin figure. BR509 p.24 and FR68K/D p.9-11 show the same.",
+   "Atmel's TS68882 outline (2119A, p.39) labels both sides: 'TOP VIEW' has the index corner at top left, 'BOTTOM VIEW' has A1 at top right. Turned by 180 degrees, that bottom view is Motorola's figure.",
+   "The PLCC figure on BR509 p.23 is marked 'TOP VIEW'. Followed in the same direction, its signals run the opposite way round from the PGA figure (checked by script on all 47 signals), as expected if the PGA is drawn from below."
+  ]
+ },
+ "vcc_gnd_table_check": {
+  "table": "FUM p.13-2 and Table 9-4, p.9-6",
+  "vcc": {
+   "D31-D16": [
+    "H8"
+   ],
+   "D15-D0": [
+    "B8"
+   ],
+   "internal logic, ~DSACK1 and ~DSACK0": [
+    "E2",
+    "E9"
+   ],
+   "extra": [
+    "A1",
+    "B1",
+    "J2"
+   ]
+  },
+  "gnd": {
+   "D31-D16": [
+    "J8"
+   ],
+   "D15-D0": [
+    "B7"
+   ],
+   "internal logic, ~DSACK1 and ~DSACK0": [
+    "A2",
+    "B2",
+    "B3",
+    "C3",
+    "E10",
+    "K3"
+   ],
+   "separate": [
+    "C1"
+   ],
+   "extra": [
+    "A10",
+    "D2",
+    "F2",
+    "H9"
+   ]
+  },
+  "sense_pin": "B4 is also listed in the GND column of the internal logic group, with the note that it is ~SENSE",
+  "result": "Exact match with the figure: 7 VCC and 13 GND pins (the totals in FUM Fig. 9-1), plus B4 = ~SENSE. No disagreement."
+ },
+ "transcription_checks": [
+  "Reading 1 (by rows, 1st edition) against reading 2 (by columns, 2nd edition), BR509 p.23, Atmel TS68882 p.4, a later fresh reading of both editions at 300 dpi and the 1988 Family Reference figure: 68 positions, 0 differences each.",
+  "D0-D31 each appear exactly once; 47 different signals, 20 supply pins, 1 NC."
+ ],
+ "same_pinout_as_mc68881": {
+  "answer": "yes, confirmed for the RC package",
+  "evidence": [
+   "FUM p.13-2 uses one figure for both parts.",
+   "FR68K/D prints separate figures, p.4-60 for the MC68881 and p.4-83 for the MC68882: identical at all 68 positions.",
+   "'The MC68882 is a pin and software-compatible upgrade of the MC68881' (UM p.12-5)."
+  ]
+ },
+ "system_connection": {
+  "page_tags": "FUM = MC68881/MC68882 User's Manual, 2nd ed. BR509 = MC68882 Technical Summary, Rev. 3. UM = MC68030 User's Manual, 3rd ed. EC = MC68030EC/D. FPCP = this chip. A page such as 9-2 is the printed page number.",
+  "bus_width_straps": {
+   "32_bit": "~SIZE and A0 both tied to VCC",
+   "16_bit": "~SIZE high, A0 low",
+   "8_bit": "~SIZE low, A0 used as an address input",
+   "quote": "'The FPCP is configured to operate over a 32-bit data bus when both the A0 and SIZE pins are connected to VCC.' (FUM p.11-1)",
+   "do_not": "Do not wire the processor's A0 to this chip's A0 on a 32-bit bus; Fig. 11-1 leaves the processor's A0 unconnected.",
+   "pages": "FUM Table 9-2 p.9-2, Fig. 11-1 p.11-1; BR509 p.14; UM p.12-5, Fig. 12-2 p.12-6"
+  },
+  "straight_connections": "A1-A4, ~AS, ~DS, R/~W, D0-D31, ~DSACK0 and ~DSACK1 go pin for pin to the processor. The processor's A5-A12 and A20-A31 are not used. Neither figure shows ~RESET or ~SENSE. (FUM Fig. 11-1 p.11-1; UM Fig. 12-2 p.12-6)",
+  "clock_and_speed_grade": {
+   "clocks": "'The floating-point unit and the processor may operate at different clock speeds' (UM p.12-5).",
+   "grade": "Own comparison of FUM p.12-4 with EC p.6: at the processor's rated speed, the FPCP's speed grade must be at least the processor's, whatever clock the FPCP runs at. EC p.9 note 8 says that MC68030 spec 15A exists to meet FPCP spec 13A.",
+   "figures_ns": {
+    "address valid to ~AS low": "MC68030 gives 10, 7, 5, 5, 3 min (spec 11; 20, 25, 33.33, 40, 50 MHz). FPCP needs 15, 10, 5, 5 (spec 6; 16.67, 20, 25, 33.33 MHz)",
+    "~AS high to address change": "MC68030 gives 10, 7, 5, 3, 3 min (spec 13). FPCP needs 10, 10, 5, 5 (spec 7)",
+    "~DS high to ~AS low": "MC68030 gives 30, 25, 18, 16, 14 min (spec 15A). FPCP needs 30, 30, 25, 18 (spec 13A, which matters for immediate operands, FUM p.12-5 note 4)"
+   },
+   "result": "20 with 20, 25 with 25 and 33.33 with 33.33 MHz fit exactly or better. A 25 MHz MC68030 with a 20 MHz FPCP misses all three figures. A 40 or 50 MHz MC68030 with a 33.33 MHz FPCP misses at least two."
+  },
+  "chip_select_decode": {
+   "FC2-FC0": "111 (7): CPU space",
+   "A19-A16": "0010 (2): coprocessor communication",
+   "A15-A13": "001 (1): coprocessor ID 1, the assembler default",
+   "pages": "FUM p.10-7; UM p.12-7, p.12-8",
+   "address_range": "CPU space $22000 to $2201F for ID 1 (UM Fig. 10-4, p.10-8)",
+   "motorola_pal_equation_25_mhz": "D = FC2 & FC1 & FC0 & /A19 & /A18 & A17 & /A16 & /A15 & /A14 & A13. CS active = (D & /CLK) or (D & ~AS low) or (D & delayed CLK low). PAL16L8, 10 ns (UM Fig. 12-3 and 12-4, p.12-8)",
+   "partial_decode": "With only one coprocessor in the system it 'may be sufficient' to use only FC1 = 1, FC0 = 1, A17 = 1 and A16 = 0 (UM p.12-7)."
+  },
+  "chip_select_timing": {
+   "rule_at_as_low": "~CS 'must be valid (either asserted or negated) when AS is asserted' (FUM p.9-3). FUM p.10-7 still allows a late chip select, where ~CS goes low after ~AS.",
+   "no_wait_state_goal": "Clock low to ~CS low no later than MPU spec 1 minus MPU spec 47A minus FPCP spec 19 (UM p.12-7). Own arithmetic: 13 ns for a 25 MHz pair, 8 ns for a 33.33 MHz pair.",
+   "order": "~CS may go low before ~AS and ~DS, and should do so to avoid delaying ~DSACKx (FUM p.10-6). It need not go high between two accesses to this chip (FUM p.10-6).",
+   "release": "~CS must be high again before ~AS and ~DS of a following access to another device: 0 ns min (FUM p.10-7; specs 8 and 8A, p.12-4; UM p.12-7).",
+   "hold": "~CS must stay low after ~AS and ~DS go high: 10, 10, 5, 5 ns min for the 16.67, 20, 25 and 33.33 MHz grades (specs 9 and 9A, FUM p.12-4). Own remark: if ~AS alone ends ~CS, the decoder's minimum delay has to cover this time.",
+   "write_setup": "~CS low before ~DS low on writes: 30, 25, 20, 15 ns min in the same grade order (spec 8B, FUM p.12-4).",
+   "early_chip_select": "Decode from function codes and addresses only: 'neither AS or DS can be used to generate CS'. Decode delay must not exceed the processor's spec 11 minimum, 10 ns for a 20 MHz MPU (FUM p.10-7). Own arithmetic with the same formula: 7 ns for a 25 MHz and 5 ns for a 33.33 MHz MC68030 (EC p.6). For those speeds the manual points to EB116, not obtained.",
+   "late_chip_select": "~CS goes low after ~AS and may add wait states. ~AS must be an input of the decoder itself (FUM Fig. 10-5a, p.10-9, marked CORRECT). ANDing ~AS with the decoder's output (Fig. 10-5b) is marked INCORRECT, because ~CS then goes low during the next access to another device. My reading of the figure: this happens when the decoder is slower than the time from address valid to ~AS low.",
+   "qualifying_with_as": "EC p.9 note 14 lets a designer qualify ~CS with ~AS, allowing 7 ns for the gate, and still meet FPCP spec 8B. My reading: this suits a decode that has settled before ~AS goes low, so it does not contradict Fig. 10-5b."
+  },
+  "sense": {
+   "function": "Connected to the die ground inside the package. Use it as an extra GND pin or as a signal that a chip is fitted (FUM p.9-5).",
+   "termination": "None required: 'it is not necessary to connect it to the external ground for correct device operation' (FUM p.9-5).",
+   "if_used_as_presence_signal": "Pull up to +5 V with more than 10 kohm (BR509 p.13). FUM Fig. 9-2 (p.9-5) combines it with ~CS to drive ~BERR when the processor selects a missing FPCP.",
+   "do_not": "Do not tie it to VCC or drive it high."
+  },
+  "dsack_outputs": {
+   "type": "~DSACK0 and ~DSACK1 are three-state outputs, not open-drain (FUM p.9-3, Table 9-5 p.9-7). No FPCP output is described as open-drain. D0-D31 are also three-state.",
+   "pull_ups": "'External holding resistors are required to maintain both DSACK1 and DSACK0 high between bus cycles.' The FPCP first drives both lines high, then lets them float (FUM p.9-4; BR509 p.12). No value is given.",
+   "encoding_on_a_32_bit_bus": "A4 = 1: both low, data on D31-D0. A4 = 0: ~DSACK1 low and ~DSACK0 high, data on D31-D16 (FUM Table 9-3, p.9-4)."
+  },
+  "reset": "Power-on reset: 4 clocks min after VCC is in tolerance, 100 ms for family compatibility (FUM p.9-4). 'prudent system design suggests that the FPCP should not respond to the assertion of the RESET signal by the main processor' (FUM p.10-6). Fig. 10-3 feeds the power-on reset directly to the FPCP, and through an open-collector gate with a pull-up to the system ~RESET line. That gate is drawn as a non-inverting buffer but labelled SN74ALS05, which is an inverter (TI SDAS190A, p.1). Use a non-inverting open-collector or open-drain part.",
+  "power": "Connect all 7 VCC and 13 GND pins, the reserved ones included (FUM p.9-5). B7 and J8 'must have very low resistance' to ground (FUM p.9-6). Use 10 uF, 0.1 uF and 330 pF in parallel close to the chip (FUM p.9-6).",
+  "no_connect": "E1 must stay open and must not be used for routing (FUM p.9-6).",
+  "missing_coprocessor": "With no FPCP fitted, nothing answers the access. If ~BERR then ends the cycle, the processor takes the F-line exception, vector 11, and software can emulate the FPCP (UM p.8-10, p.10-68). Without a bus error source the cycle does not end (own remark)."
+ }
+}

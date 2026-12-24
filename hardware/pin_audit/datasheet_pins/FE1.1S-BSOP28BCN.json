@@ -1,0 +1,268 @@
+{
+ "mpn": "FE1.1S-BSOP28BCN",
+ "manufacturer": "Terminus Technology Inc.",
+ "description": "USB 2.0 high-speed 4-port hub controller, single TT, Revision B, 28-pin SSOP, tube",
+ "mpn_check": "VALID. Order table, data sheet Rev. B12.13 p.3: 'FE1.1s-BSOP28BCN | 28-pin SSOP (10mm x 4mm) | Tube | 10000'. Terminus writes the 's' in lower case. The same code with TR is tape and reel. The sheet has no letter-by-letter decoder; the table line and the title 'FE1.1s - Revision B' identify it as Revision B silicon in the 28-pin SSOP.",
+ "package": "28-pin SSOP, JEDEC MO-137 AF: body 3.90 mm wide (150 mil), 0.635 mm pitch (p.5, p.18)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "FE1.1s - Revision B, USB 2.0 High Speed 4-Port Hub Controller, Data Sheet",
+   "doc_no": "Data Sheet Rev. B12.13",
+   "rev_date": "November 6, 2026",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/3f684d9313f1d4efb6d15bf57ad88930.pdf?productCode=C9359",
+   "page": "ordering p.3; pin drawing Fig 2 p.5; pin table p.7-9; LED and charging options p.10-13; ratings p.15; package p.18"
+  },
+  {
+   "title": "FE1.1s - Revision B, USB 2.0 High Speed 4-Port Hub Controller, Data Sheet",
+   "doc_no": "Data Sheet Rev. B12.4",
+   "rev_date": "August 1, 2019",
+   "url": "https://static.chipdip.ru/lib/877/DOC030877898.pdf",
+   "page": "pin table (28-pin SSOP column identical to Rev. B12.13)"
+  },
+  {
+   "title": "FE1.1s USB 2.0 High Speed 4-Port Hub Controller, Data Sheet (before Revision B)",
+   "doc_no": "Data Sheet Rev. 1.01",
+   "rev_date": "February 9, 2009",
+   "url": "https://www.shot.org/mirrors/chip/github.com/Project-chip-crumbs/Dev_Kit-Hardware/Datasheets/FE1.1s%20Data%20Sheet%20(Rev.%201.01).pdf",
+   "page": "pin table p.5-6 (older meaning of pins 12, 13, 21, 28; 10 uF capacitor values)"
+  },
+  {
+   "title": "KiCad symbol Interface_USB:FE1.1s (secondary; uses the pre-Revision-B names VD18_O, VD33, VD33_O, VD18 for pins 12, 13, 21, 28; all other pins agree)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Ground: the only ground pin of the SSOP package",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "2",
+   "name": "XOUT",
+   "type": "output",
+   "function": "12 MHz crystal oscillator output",
+   "requirement": "Crystal only. Feedback resistor and load capacitors are inside the chip (p.1, p.9)."
+  },
+  {
+   "num": "3",
+   "name": "XIN",
+   "type": "input",
+   "function": "12 MHz crystal oscillator input, or external 12 MHz clock input",
+   "requirement": "Crystal 12 MHz +/-50 ppm, load capacitance 16 to 20 pF, ESR 50 ohm max (Note 1, p.9). No external load capacitors: they are integrated (XIN is 32 pF typical, p.15)."
+  },
+  {
+   "num": "4",
+   "name": "DM4",
+   "type": "bidir",
+   "function": "Downstream port 4 D-",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "5",
+   "name": "DP4",
+   "type": "bidir",
+   "function": "Downstream port 4 D+",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "6",
+   "name": "DM3",
+   "type": "bidir",
+   "function": "Downstream port 3 D-",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "7",
+   "name": "DP3",
+   "type": "bidir",
+   "function": "Downstream port 3 D+",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "8",
+   "name": "DM2",
+   "type": "bidir",
+   "function": "Downstream port 2 D-",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "9",
+   "name": "DP2",
+   "type": "bidir",
+   "function": "Downstream port 2 D+",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "10",
+   "name": "DM1",
+   "type": "bidir",
+   "function": "Downstream port 1 D-",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "11",
+   "name": "DP1",
+   "type": "bidir",
+   "function": "Downstream port 1 D+",
+   "requirement": "Pull-down (15k) and series resistors are internal (p.1)."
+  },
+  {
+   "num": "12",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "Carries the internal 1.8 V (was VD18_O, 1.8 V regulator output, before Revision B)",
+   "requirement": "'strongly recommended to be left as No-Connection in new designs' (p.7). The older wiring (pins 12 and 28 joined, with a capacitor to ground) is still allowed. Never tie it to GND, 3.3 V or 5 V: it is a live 1.8 V node."
+  },
+  {
+   "num": "13",
+   "name": "NC",
+   "type": "nc",
+   "function": "Not used (was VD33, 3.3 V input, before Revision B)",
+   "requirement": "May be left open, or tied to pin 21 VD33F for backward compatibility (p.7). Nothing else."
+  },
+  {
+   "num": "14",
+   "name": "REXT",
+   "type": "analog",
+   "function": "External bias resistor",
+   "requirement": "'A 2.7K ohm (+/- 1%) resistor should be connected to VSS' (p.7)."
+  },
+  {
+   "num": "15",
+   "name": "DMU",
+   "type": "bidir",
+   "function": "Upstream port D- (to the host)",
+   "requirement": "The 1.5k pull-up and series resistors are internal (p.1)."
+  },
+  {
+   "num": "16",
+   "name": "DPU",
+   "type": "bidir",
+   "function": "Upstream port D+ (to the host)",
+   "requirement": "The 1.5k pull-up and series resistors are internal (p.1)."
+  },
+  {
+   "num": "17",
+   "name": "XRSTJ",
+   "type": "input",
+   "function": "Active-low external reset; Schmitt input, 5 V tolerant",
+   "requirement": "'For normal applications, it should be pull-up to 3.3V'; low for at least 10 us resets the chip (p.7). No internal pull-up is listed, so do not leave it floating."
+  },
+  {
+   "num": "18",
+   "name": "VBUSM",
+   "type": "input",
+   "function": "Upstream VBUS monitor; Schmitt input, 5 V tolerant",
+   "requirement": "High = host is powered and the hub runs; low = hub goes to power-down (p.7-8). Must be high for the hub to operate; normally wired to the upstream port's VBUS. Do not leave floating."
+  },
+  {
+   "num": "19",
+   "name": "BUSJ",
+   "type": "input",
+   "function": "Power-source select; Schmitt input, 5 V tolerant",
+   "requirement": "High = self-powered; low = bus-powered, 100 mA per downstream port (p.8). Must be tied to a defined level. Charging-hub mode needs it high (p.13)."
+  },
+  {
+   "num": "20",
+   "name": "VDD5",
+   "type": "power_in",
+   "function": "5 V input of the internal 5 V to 3.3 V regulator",
+   "requirement": "4.5 to 5.5 V. 'if external 3.3V source is used, this pin should be No-Connection' (p.8)."
+  },
+  {
+   "num": "21",
+   "name": "VD33F",
+   "type": "power_out",
+   "function": "3.3 V regulator output filter pin; becomes the 3.3 V supply input when an external 3.3 V source is used",
+   "requirement": "Needs a filter capacitor to ground (p.8). Revision B gives no value; Rev. 1.01 (p.5) required 10 uF on this pin. If an external 3.3 V rail feeds this pin instead, VDD5 (pin 20) must be left open (p.8). No output-current rating is given for other loads."
+  },
+  {
+   "num": "22",
+   "name": "DRV/CHRGEN",
+   "type": "strap",
+   "function": "LED drive output (24 mA); at power-on reset it is the charging-hub enable strap",
+   "requirement": "If tied to 3.3 V at power-on reset, battery-charging hub mode is enabled; otherwise a normal hub (p.8, p.12). May be left open if no LEDs are used (p.10)."
+  },
+  {
+   "num": "23",
+   "name": "LED1/EESCL",
+   "type": "output",
+   "function": "Indicator LED for ports 1 and 3; clock of the optional EEPROM",
+   "requirement": "May be left open: 'All LED's are optional and could be safely omitted' (p.10)."
+  },
+  {
+   "num": "24",
+   "name": "LED2/JLEDEN",
+   "type": "strap",
+   "function": "Indicator LED for ports 2 and 4; joint-indicator enable strap at power-on reset",
+   "requirement": "If tied to 3.3 V at power-on reset, LED1 becomes one joint indicator for all ports (p.8, p.11). May be left open if no LEDs are used (p.10)."
+  },
+  {
+   "num": "25",
+   "name": "PWRJ",
+   "type": "open_drain",
+   "function": "Active-low downstream power enable, ganged for all ports; open drain, 4 mA sink",
+   "requirement": "Needs an external pull-up if it drives an active-low enable input of a power switch. It can only pull low, so it cannot drive an active-high enable directly."
+  },
+  {
+   "num": "26",
+   "name": "OVCJ",
+   "type": "input",
+   "function": "Active-low over-current input, global for all ports; Schmitt input, 5 V tolerant",
+   "requirement": "Type I, with no internal pull-up listed (p.8-9): pull it up to 3.3 V if unused, and also when it is driven by an open-drain fault output. Low = over-current reported on the hub."
+  },
+  {
+   "num": "27",
+   "name": "TESTJ/EESDA",
+   "type": "open_drain",
+   "function": "Factory test-mode enable at power-on reset; data line of the optional EEPROM. Internal pull-up",
+   "requirement": "Must NOT be low at power-on reset (factory test mode). 'either left as No-Connection or connected to the Serial Data/Address (SDA) pin of external 2-wire EEPROM' (p.8)."
+  },
+  {
+   "num": "28",
+   "name": "NC",
+   "type": "do_not_connect",
+   "function": "Carries the internal 1.8 V (was VD18, 1.8 V input, before Revision B)",
+   "requirement": "Same rule as pin 12: leave open in new designs; never tie to GND, 3.3 V or 5 V (p.7)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Pin 1 at the top-left with the index mark (Fig 2 p.5): 1-14 down the left side, 15-28 up the right side, i.e. counter-clockwise. The package drawing on p.18 shows the same part turned on its side: 1-14 left to right along the bottom with the pin-1 mark at bottom left, 15-28 right to left along the top.",
+ "geometry": {
+  "pitch_mm": 0.635,
+  "body_mm": [
+   3.9,
+   9.9
+  ],
+  "lead_span_mm": 6.0,
+  "recommended_land": ""
+ },
+ "limits": {
+  "supply_operating": "VDD5 4.5 to 5.5 V; VD33 3.0 to 3.6 V (p.15)",
+  "abs_max": "VDD5 -0.5 to +6.0 V; VD33 -0.5 to +4.0 V (p.15)",
+  "input_thresholds": "VIL max 0.8 V, VIH 2.0 to 5.5 V; Schmitt rising 1.44 to 1.56 V, falling 0.89 to 0.99 V (p.15)",
+  "internal_pull_up": "39 / 65 / 116 kohm min/typ/max (p.15); listed only for TESTJ",
+  "REXT": "2.7 kohm 1 % to VSS (p.7)",
+  "crystal": "12 MHz +/-50 ppm, CL 16 to 20 pF, ESR 50 ohm max; load capacitors and feedback resistor internal (p.1, p.9)",
+  "port_map": "Port 1 = pins 10 (D-) and 11 (D+); port 2 = 8 and 9; port 3 = 6 and 7; port 4 = 4 and 5; upstream = 15 (D-) and 16 (D+). D- has the lower number in every pair.",
+  "regulator": "VDD5 (pin 20) in, VD33F (pin 21) 3.3 V out with filter capacitor. The 1.8 V regulator is fully internal in Revision B.",
+  "power_control": "Ganged power switching and one global over-current input (p.2, p.8)",
+  "temperature": "0 to 70 C for this order code (p.15)",
+  "supply_current": "84 mA typical with four high-speed devices, bus idle (p.17)",
+  "package_dimensions": "Body E1 3.80/3.90/4.00 x D 9.80/9.90/10.00 mm; lead span E 5.80/6.00/6.20; pitch 0.635 BSC; lead width 0.20 to 0.30; foot length 0.40/0.635/1.27; height 1.75 max (p.18)"
+ },
+ "uncertainties": [
+  "Revision B sheets do not state the VD33F capacitor value; 10 uF comes from the pre-Revision-B sheet Rev. 1.01 p.5. No Terminus reference schematic was found.",
+  "The Revision B sheets give no land pattern. The package is the 150 mil (3.9 mm) SSOP/QSOP-28, NOT the common 5.3 mm wide 0.65 mm pitch SSOP-28; KiCad's matching footprint is Package_SO:SSOP-28_3.9x9.9mm_P0.635mm.",
+  "That OVCJ, XRSTJ, VBUSM and BUSJ must not float is a deduction from their type (Schmitt input, no pull-up listed); the sheet only says so directly for XRSTJ.",
+  "The sheet does not say how to terminate the D+/D- pins of an unused downstream port.",
+  "Rev. 1.01 p.5 misprints DMU as pin 25; its own pin drawing (p.4) and every Revision B sheet show pin 15."
+ ]
+}

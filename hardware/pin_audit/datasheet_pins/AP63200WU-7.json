@@ -1,0 +1,99 @@
+{
+ "mpn": "AP63200WU-7",
+ "manufacturer": "Diodes Incorporated",
+ "description": "3.8 V to 32 V input, 2 A synchronous buck converter, adjustable output, 500 kHz, PFM at light load, frequency spread spectrum",
+ "mpn_check": "FOUND. DS41326 Rev. 3-2 p16 ordering table, columns Orderable Part Number | Package | Mode | Frequency | VOUT | Package Code | Qty. | Carrier: 'AP63200WU-7 | TSOT26 | PWM/PFM | 500kHz | Adjustable | WU | 3000 | 7in Tape & Reel'. Marking code T2. Siblings: AP63201WU-7 is 'PWM Only'; AP63203WU-7 is fixed 3.3 V and AP63205WU-7 fixed 5 V, both 1100 kHz.",
+ "package": "TSOT26 (Diodes package code WU), 6 leads, no exposed pad",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AP63200/AP63201/AP63203/AP63205 3.8V to 32V Input, 2A Low IQ Synchronous Buck with Enhanced EMI Reduction",
+   "doc_no": "DS41326",
+   "rev_date": "Rev. 3-2, November 2024",
+   "url": "https://www.diodes.com/assets/Datasheets/AP63200-AP63201-AP63203-AP63205.pdf",
+   "page": "p1 pin assignment drawing; p2 pin table; p4 absolute maximum, thermal and recommended operating; p5 electrical characteristics; p9 Figure 20 application circuit; p10 PFM and enable; p11 EN to VIN, UVLO, thermal shutdown text; p12-13 output voltage, Table 1, inductor; p14 output and bootstrap capacitor, low-dropout mode; p16 ordering and marking; p17 outline and land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "FB",
+   "type": "analog",
+   "function": "Feedback sense input, 0.8 V reference",
+   "requirement": "AP63200 is the ADJUSTABLE version: must go to the midpoint of the output resistive divider, R1 from VOUT to FB, R2 from FB to GND (p2, Figure 20 p9). Only the fixed AP63203/AP63205 connect FB straight to VOUT (Figure 21 p9). Absolute maximum -0.3 to +6.0 V (p4)."
+  },
+  {
+   "num": "2",
+   "name": "EN",
+   "type": "input",
+   "function": "Enable, active high, high-voltage tolerant",
+   "requirement": "'Attach to VIN or leave open for automatic startup' (p2); 'EN pin is a high voltage pin and can be directly connected to VIN' (p11). Internal 1.5 uA pull-up, so floating = ON. Pull low to disable. Absolute maximum -0.3 to +35.0 V (p4)."
+  },
+  {
+   "num": "3",
+   "name": "VIN",
+   "type": "power_in",
+   "function": "Power input, 3.8 V to 32 V",
+   "requirement": "Bypass to GND close to the pin; 10 uF in Table 1 (p13)."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Power ground",
+   "requirement": "Must be connected to ground; it is the only ground pin."
+  },
+  {
+   "num": "5",
+   "name": "SW",
+   "type": "power_out",
+   "function": "Switching node",
+   "requirement": "Goes to the inductor and to the bootstrap capacitor. Not a DC output: the output rail is on the far side of the inductor (Figure 20 p9)."
+  },
+  {
+   "num": "6",
+   "name": "BST",
+   "type": "passive",
+   "function": "High-side gate drive bootstrap supply",
+   "requirement": "'A ceramic capacitor must be connected between the BST and SW pins. A 100nF ceramic capacitor is sufficient' (p14). Must not be tied to GND, VIN or VOUT. Absolute maximum VSW -0.3 V to VSW +6.0 V (p4)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on the pin-assignment page (three pins on the left, three on the right): pin 1 is TOP-LEFT, 2 middle-left, 3 bottom-left, 4 bottom-right, 5 middle-right, 6 top-right. Numbers run counter-clockwise. The marking drawing shows the same part turned 90 degrees counter-clockwise: 1-2-3 left to right along the bottom, 6-5-4 left to right along the top. (p1 and p16)",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   2.9,
+   1.6
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "Diodes TSOT26 suggested pad layout (p17): 6 pads, X 0.700 (along the row) x Y 1.000 mm, pitch C 0.950, overall Y1 3.200, so rows are 2.20 mm centre to centre. Pad centres in mm (x right, y up, top view, pin 1 top-left): 1 (-1.10,+0.95), 2 (-1.10,0), 3 (-1.10,-0.95), 4 (+1.10,-0.95), 5 (+1.10,0), 6 (+1.10,+0.95)."
+ },
+ "limits": {
+  "input_voltage_operating": "3.8 V min, 32 V max (p4)",
+  "input_voltage_abs_max": "-0.3 to +35.0 V DC, +40 V for 400 ms (p4)",
+  "input_uvlo": "rising 3.30 / 3.50 / 3.70 V, hysteresis 440 mV typ (p5); body text p11 says disabled when input falls below 3.1 V",
+  "output_current": "2 A continuous",
+  "feedback_reference": "792 / 800 / 808 mV min/typ/max, CCM (p5)",
+  "divider_equation": "R1 = R2 x (VOUT/0.8 V - 1), R1 = VOUT to FB (top), R2 = FB to GND (bottom) (Eq. 6 p12, Figure 20 p9)",
+  "en_threshold": "logic high 1.15 / 1.18 / 1.23 V rising; logic low 1.05 / 1.10 / 1.15 V falling (p5)",
+  "en_to_vin_allowed": "YES, directly (p2, p11); floating also turns it on (internal 1.5 uA pull-up, plus a 4 uA hysteresis source used for the programmable UVLO, p10)",
+  "design_3V3": "Table 1 p13: R1 196 kOhm, R2 62 kOhm, L 6.8 uH, C1 (input) 10 uF, C2 (output) 2 x 22 uF, C3 (bootstrap) 100 nF, C4 (across R1) 100 pF",
+  "design_lowest_listed_output": "1.2 V is the lowest row in Table 1 p13: R1 30.9 kOhm, R2 62 kOhm, L 2.2 uH, C1 10 uF, C2 2 x 22 uF, C3 100 nF, C4 100 pF",
+  "design_other_rows": "Table 1 p13 (Vout: R1/R2 kOhm, L uH, C1, C2, C3, C4): 1.5 V: 54.2/62, 2.2, 10 uF, 2 x 22 uF, 100 nF, 100 pF; 1.8 V: 77.5/62, 3.3, same caps; 2.5 V: 131/62, 3.3, same caps; 5 V: 157/30, 10, same caps; 12 V: 249/18, 10, same caps but C4 56 pF",
+  "inductor": "about 2.2 to 10 uH, DC current rating at least 35% above the maximum load current, DCR below 100 mOhm for best efficiency (p13)",
+  "output_capacitor": "22 to 68 uF ceramic sufficient for most applications (p14); Table 1 uses 2 x 22 uF",
+  "bootstrap_capacitor": "100 nF ceramic between BST and SW (p14)",
+  "light_load_mode": "AP63200 = PFM at light load, PWM at heavy load; peak inductor current clamp 450 mA (p10). AP63201 = PWM at all loads (p10, p16)",
+  "maximum_duty_cycle": "No numeric maximum duty cycle in the electrical table. In low-dropout mode 'the effective duty cycle is approximately 100%' (p14)",
+  "vin_close_to_vout": "The regulator enters low-dropout mode: Q1 is held on for multiple clock cycles, Q2 is forced on briefly to refresh the bootstrap capacitor (below 2.3 V it is turned on for 220 ns until back above 2.85 V), so it 'acts as an LDO to maintain the output voltage regulation' (p14). No guaranteed dropout figure is given; the high-side MOSFET is 125 mOhm typ (p5), so (own arithmetic, typical at 25 C) about 0.25 V at 2 A plus the inductor DCR drop.",
+  "switching_frequency": "500 kHz typ with +/-6% spread spectrum (p5, p9); minimum on-time 80 ns typ (p5)",
+  "current_limits": "high-side peak 2.5 / 2.8 / 3.1 A, low-side valley 2.5 / 3.2 / 3.9 A (p5)",
+  "sw_abs_max": "-1.0 V to VIN +0.3 V (p4)",
+  "thermal": "theta JA 89 C/W (p4, p12); thermal shutdown 160 C in the table (p5) but 150 C in the text (p11)"
+ },
+ "uncertainties": [
+  "The datasheet contradicts itself on thermal shutdown: +160 C typ in the electrical table (p5), +150 C in the text (p11). It does not affect the pinout.",
+  "Dropout voltage and maximum duty cycle are described only in words (approximately 100%), with no guaranteed number."
+ ]
+}

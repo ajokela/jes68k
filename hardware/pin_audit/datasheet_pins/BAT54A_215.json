@@ -1,0 +1,73 @@
+{
+ "mpn": "BAT54A,215",
+ "manufacturer": "Nexperia",
+ "description": "Dual Schottky barrier diode, COMMON ANODE, 30 V, 200 mA",
+ "mpn_check": "FOUND as type number plus packing suffix. BAT54A v.6 p2 Table 3 ordering information: 'BAT54A | SOT23 | plastic, surface-mounted package; 3 terminals; 1.9 mm pitch; 2.9 mm x 1.3 mm x 1 mm body | SOT23'; marking %V3. The ',215' suffix is not in v.6 (its revision history says 'Packing information removed'); it is in the superseded BAT54 series sheet Rev. 5, p6 Table 8: 'BAT54 series | SOT23 | 4 mm pitch, 8 mm tape and reel | -215 (3000) | -235 (10000)'.",
+ "package": "SOT23 (TO-236AB), 3 leads",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "BAT54A Schottky barrier diode, product data sheet",
+   "doc_no": "BAT54A v.6",
+   "rev_date": "v.6, 1 July 2022",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/99ec28ed45e994b15d2ad58c497baa00.pdf?productCode=C130910",
+   "page": "p2 pinning table, simplified outline, graphic symbol, ordering, marking; p3 limiting values; p4 characteristics; p6 outline; p7 reflow footprint; p8 revision history"
+  },
+  {
+   "title": "BAT54 series Schottky barrier diodes, product data sheet (superseded, used only for the -215 packing code)",
+   "doc_no": "BAT54_SER",
+   "rev_date": "Rev. 5, 5 October 2012",
+   "url": "https://www.wiltronics.com.au/wp-content/uploads/datasheets/nexperiabat54c2351apr22xonlink.pdf",
+   "page": "p2 pinning (same as v.6); p6 Table 8 packing methods"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "K1",
+   "type": "passive",
+   "function": "Cathode of diode 1",
+   "requirement": "Diode 1 conducts from pin 3 (anode) to pin 1 (cathode)."
+  },
+  {
+   "num": "2",
+   "name": "K2",
+   "type": "passive",
+   "function": "Cathode of diode 2",
+   "requirement": "Diode 2 conducts from pin 3 (anode) to pin 2 (cathode)."
+  },
+  {
+   "num": "3",
+   "name": "A1, A2",
+   "type": "passive",
+   "function": "COMMON ANODE of both diodes",
+   "requirement": "This is the common-anode version. BAT54C is common cathode and BAT54S is a series pair in the same package, so the letter matters."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "SOT-23, TOP view. With the two-pin side at the BOTTOM (as drawn by the manufacturer, p2 simplified outline): pin 1 (cathode 1) is bottom-LEFT, pin 2 (cathode 2) is bottom-RIGHT, pin 3 (common anode) is alone at top-centre. With the two-pin side on the LEFT: pin 1 (cathode 1) is TOP-left, pin 2 (cathode 2) is BOTTOM-left, pin 3 (common anode) is alone on the right. Numbers run counter-clockwise.",
+ "geometry": {
+  "pitch_mm": 1.9,
+  "body_mm": [
+   2.9,
+   1.3
+  ],
+  "lead_span_mm": 2.3,
+  "recommended_land": "Nexperia SOT23 reflow footprint (p7): 3 solder lands 0.6 (along the row) x 0.7 mm (paste 0.5 x 0.6), 1.9 between the two pads of the two-pad side, 2.0 between rows centre to centre. Pad centres in mm (x right, y up, top view, two-pin side at the bottom): 1 (-0.95,-1.0), 2 (+0.95,-1.0), 3 (0,+1.0). The drawing carries no pin numbers and is shown with the two-pad side at the top."
+ },
+ "limits": {
+  "reverse_voltage_max": "30 V (p3)",
+  "forward_current_max": "200 mA continuous, 300 mA repetitive peak, 600 mA non-repetitive below 10 ms (p3)",
+  "forward_voltage_max": "240 mV at 0.1 mA, 320 mV at 1 mA, 400 mV at 10 mA, 500 mV at 30 mA, 800 mV at 100 mA (p4)",
+  "reverse_current_max": "2 uA at 25 V, 25 C (p4)",
+  "capacitance_max": "10 pF at 1 V, 1 MHz (p4)",
+  "reverse_recovery_max": "5 ns (p4)",
+  "power_dissipation": "250 mW per device, one diode loaded (p3)",
+  "package_dimensions": "body 2.8 to 3.0 x 1.2 to 1.4, lead span 2.1 to 2.5, lead width 0.38 to 0.48, height 0.9 to 1.1 mm (p6). body_mm and lead_span_mm above are midpoints of these ranges."
+ },
+ "uncertainties": [
+  "nexperia.com refused downloads (HTTP 403); the v.6 PDF is the manufacturer's own document taken from a distributor mirror.",
+  "The current sheet v.6 no longer prints packing codes, so ',215' rests on the 2012 series sheet.",
+  "The KiCad BAT54A symbol does not name its pins, so it gives no independent confirmation."
+ ]
+}

@@ -1,0 +1,94 @@
+{
+ "mpn": "USBLC6-2SC6",
+ "manufacturer": "STMicroelectronics",
+ "description": "Very low capacitance ESD protection for two data lines and VBUS",
+ "mpn_check": "VALID. DS4260 Rev 7 Table 6 p.18: 'USBLC6-2SC6 | UL26 | SOT23-6L | 16.7 mg | 3000 | Tape and reel'. The ordering scheme on the same page gives 'SC6 = SOT23-6L'.",
+ "package": "SOT23-6L (ST code SC6), 0.95 mm pitch",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "USBLC6-2 Very low capacitance ESD protection, Datasheet",
+   "doc_no": "DS4260",
+   "rev_date": "Rev 7, December 2021",
+   "url": "https://www.st.com/resource/en/datasheet/usblc6-2.pdf",
+   "page": "pinout p.1; ratings p.2; layout p.6 and Fig 17 p.11; SOT23-6L outline p.12; footprint p.13; ordering p.18"
+  },
+  {
+   "title": "KiCad symbol Power_Protection:USBLC6-2SC6 (secondary cross-check only: all 6 pins agree)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "I/O1",
+   "type": "passive",
+   "function": "Data line 1, joined inside the chip to pin 6",
+   "requirement": "Route the line through the part: in on pin 1, out on pin 6 (Fig 17 p.11, which uses D+ here). Pins 1 and 6 are one node and must be on the same net."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground return of the clamp",
+   "requirement": "Shortest possible path to the ground plane (p.6)."
+  },
+  {
+   "num": "3",
+   "name": "I/O2",
+   "type": "passive",
+   "function": "Data line 2, joined inside the chip to pin 4",
+   "requirement": "In on pin 3, out on pin 4 (Fig 17 p.11, which uses D- here). Pins 3 and 4 are one node and must be on the same net."
+  },
+  {
+   "num": "4",
+   "name": "I/O2",
+   "type": "passive",
+   "function": "Data line 2, joined inside the chip to pin 3",
+   "requirement": "Same net as pin 3."
+  },
+  {
+   "num": "5",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "Positive rail of the clamp and VBUS protection",
+   "requirement": "Connect to VBUS (or to the supply of the protected interface), with 100 nF to ground close by (Fig 17 p.11). Never tie it to ground: on the p.1 diagram that would leave each data line one forward diode drop (1.1 V max, p.2) from ground."
+  },
+  {
+   "num": "6",
+   "name": "I/O1",
+   "type": "passive",
+   "function": "Data line 1, joined inside the chip to pin 1",
+   "requirement": "Same net as pin 1."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view (p.1): pin 1 top-left, 2 middle-left, 3 bottom-left, 4 bottom-right, 5 middle-right, 6 top-right, i.e. counter-clockwise. GND (2) and VBUS (5) face each other in the middle.",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   1.625,
+   2.925
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "Fig 19 p.13: six pads 0.60 x 1.20 mm, 0.95 pitch, row centre-to-centre 2.30, overall 3.50, gap between rows 1.10"
+ },
+ "limits": {
+  "breakdown_voltage_VBUS_to_GND": "6 V min at 1 mA (p.2)",
+  "leakage": "10 nA typical, 150 nA max at 5.25 V (p.2)",
+  "clamping_voltage_IO_to_GND": "12 V max at 1 A, 17 V max at 5 A, 8/20 us (p.2)",
+  "capacitance_IO_to_GND": "2.5 pF typical, 3.5 pF max at 1.65 V (p.2)",
+  "ESD": "IEC 61000-4-2: 15 kV air, 15 kV contact (p.2)",
+  "temperature": "Junction -40 to +150 C (p.2)",
+  "package_dimensions": "Body E 1.50 to 1.75 x D 2.80 to 3.05 mm; lead span H 2.60 to 3.00; lead width 0.30 to 0.50; foot 0.30 to 0.60 (p.12)"
+ },
+ "uncertainties": [
+  "The SOT23-6L outline (Fig 18 p.12) carries no pin numbers or pin-1 mark; the orientation comes from the top-view diagram on p.1 and Fig 17 on p.11.",
+  "Body and lead-span figures in 'geometry' are mid-points; ST gives only minimum and maximum.",
+  "ST does not describe use with pin 5 unconnected.",
+  "Which data line goes on I/O1 and which on I/O2 is free: the two channels are identical."
+ ]
+}

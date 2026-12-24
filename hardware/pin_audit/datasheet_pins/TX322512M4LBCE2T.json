@@ -1,0 +1,52 @@
+{
+ "mpn": "TX322512M4LBCE2T",
+ "manufacturer": "Shenzhen Yajingxin Electron",
+ "description": "12 MHz crystal, 20 pF load, 50 ohm maximum ESR",
+ "mpn_check": "VALID. The data sheet is written for exactly this order code. LCSC C5182760.",
+ "package": "4-pad ceramic SMD, 3.2 x 2.5 x 0.7 mm",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "TX322512M4LBCE2T, electrical parameters and outline",
+   "doc_no": "TX322512M4LBCE2T",
+   "rev_date": "Revision A, 2020-06-16",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/6fc84fdc99613ad6ba21c5d7ac8a46e3.pdf?productCode=C5182760",
+   "page": "p.2 electrical, outline, connection and suggested layout"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "XTAL1",
+   "type": "passive",
+   "function": "Crystal terminal",
+   "requirement": "Not polarised: pads 1 and 3 may be swapped."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "3",
+   "name": "XTAL2",
+   "type": "passive",
+   "function": "Crystal terminal, diagonally opposite pad 1",
+   "requirement": "As pad 1."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad",
+   "requirement": "Connect to GND."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "TOP VIEW: 1 bottom left, 2 bottom right, 3 top right, 4 top left (counter-clockwise).",
+ "uncertainties": [
+  "Alternate for E3SB12E00004KE at the USB hub (Y3)."
+ ]
+}

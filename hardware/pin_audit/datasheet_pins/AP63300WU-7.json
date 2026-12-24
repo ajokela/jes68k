@@ -1,0 +1,102 @@
+{
+ "mpn": "AP63300WU-7",
+ "manufacturer": "Diodes Incorporated",
+ "description": "3.8 V to 32 V input, 3 A synchronous buck converter, adjustable output, 500 kHz, PFM at light load, frequency spread spectrum",
+ "mpn_check": "FOUND. DS42002 Rev. 3-2 p20 ordering table, columns Part Number | Operation Mode | FSS Feature | Package Code | Tape and Reel Quantity | Part Number Suffix: 'AP63300WU-7 | PFM/PWM | Yes | WU | 3000 | -7'. Decoder on the same page: WU = TSOT26, 7 = Tape & Reel. Marking code T6. Sibling AP63301WU-7 (marking T7) is 'PWM Only', FSS 'No'.",
+ "package": "TSOT26 (Diodes package code WU), 6 leads, no exposed pad",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AP63300/AP63301 3.8V to 32V Input, 3A Low IQ Synchronous Buck with Enhanced EMI Reduction",
+   "doc_no": "DS42002",
+   "rev_date": "Rev. 3-2, August 2019",
+   "url": "https://www.diodes.com/assets/Datasheets/AP63300-AP63301.pdf",
+   "page": "p1 pin assignment drawing; p2 Figure 1 application circuit; p3 pin table; p5 absolute maximum, thermal and recommended operating; p6 electrical characteristics; p14 PFM and enable; p17 Table 1 component selection and inductor; p18 capacitors, bootstrap, low-dropout mode; p20 ordering and marking; p21 outline and land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "FB",
+   "type": "analog",
+   "function": "Feedback sense input, 0.8 V reference",
+   "requirement": "Must go to the midpoint of the output resistive divider: R1 from VOUT to FB, R2 from FB to GND (p3, Figure 1 p2). Must not be tied directly to VOUT above 0.8 V output. Absolute maximum -0.3 to +6.0 V (p5)."
+  },
+  {
+   "num": "2",
+   "name": "EN",
+   "type": "input",
+   "function": "Enable, active high, high-voltage tolerant",
+   "requirement": "'Connect to VIN or leave floating for automatic startup' (p3); 'can be directly connected to VIN' (p14). Internal 1.5 uA pull-up, so floating = ON. Pull low to disable. Absolute maximum -0.3 to +35.0 V (p5)."
+  },
+  {
+   "num": "3",
+   "name": "VIN",
+   "type": "power_in",
+   "function": "Power input, 3.8 V to 32 V",
+   "requirement": "Bypass to GND close to the pin; 10 uF ceramic in Table 1 (p17), 'ceramic capacitor greater than 10uF is sufficient for most applications' (p18)."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Power ground",
+   "requirement": "Must be connected to ground; it is the only ground pin."
+  },
+  {
+   "num": "5",
+   "name": "SW",
+   "type": "power_out",
+   "function": "Switching node",
+   "requirement": "Goes to the inductor and to the bootstrap capacitor. Not a DC output: the output rail is on the far side of the inductor (Figure 1 p2)."
+  },
+  {
+   "num": "6",
+   "name": "BST",
+   "type": "passive",
+   "function": "High-side gate drive bootstrap supply",
+   "requirement": "'A ceramic capacitor must be connected between the BST and SW pins', 100 nF (p18, also p3). Must not be tied to GND, VIN or VOUT. Absolute maximum VSW -0.3 V to VSW +6.0 V (p5)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on the pin-assignment page (three pins on the left, three on the right): pin 1 is TOP-LEFT, 2 middle-left, 3 bottom-left, 4 bottom-right, 5 middle-right, 6 top-right. Numbers run counter-clockwise. The marking drawing shows the same part turned 90 degrees counter-clockwise: 1-2-3 left to right along the bottom, 6-5-4 left to right along the top. (p1 and p20)",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   2.9,
+   1.6
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "Diodes TSOT26 suggested pad layout (p21): 6 pads, X 0.700 (along the row) x Y 1.000 mm, pitch C 0.950, overall Y1 3.199, so rows are 2.20 mm centre to centre. Pad centres in mm (x right, y up, top view, pin 1 top-left): 1 (-1.10,+0.95), 2 (-1.10,0), 3 (-1.10,-0.95), 4 (+1.10,-0.95), 5 (+1.10,0), 6 (+1.10,+0.95)."
+ },
+ "limits": {
+  "input_voltage_operating": "3.8 V min, 32 V max (p5)",
+  "input_voltage_abs_max": "-0.3 to +35.0 V DC, +40 V for 400 ms (p5)",
+  "input_uvlo": "rising 3.5 V typ / 3.7 V max, hysteresis 440 mV typ (p6)",
+  "output_voltage_range": "0.8 V to 31 V (p5)",
+  "output_current": "3 A continuous",
+  "feedback_reference": "792 / 800 / 808 mV min/typ/max, CCM (p6)",
+  "divider_equation": "VOUT = 0.8 V x (1 + R1/R2), R1 = VOUT to FB (top), R2 = FB to GND (bottom) (Figure 1 p2, p17)",
+  "en_threshold": "logic high 1.18 V typ / 1.25 V max rising; logic low 1.03 V min / 1.09 V typ falling (p6)",
+  "en_to_vin_allowed": "YES, directly (p3, p14); floating also turns it on (internal 1.5 uA pull-up)",
+  "design_3V3": "Table 1 p17: R1 93.1 kOhm, R2 30.1 kOhm, L 4.7 uH, C1 (input) 10 uF, C2 (output) 2 x 22 uF, C3 (bootstrap) 100 nF, C4 (across R1) 56 pF",
+  "design_lowest_listed_output": "1.2 V is the lowest row in Table 1 p17: R1 15.0 kOhm, R2 30.1 kOhm, L 2.2 uH, C1 10 uF, C2 3 x 22 uF, C3 100 nF, C4 OPEN",
+  "design_other_rows": "Table 1 p17 (Vout: R1/R2 kOhm, L uH, C1, C2, C3, C4): 1.5 V: 26.1/30.1, 3.3, 10 uF, 3 x 22 uF, 100 nF, OPEN; 1.8 V: 37.4/30.1, 3.3, 10 uF, 2 x 22 uF, 100 nF, OPEN; 2.5 V: 63.4/30.1, 4.7, 10 uF, 2 x 22 uF, 100 nF, 56 pF; 5 V: 158/30.1, 6.8, 10 uF, 2 x 22 uF, 100 nF, 47 pF; 12 V: 422/30.1, 10, 10 uF, 2 x 22 uF, 100 nF, 12 pF",
+  "inductor": "about 2.2 to 10 uH, DC current rating at least 35% above the maximum load current, DCR below 30 mOhm for best efficiency (p17)",
+  "input_capacitor": "ceramic greater than 10 uF is sufficient for most applications, RMS rating above half the maximum load current (p18)",
+  "output_capacitor": "22 to 68 uF ceramic sufficient for most applications (p18); Table 1 uses 2 x 22 or 3 x 22 uF",
+  "bootstrap_capacitor": "100 nF ceramic between BST and SW (p3, p18)",
+  "light_load_mode": "AP63300 = PFM at light load, PWM at heavy load; peak inductor current clamp 930 mA in PFM (p14). AP63301 = PWM at all loads (p14, p20)",
+  "maximum_duty_cycle": "No numeric maximum duty cycle in the electrical table. In low-dropout mode 'the effective duty cycle is approximately 100%' (p18)",
+  "vin_close_to_vout": "The regulator enters low-dropout mode: Q1 is held on for multiple clock cycles, Q2 is forced on briefly to refresh the bootstrap capacitor (below 2.3 V it is turned on for 220 ns until back above 2.85 V), so it 'acts as an LDO to maintain the output voltage regulation' (p18). No guaranteed dropout figure is given; the high-side MOSFET is 75 mOhm typ (p6), so (own arithmetic, typical at 25 C) about 0.23 V at 3 A plus the inductor DCR drop.",
+  "switching_frequency": "450 / 500 / 550 kHz min/typ/max (p6); minimum on-time 80 ns typ (p6)",
+  "current_limits": "high-side peak 4.1 / 4.5 / 4.9 A, low-side valley 4.0 A typ (p6)",
+  "sw_abs_max": "-0.3 V to VIN +0.3 V DC; -2.5 V to VIN +2.0 V for 20 ns (p5)",
+  "soft_start": "4 ms typ internal (p6, p14)",
+  "thermal": "theta JA 89 C/W, theta JC 39 C/W (p5); thermal shutdown 160 C typ (p6); ambient -40 to +85 C (p5)"
+ },
+ "uncertainties": [
+  "Dropout voltage and maximum duty cycle are described only in words (approximately 100%), with no guaranteed number.",
+  "KiCad has no AP63300 symbol, so the only cross-check available was the same-family AP63200WU symbol, which agrees pin for pin."
+ ]
+}

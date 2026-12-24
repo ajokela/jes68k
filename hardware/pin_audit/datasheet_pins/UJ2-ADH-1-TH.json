@@ -1,0 +1,118 @@
+{
+ "mpn": "UJ2-ADH-1-TH",
+ "manufacturer": "Same Sky (formerly CUI Devices)",
+ "description": "Dual stacked USB 2.0 Type-A receptacle, right-angle, through-hole, black insulator, 3 microinch gold",
+ "mpn_check": "VALID. Part number key p.1: 'UJ2-ADH - X X - TH'; insulator 'blank = black, W = white'; contact plating thickness (gold) '1 = 3 u-inch, 3 = 15 u-inch'; 'TH = through hole'. UJ2-ADH-1-TH = black insulator, 3 microinch gold. The bare string UJ2-ADH-TH is the SERIES name on the title, not a complete order code: the plating digit is missing.",
+ "package": "Dual stacked USB Type-A receptacle, 8 contacts + 4 shield tabs, one drawing for the whole UJ2-ADH-TH series (p.2)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SERIES: UJ2-ADH-TH, DESCRIPTION: USB RECEPTACLE",
+   "doc_no": "UJ2-ADH-TH",
+   "rev_date": "rev. 1.04, 09/12/2024",
+   "url": "https://www.sameskydevices.com/product/resource/uj2-adh-th.pdf",
+   "page": "part number key and ratings p.1; drawing and PCB layout p.2; revision history p.3"
+  },
+  {
+   "title": "Universal Serial Bus Specification",
+   "doc_no": "USB 2.0 specification",
+   "rev_date": "Revision 2.0, April 27, 2000",
+   "url": "https://www.pjrc.com/tmp/usb20.pdf (copy of the USB-IF document)",
+   "page": "Table 6-1 p.94 (PDF p.122); Fig 6-13 dual pin-type Series A receptacle p.116 (PDF p.144)"
+  },
+  {
+   "title": "KiCad footprint Connector_USB:USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked (secondary cross-check: hole pattern and numbering agree)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "LOWER port, contact 1: VBUS",
+   "requirement": "+5 V port supply. Rated 1.0 A (p.1)."
+  },
+  {
+   "num": "2",
+   "name": "D-",
+   "type": "bidir",
+   "function": "LOWER port, contact 2: D-",
+   "requirement": ""
+  },
+  {
+   "num": "3",
+   "name": "D+",
+   "type": "bidir",
+   "function": "LOWER port, contact 3: D+",
+   "requirement": ""
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "LOWER port, contact 4: GND",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "5",
+   "name": "VBUS",
+   "type": "passive",
+   "function": "UPPER port, contact 1: VBUS",
+   "requirement": "+5 V port supply. Rated 1.0 A (p.1)."
+  },
+  {
+   "num": "6",
+   "name": "D-",
+   "type": "bidir",
+   "function": "UPPER port, contact 2: D-",
+   "requirement": ""
+  },
+  {
+   "num": "7",
+   "name": "D+",
+   "type": "bidir",
+   "function": "UPPER port, contact 3: D+",
+   "requirement": ""
+  },
+  {
+   "num": "8",
+   "name": "GND",
+   "type": "ground",
+   "function": "UPPER port, contact 4: GND",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "SH",
+   "name": "SHIELD",
+   "type": "passive",
+   "function": "Four solder tabs of the metal shell (KiCad pad name SH)",
+   "requirement": "The CUI sheet does not say where to connect it; USB 2.0 Table 6-1 calls the shell 'Shield'."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "p.2 'Recommended PCB Layout, Top View' with the PCB edge / mating face at the BOTTOM: the row nearer the opening is 1, 2, 3, 4 from left to right (LOWER port), the rear row is 5, 6, 7, 8 from left to right (UPPER port). The drawing prints '1' at the left of the front row and '8' at the right of the rear row. Front view, looking into the ports: lower port 1 to 4 and upper port 5 to 8, both left to right.",
+ "geometry": {
+  "pitch_mm": 2.5,
+  "body_mm": [
+   13.0,
+   16.95
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "p.2, top view, mating face at the bottom, x from the centreline, y back from the PCB edge: 8 holes dia 0.92 at x -3.5, -1.0, +1.0, +3.5 (spacing 2.5 / 2.0 / 2.5); front row 1-4 at y 13.01, rear row 5-8 at y 15.63 (2.62 behind). 4 shield holes dia 2.30 at x +/-6.57, y 10.30 and 15.98."
+ },
+ "limits": {
+  "ratings": "1.0 A and 30 Vac max; contact resistance 30 mohm max; 500 Vac withstand for 1 minute (p.1)",
+  "temperature": "-20 to +85 C (p.1)",
+  "signal_names": "USB 2.0 Table 6-1: contact 1 VBUS, 2 D-, 3 D+, 4 GND, shell Shield",
+  "comparison_with_UJ2-ADH-TH": "Same land pattern. UJ2-ADH-TH names the series; UJ2-ADH-1-TH, UJ2-ADH-3-TH and UJ2-ADH-W1-TH are its members, all covered by the single drawing on p.2. The '-1' is the gold thickness only (3 microinch); '-3' is 15 microinch.",
+  "size": "Shell 13.00 wide (15.10 over the front flange), 16.95 deep, 16.17 high (p.2)"
+ },
+ "uncertainties": [
+  "The CUI sheet numbers the contacts 1 to 8 but never names the signals. The names come from USB 2.0 Table 6-1 combined with the contact order 1-2-3-4 left to right in both ports on USB 2.0 Fig 6-13, a drawing with the same hole pattern.",
+  "Only holes 1 and 8 are numbered in the layout view; the other six follow from the front view, which prints 1 and 4 on the lower port and 5 and 8 on the upper port."
+ ]
+}

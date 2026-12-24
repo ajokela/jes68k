@@ -1,0 +1,167 @@
+{
+ "mpn": "MC74ACT138DTR2G",
+ "manufacturer": "onsemi",
+ "description": "1-of-8 decoder/demultiplexer, three enables, active-LOW outputs, TTL-compatible inputs",
+ "mpn_check": "FOUND. Ordering table p7: \"MC74ACT138DTR2G | ACT 138 | TSSOP-16 (Pb-Free) | 2500 / Tape & Reel\". DT = TSSOP-16, R2 = tape and reel, G = Pb-free. Data sheet status banner: Active.",
+ "package": "TSSOP-16 WB, onsemi CASE 948F Issue B (98ASH70247A)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "MC74AC138, MC74ACT138 1-of-8 Decoder/Demultiplexer",
+   "doc_no": "MC74AC138/D",
+   "rev_date": "February 2024, Rev. 8",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc74ac138-d.pdf",
+   "page": "p1 pinout; p2 truth table; p4 ratings; p6 ACT DC/AC; p7 ordering; p10 package"
+  },
+  {
+   "title": "KiCad library 74xx.kicad_sym, symbol 74HCT138 (SECONDARY cross-check only), all 16 positions agree; KiCad names E1#/E2#/E3 as E0/E1/E2",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "A0",
+   "type": "input",
+   "function": "Address input, least significant bit",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "2",
+   "name": "A1",
+   "type": "input",
+   "function": "Address input",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "3",
+   "name": "A2",
+   "type": "input",
+   "function": "Address input, most significant bit",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "4",
+   "name": "E1#",
+   "type": "input",
+   "function": "Enable, ACTIVE LOW (overbar in datasheet)",
+   "requirement": "If not used, must be permanently tied LOW (p2). Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "5",
+   "name": "E2#",
+   "type": "input",
+   "function": "Enable, ACTIVE LOW (overbar in datasheet)",
+   "requirement": "If not used, must be permanently tied LOW (p2). Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "6",
+   "name": "E3",
+   "type": "input",
+   "function": "Enable, ACTIVE HIGH",
+   "requirement": "If not used, must be permanently tied HIGH (p2). Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p4)."
+  },
+  {
+   "num": "7",
+   "name": "O7#",
+   "type": "output",
+   "function": "Decoded output 7, ACTIVE LOW",
+   "requirement": "Note the position: output 7 is on pin 7, on the input side of the package, next to GND."
+  },
+  {
+   "num": "8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "9",
+   "name": "O6#",
+   "type": "output",
+   "function": "Decoded output 6, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "10",
+   "name": "O5#",
+   "type": "output",
+   "function": "Decoded output 5, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "11",
+   "name": "O4#",
+   "type": "output",
+   "function": "Decoded output 4, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "12",
+   "name": "O3#",
+   "type": "output",
+   "function": "Decoded output 3, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "13",
+   "name": "O2#",
+   "type": "output",
+   "function": "Decoded output 2, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "14",
+   "name": "O1#",
+   "type": "output",
+   "function": "Decoded output 1, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "15",
+   "name": "O0#",
+   "type": "output",
+   "function": "Decoded output 0, ACTIVE LOW",
+   "requirement": ""
+  },
+  {
+   "num": "16",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "4.5 V to 5.5 V for the ACT version (p4)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, as drawn on p1 and p10: pin 1 (A0) at lower left next to the index dot, pins 1-8 run left to right along the bottom edge, pins 9-16 run right to left along the top edge, pin 16 (VCC) directly above pin 1. Turned so that pin 1 is top-left this is the normal counter-clockwise order: 1-8 down the left, 9-16 up the right.",
+ "geometry": {
+  "pitch_mm": 0.65,
+  "body_mm": [
+   5.0,
+   4.4
+  ],
+  "lead_span_mm": 6.4,
+  "recommended_land": "CASE 948F footprint (p10): 16 pads 1.26 x 0.36 mm, 0.65 mm pitch, 7.06 mm between the outer pad edges of the two rows (calculated row centres 5.80 mm). Body is length along the pin rows x width: 4.90-5.10 x 4.30-4.50 mm; lead span 6.40 mm basic."
+ },
+ "limits": {
+  "VCC_V": "4.5 to 5.5, ACT version (p4)",
+  "VIH_min_V": "2.0 (p6)",
+  "VIL_max_V": "0.8 (p6)",
+  "VIN_V": "0 to VCC (p4)",
+  "abs_max": "VCC -0.5 to 6.5 V; VI and VO -0.5 V to VCC + 0.5 V; IIK +/-20 mA; IOK +/-50 mA; IO +/-50 mA; ICC/IGND +/-50 mA per output pin (p4)",
+  "IOH_IOL_mA": "-24 / +24 (p4)",
+  "VOH_VOL": "VOH min 3.76 V at -24 mA, VOL max 0.44 V at 24 mA, VCC 4.5 V, -40 to 85 C (p6)",
+  "delta_ICCT": "1.5 mA max for each input at VCC - 2.1 V (p6)",
+  "input_edge_rate_ns_per_V": "10 at 4.5 V, 8 at 5.5 V (typ column, p4)",
+  "function": "All outputs HIGH unless E1# = LOW and E2# = LOW and E3 = HIGH; then the output selected by A2 A1 A0 (A0 = LSB) goes LOW (p2)",
+  "timing_ns": "VCC 5 V +/-0.5, 50 pF, -40 to 85 C: address to output 1.5-11.5; E1#/E2# to output 2.0-12.5; E3 to output tPLH 2.0-13.0, tPHL 1.5-11.5 (p6)",
+  "temperature_C": "-40 to 85 (p4)"
+ },
+ "uncertainties": [
+  "The pinout figure is drawn for \"16-Lead Packages\" in general; it names no package. TSSOP-16 numbering confirmed on the CASE 948F outline.",
+  "The document gives no bypass capacitor value and no rule for unused address inputs."
+ ]
+}

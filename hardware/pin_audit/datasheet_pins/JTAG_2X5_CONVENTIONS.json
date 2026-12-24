@@ -1,0 +1,462 @@
+{
+ "mpn": "JTAG_2X5_CONVENTIONS",
+ "manufacturer": "Intel/Altera, Microchip (Atmel), Lattice, Arm; Xilinx noted for comparison",
+ "description": "Pin assignments of the common 10-pin JTAG headers. The number of each pin is the layout name, a dot and the pin number. Types are as seen from the target board, so input means the cable drives the board.",
+ "mpn_check": "NOT FOUND: this is a comparison of header conventions, not an orderable part. Each layout is taken from its tool maker, as listed in sources.",
+ "package": "2 x 5 pin header, 2.54 mm pitch; the Arm Cortex 10-pin header is 1.27 mm pitch",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Intel FPGA USB Download Cable User Guide",
+   "doc_no": "UG-USB81204",
+   "rev_date": "31 October 2016",
+   "url": "https://cdn.hackaday.io/files/270621157820608/Usb%20Blaster%20User%20Guide.pdf (mirror of the Intel document)",
+   "page": "p.5 (Table 3, Figure 3), p.6 (Tables 4 and 5)"
+  },
+  {
+   "title": "Altera USB Blaster III FPGA Development Cable User Guide",
+   "doc_no": "864466",
+   "rev_date": "11 March 2026",
+   "url": "https://docs.rs-online.com/fd5b/A700000015830795.pdf (RS copy of the Altera document)",
+   "page": "p.22 (Figures 8 and 9), p.23 (Table 5)"
+  },
+  {
+   "title": "Atmel-ICE User Guide",
+   "doc_no": "42330A-MCU-07/2014",
+   "rev_date": "July 2014",
+   "url": "https://www.ics.uci.edu/~amirr1/CS145/resources/ice.pdf (mirror of the Atmel document)",
+   "page": "p.20 (Figure 4-2, Table 4-1), p.21"
+  },
+  {
+   "title": "Microchip Atmel-ICE online guide: AVR JTAG Pinout",
+   "doc_no": "section 4.3.2.1",
+   "rev_date": "copyright 2024",
+   "url": "https://onlinedocs.microchip.com/oxy/GUID-DDB0017E-84E3-4E77-AAE9-7AC4290E5E8B-en-US-4/GUID-27BF3A3E-B61E-485F-8816-EBB7F5642827.html",
+   "page": "whole section"
+  },
+  {
+   "title": "Microchip AVR JTAGICE mkII User Guide: JTAG",
+   "doc_no": "section 4.2.1",
+   "rev_date": "retrieved December 2026",
+   "url": "https://onlinedocs.microchip.com/oxy/GUID-73C92233-8EC5-497C-92C3-D52ED257761E-en-US-2/GUID-31B03AFD-1033-4EF9-A937-872192990AE9.html",
+   "page": "Table 4-1 and the note on pin 7"
+  },
+  {
+   "title": "Lattice Programming Cables User Guide",
+   "doc_no": "FPGA-UG-02042-26.7",
+   "rev_date": "April 2024",
+   "url": "https://www.latticesemi.com/view_document?document_id=143",
+   "page": "p.6 (Table 3.1), p.7 (Figure 3.5), p.8 (section 5), p.9-11 (Table 6.1 and notes), p.12 (sections 7-9), p.13 (Tables 10.1 and 10.2)"
+  },
+  {
+   "title": "Arm CoreSight Components Technical Reference Manual, Appendix C",
+   "doc_no": "ARM DDI 0314H",
+   "rev_date": "2009",
+   "url": "https://documentation-service.arm.com/static/6101719d9ebe3a7dbd3a81ad",
+   "page": "p.C-2 (0.050 inch pitch), p.C-5 (Table C-2), p.C-8 (Table C-4)"
+  },
+  {
+   "title": "Arm Cortex-M Debug Connectors",
+   "doc_no": "",
+   "rev_date": "February 2011",
+   "url": "https://documentation-service.arm.com/static/5fce6c49e167456a35b36af1",
+   "page": "p.1-2"
+  },
+  {
+   "title": "Xilinx Platform Cable USB II Data Sheet",
+   "doc_no": "DS593 v1.2.1",
+   "rev_date": "17 March 2011",
+   "url": "https://datasheet.chipsmall.com/HW-USB-II-G/475165.pdf (mirror of the Xilinx document)",
+   "page": "printed p.14 (Figure 14, Table 5), p.15 (Figure 15 notes)"
+  }
+ ],
+ "pins": [
+  {
+   "num": "USB-Blaster.1",
+   "name": "TCK",
+   "type": "input",
+   "function": "test clock, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "USB-Blaster.2",
+   "name": "GND",
+   "type": "ground",
+   "function": "signal ground",
+   "requirement": ""
+  },
+  {
+   "num": "USB-Blaster.3",
+   "name": "TDO",
+   "type": "output",
+   "function": "test data out of the device, board to cable",
+   "requirement": ""
+  },
+  {
+   "num": "USB-Blaster.4",
+   "name": "VCC(TRGT)",
+   "type": "power_out",
+   "function": "target supply, board to cable",
+   "requirement": "The board must feed the JTAG I/O supply here; the cable does not power the board. 1.5, 1.8, 2.5, 3.3 or 5.0 V; absolute maximum 5.5 V. Any JTAG pull-ups go to this same supply (Intel p.7)."
+  },
+  {
+   "num": "USB-Blaster.5",
+   "name": "TMS",
+   "type": "input",
+   "function": "test mode select, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "USB-Blaster.6",
+   "name": "NC",
+   "type": "nc",
+   "function": "not used for JTAG (nCE in active serial mode)",
+   "requirement": "Leave open. The newer USB Blaster III cable drives nPROCRST on this pin."
+  },
+  {
+   "num": "USB-Blaster.7",
+   "name": "NC",
+   "type": "nc",
+   "function": "not used for JTAG (DATAOUT in active serial mode)",
+   "requirement": "Leave open."
+  },
+  {
+   "num": "USB-Blaster.8",
+   "name": "NC",
+   "type": "nc",
+   "function": "not used for JTAG (nCS in active serial mode)",
+   "requirement": "Leave open. The newer USB Blaster III cable drives nTRST on this pin."
+  },
+  {
+   "num": "USB-Blaster.9",
+   "name": "TDI",
+   "type": "input",
+   "function": "test data into the device, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "USB-Blaster.10",
+   "name": "GND",
+   "type": "ground",
+   "function": "signal ground",
+   "requirement": ""
+  },
+  {
+   "num": "AVR.1",
+   "name": "TCK",
+   "type": "input",
+   "function": "test clock, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "AVR.2",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": "Both ground pins (2 and 10) must be connected."
+  },
+  {
+   "num": "AVR.3",
+   "name": "TDO",
+   "type": "output",
+   "function": "test data out of the device, board to cable",
+   "requirement": ""
+  },
+  {
+   "num": "AVR.4",
+   "name": "VTG",
+   "type": "power_out",
+   "function": "target reference voltage, board to tool (printed VCC in the figure)",
+   "requirement": "Connect to the target supply and fit a decoupling capacitor from pin 4 to GND. The tool draws less than 1 mA."
+  },
+  {
+   "num": "AVR.5",
+   "name": "TMS",
+   "type": "input",
+   "function": "test mode select, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "AVR.6",
+   "name": "nSRST",
+   "type": "input",
+   "function": "target reset, tool to board, active low",
+   "requirement": "Optional, but Microchip recommends connecting it."
+  },
+  {
+   "num": "AVR.7",
+   "name": "NC",
+   "type": "nc",
+   "function": "not connected",
+   "requirement": "Leave open. The older JTAGICE mkII calls it VSUPPLY and also says to leave it unconnected."
+  },
+  {
+   "num": "AVR.8",
+   "name": "nTRST",
+   "type": "input",
+   "function": "JTAG reset, tool to board, active low",
+   "requirement": "Optional; only some AVR devices have it."
+  },
+  {
+   "num": "AVR.9",
+   "name": "TDI",
+   "type": "input",
+   "function": "test data into the device, cable to board",
+   "requirement": ""
+  },
+  {
+   "num": "AVR.10",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": "Both ground pins (2 and 10) must be connected."
+  },
+  {
+   "num": "Lattice2x5.1",
+   "name": "TCK",
+   "type": "input",
+   "function": "test clock, cable to board (SCLK/TCK)",
+   "requirement": "4.7k pull-down to GND on the board."
+  },
+  {
+   "num": "Lattice2x5.2",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": ""
+  },
+  {
+   "num": "Lattice2x5.3",
+   "name": "TMS",
+   "type": "input",
+   "function": "test mode select, cable to board (MODE/TMS)",
+   "requirement": "4.7k pull-up on the board."
+  },
+  {
+   "num": "Lattice2x5.4",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": ""
+  },
+  {
+   "num": "Lattice2x5.5",
+   "name": "TDI",
+   "type": "input",
+   "function": "test data into the device, cable to board (SDI/TDI)",
+   "requirement": ""
+  },
+  {
+   "num": "Lattice2x5.6",
+   "name": "VCC",
+   "type": "power_out",
+   "function": "target supply, board to cable",
+   "requirement": "Feed from VCCJ, or from the supply of the bank that holds the JTAG pins, with 0.1 uF close to the device."
+  },
+  {
+   "num": "Lattice2x5.7",
+   "name": "TDO",
+   "type": "output",
+   "function": "test data out of the device, board to cable (SDO/TDO)",
+   "requirement": ""
+  },
+  {
+   "num": "Lattice2x5.8",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": ""
+  },
+  {
+   "num": "Lattice2x5.9",
+   "name": "TRST",
+   "type": "input",
+   "function": "JTAG reset, cable to board",
+   "requirement": "Lattice advises against connecting the board's TRST to the cable; tie the board's TRST to VCC."
+  },
+  {
+   "num": "Lattice2x5.10",
+   "name": "ispEN",
+   "type": "input",
+   "function": "ispEN/Enable/PROG, cable to board, active low on ispEN parts",
+   "requirement": "Optional."
+  },
+  {
+   "num": "ARM-Cortex-0.05in.1",
+   "name": "VTref",
+   "type": "power_out",
+   "function": "target reference voltage, board to tool",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.2",
+   "name": "TMS",
+   "type": "input",
+   "function": "test mode select, cable to board (SWDIO in serial wire mode)",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.3",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.4",
+   "name": "TCK",
+   "type": "input",
+   "function": "test clock, cable to board (SWCLK in serial wire mode)",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.5",
+   "name": "GND",
+   "type": "ground",
+   "function": "ground",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.6",
+   "name": "TDO",
+   "type": "output",
+   "function": "test data out of the device, board to cable (SWO in serial wire mode)",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.7",
+   "name": "KEY",
+   "type": "nc",
+   "function": "key",
+   "requirement": "Pin removed from the board header, or hole blocked on the plug."
+  },
+  {
+   "num": "ARM-Cortex-0.05in.8",
+   "name": "TDI",
+   "type": "input",
+   "function": "test data into the device, cable to board (not used in serial wire mode)",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.9",
+   "name": "GNDDetect",
+   "type": "passive",
+   "function": "the board can use it to detect a connected debugger",
+   "requirement": ""
+  },
+  {
+   "num": "ARM-Cortex-0.05in.10",
+   "name": "nRESET",
+   "type": "input",
+   "function": "target reset, active low",
+   "requirement": ""
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Looking down on the board header with pin 1 at the top left: odd pins 1, 3, 5, 7, 9 run down the left column and even pins 2, 4, 6, 8, 10 down the right. All four layouts use this numbering (Lattice Figure 3.5 overhead view, Atmel Figure 4-2, Arm Cortex-M Debug Connectors p.1-2; for USB-Blaster it is the mirror image of the plug face in Intel Figure 3). By coordinates, component side up, x to the right and y down: with 1 at (0, 0) and 9 at (0, +10.16), 2 is at (+2.54, 0) for a 2.54 mm header.",
+ "geometry": {
+  "pitch_mm": 2.54,
+  "body_mm": null,
+  "lead_span_mm": 2.54,
+  "recommended_land": "None of these documents gives a copper land pattern. USB-Blaster board header: 2 x 5 pins, 0.023 in square, 0.235 in tall, 0.1 in apart (Intel p.5, Figure 3); Intel recommends a through-hole header. Lattice recommends header pins 6.17 mm (0.243 in) long.",
+  "pitch_by_layout_mm": {
+   "USB-Blaster": 2.54,
+   "AVR": "2.54 or 1.27 (both exist)",
+   "Lattice2x5": 2.54,
+   "ARM-Cortex-0.05in": 1.27
+  },
+  "keying": {
+   "USB-Blaster": "plug key on the pin 5 side (Altera 864466, Figure 9)",
+   "Lattice2x5": "key on the pin 5 side (Figure 3.5)",
+   "ARM-Cortex-0.05in": "pin 7 removed"
+  }
+ },
+ "limits": {
+  "layouts_that_differ_pin_by_pin": {
+   "USB-Blaster / AVR": {
+    "6": "NC / nSRST",
+    "8": "NC / nTRST"
+   },
+   "USB-Blaster / Lattice2x5": {
+    "3": "TDO / TMS",
+    "4": "VCC(TRGT) / GND",
+    "5": "TMS / TDI",
+    "6": "NC / VCC",
+    "7": "NC / TDO",
+    "8": "NC / GND",
+    "9": "TDI / TRST",
+    "10": "GND / ispEN"
+   },
+   "AVR / Lattice2x5": {
+    "3": "TDO / TMS",
+    "4": "VTG / GND",
+    "5": "TMS / TDI",
+    "6": "nSRST / VCC",
+    "7": "NC / TDO",
+    "8": "nTRST / GND",
+    "9": "TDI / TRST",
+    "10": "GND / ispEN"
+   },
+   "USB-Blaster / ARM-Cortex-0.05in": {
+    "1": "TCK / VTref",
+    "2": "GND / TMS",
+    "3": "TDO / GND",
+    "4": "VCC(TRGT) / TCK",
+    "5": "TMS / GND",
+    "6": "NC / TDO",
+    "7": "NC / KEY",
+    "8": "NC / TDI",
+    "9": "TDI / GNDDetect",
+    "10": "GND / nRESET"
+   }
+  },
+  "usb_blaster_supply_V": {
+   "VCC(TRGT) absolute maximum": [
+    -0.3,
+    5.5
+   ],
+   "operating ranges": [
+    "4.75-5.25",
+    "3.0-3.6",
+    "2.375-2.625",
+    "1.71-1.89",
+    "1.43-1.57"
+   ]
+  },
+  "usb_blaster_iii": "Same JTAG pins on its 2.54 mm header, and it also drives pin 6 (nPROCRST) and pin 8 (nTRST). Its 1.27 mm header is numbered differently: 1 VCC, 2 TMS, 3 GND, 4 TCK, 5 unused, 6 TDO, 7 nTRST, 8 TDI, 9 GND, 10 nPROCRST.",
+  "lattice_hw_usbn_2b_wires": {
+   "TDI/SI": "orange",
+   "TDO/SO": "brown",
+   "TMS": "purple",
+   "TCK/SCLK": "white",
+   "ISPEN/PROG": "yellow",
+   "DONE": "blue",
+   "TRST (output)": "green",
+   "VCC": "red",
+   "GND": "black",
+   "I2C SCL": "yellow/white",
+   "I2C SDA": "green/white",
+   "5 V OUT": "red/white"
+  },
+  "lattice_hw_usbn_2b_notes": "JTAG needs six wires: TCK, TMS, TDI, TDO, VCC and GND. The board supplies VCC (typically 10 mA) from VCCJ or the supply of the bank that holds the JTAG pins, with 0.1 uF close to the device. Supported: 1.2, 1.8 and 2.5-3.3 V; not 5 V. The board must be unpowered when connecting, and the black GND wire goes on first. The red/white wire is a 5 V output meant for the iCEprogM1050 programmer, so an ordinary JTAG board should leave it unconnected (derived).",
+  "lattice_other_headers": {
+   "1 x 8": "1 VCC, 2 TDO, 3 TDI, 4 ispEN/PROG, 5 TRST, 6 TMS, 7 GND, 8 TCK",
+   "1 x 10": "1 VCC, 2 TDO, 3 TDI, 4 ispEN/PROG, 5 or 9 TRST, 6 TMS, 7 GND, 8 TCK, 9 or 10 DONE/INIT",
+   "iCEprogM1050 (2 x 5)": "1 TRST wire, 3 DONE, 4 5 V OUT, 5 TDO, 6 VCC, 7 TCK, 8 TDI, 9 ISPEN/PROG, 10 GND"
+  },
+  "xilinx": "No 2 x 5, 0.1 inch layout was found. Platform Cable USB II uses a 2 x 7 header at 2.00 mm pitch: 2 VREF, 4 TMS, 6 TCK, 8 TDO, 10 TDI, 12 NC, 14 HALT; 3, 5, 7, 9 and 11 GND; 13 PGND; pin 1 has no label."
+ },
+ "uncertainties": [
+  "There is no single standard 2 x 5 JTAG layout. A board's header matches one tool family only; compare it with the layout of the cable that will be used.",
+  "USB-Blaster and AVR agree on every JTAG, supply and ground pin (1, 2, 3, 4, 5, 9, 10). Lattice 2 x 5 does not: its VCC is pin 6, and its pin 4 is ground.",
+  "Derived: a Lattice 2 x 5 cable plugged into a board wired for USB-Blaster would connect the board supply on pin 4 to ground.",
+  "Lattice's guide contradicts itself on HW-USBN-2B: Table 10.1 shows no 2 x 5 connector for it, while Table 10.2 says a 10-position (2 x 5) adapter is in the box. Page 12 describes the adapters as empty housings that keep the loose wires in order, so the user chooses the pin order.",
+  "Lattice's 2 x 5 layout (Figure 3.5) is drawn for the older HW7265-DL2 and DL2A cables, not for HW-USBN-2B.",
+  "The figure in Intel's guide numbers the cable plug, not the board header. The board view here is its mirror image.",
+  "The Atmel-ICE guide's Table 4-2 (SAM JTAG) lists TMS as pin 3, while its Figure 4-3 and Arm's documents show pin 2. Pin 2 is used here.",
+  "KiCad's own AVR-JTAG-10 symbol names pin 7 VCC. Microchip says to leave it unconnected.",
+  "nRESET and nSRST: the documents read here do not say how the tool drives them, so do not assume a push-pull output.",
+  "Newer editions exist and could not be downloaded: Intel's later USB-Blaster guide and Xilinx DS593 v1.5.1.",
+  "Actel/Microsemi FlashPro is another 2 x 5 layout with TCK, TDO, TMS and TDI on the same pins as USB-Blaster but with VJTAG on pin 6. It is known here only from the KiCad symbol library."
+ ]
+}

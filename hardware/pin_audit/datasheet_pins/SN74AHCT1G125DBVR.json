@@ -1,0 +1,92 @@
+{
+ "mpn": "SN74AHCT1G125DBVR",
+ "manufacturer": "Texas Instruments",
+ "description": "Single bus buffer gate with 3-state output, TTL-compatible inputs",
+ "mpn_check": "FOUND. Package Option Addendum p13 (dated 23-Oct-2026): \"SN74AHCT1G125DBVR | Active | Production | SOT-23 (DBV) | 5 | 3000 | LARGE T&R | Yes | Call TI | Sn | Level-1-260C-UNLIM | -40 to 125 | (37QH, 3BEF, B253, B25G, B25J, B25L, B25S)\". DBV = SOT-23-5, R = tape and reel. The small-reel version SN74AHCT1G125DBVT is Obsolete.",
+ "package": "SOT-23-5, TI package code DBV, drawing DBV0005A (4214839/K, 08/2024)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SN74AHCT1G125 Single Bus Buffer Gate With 3-State Output",
+   "doc_no": "SCLS378P",
+   "rev_date": "August 1997, revised March 2024 (package addendum 23-Oct-2026)",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74ahct1g125.pdf",
+   "page": "p3 pins; p4-6 limits and timing; p8 function; p9-10 application; p13 ordering; p17-18 package"
+  },
+  {
+   "title": "KiCad library 74xGxx.kicad_sym, symbol 74AHCT1G125 (SECONDARY cross-check only), all 5 positions agree",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "OE#",
+   "type": "input",
+   "function": "Output enable, ACTIVE LOW (overbar in datasheet). LOW = Y follows A, HIGH = Y Hi-Z",
+   "requirement": "Must not float (p4 note 1). To keep the output Hi-Z during power up/down, tie to VCC through a pullup resistor; the minimum value is set by the current-sinking capability of the driver (p8). For an always-on buffer tie LOW. Polarity is opposite to the 1G126."
+  },
+  {
+   "num": "2",
+   "name": "A",
+   "type": "input",
+   "function": "Data input",
+   "requirement": "Must not float: all unused inputs must be held at VCC or GND (p4 note 1)."
+  },
+  {
+   "num": "3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "4",
+   "name": "Y",
+   "type": "output",
+   "function": "3-state output: Y = A when OE# is LOW",
+   "requirement": "Must not be pulled above VCC (p9)."
+  },
+  {
+   "num": "5",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "4.5 V to 5.5 V only. 0.1 uF bypass capacitor recommended, as close to the pin as possible (p10)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, as drawn on p3 and on the DBV0005A outline: pin 1 top-left, pin 2 middle-left, pin 3 bottom-left, pin 4 bottom-right, pin 5 top-right (counter-clockwise). The side with only two pins holds 4 and 5; there is no lead opposite pin 2.",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   2.9,
+   1.6
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "DBV0005A example board layout (p18): 5 pads 1.1 x 0.6 mm (long axis across the body), columns 2.6 mm centre to centre. Pad centres from the part centre, y up: 1 (-1.3, +0.95), 2 (-1.3, 0), 3 (-1.3, -0.95), 4 (+1.3, -0.95), 5 (+1.3, +0.95). Body is length along the pin rows x width: 2.75-3.05 x 1.45-1.75 mm; lead span 2.6-3.0 mm; lead width 0.3-0.5 mm (p17)."
+ },
+ "limits": {
+  "VCC_V": "4.5 to 5.5 (p4)",
+  "VIH_min_V": "2.0 (p4)",
+  "VIL_max_V": "0.8 (p4)",
+  "VI_V": "0 to 5.5; inputs may go to 5.5 V at any valid VCC (p4, p9)",
+  "VO_V": "0 to VCC (p4)",
+  "abs_max": "VCC -0.5 to 7 V; VI -0.5 to 7 V; VO -0.5 to VCC + 0.5 V; IIK -20 mA; IOK +/-20 mA; IO +/-25 mA; +/-50 mA through VCC or GND (p4)",
+  "IOH_IOL_mA": "-8 / +8 (p4)",
+  "VOH_VOL": "VOH min 3.8 V at -8 mA, VOL max 0.44 V at 8 mA, VCC 4.5 V, over temperature (p5)",
+  "input_edge_rate_max_ns_per_V": "20 (p4)",
+  "delta_ICC": "1.5 mA max for an input held at 3.4 V (p5)",
+  "function_table": "OE# L: Y = A. OE# H: Y = Hi-Z (p8)",
+  "timing_ns": "VCC 5 V +/-0.5, 50 pF, -40 to 85 C: A to Y 1-8.5; OE# enable 1-8; OE# disable 1-10. To 125 C: 1-9.5, 1-9, 1-11 (p6)",
+  "bypass": "0.1 uF at VCC (p10)",
+  "temperature_C": "-40 to 125 (p4)"
+ },
+ "uncertainties": [
+  "Package drawing note 5 says \"Support pin may differ or may not be present\": the unnumbered tab drawn between pins 4 and 5 is not a lead.",
+  "The remark that the 1G126 has the opposite enable polarity is general knowledge, not from this document."
+ ]
+}

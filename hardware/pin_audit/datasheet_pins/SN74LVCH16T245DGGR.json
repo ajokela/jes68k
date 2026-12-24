@@ -1,0 +1,423 @@
+{
+ "mpn": "SN74LVCH16T245DGGR",
+ "manufacturer": "Texas Instruments",
+ "description": "16-bit (2 x 8) dual-supply bus transceiver with configurable level translation and 3-state outputs, with bus hold on the data inputs",
+ "mpn_check": "FOUND. Package Option Addendum, Addendum-Page 1 (PDF p22, dated 10-Nov-2025): \"SN74LVCH16T245DGGR | Active | Production | TSSOP (DGG) | 48 | 2000 | LARGE T&R | Yes | NIPDAU | Level-1-260C-UNLIM | -40 to 85 | LVCH16T245\". DGG = 48-pin TSSOP, 12.5 x 6.1 mm body, 0.5 mm pitch; R = tape and reel. Not the DGV (TVSOP, 0.4 mm pitch), DL (SSOP) or BGA versions.",
+ "package": "TSSOP-48, TI package code DGG, drawing DGG0048A (4214859/B, 11/2020)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SN74LVCH16T245 16-bit Dual-supply Bus Transceiver With Configurable Level-Shifting/Voltage Translation and Tri-State Outputs",
+   "doc_no": "SCES635B",
+   "rev_date": "July 2005, revised April 2015 (package addendum 10-Nov-2025)",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74lvch16t245.pdf",
+   "page": "p4-5 pins; p6-11 limits and timing; p14-15 function; p17, p19-20 application; p22 ordering; p28-29 package"
+  },
+  {
+   "title": "SN74LVCH16T245 data sheet, earlier revision (pinout cross-check)",
+   "doc_no": "SCES635A",
+   "rev_date": "August 2005",
+   "url": "https://web.archive.org/web/20101122063620id_/http://focus.ti.com/lit/ds/symlink/sn74lvch16t245.pdf",
+   "page": "p1 pin drawing"
+  },
+  {
+   "title": "SN74LVCH16T245-EP enhanced-product data sheet (pinout cross-check, DGV drawing with the same 48 pin numbers)",
+   "doc_no": "SCES726A",
+   "rev_date": "November 2008, revised November 2013",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74lvch16t245-ep.pdf",
+   "page": "p1 pin drawing"
+  },
+  {
+   "title": "KiCad library 74xx.kicad_sym, symbol MC74LCX16245DT (SECONDARY cross-check only)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "1DIR",
+   "type": "input",
+   "function": "Direction control for bank 1. HIGH = A to B, LOW = B to A (when 1OE# is LOW)",
+   "requirement": "Referenced to VCCA, not VCCB (p1, p7, p14). Must be driven or tied to a valid level; must not float (unused control inputs must be held at VCCA or GND, p7 note 3). Per-bank: controls only 1A1-1A8 / 1B1-1B8."
+  },
+  {
+   "num": "2",
+   "name": "1B1",
+   "type": "bidir",
+   "function": "Bank 1, bit 1, B port; pairs with 1A1",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "3",
+   "name": "1B2",
+   "type": "bidir",
+   "function": "Bank 1, bit 2, B port; pairs with 1A2",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "5",
+   "name": "1B3",
+   "type": "bidir",
+   "function": "Bank 1, bit 3, B port; pairs with 1A3",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "6",
+   "name": "1B4",
+   "type": "bidir",
+   "function": "Bank 1, bit 4, B port; pairs with 1A4",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "7",
+   "name": "VCCB",
+   "type": "power_in",
+   "function": "B-port supply",
+   "requirement": "B-side rail, 1.65 V to 5.5 V. Pins 7 and 18 are both VCCB. Bypass capacitors recommended (0.1 uF + 1 uF shown, p17)."
+  },
+  {
+   "num": "8",
+   "name": "1B5",
+   "type": "bidir",
+   "function": "Bank 1, bit 5, B port; pairs with 1A5",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "9",
+   "name": "1B6",
+   "type": "bidir",
+   "function": "Bank 1, bit 6, B port; pairs with 1A6",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "11",
+   "name": "1B7",
+   "type": "bidir",
+   "function": "Bank 1, bit 7, B port; pairs with 1A7",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "12",
+   "name": "1B8",
+   "type": "bidir",
+   "function": "Bank 1, bit 8, B port; pairs with 1A8",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "13",
+   "name": "2B1",
+   "type": "bidir",
+   "function": "Bank 2, bit 1, B port; pairs with 2A1",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "14",
+   "name": "2B2",
+   "type": "bidir",
+   "function": "Bank 2, bit 2, B port; pairs with 2A2",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "16",
+   "name": "2B3",
+   "type": "bidir",
+   "function": "Bank 2, bit 3, B port; pairs with 2A3",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "17",
+   "name": "2B4",
+   "type": "bidir",
+   "function": "Bank 2, bit 4, B port; pairs with 2A4",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "18",
+   "name": "VCCB",
+   "type": "power_in",
+   "function": "B-port supply",
+   "requirement": "B-side rail, 1.65 V to 5.5 V. Pins 7 and 18 are both VCCB. Bypass capacitors recommended (0.1 uF + 1 uF shown, p17)."
+  },
+  {
+   "num": "19",
+   "name": "2B5",
+   "type": "bidir",
+   "function": "Bank 2, bit 5, B port; pairs with 2A5",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "20",
+   "name": "2B6",
+   "type": "bidir",
+   "function": "Bank 2, bit 6, B port; pairs with 2A6",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "21",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "22",
+   "name": "2B7",
+   "type": "bidir",
+   "function": "Bank 2, bit 7, B port; pairs with 2A7",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "23",
+   "name": "2B8",
+   "type": "bidir",
+   "function": "Bank 2, bit 8, B port; pairs with 2A8",
+   "requirement": "Levels referenced to VCCB. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "24",
+   "name": "2DIR",
+   "type": "input",
+   "function": "Direction control for bank 2. HIGH = A to B, LOW = B to A (when 2OE# is LOW)",
+   "requirement": "Referenced to VCCA, not VCCB (p1, p7, p14). Must be driven or tied to a valid level; must not float (unused control inputs must be held at VCCA or GND, p7 note 3). Per-bank: controls only 2A1-2A8 / 2B1-2B8."
+  },
+  {
+   "num": "25",
+   "name": "2OE#",
+   "type": "input",
+   "function": "Output enable for bank 2, ACTIVE LOW (overbar in datasheet). HIGH = both ports of the bank Hi-Z",
+   "requirement": "Referenced to VCCA, not VCCB (p5, p19). To keep the outputs Hi-Z during power up/down it \"must be tied to VCCA through a pullup resistor and must not be enabled until VCCA and VCCB are fully ramped and stable\" (p19 section 11)."
+  },
+  {
+   "num": "26",
+   "name": "2A8",
+   "type": "bidir",
+   "function": "Bank 2, bit 8, A port; pairs with 2B8",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "27",
+   "name": "2A7",
+   "type": "bidir",
+   "function": "Bank 2, bit 7, A port; pairs with 2B7",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "28",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "29",
+   "name": "2A6",
+   "type": "bidir",
+   "function": "Bank 2, bit 6, A port; pairs with 2B6",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "30",
+   "name": "2A5",
+   "type": "bidir",
+   "function": "Bank 2, bit 5, A port; pairs with 2B5",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "31",
+   "name": "VCCA",
+   "type": "power_in",
+   "function": "A-port supply; also supplies the DIR and OE# input circuits",
+   "requirement": "A-side rail, 1.65 V to 5.5 V. Pins 31 and 42 are both VCCA. Bypass capacitor recommended (0.1 uF shown, p17)."
+  },
+  {
+   "num": "32",
+   "name": "2A4",
+   "type": "bidir",
+   "function": "Bank 2, bit 4, A port; pairs with 2B4",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "33",
+   "name": "2A3",
+   "type": "bidir",
+   "function": "Bank 2, bit 3, A port; pairs with 2B3",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "34",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "35",
+   "name": "2A2",
+   "type": "bidir",
+   "function": "Bank 2, bit 2, A port; pairs with 2B2",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "36",
+   "name": "2A1",
+   "type": "bidir",
+   "function": "Bank 2, bit 1, A port; pairs with 2B1",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "37",
+   "name": "1A8",
+   "type": "bidir",
+   "function": "Bank 1, bit 8, A port; pairs with 1B8",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "38",
+   "name": "1A7",
+   "type": "bidir",
+   "function": "Bank 1, bit 7, A port; pairs with 1B7",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "39",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground. NOTE: pin 39 is missing from the GND row of the p5 pin table but is GND on the p4 pin drawing (see uncertainties). Treat as GND."
+  },
+  {
+   "num": "40",
+   "name": "1A6",
+   "type": "bidir",
+   "function": "Bank 1, bit 6, A port; pairs with 1B6",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "41",
+   "name": "1A5",
+   "type": "bidir",
+   "function": "Bank 1, bit 5, A port; pairs with 1B5",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "42",
+   "name": "VCCA",
+   "type": "power_in",
+   "function": "A-port supply; also supplies the DIR and OE# input circuits",
+   "requirement": "A-side rail, 1.65 V to 5.5 V. Pins 31 and 42 are both VCCA. Bypass capacitor recommended (0.1 uF shown, p17)."
+  },
+  {
+   "num": "43",
+   "name": "1A4",
+   "type": "bidir",
+   "function": "Bank 1, bit 4, A port; pairs with 1B4",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "44",
+   "name": "1A3",
+   "type": "bidir",
+   "function": "Bank 1, bit 3, A port; pairs with 1B3",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "45",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "46",
+   "name": "1A2",
+   "type": "bidir",
+   "function": "Bank 1, bit 2, A port; pairs with 1B2",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "47",
+   "name": "1A1",
+   "type": "bidir",
+   "function": "Bank 1, bit 1, A port; pairs with 1B1",
+   "requirement": "Levels referenced to VCCA. Has bus hold: external pull-up or pull-down resistors are \"not recommended\" (p3, p14)."
+  },
+  {
+   "num": "48",
+   "name": "1OE#",
+   "type": "input",
+   "function": "Output enable for bank 1, ACTIVE LOW (overbar in datasheet). HIGH = both ports of the bank Hi-Z",
+   "requirement": "Referenced to VCCA, not VCCB (p5, p19). To keep the outputs Hi-Z during power up/down it \"must be tied to VCCA through a pullup resistor and must not be enabled until VCCA and VCCB are fully ramped and stable\" (p19 section 11)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, as drawn on p4 and on the DGG0048A outline: pin 1 (1DIR) top-left, pins 1-24 run down the left side, pin 25 (2OE#) bottom-right, pins 25-48 run up the right side to pin 48 (1OE#) top-right (counter-clockwise). All B-port pins and VCCB are on the pin 1-24 side; all A-port pins and VCCA are on the pin 25-48 side.",
+ "geometry": {
+  "pitch_mm": 0.5,
+  "body_mm": [
+   12.5,
+   6.1
+  ],
+  "lead_span_mm": 8.1,
+  "recommended_land": "DGG0048A example board layout (p29): 48 pads 1.5 x 0.3 mm (long axis across the body), 0.5 mm pitch, rows 7.5 mm centre to centre, pin 1 to pin 24 centres 11.5 mm. Body is length along the pin rows x width: 12.4-12.6 x 6.0-6.2 mm; lead span 7.9-8.3 mm; lead width 0.17-0.27 mm; height 1.2 mm max (p28)."
+ },
+ "limits": {
+  "side_assignment": "A side = VCCA (pins 31, 42): 1A1-1A8, 2A1-2A8 and all four control inputs 1DIR, 2DIR, 1OE#, 2OE#. B side = VCCB (pins 7, 18): 1B1-1B8, 2B1-2B8.",
+  "VCCA_range_V": "1.65 to 5.5 (p7)",
+  "VCCB_range_V": "1.65 to 5.5 (p7)",
+  "direction_truth_table": "Each bank separately (p15 Table 1). OE# L + DIR L: A port enabled, B port Hi-Z, B data to A bus. OE# L + DIR H: B port enabled, A port Hi-Z, A data to B bus. OE# H + DIR X: both ports Hi-Z (isolation). So DIR HIGH moves A to B.",
+  "OE_polarity": "Active LOW",
+  "control_input_reference": "DIR and OE# thresholds are referenced to VCCA, and those pins are supplied by VCCA (p1, p7, p14)",
+  "VIH_VIL_supply_3.0_to_3.6V": "VIH min 2.0 V, VIL max 0.8 V (data inputs vs the supply of their own port, control inputs vs VCCA) (p7)",
+  "VIH_VIL_supply_4.5_to_5.5V": "VIH min 0.7 x VCC, VIL max 0.3 x VCC (p7). Calculated: 3.15/1.35 V at 4.5 V, 3.5/1.5 V at 5.0 V, 3.85/1.65 V at 5.5 V. These are CMOS levels, not TTL levels: a 2.4 V TTL high is out of spec on a 5 V port, and a 3.3 V CMOS high does not reach 3.5 V.",
+  "VIH_VIL_supply_2.3_to_2.7V": "VIH min 1.7 V, VIL max 0.7 V (p7)",
+  "VIH_VIL_supply_1.65_to_1.95V": "VIH min 0.65 x VCC, VIL max 0.35 x VCC (p7)",
+  "input_voltage_V": "Control inputs 0 to 5.5 whatever VCCA is; I/O 0 to 5.5 in 3-state, 0 to VCCO when the port is driving (p7)",
+  "abs_max": "VCCA, VCCB, all inputs and outputs in Hi-Z or power-off: -0.5 to 6.5 V; driven outputs up to VCCA + 0.5 V (A port) or VCCB + 0.5 V (B port); IIK, IOK -50 mA; IO +/-50 mA; +/-100 mA through each VCCA, VCCB and GND (p6)",
+  "output_drive_mA": "IOH/IOL -24/+24 at VCCO 3.0 to 3.6 V, -32/+32 at 4.5 to 5.5 V (p7)",
+  "VOH_VOL": "VOH min 2.4 V at -24 mA (3 V), 3.8 V at -32 mA (4.5 V); VOL max 0.55 V at 24 mA (3 V) and at 32 mA (4.5 V) (p8)",
+  "input_edge_rate_max_ns_per_V": "10 at 3.0 to 3.6 V, 5 at 4.5 to 5.5 V, data inputs (p7)",
+  "ICC_max_uA": "ICCA 20, ICCB 20, ICCA + ICCB 30 (p9)",
+  "Ioff": "A port with VCCA = 0 V, or B port with VCCB = 0 V, VI or VO 0 to 5.5 V: +/-0.5 uA typ, +/-2 uA max (p9). IOZ with one supply at 0 V and the other at 5.5 V, OE# don't care: +/-2 uA max (p9).",
+  "VCC_isolation": "If either VCCA or VCCB is at GND, both ports are high impedance (p1, p14 section 9.3.4)",
+  "supply_sequencing": "No VCCA-before-VCCB (or reverse) order is stated anywhere in the document. The stated condition is on OE#: pull it up to VCCA and do not enable until both rails are fully ramped and stable (p19 section 11). Minimum pull-up value is set by the current-sinking capability of the driver; no resistor value is given.",
+  "bypass": "0.1 uF on VCCA; 0.1 uF and 1 uF on VCCB in the application schematic (p17); layout example shows a capacitor at each VCC pin (p20)",
+  "temperature_C": "-40 to 85 operating (p7)",
+  "timing_ns_min_max": "VCCA 3.3 V, VCCB 5 V: A to B 0.6-4.4, B to A 0.6-6, OE# disable A 1.6-8.2, disable B 0.8-6.3, enable A 0.8-8.1, enable B 0.8-6.4. VCCA 5 V, VCCB 3.3 V: A to B 0.7-6, B to A 0.3-4.5, disable A 0.3-5.4, disable B 1.4-8, enable A 0.7-6.4, enable B 1-8.1. VCCA 3.3 V, VCCB 3.3 V: A to B 0.8-6.2, B to A 0.7-6.1 (p10, p11)",
+  "bus_hold_sustaining_current_min_uA": "Low (IBHL, sinks): 15 at 1.65 V, 45 at 2.3 V, 75 at 3 V (VI 0.8 V), 100 at 4.5 V. High (IBHH, sources): -15 at 1.65 V, -45 at 2.3 V, -75 at 3 V (VI 2 V), -100 at 4.5 V (VI 3.15 V) (p8)",
+  "bus_hold_overdrive_current_min_uA": "An external driver must source at least IBHLO to switch the node low to high, and sink at least IBHHO to switch it high to low: 200 at 1.95 V, 300 at 2.7 V, 500 at 3.6 V, 900 at 5.5 V, same magnitude in each direction (p8 and notes 5, 6)",
+  "bus_hold_external_resistor_warning": "\"Use of pullup or pulldown resistors with the bus-hold circuitry is not recommended.\" \"The bus-hold circuitry on the powered-up side always stays active.\" (p3; first sentence repeated p14 section 9.3.5)",
+  "unused_pins": "Control inputs must be held at VCCA or GND (p7 note 3). Bus hold keeps unused or undriven data inputs at a valid logic state (p3, p14); see uncertainties for a conflicting generic sentence on p17."
+ },
+ "uncertainties": [
+  "The GND row of the pin-function table (p5) lists 4, 10, 15, 21, 28, 34, 45 and leaves out pin 39, and lists pin 39 nowhere else. The p4 pin drawing shows pin 39 = GND; so do the layout figure (p20, GND via at that position), the drawing of the enhanced-product version SN74LVCH16T245-EP (SCES726A, Nov 2013) and the Rev A (2005) pin drawing. Pin 39 is recorded as GND: a table omission in the TI document.",
+  "The layout figure (p20) labels pin 30 as a second \"31\" and carries the name of another device (SN74AVCH16T245). The p4 drawing, the p5 table and Rev A all give pin 30 = 2A5, pin 31 = VCCA.",
+  "KiCad has no 16T245 symbol. As a secondary check the KiCad symbol MC74LCX16245DT (single-supply 16245, TSSOP-48) agrees on all 48 positions, with one VCC on pins 7, 18, 31, 42.",
+  "The datasheet gives no value for the OE# pull-up and no power-up order for VCCA and VCCB.",
+  "Printed errors in the source: p7 note 3 reads \"must be held at VCCA GND\" (the word \"or\" is missing); the IBHL test voltage at 4.5 V reads \"0.1.35 V\" (presumably 1.35 V, the VIL limit at 4.5 V).",
+  "Unused data pins: p3 and p14 say bus hold keeps them valid and advise against external resistors, but the generic application text on p17 says \"tie any unused input and output ports directly to ground\". A direct tie to ground is only safe on a port that can never be enabled as an output."
+ ]
+}

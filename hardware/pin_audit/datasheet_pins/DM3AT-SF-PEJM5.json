@@ -1,0 +1,137 @@
+{
+ "mpn": "DM3AT-SF-PEJM5",
+ "manufacturer": "Hirose Electric",
+ "description": "microSD card connector, push-push, top board mounting, right-angle surface mount, with card detection switch",
+ "mpn_check": "VALID. The drawing title block reads \"PART NO. DM3AT-SF-PEJM5, CODE NO. CL0609-0031-0-00\". The DM3 catalogue lists \"DM3AT-SF-PEJM5  609-0031-0\" under \"DM3AT Push-Push, Top board mounting (Standard)\".",
+ "package": "DM3AT, 8 contacts + 2 switch terminals + metal cover with 4 solder tabs",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "DM3AT-SF-PEJM5 customer drawing",
+   "doc_no": "EDC-325165-00-00, CL0609-0031-0-00",
+   "rev_date": "Rev 4 (DIS-F-00021242), 2024-09-02",
+   "url": "https://www.hirose.com/en/product/p/CL0609-0031-0-00",
+   "page": "sheet 1: contact names, switch table, \"Recommended PCB layout (mounting side)\"; sheets 3 and 4: contact timing and enclosure"
+  },
+  {
+   "title": "DM3 Series microSD Card Connectors, catalogue",
+   "doc_no": "DM3 series",
+   "rev_date": "2018/2019",
+   "url": "https://www.hirose.com/api/v1/series/DM3/documents/product_series_catalog/content?lang=EN",
+   "page": "p2-3 ordering and ratings"
+  },
+  {
+   "title": "KiCad footprint microSD_HC_Hirose_DM3AT-SF-PEJM5 (cross-check only, positions agree)",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "DAT2",
+   "type": "bidir",
+   "function": "SD mode: DAT2, data line bit 2. SPI mode: RSV, reserved",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Do not leave it floating in SPI or 1-bit mode. Pad centre (0.00, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "2",
+   "name": "CD/DAT3",
+   "type": "bidir",
+   "function": "SD mode: CD/DAT3, card detect or data line bit 3. SPI mode: CS, chip select, active low",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). The card has its own pull-up of about 50 kOhm here after power-up; low at the first command selects SPI mode. Pad centre (-1.10, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "3",
+   "name": "CMD",
+   "type": "bidir",
+   "function": "SD mode: CMD, command and response. SPI mode: DI, data into the card (MOSI)",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Pad centre (-2.20, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "4",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Supply voltage, both modes",
+   "requirement": "2.7 to 3.6 V. Pad centre (-3.30, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "5",
+   "name": "CLK",
+   "type": "input",
+   "function": "SD mode: CLK. SPI mode: SCLK",
+   "requirement": "Driven by the host; no pull-up is listed for it. Pad centre (-4.40, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "6",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Supply voltage ground, both modes",
+   "requirement": "Ground. Pad centre (-5.50, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "7",
+   "name": "DAT0",
+   "type": "bidir",
+   "function": "SD mode: DAT0, data line bit 0. SPI mode: DO, data out of the card (MISO)",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Pad centre (-6.60, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "8",
+   "name": "DAT1",
+   "type": "bidir",
+   "function": "SD mode: DAT1, data line bit 1. SPI mode: RSV, reserved",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Do not leave it floating in SPI or 1-bit mode. Pad centre (-7.70, -0.60) mm, 0.7 x 1.2 mm."
+  },
+  {
+   "num": "A",
+   "name": "DET_A",
+   "type": "passive",
+   "function": "Card detection switch terminal (A)",
+   "requirement": "Open with no card, connected to (B) with a card inserted. Alone on the left side, not in the rear row. Pad centre (-9.60, 9.90) mm, 1.0 x 0.8 mm. KiCad calls this pad 10."
+  },
+  {
+   "num": "B",
+   "name": "DET_B",
+   "type": "passive",
+   "function": "Card detection switch terminal (B)",
+   "requirement": "Open with no card, connected to (A) with a card inserted. In the rear row next to contact #8. Pad centre (-8.65, -0.60) mm, 0.7 x 1.2 mm. KiCad calls this pad 9."
+  },
+  {
+   "num": "SH",
+   "name": "SHELL",
+   "type": "passive",
+   "function": "Stainless steel cover, four solder tabs",
+   "requirement": "Tabs at (1.55, -0.60), (-9.60, 3.70), (-9.60, 14.05) and (3.90, 14.50) mm. Not connected to either switch terminal. Hirose does not say which net to use."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Seen from above with the card slot towards you: the rear row reads from left to right switch (B), #8, #7, #6, #5, #4, #3, #2, #1, shell tab. Axes: x = 0 at contact #1, positive to the right; y = 0 at the slot-side edge of the rear pads, positive towards the card slot. The card enters from the positive y side. Contact names are printed on the drawing.",
+ "geometry": {
+  "pitch_mm": 1.1,
+  "body_mm": [
+   13.85,
+   15.95
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "Mounting side, stencil 0.12 mm. Contact #n at x = -1.1 x (n - 1), y = -0.6, 0.7 x 1.2 mm; switch (B) (-8.65, -0.6) 0.7 x 1.2; switch (A) (-9.6, 9.9) 1.0 x 0.8; shell (1.55, -0.6) 1.0 x 1.2; (-9.6, 3.7) 1.0 x 1.2; (-9.6, 14.05) 1.0 x 2.8; (3.9, 14.5) 1.3 x 1.9 with a foot out to x = 2.7. No copper pattern allowed in: x -10 to -9.25 / y -0.15 to 7.9; x -8.2 to 0.5 / y 4.4 to 6; x -8.9 to -8.2 / y 5.7 to 13.3; x 0.15 to 2.7 / y 14.1 to 15.45."
+ },
+ "limits": {
+  "card_detection_switch": "terminals (A) and (B): OPEN with no card, CLOSED with a card inserted",
+  "contact_order_on_insertion": "#4 (VDD) and #6 (VSS) first, then #1, #3, #5, #7, #8, then #2, then the detection switch (sheet 3)",
+  "rating": "0.5 A, 125 V AC, contact resistance 100 mOhm max",
+  "temperature": "-25 to 85 C",
+  "life": "10,000 cycles",
+  "reflow": "250 C peak max, two passes",
+  "height": "1.68 mm",
+  "card_position": "outer end of the card (the end you push), measured from the rear edge of the connector: 16.75 mm when pushed fully in, 17.55 mm locked, 21.55 mm ejected; a locked card stands about 1.4 mm proud of the 16.15 mm deep connector (computed)",
+  "cleaning": "do not wash the connector"
+ },
+ "uncertainties": [
+  "PCB edge: not dimensioned by Hirose. Sheet 4 shows an enclosure section with the board edge about level with the front of the connector.",
+  "Hirose labels neither the rear tab at x = +1.55 nor the left tab at y = 3.7. Both are counted as shell because the views show them cut from the steel cover; KiCad also treats them as shell.",
+  "The signal use of each contact is from the names printed by Hirose and the tables of three card makers, see MICROSD_SD_MODE.json."
+ ]
+}

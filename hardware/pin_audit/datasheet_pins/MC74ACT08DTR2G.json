@@ -1,0 +1,152 @@
+{
+ "mpn": "MC74ACT08DTR2G",
+ "manufacturer": "onsemi",
+ "description": "Quad 2-input AND gate, TTL-compatible inputs",
+ "mpn_check": "FOUND. Ordering table p5: \"MC74ACT08DTR2G | ACT08 | TSSOP-14 (Pb-Free) | 2500 / Tape & Reel\". DT = TSSOP-14, R2 = tape and reel, G = Pb-free. Data sheet status banner: Active, with a \"View Replacements\" link that was not followed.",
+ "package": "TSSOP-14 5.00x4.40x0.95, 0.65P, onsemi CASE 948G Issue D (98ASH70246A, 30 Jun 2026)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "MC74AC08, MC74ACT08 Quad 2-Input AND Gate",
+   "doc_no": "MC74AC08/D",
+   "rev_date": "September 2026, Rev. 14",
+   "url": "https://www.onsemi.com/pdf/datasheet/mc74ac08-d.pdf",
+   "page": "p1 pinout; p2 ratings; p4 ACT DC/AC; p5 ordering; p9 package"
+  },
+  {
+   "title": "KiCad library 74xx.kicad_sym, symbol 74LS08 (SECONDARY cross-check only), all 14 positions agree",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "1A",
+   "type": "input",
+   "function": "Gate 1 input (the two inputs, pins 1 and 2, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "2",
+   "name": "1B",
+   "type": "input",
+   "function": "Gate 1 input (the two inputs, pins 1 and 2, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "3",
+   "name": "1Y",
+   "type": "output",
+   "function": "Gate 1 output = pin 1 AND pin 2",
+   "requirement": ""
+  },
+  {
+   "num": "4",
+   "name": "2A",
+   "type": "input",
+   "function": "Gate 2 input (the two inputs, pins 4 and 5, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "5",
+   "name": "2B",
+   "type": "input",
+   "function": "Gate 2 input (the two inputs, pins 4 and 5, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "6",
+   "name": "2Y",
+   "type": "output",
+   "function": "Gate 2 output = pin 4 AND pin 5",
+   "requirement": ""
+  },
+  {
+   "num": "7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "8",
+   "name": "3Y",
+   "type": "output",
+   "function": "Gate 3 output = pin 9 AND pin 10",
+   "requirement": ""
+  },
+  {
+   "num": "9",
+   "name": "3A",
+   "type": "input",
+   "function": "Gate 3 input (the two inputs, pins 9 and 10, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "10",
+   "name": "3B",
+   "type": "input",
+   "function": "Gate 3 input (the two inputs, pins 9 and 10, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "11",
+   "name": "4Y",
+   "type": "output",
+   "function": "Gate 4 output = pin 12 AND pin 13",
+   "requirement": ""
+  },
+  {
+   "num": "12",
+   "name": "4A",
+   "type": "input",
+   "function": "Gate 4 input (the two inputs, pins 12 and 13, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "13",
+   "name": "4B",
+   "type": "input",
+   "function": "Gate 4 input (the two inputs, pins 12 and 13, are interchangeable)",
+   "requirement": "Input range is 0 V to VCC; absolute maximum VCC + 0.5 V, so not tolerant of voltages above its own supply (p2)."
+  },
+  {
+   "num": "14",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "4.5 V to 5.5 V for the ACT version (p2)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, as drawn on p1 (Figure 1) and p9: pin 1 at lower left next to the index dot, pins 1-7 run left to right along the bottom edge, pins 8-14 run right to left along the top edge, pin 14 (VCC) directly above pin 1. Turned so that pin 1 is top-left this is the normal counter-clockwise order: 1-7 down the left, 8-14 up the right. Gates 3 and 4 are mirrored: output on 8 with inputs 9, 10, and output on 11 with inputs 12, 13.",
+ "geometry": {
+  "pitch_mm": 0.65,
+  "body_mm": [
+   5.0,
+   4.4
+  ],
+  "lead_span_mm": 6.4,
+  "recommended_land": "CASE 948G footprint (p9): 14 pads 1.26 x 0.36 mm, 0.65 mm pitch, 7.06 mm between the outer pad edges of the two rows (calculated row centres 5.80 mm). Body is length along the pin rows x width: 5.00 x 4.40 mm basic; lead span 6.40 mm basic; lead width 0.19-0.30 mm; height 1.20 mm max."
+ },
+ "limits": {
+  "VCC_V": "4.5 to 5.5, ACT version (p2)",
+  "VIH_min_V": "2.0 (p4)",
+  "VIL_max_V": "0.8 (p4)",
+  "VIN_V": "0 to VCC (p2)",
+  "abs_max": "VCC -0.5 to 6.5 V; VI and VO -0.5 V to VCC + 0.5 V; IIK +/-20 mA; IOK +/-50 mA; IO +/-50 mA; ICC/IGND +/-50 mA per output pin (p2)",
+  "IOH_IOL_mA": "-24 / +24 (p2)",
+  "VOH_VOL": "VOH min 3.76 V at -24 mA, VOL max 0.44 V at 24 mA, VCC 4.5 V, -40 to 85 C (p4)",
+  "delta_ICCT": "1.5 mA max for each input at VCC - 2.1 V (p4)",
+  "input_edge_rate_ns_per_V": "10 at 4.5 V, 8 at 5.5 V (typ column, p2)",
+  "timing_ns": "VCC 5 V +/-0.5, 50 pF, -40 to 85 C: input to output 1.0-10.0 (p4)",
+  "temperature_C": "-40 to 85 (p2)"
+ },
+ "uncertainties": [
+  "The datasheet names only VCC and GND. Input and output roles were traced graphically on Figure 1 at 500 dpi (1,2 to 3; 4,5 to 6; 9,10 to 8; 12,13 to 11); the names 1A, 1B, 1Y and so on are the conventional ones, not from this document.",
+  "The document says nothing about unused inputs or bypass capacitors."
+ ]
+}

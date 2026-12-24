@@ -1,0 +1,164 @@
+{
+ "mpn": "74VHCT574AMTCX",
+ "manufacturer": "onsemi",
+ "description": "Octal edge-triggered D-type flip-flop with 3-state outputs, TTL-compatible inputs",
+ "mpn_check": "VALID. Ordering table p.4: 74VHCT574AMTCX, TSSOP20, 2500 units on tape and reel.",
+ "package": "TSSOP20, 4.4 x 6.5 mm, case 948AQ",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "74VHCT574A Octal D-Type Flip-Flop with 3-STATE Outputs",
+   "doc_no": "74VHCT574A/D",
+   "rev_date": "Rev. 1, July 2024",
+   "url": "https://www.onsemi.com/pdf/datasheet/74vhct574a-d.pdf",
+   "page": "p.1 connection diagram; p.3 operating conditions and input levels; p.4 ordering"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "OE#",
+   "type": "input",
+   "function": "Output enable, active low",
+   "requirement": ""
+  },
+  {
+   "num": "2",
+   "name": "D0",
+   "type": "input",
+   "function": "Data input, output is pin 19",
+   "requirement": ""
+  },
+  {
+   "num": "3",
+   "name": "D1",
+   "type": "input",
+   "function": "Data input, output is pin 18",
+   "requirement": ""
+  },
+  {
+   "num": "4",
+   "name": "D2",
+   "type": "input",
+   "function": "Data input, output is pin 17",
+   "requirement": ""
+  },
+  {
+   "num": "5",
+   "name": "D3",
+   "type": "input",
+   "function": "Data input, output is pin 16",
+   "requirement": ""
+  },
+  {
+   "num": "6",
+   "name": "D4",
+   "type": "input",
+   "function": "Data input, output is pin 15",
+   "requirement": ""
+  },
+  {
+   "num": "7",
+   "name": "D5",
+   "type": "input",
+   "function": "Data input, output is pin 14",
+   "requirement": ""
+  },
+  {
+   "num": "8",
+   "name": "D6",
+   "type": "input",
+   "function": "Data input, output is pin 13",
+   "requirement": ""
+  },
+  {
+   "num": "9",
+   "name": "D7",
+   "type": "input",
+   "function": "Data input, output is pin 12",
+   "requirement": ""
+  },
+  {
+   "num": "10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": ""
+  },
+  {
+   "num": "11",
+   "name": "CP",
+   "type": "input",
+   "function": "Clock, stores on the rising edge",
+   "requirement": ""
+  },
+  {
+   "num": "12",
+   "name": "O7",
+   "type": "output",
+   "function": "Output of pin 9",
+   "requirement": ""
+  },
+  {
+   "num": "13",
+   "name": "O6",
+   "type": "output",
+   "function": "Output of pin 8",
+   "requirement": ""
+  },
+  {
+   "num": "14",
+   "name": "O5",
+   "type": "output",
+   "function": "Output of pin 7",
+   "requirement": ""
+  },
+  {
+   "num": "15",
+   "name": "O4",
+   "type": "output",
+   "function": "Output of pin 6",
+   "requirement": ""
+  },
+  {
+   "num": "16",
+   "name": "O3",
+   "type": "output",
+   "function": "Output of pin 5",
+   "requirement": ""
+  },
+  {
+   "num": "17",
+   "name": "O2",
+   "type": "output",
+   "function": "Output of pin 4",
+   "requirement": ""
+  },
+  {
+   "num": "18",
+   "name": "O1",
+   "type": "output",
+   "function": "Output of pin 3",
+   "requirement": ""
+  },
+  {
+   "num": "19",
+   "name": "O0",
+   "type": "output",
+   "function": "Output of pin 2",
+   "requirement": ""
+  },
+  {
+   "num": "20",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply, 4.5 to 5.5 V",
+   "requirement": ""
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "TOP VIEW, p.1: 1 to 10 down the left side, 11 to 20 up the right side.",
+ "uncertainties": [
+  "Alternate for SN74AHCT574PWR at U_LATCH_M and U_LATCH_H. Same pins; TI counts the bits from 1, onsemi from 0. A high needs 2.0 V at a supply of 4.5 V (p.3), so 3.3 V is enough."
+ ]
+}

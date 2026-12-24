@@ -1,0 +1,76 @@
+{
+ "mpn": "ABM8-12.000MHZ-B2-T",
+ "manufacturer": "Abracon",
+ "description": "12 MHz crystal, 18 pF load, general-purpose ABM8 series",
+ "mpn_check": "VALID by the ordering scheme on p.1: ABM8 (blank = 0.80 mm max height), 12.000MHZ, load capacitance blank = 18 pF standard, ESR blank = standard, B = -20 to +70 C, 2 = +/-20 ppm tolerance, stability blank = +/-50 ppm, T = 1000 per reel. The exact string is not listed in the datasheet.",
+ "package": "4-pad ceramic SMD, 3.2 x 2.5 x 0.8 mm max (ABM8)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "ABM8 series datasheet",
+   "doc_no": "",
+   "rev_date": "Revised 07-29-20",
+   "url": "https://abracon.com/Resonators/abm8.pdf",
+   "page": "PDF p.1 (electrical, ordering scheme), p.2 (outline, land pattern)"
+  },
+  {
+   "title": "Hardware design with RP2350",
+   "doc_no": "RP-008280-DS-2",
+   "rev_date": "Release 3, build 20/08/2026",
+   "url": "https://datasheets.raspberrypi.com/rp2350/hardware-design-with-rp2350.pdf",
+   "page": "PDF pp.14-15 (crystal circuit)"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "XTAL1",
+   "type": "passive",
+   "function": "Crystal terminal",
+   "requirement": "Connect to one side of the oscillator (XIN on Raspberry Pi's board) with its load capacitor to GND. Not polarised: pads 1 and 3 may be swapped."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad (labelled GND on the drawing)",
+   "requirement": "Connect to GND, never to XIN or XOUT."
+  },
+  {
+   "num": "3",
+   "name": "XTAL2",
+   "type": "passive",
+   "function": "Crystal terminal, diagonally opposite pad 1",
+   "requirement": "Connect to the other side of the oscillator (XOUT through the series resistor on Raspberry Pi's board) with its load capacitor to GND."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground pad (labelled GND on the drawing)",
+   "requirement": "Connect to GND, never to XIN or XOUT."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "TOP VIEW: pad 1 bottom left, 2 bottom right, 3 top right, 4 top left (counter-clockwise). The crystal sits between the diagonal pads 1 and 3. The other drawing on the page is a BOTTOM VIEW with 1 at top left and 2 at top right; reading it as a top view swaps terminals and grounds. The pad chamfer may be on pad 1, 3 or 4, so it does not identify pad 1.",
+ "geometry": {
+  "pitch_mm": 0,
+  "body_mm": [
+   3.2,
+   2.5
+  ],
+  "lead_span_mm": 3.2,
+  "recommended_land": "ABM8 datasheet p.2: four pads 1.3 x 1.05 mm, horizontal gap 1.0 (centres +/-1.15, derived), vertical gap 0.7 (centres +/-0.875, derived)."
+ },
+ "limits": {
+  "load_capacitance": "18 pF (standard value: the load capacitance field in the part number is blank)",
+  "esr": "120 ohm max (12.000-15.999 MHz row of Table 1; no custom ESR field in the part number)",
+  "electrical": "12.000 MHz fundamental; +/-20 ppm at 25 C (option 2); +/-50 ppm over temperature (blank = standard); -20 to +70 C (option B); C0 3.0 pF max; drive level 10 uW typical, 100 uW max (PDF p.1).",
+  "not_a_substitute_for_ABM8_272": "Same footprint and pads as ABM8-272-T3 but NOT electrically interchangeable: 18 pF load instead of 10 pF, 120 ohm ESR instead of 50 ohm, 100 uW drive limit instead of 200 uW. Raspberry Pi's 15 pF and 1 k values are for the ABM8-272-T3. By their own formula, 18 pF needs about 30 pF per side (2 x (18 - 3)), and start-up through 1 k with 120 ohm ESR would need testing."
+ },
+ "uncertainties": [
+  "The datasheet gives an ordering scheme, not a list of part numbers, so this exact string is not printed in it. Farnell, DigiKey and Future list it (search-result text).",
+  "The drawing labels pads 2 and 4 GND but does not say they connect to the metal lid.",
+  "The part has not been checked with the RP2350 by either manufacturer, as far as the documents read show."
+ ]
+}

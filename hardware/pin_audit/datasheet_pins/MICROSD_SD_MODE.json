@@ -1,0 +1,154 @@
+{
+ "mpn": "MICROSD_SD_MODE",
+ "manufacturer": "SD Association (interface standard); tables read from card and connector makers",
+ "description": "microSD card contacts 1 to 8 in SD mode and SPI mode. Names in the table are the SD mode names; the SPI name is in \"function\"",
+ "mpn_check": "Not an orderable part; this is the standard contact assignment.",
+ "package": "microSD card, 8 contacts",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "DM3AT-SF-PEJM5 customer drawing",
+   "doc_no": "EDC-325165-00-00, CL0609-0031-0-00",
+   "rev_date": "Rev 4 (DIS-F-00021242), 2024-09-02",
+   "url": "https://www.hirose.com/en/product/p/CL0609-0031-0-00",
+   "page": "sheet 1: contact names, switch table, \"Recommended PCB layout (mounting side)\"; sheets 3 and 4: contact timing and enclosure"
+  },
+  {
+   "title": "Silicon Power Industrial microSD Card 6.1, SDT5R0 series datasheet",
+   "doc_no": "Q-RD-411-A2",
+   "rev_date": "file dated April 2026",
+   "url": "https://docs.rs-online.com/3e85/A700000015993492.pdf",
+   "page": "p14 Table 6 \"Micro SD Memory Card Pin Assignment\" (viewed), Table 7; p15 Table 9 pull-ups"
+  },
+  {
+   "title": "Viking Technology MicroSD Card 3.0 datasheet, PSFUSDxxxxCxxxx",
+   "doc_no": "PSFUSDxxxxCxxxx",
+   "rev_date": "Revision A, November 13, 2018",
+   "url": "https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/697/PSFUSDxxxxCxxx_A1_MicroSD3.0.pdf",
+   "page": "p34 Table 4-1 and Figure 4-1 (viewed); p18 Table 3-14 pull-ups"
+  },
+  {
+   "title": "Transcend 16GB High Capacity microSD Card series datasheet",
+   "doc_no": "TS16GUSDHC6",
+   "rev_date": "March 2009",
+   "url": "https://cdn-shop.adafruit.com/datasheets/TS16GUSDHC6.pdf",
+   "page": "p1 pin definition; p4-5 bus load and pull-ups"
+  },
+  {
+   "title": "SD Specifications Part 1 Physical Layer Simplified Specification (full-size card table and mode selection)",
+   "doc_no": "Version 6.00",
+   "rev_date": "April 10, 2017",
+   "url": "https://academy.cba.mit.edu/classes/networking_communications/SD/SD.pdf",
+   "page": "p11 Table 3-1 and notes (viewed)"
+  },
+  {
+   "title": "Espressif ESP-IDF, SD Pull-up Requirements (secondary, for unused lines)",
+   "doc_no": "v5.2",
+   "rev_date": "",
+   "url": "https://docs.espressif.com/projects/esp-idf/en/v5.2-beta1/esp32/api-reference/peripherals/sd_pullup_requirements.html",
+   "page": "web page"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "DAT2",
+   "type": "bidir",
+   "function": "SD mode: DAT2, data line bit 2. SPI mode: RSV, reserved",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Do not leave it floating in SPI or 1-bit mode."
+  },
+  {
+   "num": "2",
+   "name": "CD/DAT3",
+   "type": "bidir",
+   "function": "SD mode: CD/DAT3, card detect or data line bit 3. SPI mode: CS, chip select, active low",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). The card has its own pull-up of about 50 kOhm here after power-up; low at the first command selects SPI mode."
+  },
+  {
+   "num": "3",
+   "name": "CMD",
+   "type": "bidir",
+   "function": "SD mode: CMD, command and response. SPI mode: DI, data into the card (MOSI)",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\")."
+  },
+  {
+   "num": "4",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Supply voltage, both modes",
+   "requirement": "2.7 to 3.6 V."
+  },
+  {
+   "num": "5",
+   "name": "CLK",
+   "type": "input",
+   "function": "SD mode: CLK. SPI mode: SCLK",
+   "requirement": "Driven by the host; no pull-up is listed for it."
+  },
+  {
+   "num": "6",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Supply voltage ground, both modes",
+   "requirement": "Ground."
+  },
+  {
+   "num": "7",
+   "name": "DAT0",
+   "type": "bidir",
+   "function": "SD mode: DAT0, data line bit 0. SPI mode: DO, data out of the card (MISO)",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\")."
+  },
+  {
+   "num": "8",
+   "name": "DAT1",
+   "type": "bidir",
+   "function": "SD mode: DAT1, data line bit 1. SPI mode: RSV, reserved",
+   "requirement": "Host pull-up 10 to 100 kOhm (card makers' bus table, \"to prevent bus floating\"). Do not leave it floating in SPI or 1-bit mode."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Contacts are on the back of the card. Looking at the back with the contacts at the top, contact 1 is at the left and 8 at the right (Viking Figure 4-1). For the socket see DM3AT-SF-PEJM5.json.",
+ "geometry": {
+  "pitch_mm": 1.1,
+  "body_mm": [
+   11.0,
+   15.0
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": ""
+ },
+ "limits": {
+  "VDD": "2.7 to 3.6 V",
+  "spi_mode": {
+   "1": "RSV",
+   "2": "CS",
+   "3": "DI",
+   "4": "VDD",
+   "5": "SCLK",
+   "6": "VSS",
+   "7": "DO",
+   "8": "RSV"
+  },
+  "sd_mode": {
+   "1": "DAT2",
+   "2": "CD/DAT3",
+   "3": "CMD",
+   "4": "VDD",
+   "5": "CLK",
+   "6": "VSS",
+   "7": "DAT0",
+   "8": "DAT1"
+  },
+  "pull_ups": "CMD and DAT0 to DAT3: 10 to 100 kOhm on the host side; inside the card on DAT3: 10 to 90 kOhm",
+  "logic_levels_3V3": "VIH 0.625 x VDD, VIL 0.25 x VDD, VOH 0.75 x VDD, VOL 0.125 x VDD",
+  "bus_load": "40 pF per line in total, host plus board 30 pF max; 16 nH max; 5 uF max on the card supply pin (inrush)",
+  "dm3at_card_detection": "Terminals (A) and (B) are the switch: open with no card, closed with a card inserted",
+  "dm3at_shell": "The four remaining tabs, all part of the steel cover: rear row next to #1, left side behind switch (A), left front corner, right front corner"
+ },
+ "uncertainties": [
+  "The SD Association microSD addendum, which defines the contact order, is not public and was not obtained. Three card makers and the Hirose drawing give the same order.",
+  "Do not use the full-size SD table for microSD: there pin 1 is CD/DAT3, pin 2 is CMD, pins 3 and 6 are ground, and there are nine contacts.",
+  "That unused DAT1 and DAT2 still need a pull-up in SPI or 1-bit mode is stated by Espressif, not by the SD documents read here. The card makers only list a pull-up for all DAT lines."
+ ]
+}

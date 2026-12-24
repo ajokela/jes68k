@@ -1,0 +1,437 @@
+{
+ "mpn": "W9825G6KH-6",
+ "manufacturer": "Winbond",
+ "description": "256 Mbit SDR SDRAM, 4M words x 4 banks x 16 bits, 3.3 V LVTTL, 166 MHz grade",
+ "mpn_check": "FOUND. Order information p4: \"W9825G6KH-6 | 166MHz/CL3 or 133MHz/CL2 | 2 mA (self refresh, max) | 0 to 70 C\". The only package in the document is TSOP II 54-pin, 400 mil, 0.80 mm pitch (p3, p41). Commercial temperature; -6I is the industrial grade.",
+ "package": "TSOP (Type II) 54L 400 mil, 0.80 mm pitch (p41)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "W9825G6KH 4M x 4 Banks x 16 Bits SDRAM",
+   "doc_no": "W9825G6KH",
+   "rev_date": "Mar. 20, 2017, Revision A04",
+   "url": "https://www.winbond.com/resource-files/w9825g6kh_a04.pdf",
+   "page": "p4 ordering and pin configuration; p5 pin description; p7 power-up; p13-15 limits and timing; p41 package"
+  },
+  {
+   "title": "KiCad library Memory_RAM.kicad_sym, symbol MT48LC16M16A2P (SECONDARY cross-check only) (Micron 256 Mbit x16, same TSOP-II-54 pinout), all 54 positions agree; Micron names DQML/DQMH and BA0/BA1",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Core and input-buffer supply",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "2",
+   "name": "DQ0",
+   "type": "bidir",
+   "function": "Data input/output, bit 0",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "3",
+   "name": "VDDQ",
+   "type": "power_in",
+   "function": "DQ output-buffer supply, separate from VDD for noise immunity",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "4",
+   "name": "DQ1",
+   "type": "bidir",
+   "function": "Data input/output, bit 1",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "5",
+   "name": "DQ2",
+   "type": "bidir",
+   "function": "Data input/output, bit 2",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "6",
+   "name": "VSSQ",
+   "type": "ground",
+   "function": "DQ output-buffer ground, separate from VSS for noise immunity",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "7",
+   "name": "DQ3",
+   "type": "bidir",
+   "function": "Data input/output, bit 3",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "8",
+   "name": "DQ4",
+   "type": "bidir",
+   "function": "Data input/output, bit 4",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "9",
+   "name": "VDDQ",
+   "type": "power_in",
+   "function": "DQ output-buffer supply, separate from VDD for noise immunity",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "10",
+   "name": "DQ5",
+   "type": "bidir",
+   "function": "Data input/output, bit 5",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "11",
+   "name": "DQ6",
+   "type": "bidir",
+   "function": "Data input/output, bit 6",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "12",
+   "name": "VSSQ",
+   "type": "ground",
+   "function": "DQ output-buffer ground, separate from VSS for noise immunity",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "13",
+   "name": "DQ7",
+   "type": "bidir",
+   "function": "Data input/output, bit 7",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "14",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Core and input-buffer supply",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "15",
+   "name": "LDQM",
+   "type": "input",
+   "function": "Lower-byte data mask. HIGH: read data Hi-Z after 2 clocks, write blocked with zero latency",
+   "requirement": "Must be held HIGH during the initial power-up pause (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "16",
+   "name": "WE#",
+   "type": "input",
+   "function": "Write enable, ACTIVE LOW (overbar in datasheet); command input",
+   "requirement": "Inputs must be held in the NOP state during power-up (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "17",
+   "name": "CAS#",
+   "type": "input",
+   "function": "Column address strobe, ACTIVE LOW (overbar in datasheet); command input",
+   "requirement": "Inputs must be held in the NOP state during power-up (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "18",
+   "name": "RAS#",
+   "type": "input",
+   "function": "Row address strobe, ACTIVE LOW (overbar in datasheet); command input",
+   "requirement": "Inputs must be held in the NOP state during power-up (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "19",
+   "name": "CS#",
+   "type": "input",
+   "function": "Chip select, ACTIVE LOW (overbar in datasheet)",
+   "requirement": "Inputs must be held in the NOP state during power-up (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "20",
+   "name": "BS0",
+   "type": "input",
+   "function": "Bank select bit 0 (often called BA0)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "21",
+   "name": "BS1",
+   "type": "input",
+   "function": "Bank select bit 1 (often called BA1)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "22",
+   "name": "A10/AP",
+   "type": "input",
+   "function": "Row address bit 10; auto-precharge / precharge-all select during column and precharge commands",
+   "requirement": "Not a column address bit. LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "23",
+   "name": "A0",
+   "type": "input",
+   "function": "Address bit 0 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "24",
+   "name": "A1",
+   "type": "input",
+   "function": "Address bit 1 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "25",
+   "name": "A2",
+   "type": "input",
+   "function": "Address bit 2 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "26",
+   "name": "A3",
+   "type": "input",
+   "function": "Address bit 3 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "27",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Core and input-buffer supply",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "28",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Core and input-buffer ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "29",
+   "name": "A4",
+   "type": "input",
+   "function": "Address bit 4 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "30",
+   "name": "A5",
+   "type": "input",
+   "function": "Address bit 5 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "31",
+   "name": "A6",
+   "type": "input",
+   "function": "Address bit 6 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "32",
+   "name": "A7",
+   "type": "input",
+   "function": "Address bit 7 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "33",
+   "name": "A8",
+   "type": "input",
+   "function": "Address bit 8 (row and column)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "34",
+   "name": "A9",
+   "type": "input",
+   "function": "Address bit 9 (row only)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "35",
+   "name": "A11",
+   "type": "input",
+   "function": "Address bit 11 (row only)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "36",
+   "name": "A12",
+   "type": "input",
+   "function": "Address bit 12 (row only)",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "37",
+   "name": "CKE",
+   "type": "input",
+   "function": "Clock enable, ACTIVE HIGH. LOW enters power-down, suspend or self refresh",
+   "requirement": "Must be held HIGH during the initial power-up pause (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "38",
+   "name": "CLK",
+   "type": "input",
+   "function": "System clock, inputs sampled on the rising edge",
+   "requirement": "LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "39",
+   "name": "UDQM",
+   "type": "input",
+   "function": "Upper-byte data mask. HIGH: read data Hi-Z after 2 clocks, write blocked with zero latency",
+   "requirement": "Must be held HIGH during the initial power-up pause (p7). LVTTL input, max VDD + 0.3 V: 3.3 V logic only, not 5 V tolerant (p13)."
+  },
+  {
+   "num": "40",
+   "name": "NC",
+   "type": "nc",
+   "function": "No connection",
+   "requirement": "Listed as \"No connection\" (p5)."
+  },
+  {
+   "num": "41",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Core and input-buffer ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "42",
+   "name": "DQ8",
+   "type": "bidir",
+   "function": "Data input/output, bit 8",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "43",
+   "name": "VDDQ",
+   "type": "power_in",
+   "function": "DQ output-buffer supply, separate from VDD for noise immunity",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "44",
+   "name": "DQ9",
+   "type": "bidir",
+   "function": "Data input/output, bit 9",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "45",
+   "name": "DQ10",
+   "type": "bidir",
+   "function": "Data input/output, bit 10",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "46",
+   "name": "VSSQ",
+   "type": "ground",
+   "function": "DQ output-buffer ground, separate from VSS for noise immunity",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "47",
+   "name": "DQ11",
+   "type": "bidir",
+   "function": "Data input/output, bit 11",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "48",
+   "name": "DQ12",
+   "type": "bidir",
+   "function": "Data input/output, bit 12",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "49",
+   "name": "VDDQ",
+   "type": "power_in",
+   "function": "DQ output-buffer supply, separate from VDD for noise immunity",
+   "requirement": "3.0 V to 3.6 V. All VDD and VDDQ pins must ramp up simultaneously (p7)."
+  },
+  {
+   "num": "50",
+   "name": "DQ13",
+   "type": "bidir",
+   "function": "Data input/output, bit 13",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "51",
+   "name": "DQ14",
+   "type": "bidir",
+   "function": "Data input/output, bit 14",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "52",
+   "name": "VSSQ",
+   "type": "ground",
+   "function": "DQ output-buffer ground, separate from VSS for noise immunity",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "53",
+   "name": "DQ15",
+   "type": "bidir",
+   "function": "Data input/output, bit 15",
+   "requirement": "Not 5 V tolerant: max VDD + 0.3 V operating, VDD + 0.5 V (and 4.6 V) absolute maximum (p13)."
+  },
+  {
+   "num": "54",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Core and input-buffer ground",
+   "requirement": "Connect to ground."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view. On the pin configuration drawing (p4) pin 1 (VDD) is top-left, pins 1-27 run down the left side, pin 28 (VSS) is bottom-right and pins 28-54 run up the right side to pin 54 (VSS) top-right (counter-clockwise). The package outline (p41) shows the same part turned: pin 1 at lower left by the index mark, 1-27 left to right along the bottom, 28-54 right to left along the top.",
+ "geometry": {
+  "pitch_mm": 0.8,
+  "body_mm": [
+   22.22,
+   10.16
+  ],
+  "lead_span_mm": 11.76,
+  "recommended_land": ""
+ },
+ "limits": {
+  "VDD_VDDQ_V": "3.0 min, 3.3 typ, 3.6 max for both (p13)",
+  "VIH_V": "2.0 min, VDD + 0.3 max (p13)",
+  "VIL_V": "-0.3 min, 0.8 max (p13)",
+  "VOH_VOL": "VOH min 2.4 V at -2 mA, VOL max 0.4 V at 2 mA (p13)",
+  "abs_max": "Any pin -1 V to VDD + 0.5 V and not above 4.6 V; VDD/VDDQ -1 to 4.6 V; 50 mA short-circuit output current; 1 W (p13)",
+  "power_up": "Ramp all VDD and VDDQ together with inputs in the NOP state; hold DQM and CKE HIGH; wait 200 us; precharge all banks; mode register set; eight auto refresh cycles before or after it (p7)",
+  "refresh": "8192 cycles per 64 ms at 0 to 70 C (p3, p15)",
+  "clock_period_min_ns": "6 at CL3, 7.5 at CL2 (p15)",
+  "timing_ns": "tAC max 5 at CL3, 6 at CL2; tOH min 3; input setup 1.5, input hold 0.8; tRCD 15, tRP 15, tRC 60, tRAS 42 min (p15, -6 column)",
+  "input_capacitance_pF": "CLK 3.5, other inputs 3.8, DQ 6.5, all max (p14)",
+  "IDD_mA": "IDD1 60, IDD4 burst 80, IDD5 refresh 75, all max for -6 (p14)",
+  "package_dimensions": "Body D 22.09-22.35 (length along the pin rows), E1 10.03-10.29; lead span E 11.56-11.96; lead width b 0.30-0.45; height 1.20 max; foot length L 0.40-0.60 mm (p41)",
+  "temperature_C": "0 to 70 (p4, p13)"
+ },
+ "uncertainties": [
+  "The document gives no recommended land pattern. KiCad footprint TSOP-II-54_22.2x10.16mm_P0.8mm (secondary) uses 1.51 x 0.458 mm pads with rows 11.5 mm centre to centre.",
+  "It says \"Byte Data Controlled by LDQM, UDQM\" (p3) but never states which DQ pins each one masks. LDQM = DQ0-DQ7 and UDQM = DQ8-DQ15 is the JEDEC convention, assumed here from the names.",
+  "It gives no decoupling capacitor values and no rule for unused inputs.",
+  "Pin 36 is A12 on this 256 Mbit part; it is NC on the 128 Mbit W9812G6KH, which uses the same package. Pin 40 is NC on both.",
+  "Newer revisions than A04 were looked for (A05, A06 at the same address pattern) and not found; that does not prove that none exists."
+ ]
+}

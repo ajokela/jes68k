@@ -1,0 +1,113 @@
+{
+ "mpn": "YC164-JR-0710KL",
+ "manufacturer": "Yageo",
+ "description": "Array of four isolated 10 kOhm +/-5% chip resistors, convex terminations, 4 x 0603",
+ "mpn_check": "VALID by the ordering code on V.11 p2; the exact string is not printed there. Decode: YC (convex array) 164 | - (array) | J = +/-5% | R = paper taping reel | - = temperature coefficient based on spec | 07 = 7 inch reel | 10K = 10 kOhm | L = system default code. The sheet's own example has the same form: 'YC122-JR-071KL'. LCSC lists this exact number as C107374.",
+ "package": "YC164, 4 x 0603 (8P4R), 3.2 x 1.6 mm (1206 / 3216 metric outline), convex terminations, 8 terminals",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Chip Resistor Surface Mount, Array Chip Resistors YC/TC 5%, 1% series, sizes YC 102/104/122/124/164/248/324/158T/358L/358T, TC 122/124/164",
+   "doc_no": "YC/TC series product specification",
+   "rev_date": "V.11, September 25, 2025",
+   "url": "https://www.yageogroup.com/content/datasheet/asset/file/PYU-YC_TC_GROUP_51_ROHS_L",
+   "page": "p2 ordering code; p5 Fig. 11 equivalent circuit with pad numbers and Fig. 12; p6 Table 1 dimensions; p7 Table 2 electrical; p8 rated voltage; p11 revision history"
+  },
+  {
+   "title": "Same document, previous revisions, compared for the pad numbering",
+   "doc_no": "YC/TC series product specification",
+   "rev_date": "V.10, December 26, 2024 (numbers as V.11) and V.9, February 21, 2019 (top row numbered the other way)",
+   "url": "https://static.chipdip.ru/lib/634/DOC040634511.pdf",
+   "page": "p5 Fig. 11"
+  },
+  {
+   "title": "Chip Resistor Surface Mount, Mounting",
+   "doc_no": "Mounting specification",
+   "rev_date": "V.10, February 13, 2018",
+   "url": "https://sigma.octopart.com/138820526/technical_drawing/Yageo-RC0402FR-072KL.pdf",
+   "page": "p5 Fig. 5 and Table 3, row '4 x 0603 (8P4R) YC/TC 164'"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "R1_END1",
+   "type": "passive",
+   "function": "Resistor R1, first end; bottom row, leftmost",
+   "requirement": "Internally connected through 10 kOhm ONLY to the pad directly opposite it across the 1.6 mm width (V.11 number 5; Yageo V.9 (2019) and KiCad R_Array_Convex_4x0603 number that same pad 8). Isolated from the other three resistors."
+  },
+  {
+   "num": "2",
+   "name": "R2_END1",
+   "type": "passive",
+   "function": "Resistor R2, first end; bottom row, second from left",
+   "requirement": "Internally connected through 10 kOhm ONLY to the pad directly opposite it across the 1.6 mm width (V.11 number 6; Yageo V.9 (2019) and KiCad R_Array_Convex_4x0603 number that same pad 7). Isolated from the other three resistors."
+  },
+  {
+   "num": "3",
+   "name": "R3_END1",
+   "type": "passive",
+   "function": "Resistor R3, first end; bottom row, third from left",
+   "requirement": "Internally connected through 10 kOhm ONLY to the pad directly opposite it across the 1.6 mm width (V.11 number 7; Yageo V.9 (2019) and KiCad R_Array_Convex_4x0603 number that same pad 6). Isolated from the other three resistors."
+  },
+  {
+   "num": "4",
+   "name": "R4_END1",
+   "type": "passive",
+   "function": "Resistor R4, first end; bottom row, rightmost",
+   "requirement": "Internally connected through 10 kOhm ONLY to the pad directly opposite it across the 1.6 mm width (V.11 number 8; Yageo V.9 (2019) and KiCad R_Array_Convex_4x0603 number that same pad 5). Isolated from the other three resistors."
+  },
+  {
+   "num": "5",
+   "name": "R1_END2_OPPOSITE_PIN1",
+   "type": "passive",
+   "function": "Resistor R1, second end; top row, leftmost",
+   "requirement": "Directly opposite pin 1. SAME PAD IS NUMBERED 8 in Yageo V.9 (2019) and in KiCad R_Array_Convex_4x0603. Compare by position, not by number."
+  },
+  {
+   "num": "6",
+   "name": "R2_END2_OPPOSITE_PIN2",
+   "type": "passive",
+   "function": "Resistor R2, second end; top row, second from left",
+   "requirement": "Directly opposite pin 2. SAME PAD IS NUMBERED 7 in Yageo V.9 (2019) and in KiCad R_Array_Convex_4x0603. Compare by position, not by number."
+  },
+  {
+   "num": "7",
+   "name": "R3_END2_OPPOSITE_PIN3",
+   "type": "passive",
+   "function": "Resistor R3, second end; top row, third from left",
+   "requirement": "Directly opposite pin 3. SAME PAD IS NUMBERED 6 in Yageo V.9 (2019) and in KiCad R_Array_Convex_4x0603. Compare by position, not by number."
+  },
+  {
+   "num": "8",
+   "name": "R4_END2_OPPOSITE_PIN4",
+   "type": "passive",
+   "function": "Resistor R4, second end; top row, rightmost",
+   "requirement": "Directly opposite pin 4. SAME PAD IS NUMBERED 5 in Yageo V.9 (2019) and in KiCad R_Array_Convex_4x0603. Compare by position, not by number."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "COMPARE THIS PART BY PAD POSITION, NOT BY NUMBER. Fig. 11 with the 3.2 mm side horizontal, V.11 (2025) and V.10 (2024): bottom row 1-2-3-4 left to right, top row 5-6-7-8 ALSO left to right, so pairs are 1-5, 2-6, 3-7, 4-8. V.9 (2019) and KiCad number the top row 8-7-6-5 left to right (counter-clockwise), so the same physical pairs read 1-8, 2-7, 3-6, 4-5. In every revision each resistor joins two pads DIRECTLY OPPOSITE each other. The part has no pin 1 mark and works in either 180-degree orientation.",
+ "geometry": {
+  "pitch_mm": 0.8,
+  "body_mm": [
+   3.2,
+   1.6
+  ],
+  "lead_span_mm": 1.6,
+  "recommended_land": "Yageo reflow footprint (Mounting V.10 p5 Table 3, 4 x 0603 YC/TC 164): gap between rows A 0.80 +/-0.10, pad width B 0.45 +/-0.05, overall F 2.60 +/-0.20, pitch P 0.80 +/-0.05; so pads are 0.45 x 0.90 mm with rows 1.70 mm centre to centre. Pad centres in mm (x right, y up, top view, V.11 numbers): 1 (-1.2,-0.85), 2 (-0.4,-0.85), 3 (+0.4,-0.85), 4 (+1.2,-0.85), 5 (-1.2,+0.85), 6 (-0.4,+0.85), 7 (+0.4,+0.85), 8 (+1.2,+0.85)."
+ },
+ "limits": {
+  "resistance": "10 kOhm +/-5% per element, four isolated elements",
+  "power_max": "1/16 W per element at 70 C (p7, p8)",
+  "working_voltage_max": "50 V, or square root of (P x R) if lower (p7, p8); for 10 kOhm that is 25 V",
+  "temperature_coefficient": "+/-200 ppm/C above 10 Ohm (p7)",
+  "operating_temperature": "-55 to +155 C (p7)",
+  "terminal_dimensions": "length 3.20 +/-0.15, width 1.60 +/-0.15, height 0.60 +/-0.10, pitch 0.80 +/-0.05; outer terminals 0.65 +/-0.05 wide, inner 0.50 +/-0.15 wide (p6 Table 1)"
+ },
+ "uncertainties": [
+  "PAD NUMBERING CONFLICT inside the manufacturer's own documents: V.9 (2019) numbers the top row 8-7-6-5, V.10 (2024) and V.11 (2025) number it 5-6-7-8. The revision history (p11) does not mention the change. A script that compares pads 5 to 8 by number against a board drawn with the older or the KiCad numbering will report false errors.",
+  "The exact orderable string is decoded from the ordering code, not read from a list of part numbers.",
+  "The recommended footprint comes from a separate 2018 Yageo mounting document, the newest copy found."
+ ]
+}

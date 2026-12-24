@@ -1,0 +1,80 @@
+{
+ "mpn": "553MLFT",
+ "manufacturer": "Renesas (formerly IDT / ICS)",
+ "description": "2.5 V to 5 V 1:4 low-skew clock buffer, output enable, up to 200 MHz",
+ "mpn_check": "VALID. Ordering table p.7: 553MLFT = 8-pin SOIC, tape and reel, 0 to +70 C. 553MLF (tubes), 553MILF and 553MILFT (-40 to +85 C) are the same chip.",
+ "package": "8-pin SOIC, 150 mil (p.7)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "ICS553 Low Skew 1 to 4 Clock Buffer",
+   "doc_no": "ICS553",
+   "rev_date": "REV N 051310",
+   "url": "https://nonprod.docs.rs-online.com/5518/0900766b80ee2b9f.pdf",
+   "page": "p.2 pin assignment and pin table; p.3 recommended operating conditions; p.5 AC; p.7 package and ordering"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "2.375 to 5.25 V (p.3); 0.01 uF to pin 4, close to the chip (p.2)."
+  },
+  {
+   "num": "2",
+   "name": "Q0",
+   "type": "output",
+   "function": "Clock output 0",
+   "requirement": "33 ohm in series if the trace is longer than 1 inch (p.2)."
+  },
+  {
+   "num": "3",
+   "name": "Q1",
+   "type": "output",
+   "function": "Clock output 1",
+   "requirement": "As pin 2."
+  },
+  {
+   "num": "4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "5",
+   "name": "ICLK",
+   "type": "input",
+   "function": "Clock input",
+   "requirement": "5 V tolerant."
+  },
+  {
+   "num": "6",
+   "name": "Q2",
+   "type": "output",
+   "function": "Clock output 2",
+   "requirement": "As pin 2."
+  },
+  {
+   "num": "7",
+   "name": "Q3",
+   "type": "output",
+   "function": "Clock output 3",
+   "requirement": "As pin 2."
+  },
+  {
+   "num": "8",
+   "name": "OE",
+   "type": "input",
+   "function": "Output enable",
+   "requirement": "Outputs are off when low; connect to VDD for normal operation (p.2)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Pin assignment drawing, p.2: 1 top left, 1-4 down the left side, 5-8 up the right side (counter-clockwise). Same as NB3L553DG.",
+ "uncertainties": [
+  "Replacement for the discontinued NB3L553DG. The pin tables of both makers were compared pin by pin: identical."
+ ]
+}

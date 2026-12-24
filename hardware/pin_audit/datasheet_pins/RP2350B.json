@@ -1,0 +1,683 @@
+{
+ "mpn": "RP2350B",
+ "manufacturer": "Raspberry Pi Ltd",
+ "description": "Dual-core microcontroller (Cortex-M33 / Hazard3), 48 GPIO, 8 ADC inputs, no internal flash, QFN-80 10x10 mm",
+ "mpn_check": "RP2350B is the chip name printed throughout the datasheet, not the order code. ORDER CODE: SC1510 = RP2350B in QFN-80 10x10 mm without internal flash; SC1510-A4 = the same chip, A4 stepping, 7-inch reel of 500. It is NOT an RP2350A (SC1509, QFN-60) and NOT an RP2354B (SC1512, QFN-80 with 2 MB flash). Evidence: DigiKey TechForum 59812 (3 Sep 2025), customer: 'do you sell DigiKey RP2350 80pin chip?', DigiKey staff: 'that is this part: SC1510-A4'; The Pi Hut product data: title 'Raspberry Pi RP2350B Microcontroller', sku 'SC1510', 'QFN-80 (10x10mm) package', 'It has no internal flash', 'Product number: Raspberry Pi SC1510'. NOT FOUND in any Raspberry Pi document: seven Raspberry Pi PDFs were searched and none prints an SC15xx code, and the search on Raspberry Pi's Product Information Portal returns nothing for SC1509, SC1510, SC1511 or SC1512. That is not evidence against the mapping: the portal finds codes for modules and boards (SC1169, SC1631, SC1632) but none for bare chips, not even the RP2040.",
+ "package": "QFN-80, 10 x 10 mm, 0.4 mm pitch, 3.40 mm exposed pad (datasheet section 14.2, Figure 149)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "RP2350 Datasheet",
+   "doc_no": "RP-008373-DS-4",
+   "rev_date": "Release 9, build 19/11/2026",
+   "url": "https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf",
+   "page": "PDF p.17 (Figure 3 pinout), pp.18-21 (functions), pp.401-415 (power), pp.1327-1328 (package, footprint), pp.1332-1342 (pin tables, electrical). PDF page = printed page + 1"
+  },
+  {
+   "title": "Hardware design with RP2350",
+   "doc_no": "RP-008280-DS-2",
+   "rev_date": "Release 3, build 20/08/2026",
+   "url": "https://datasheets.raspberrypi.com/rp2350/hardware-design-with-rp2350.pdf",
+   "page": "PDF pp.6-9 (power), pp.11-13 (flash), pp.14-15 (crystal), p.16 (USB), p.23 (Figure 16, full RP2350B schematic)"
+  },
+  {
+   "title": "RP2350B Minimal KiCad design",
+   "doc_no": "RP-010329-CA-1",
+   "rev_date": "R4-S1, 2026-07-08",
+   "url": "https://pip-assets.raspberrypi.com/categories/1214-rp2350/documents/RP-010329-CA-1-RP2350B%20Minimal%20KiCAD.zip",
+   "page": "U1 pad functions and nets"
+  },
+  {
+   "title": "PCN 28: RP2350 A4 stepping",
+   "doc_no": "RP-008771-CC-2",
+   "rev_date": "Release 2, 29/07/2025",
+   "url": "https://pip.raspberrypi.com/categories/1263-pcn/documents/RP-008771-CC/RP235x-A4-stepping-PCN.pdf",
+   "page": "A4 replaces all earlier steppings"
+  },
+  {
+   "title": "DigiKey TechForum 59812 'RP2350 Package'",
+   "doc_no": "",
+   "rev_date": "2025-09-03",
+   "url": "https://forum.digikey.com/t/rp2350-package/59812",
+   "page": "SC1510-A4 is the 80-pin RP2350"
+  },
+  {
+   "title": "The Pi Hut product data, Raspberry Pi RP2350B Microcontroller",
+   "doc_no": "",
+   "rev_date": "fetched Dec 2026",
+   "url": "https://thepihut.com/products/raspberry-pi-rp2350b-microcontroller.json",
+   "page": "sku SC1510"
+  },
+  {
+   "title": "Raspberry Pi Product Information Portal, search for SC1510",
+   "doc_no": "",
+   "rev_date": "fetched 2026-12-23",
+   "url": "https://pip.raspberrypi.com/search?q=SC1510",
+   "page": "'No results found'; the same search does find SC1169"
+  },
+  {
+   "title": "KiCad library symbol MCU_RaspberryPi:RP2350B (secondary cross-check)",
+   "doc_no": "",
+   "rev_date": "as installed",
+   "url": "",
+   "page": "all 81 pads"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "GPIO4",
+   "type": "bidir",
+   "function": "F1 SPI0 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM2 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 TRACEDATA2; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "2",
+   "name": "GPIO5",
+   "type": "bidir",
+   "function": "F1 SPI0 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM2 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 TRACEDATA3; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "3",
+   "name": "GPIO6",
+   "type": "bidir",
+   "function": "F1 SPI0 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM3 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART1 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "4",
+   "name": "GPIO7",
+   "type": "bidir",
+   "function": "F1 SPI0 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM3 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART1 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "5",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "6",
+   "name": "GPIO8",
+   "type": "bidir",
+   "function": "F1 SPI1 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM4 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 QMI CS1n; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down. If used as QMI CS1n (second memory chip select) it needs an external pull-up, because GPIOs reset with pull-down (PDF p.541; 10 k in the hardware guide, PDF p.12)."
+  },
+  {
+   "num": "7",
+   "name": "GPIO9",
+   "type": "bidir",
+   "function": "F1 SPI1 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM4 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "8",
+   "name": "GPIO10",
+   "type": "bidir",
+   "function": "F1 SPI1 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM5 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART1 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "9",
+   "name": "GPIO11",
+   "type": "bidir",
+   "function": "F1 SPI1 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM5 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; F11 UART1 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "10",
+   "name": "DVDD",
+   "type": "power_in",
+   "function": "Digital core supply, nominal 1.1 V",
+   "requirement": "1.05-1.16 V, absolute maximum 1.21 V. Must be connected externally to the regulator output (inductor output node, +1V1) or an external 1.1 V supply. NEVER to 3.3 V."
+  },
+  {
+   "num": "11",
+   "name": "GPIO12",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI1 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM6 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPIN0; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "12",
+   "name": "GPIO13",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI1 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM6 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT0; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "13",
+   "name": "GPIO14",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI1 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM7 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPIN1; F10 USB VBUS EN; F11 UART0 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "14",
+   "name": "GPIO15",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI1 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM7 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT1; F10 USB OVCUR DET; F11 UART0 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "15",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "16",
+   "name": "GPIO16",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI0 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM0 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "17",
+   "name": "GPIO17",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI0 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM0 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "18",
+   "name": "GPIO18",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI0 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM1 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART0 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "19",
+   "name": "GPIO19",
+   "type": "bidir",
+   "function": "F0 HSTX; F1 SPI0 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM1 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 QMI CS1n; F10 USB VBUS DET; F11 UART0 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down. If used as QMI CS1n (second memory chip select) it needs an external pull-up, because GPIOs reset with pull-down (PDF p.541; 10 k in the hardware guide, PDF p.12)."
+  },
+  {
+   "num": "20",
+   "name": "GPIO20",
+   "type": "bidir",
+   "function": "F1 SPI0 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM2 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPIN0; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "21",
+   "name": "GPIO21",
+   "type": "bidir",
+   "function": "F1 SPI0 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM2 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT0; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "22",
+   "name": "GPIO22",
+   "type": "bidir",
+   "function": "F1 SPI0 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM3 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPIN1; F10 USB VBUS DET; F11 UART1 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "23",
+   "name": "GPIO23",
+   "type": "bidir",
+   "function": "F1 SPI0 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM3 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT1; F10 USB VBUS EN; F11 UART1 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "24",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "25",
+   "name": "GPIO24",
+   "type": "bidir",
+   "function": "F1 SPI1 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM4 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT2; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "26",
+   "name": "GPIO25",
+   "type": "bidir",
+   "function": "F1 SPI1 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM4 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 CLOCK GPOUT3; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "27",
+   "name": "GPIO26",
+   "type": "bidir",
+   "function": "F1 SPI1 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM5 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; F11 UART1 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "28",
+   "name": "GPIO27",
+   "type": "bidir",
+   "function": "F1 SPI1 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM5 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART1 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "29",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "30",
+   "name": "XIN",
+   "type": "analog",
+   "function": "Crystal oscillator input",
+   "requirement": "12 MHz crystal terminal plus load capacitor to GND, or a CMOS square wave at IOVDD level with XOUT left open. USB boot assumes 12 MHz (PDF pp.17, 346, 1339)."
+  },
+  {
+   "num": "31",
+   "name": "XOUT",
+   "type": "analog",
+   "function": "Crystal oscillator output",
+   "requirement": "To the other crystal terminal through a series resistor (1 k with ABM8-272-T3 at IOVDD 3.3 V). Leave open if XIN is driven by a clock (hardware guide PDF p.14; datasheet PDF p.1339)."
+  },
+  {
+   "num": "32",
+   "name": "DVDD",
+   "type": "power_in",
+   "function": "Digital core supply, nominal 1.1 V",
+   "requirement": "1.05-1.16 V, absolute maximum 1.21 V. Must be connected externally to the regulator output (inductor output node, +1V1) or an external 1.1 V supply. NEVER to 3.3 V."
+  },
+  {
+   "num": "33",
+   "name": "SWCLK",
+   "type": "input",
+   "function": "Serial Wire Debug clock",
+   "requirement": "Internal pull-up. Fault-tolerant pad."
+  },
+  {
+   "num": "34",
+   "name": "SWDIO",
+   "type": "bidir",
+   "function": "Serial Wire Debug data",
+   "requirement": "Internal pull-up. Fault-tolerant pad."
+  },
+  {
+   "num": "35",
+   "name": "RUN",
+   "type": "input",
+   "function": "Global asynchronous reset, active low",
+   "requirement": "Internal pull-up of about 50 k to IOVDD. May float or be tied directly to IOVDD if no external reset is needed (PDF p.18). Fault-tolerant pad."
+  },
+  {
+   "num": "36",
+   "name": "GPIO28",
+   "type": "bidir",
+   "function": "F1 SPI1 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM6 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "37",
+   "name": "GPIO29",
+   "type": "bidir",
+   "function": "F1 SPI1 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM6 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "38",
+   "name": "GPIO30",
+   "type": "bidir",
+   "function": "F1 SPI1 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM7 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART0 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "39",
+   "name": "GPIO31",
+   "type": "bidir",
+   "function": "F1 SPI1 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM7 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART0 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "40",
+   "name": "GPIO32",
+   "type": "bidir",
+   "function": "F1 SPI0 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM8 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "41",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "42",
+   "name": "GPIO33",
+   "type": "bidir",
+   "function": "F1 SPI0 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM8 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "43",
+   "name": "GPIO34",
+   "type": "bidir",
+   "function": "F1 SPI0 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM9 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART0 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "44",
+   "name": "GPIO35",
+   "type": "bidir",
+   "function": "F1 SPI0 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM9 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; F11 UART0 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "45",
+   "name": "GPIO36",
+   "type": "bidir",
+   "function": "F1 SPI0 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM10 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "46",
+   "name": "GPIO37",
+   "type": "bidir",
+   "function": "F1 SPI0 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM10 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "47",
+   "name": "GPIO38",
+   "type": "bidir",
+   "function": "F1 SPI0 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM11 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; F11 UART1 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "48",
+   "name": "GPIO39",
+   "type": "bidir",
+   "function": "F1 SPI0 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM11 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART1 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "49",
+   "name": "GPIO40_ADC0",
+   "type": "bidir",
+   "function": "F1 SPI1 RX; F2 UART1 TX; F3 I2C0 SDA; F4 PWM8 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; ADC channel 0",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "50",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "51",
+   "name": "DVDD",
+   "type": "power_in",
+   "function": "Digital core supply, nominal 1.1 V",
+   "requirement": "1.05-1.16 V, absolute maximum 1.21 V. Must be connected externally to the regulator output (inductor output node, +1V1) or an external 1.1 V supply. NEVER to 3.3 V."
+  },
+  {
+   "num": "52",
+   "name": "GPIO41_ADC1",
+   "type": "bidir",
+   "function": "F1 SPI1 CSn; F2 UART1 RX; F3 I2C0 SCL; F4 PWM8 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; ADC channel 1",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "53",
+   "name": "GPIO42_ADC2",
+   "type": "bidir",
+   "function": "F1 SPI1 SCK; F2 UART1 CTS; F3 I2C1 SDA; F4 PWM9 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; F11 UART1 TX; ADC channel 2",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "54",
+   "name": "GPIO43_ADC3",
+   "type": "bidir",
+   "function": "F1 SPI1 TX; F2 UART1 RTS; F3 I2C1 SCL; F4 PWM9 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART1 RX; ADC channel 3",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "55",
+   "name": "GPIO44_ADC4",
+   "type": "bidir",
+   "function": "F1 SPI1 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM10 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS EN; ADC channel 4",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "56",
+   "name": "GPIO45_ADC5",
+   "type": "bidir",
+   "function": "F1 SPI1 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM10 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB OVCUR DET; ADC channel 5",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "57",
+   "name": "GPIO46_ADC6",
+   "type": "bidir",
+   "function": "F1 SPI1 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM11 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F10 USB VBUS DET; F11 UART0 TX; ADC channel 6",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down."
+  },
+  {
+   "num": "58",
+   "name": "GPIO47_ADC7",
+   "type": "bidir",
+   "function": "F1 SPI1 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM11 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 QMI CS1n; F10 USB VBUS EN; F11 UART0 RX; ADC channel 7",
+   "requirement": "NOT 5 V tolerant: 'Digital IO / Analogue' pad, absolute maximum IOVDD + 0.5 V (Tables 1673/1675/1680, PDF pp.1332-1336). ADC input must not exceed IOVDD (PDF p.402). Resets with pull-down. If used as QMI CS1n (second memory chip select) it needs an external pull-up, because GPIOs reset with pull-down (PDF p.541; 10 k in the hardware guide, PDF p.12)."
+  },
+  {
+   "num": "59",
+   "name": "ADC_AVDD",
+   "type": "power_in",
+   "function": "ADC supply, nominal 3.3 V",
+   "requirement": "1.62-3.63 V, ADC performance is compromised below 2.97 V. 100 nF close to the pin (PDF p.402)."
+  },
+  {
+   "num": "60",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "61",
+   "name": "VREG_AVDD",
+   "type": "power_in",
+   "function": "Core regulator analogue supply, nominal 3.3 V",
+   "requirement": "3.135-3.63 V. 'Must be RC filtered': 33 ohm in series from 3.3 V, 4.7 uF to GND at the pin (PDF pp.409, 412). Must be powered even if the regulator is unused: it feeds power-on reset and brown-out detection. Power up together with VREG_VIN."
+  },
+  {
+   "num": "62",
+   "name": "VREG_PGND",
+   "type": "ground",
+   "function": "Core regulator power ground",
+   "requirement": "Tie to GND externally, joined to the main ground at one point by two adjacent vias (PDF p.413)."
+  },
+  {
+   "num": "63",
+   "name": "VREG_LX",
+   "type": "power_out",
+   "function": "Core regulator switching node, 200 mA max",
+   "requirement": "Connect ONLY to the 3.3 uH inductor, to the end WITHOUT the polarity dot. Not a supply output by itself. Leave open if DVDD comes from an external supply (Figure 24, PDF p.410)."
+  },
+  {
+   "num": "64",
+   "name": "VREG_VIN",
+   "type": "power_in",
+   "function": "Core regulator power input",
+   "requirement": "2.7-5.5 V. At least 4.7 uF (ESR 50 mohm max) from this pin to VREG_PGND, close to the pins (PDF pp.402, 413)."
+  },
+  {
+   "num": "65",
+   "name": "VREG_FB",
+   "type": "input",
+   "function": "Core regulator feedback input",
+   "requirement": "Connect to the filtered 1.1 V output at the output capacitor, not to VREG_LX and not under the inductor (PDF p.413). If DVDD is supplied externally, connect to GND (PDF p.410)."
+  },
+  {
+   "num": "66",
+   "name": "USB_DM",
+   "type": "bidir",
+   "function": "USB D-; also UART1 RX (F2), I2C0 SCL (F3), SIO (F5)",
+   "requirement": "27 ohm series resistor required, close to the chip. No external bus pull-ups or pull-downs (PDF pp.17, 1335; hardware guide PDF p.16)."
+  },
+  {
+   "num": "67",
+   "name": "USB_DP",
+   "type": "bidir",
+   "function": "USB D+; also UART1 TX (F2), I2C0 SDA (F3), SIO (F5)",
+   "requirement": "27 ohm series resistor required, close to the chip. No external bus pull-ups or pull-downs (PDF pp.17, 1335; hardware guide PDF p.16)."
+  },
+  {
+   "num": "68",
+   "name": "USB_OTP_VDD",
+   "type": "power_in",
+   "function": "USB PHY and OTP supply, nominal 3.3 V",
+   "requirement": "3.135-3.63 V. 'Must always be provided, even in applications where the USB PHY is never used.' 100 nF close to the pin (PDF pp.401-402)."
+  },
+  {
+   "num": "69",
+   "name": "QSPI_IOVDD",
+   "type": "power_in",
+   "function": "QSPI IO supply",
+   "requirement": "1.62-3.63 V on RP2350; must match the external flash supply (3.3 V for the W25QxxJV parts). In Raspberry Pi's reference board pins 68 and 69 share one 100 nF."
+  },
+  {
+   "num": "70",
+   "name": "QSPI_SD3",
+   "type": "bidir",
+   "function": "QMI SD3 (F0); also UART0 RTS, I2C1 SCL, SIO, UART0 RX (F11)",
+   "requirement": "Not fault tolerant: standard digital pad in the QSPI_IOVDD domain. Wire directly to the flash with short traces (hardware guide PDF p.11). To flash /HOLD (IO3). Resets with pull-up."
+  },
+  {
+   "num": "71",
+   "name": "QSPI_SCLK",
+   "type": "output",
+   "function": "QMI SCK (F0); also UART1 CTS, I2C1 SDA, SIO, UART1 TX (F11)",
+   "requirement": "Not fault tolerant: standard digital pad in the QSPI_IOVDD domain. Wire directly to the flash with short traces (hardware guide PDF p.11). To flash CLK. Resets with pull-down."
+  },
+  {
+   "num": "72",
+   "name": "QSPI_SD0",
+   "type": "bidir",
+   "function": "QMI SD0 (F0); also UART0 TX, I2C0 SDA, SIO",
+   "requirement": "Not fault tolerant: standard digital pad in the QSPI_IOVDD domain. Wire directly to the flash with short traces (hardware guide PDF p.11). To flash DI (IO0). Resets with pull-down."
+  },
+  {
+   "num": "73",
+   "name": "QSPI_SD2",
+   "type": "bidir",
+   "function": "QMI SD2 (F0); also UART0 CTS, I2C1 SDA, SIO, UART0 TX (F11)",
+   "requirement": "Not fault tolerant: standard digital pad in the QSPI_IOVDD domain. Wire directly to the flash with short traces (hardware guide PDF p.11). To flash /WP (IO2). Resets with pull-up."
+  },
+  {
+   "num": "74",
+   "name": "QSPI_SD1",
+   "type": "bidir",
+   "function": "QMI SD1 (F0); also UART0 RX, I2C0 SCL, SIO",
+   "requirement": "Not fault tolerant: standard digital pad in the QSPI_IOVDD domain. Wire directly to the flash with short traces (hardware guide PDF p.11). To flash DO (IO1). Second strap: with QSPI_SS low, SD1 low (internal pull-down) selects USB boot, SD1 driven high selects UART boot (PDF p.346)."
+  },
+  {
+   "num": "75",
+   "name": "QSPI_SS",
+   "type": "strap",
+   "function": "QMI CS0n (F0) and BOOTSEL strap; also UART1 RTS, I2C1 SCL, SIO, UART1 RX (F11)",
+   "requirement": "Sampled shortly after reset: high (internal pull-up) = normal boot from flash; held low = BOOTSEL bootloader. Must not be tied low permanently. Button to GND through a series resistor (1 k in the hardware guide, PDF p.11; datasheet PDF p.346 calls 4.7 k 'a good intermediate value'), never a hard short. To flash /CS. Not fault tolerant."
+  },
+  {
+   "num": "76",
+   "name": "IOVDD",
+   "type": "power_in",
+   "function": "Digital IO supply",
+   "requirement": "1.62-3.63 V, nominal 1.8 or 3.3 V; all IOVDD pins are one supply. 100 nF close to each pin (hardware guide PDF p.9). VOLTAGE_SELECT must stay at 0 for 2.5-3.3 V (PDF p.401)."
+  },
+  {
+   "num": "77",
+   "name": "GPIO0",
+   "type": "bidir",
+   "function": "F1 SPI0 RX; F2 UART0 TX; F3 I2C0 SDA; F4 PWM0 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 QMI CS1n; F10 USB OVCUR DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down. If used as QMI CS1n (second memory chip select) it needs an external pull-up, because GPIOs reset with pull-down (PDF p.541; 10 k in the hardware guide, PDF p.12)."
+  },
+  {
+   "num": "78",
+   "name": "GPIO1",
+   "type": "bidir",
+   "function": "F1 SPI0 CSn; F2 UART0 RX; F3 I2C0 SCL; F4 PWM0 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 TRACECLK; F10 USB VBUS DET",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "79",
+   "name": "GPIO2",
+   "type": "bidir",
+   "function": "F1 SPI0 SCK; F2 UART0 CTS; F3 I2C1 SDA; F4 PWM1 A; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 TRACEDATA0; F10 USB VBUS EN; F11 UART0 TX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "80",
+   "name": "GPIO3",
+   "type": "bidir",
+   "function": "F1 SPI0 TX; F2 UART0 RTS; F3 I2C1 SCL; F4 PWM1 B; F5 SIO; F6 PIO0; F7 PIO1; F8 PIO2; F9 TRACEDATA1; F10 USB OVCUR DET; F11 UART0 RX",
+   "requirement": "Fault-tolerant pad: takes up to 5.5 V ONLY while IOVDD is powered at 3.3 V (4.2 V at 2.5 V; 3.63 V at 1.8 V; 3.63 V when IOVDD is 0 V) - Table 1680, PDF p.1336. Resets with pull-down."
+  },
+  {
+   "num": "81",
+   "name": "GND",
+   "type": "ground",
+   "function": "Exposed pad (EP). The datasheet does not number it; Raspberry Pi's own KiCad board and the KiCad library both call it pad 81.",
+   "requirement": "Must be soldered to GND: it is the chip's only ground connection apart from VREG_PGND ('Single external ground connection', PDF p.18)."
+  }
+ ],
+ "exposed_pad": {
+  "id": "EP",
+  "connect_to": "GND",
+  "size_mm": [
+   3.4,
+   3.4
+  ]
+ },
+ "pin_order_top_view": "Top view: pin 1 (GPIO4) is the topmost pin on the left side, next to the pin 1 dot. Numbers run counter-clockwise: 1-20 down the left side, 21-40 along the bottom left to right, 41-60 up the right side, 61-80 along the top right to left.",
+ "geometry": {
+  "pitch_mm": 0.4,
+  "body_mm": [
+   10.0,
+   10.0
+  ],
+  "lead_span_mm": 10.0,
+  "recommended_land": "Figure 150, PDF p.1328: 80 pads 0.22 x 0.78 mm, pitch 0.40, gap 0.18; outer span 10.573, inner span 9.013 (pad centres +/-4.8965 mm from centre, derived); row length 7.82, so end pads sit at +/-3.80 (derived); exposed pad land 3.40 x 3.40. Terminal width 0.15-0.25, length 0.35-0.45; exposed pad 3.35-3.45. Raspberry Pi's own board uses 0.23 x 0.80 pads at +/-4.90."
+ },
+ "limits": {
+  "order_codes": "SC1509 / SC1509-A4 = RP2350A QFN-60, 7-inch reel of 500; SC1509(13) = RP2350A, 13-inch reel of 3400; SC1510 / SC1510-A4 = RP2350B QFN-80, 7-inch reel of 500; SC1510(13) = RP2350B, 13-inch reel of 2500; SC1511-A4 / SC1511(13)-A4 = RP2354A QFN-60, 500 / 3400; SC1512-A4 / SC1512(13)-A4 = RP2354B QFN-80, 500 / 2500. Sources: DigiKey TechForum 59812, 63363, 63565, 66513; The Pi Hut; reel sizes from raspberrypi.com/news/rp2350-a4-rp2354-and-a-new-hacking-challenge. The (13) codes and the SC1511 codes were seen only in distributor listing text returned by a search engine.",
+  "stepping_suffix": "DigiKey staff: 'The -A4 calls out that this part is the A4 version. If the part number did not include the A4 it would be the previous version.' (TechForum 66513, 12 Mar 2026). The Pi Hut sells A4 parts under plain SC1510, so only the -A4 code states the stepping. Top mark is RP2350B0A4 (device, package, package revision 0, stepping; PDF p.1329).",
+  "adc_pins": "RP2350B: GPIO40-47 = ADC0-7 only. GPIO26-29 are ADC on the RP2350A but plain digital on the B (PDF p.21). The temperature sensor is channel 8.",
+  "five_volt_tolerance": "GPIO0-39, SWCLK, SWDIO and RUN are fault tolerant: 5.5 V max with IOVDD at 3.3 V, 4.2 V at 2.5 V, 3.63 V at 1.8 V or 0 V; 'IOVDD must be present'. GPIO40-47 and all QSPI pins are NOT: IOVDD + 0.5 V absolute maximum. A 5 V signal applied while the 3.3 V rail is off exceeds the rating even on fault-tolerant pins. USB_DP, USB_DM, XIN and XOUT are not fault-tolerant types either (Tables 1673-1680, PDF pp.1332-1336).",
+  "supply_ranges": "IOVDD 1.62-3.63 V; QSPI_IOVDD 1.62-3.63 V; DVDD 1.05-1.16 V (1.1 typ); VREG_VIN 2.7-5.5 V; VREG_AVDD 3.135-3.63 V; USB_OTP_VDD 3.135-3.63 V; ADC_AVDD 1.62-3.63 V (Table 1688, PDF pp.1341-1342).",
+  "absolute_maximum": "DVDD -0.5 to 1.21 V; IOVDD and QSPI_IOVDD -0.5 to 3.63 V; standard pin -0.5 V to IOVDD + 0.5 V; junction -40 to 125 C (Table 1680, PDF p.1336).",
+  "input_thresholds_3v3": "VIH 2.0 V, VIL 0.8 V; VOH 2.62 V min, VOL 0.5 V max at the selected drive strength; pull-up 32-86 k, pull-down 36-113 k (Table 1683, PDF pp.1337-1338).",
+  "current_limits": "Sum of all GPIO source current 100 mA, sink 100 mA; QSPI pins 20 mA each way (PDF p.1338). Core regulator 200 mA max.",
+  "regulator_pin_order": "Top edge, right to left: 61 VREG_AVDD, 62 VREG_PGND, 63 VREG_LX, 64 VREG_VIN, 65 VREG_FB.",
+  "regulator_parts": "CIN at least 4.7 uF (ESR 50 mohm max) VREG_VIN to VREG_PGND; COUT 4.7 uF +/-20% (250 mohm, 6 nH max); inductor 3.3 uH +/-20%, fully shielded, DCR 250 mohm max, saturation at least 1.5 A, polarity marked, recommended AOTA-B201610S3R3-101-T with the dot at the 1.1 V output end; VREG_AVDD through 33 ohm with 4.7 uF (PDF pp.408-415).",
+  "regulator_layout": "CIN, inductor and COUT on the same side of the board as the chip; no copper under the inductor on the top layer or directly beneath it on layer 2; VREG_FB taken from COUT; power ground joins main ground at one point; the filter capacitor must not share vias with CIN/COUT (PDF pp.412-413).",
+  "dvdd_decoupling": "Datasheet PDF p.401: 100 nF at the two DVDD pins closest to the regulator and 4.7 uF at the one furthest away. On QFN-80 the furthest is pin 32 (worked out from pin positions; the datasheet names only QFN-60 pin 23). Raspberry Pi's own RP2350B board fits 100 nF at all three pins, plus COUT 4.7 uF.",
+  "usb": "27 ohm in series with each of USB_DP and USB_DM, close to the chip; bus pull-ups and pull-downs are internal.",
+  "crystal": "12 MHz ABM8-272-T3 (10 pF load, 50 ohm max): 15 pF from each terminal to GND, 1 k in series on the XOUT side. Tuned for IOVDD 3.3 V; any other crystal or IOVDD needs retesting (hardware guide PDF pp.14-15).",
+  "qspi_flash_hookup": "QSPI_SS to /CS (pin 1), SD1 to DO/IO1 (2), SD2 to /WP/IO2 (3), SD0 to DI/IO0 (5), SCLK to CLK (6), SD3 to /HOLD/IO3 (7). Checked on Figure 16 and in Raspberry Pi's board file. The hardware guide calls the W25Q128 (16 MB) 'the largest memory size that RP2350 can support' (PDF p.11).",
+  "qspi_ss_pullup": "The hardware guide leaves the external 10 k /CS pull-up unfitted for W25Q128JVS but keeps the footprint, because another flash may need it (PDF p.11).",
+  "hstx": "HSTX is output only and exists only on GPIO12-19. Any of the eight pins can carry any lane, inverted or not, or the clock (PDF pp.1114-1117).",
+  "pio_window": "Each PIO block reaches 32 GPIOs at a time: GPIO0-31, or GPIO16-47 with GPIOBASE = 16 (only 0 and 16 are supported). One PIO block cannot use GPIO0-15 and GPIO32-47 together (PDF pp.793, 866).",
+  "erratum_e9": "A2 silicon only: a GPIO input left between VIL and VIH leaks about 120 uA and can sit near 2.2 V; the internal pull-down is too weak, so an external pull-down of 8.2 k or less is needed. Fixed in A3 and later (PDF pp.1359-1360).",
+  "power_sequencing": "VREG_VIN and VREG_AVDD must rise together; the other supplies may come up in any order (PDF p.402)."
+ },
+ "uncertainties": [
+  "No Raspberry Pi document or portal page that could be opened prints an SC15xx order code. The SC1510 = RP2350B mapping rests on DigiKey staff and The Pi Hut, which agree. The product pages on www.raspberrypi.com, DigiKey, TME and Octopart refused automated access.",
+  "The 500-piece reel for SC1510-A4, and the codes SC1510(13), SC1509(13) and SC1511, were seen only in distributor listing text returned by a search engine; the reel sizes match Raspberry Pi's own statement (7-inch reels hold 500; 13-inch reels hold 3400 A or 2500 B parts). SC1509(13)-A4 and SC1510(13)-A4 were not found anywhere.",
+  "The datasheet gives no pad number for the exposed pad; 81 comes from Raspberry Pi's KiCad file and the KiCad library.",
+  "Moisture sensitivity level and thermal resistance for QFN-80 are still 'being characterised' / TBD (PDF pp.1328-1329).",
+  "The datasheet states that HSTX has registers BIT0-BIT7 and pins GPIO12-19, but the pages read do not say in words that BIT0 is GPIO12.",
+  "No statement was found on how to terminate unused GPIOs."
+ ]
+}

@@ -1,0 +1,157 @@
+{
+ "mpn": "HR911105A",
+ "manufacturer": "HanRun (Zhongshan HanRun Electronics Co., Ltd.)",
+ "description": "Single-port shielded RJ45 jack with integrated 10/100BASE-T magnetics and two LEDs (green left, yellow right)",
+ "mpn_check": "VALID as a manufacturer part number: it is the title of both drawings ('HR911105A', Rev. A/2, and 'HR911105A (Shield Type: A)', Rev A). HanRun publishes no ordering table in either sheet. On the older sheet the schematic page is titled 'HR911105'.",
+ "package": "Through-hole right-angle RJ45, 8 signal pins + 4 LED pins + 2 shield tabs + 2 plastic pegs",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "HR911105A Single Port RJ45 Connector with Integrated Magnetics and LED for 10/100Base-T NIC Applications",
+   "doc_no": "HR911105A",
+   "rev_date": "REV. A/2",
+   "url": "https://datasheet.lcsc.com/datasheet/pdf/0ad5e0c00dfc47fb8e582f15f877f290.pdf?productCode=C12074",
+   "page": "schematic p.1; LED sides, LED ratings p.2; PCB layout p.3"
+  },
+  {
+   "title": "HR911105A (Shield Type: A) Single Port RJ45 Connector with Magnetics Module and LED",
+   "doc_no": "HR911105A / HR911105",
+   "rev_date": "Rev A (older, separately drawn issue)",
+   "url": "http://www.kosmodrom.com.ua/pdf/HR911105A.pdf",
+   "page": "mechanical p.1; schematic p.2"
+  },
+  {
+   "title": "HR911103A Single Port RJ45 Connector (sibling part, checked for LED polarity only)",
+   "doc_no": "HR911103A",
+   "rev_date": "REV. A/3",
+   "url": "https://e2e.ti.com/cfs-file/__key/communityserver-discussions-components-files/138/HR911103A.PDF",
+   "page": "schematic p.1: same LED polarity, DIFFERENT signal pin numbering"
+  },
+  {
+   "title": "KiCad footprint Connector_RJ:RJ45_Hanrun_HR911105A_Horizontal (secondary cross-check: hole pattern and numbering agree; the KiCad symbol leaves the LED pins unnamed)",
+   "doc_no": "",
+   "rev_date": "KiCad installed library",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "TD+",
+   "type": "passive",
+   "function": "Chip-side transmit pair, positive; reaches RJ45 contact 1 (TX+) through a 1CT:1CT transformer",
+   "requirement": "To the PHY transmit positive pin."
+  },
+  {
+   "num": "2",
+   "name": "TD-",
+   "type": "passive",
+   "function": "Chip-side transmit pair, negative; reaches RJ45 contact 2 (TX-)",
+   "requirement": "To the PHY transmit negative pin."
+  },
+  {
+   "num": "3",
+   "name": "RD+",
+   "type": "passive",
+   "function": "Chip-side receive pair, positive; reaches RJ45 contact 3 (RX+)",
+   "requirement": "To the PHY receive positive pin."
+  },
+  {
+   "num": "4",
+   "name": "TCT",
+   "type": "passive",
+   "function": "Chip-side centre tap of the TRANSMIT winding (between pins 1 and 2). The drawing labels it only 'P4'",
+   "requirement": "Bias as the PHY requires. The HanRun sheet gives no instruction. It sits between the two receive pins in the number order: do not swap it with a data pin."
+  },
+  {
+   "num": "5",
+   "name": "RCT",
+   "type": "passive",
+   "function": "Chip-side centre tap of the RECEIVE winding (between pins 3 and 6). The drawing labels it only 'P5'",
+   "requirement": "Bias as the PHY requires. The HanRun sheet gives no instruction."
+  },
+  {
+   "num": "6",
+   "name": "RD-",
+   "type": "passive",
+   "function": "Chip-side receive pair, negative; reaches RJ45 contact 6 (RX-)",
+   "requirement": "To the PHY receive negative pin."
+  },
+  {
+   "num": "7",
+   "name": "NC",
+   "type": "nc",
+   "function": "Not connected inside",
+   "requirement": "No internal connection is drawn; may be left open."
+  },
+  {
+   "num": "8",
+   "name": "CHS GND",
+   "type": "ground",
+   "function": "Return of the internal cable-side termination: through 1000 pF / 2 kV to the common point of four 75 ohm resistors (both cable-side centre taps, contacts 4+5, contacts 7+8)",
+   "requirement": "'Notes: Connect CHS GND to PCB Ground' (p.1 of Rev A/2, p.2 of Rev A)."
+  },
+  {
+   "num": "9",
+   "name": "LED_GREEN_A",
+   "type": "passive",
+   "function": "ANODE of the GREEN LED (left LED seen from the front)",
+   "requirement": "Positive side. No series resistor is drawn inside, so one is needed outside."
+  },
+  {
+   "num": "10",
+   "name": "LED_GREEN_K",
+   "type": "passive",
+   "function": "CATHODE of the GREEN LED",
+   "requirement": "Negative side."
+  },
+  {
+   "num": "11",
+   "name": "LED_YELLOW_K",
+   "type": "passive",
+   "function": "CATHODE of the YELLOW LED (right LED seen from the front)",
+   "requirement": "Negative side. Note the reversed order: on this LED the LOWER pin number is the cathode."
+  },
+  {
+   "num": "12",
+   "name": "LED_YELLOW_A",
+   "type": "passive",
+   "function": "ANODE of the YELLOW LED",
+   "requirement": "Positive side. No series resistor is drawn inside, so one is needed outside."
+  },
+  {
+   "num": "SH",
+   "name": "SHIELD",
+   "type": "passive",
+   "function": "Two solder tabs of the metal shell (KiCad pad name SH)",
+   "requirement": "The sheet does not say where to connect the shell; it is separate from pin 8 on the schematic."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "HanRun draws the layout from the component side with the MATING FACE AT THE TOP (Rev A/2 p.3): there pin 1 is at the RIGHT of the front signal row and the numbers alternate between the two rows towards the left (1,3,5,7 in the row nearer the opening, 2,4,6,8 in the rear row); LED pins near the opening read 12, 11, 10, 9 from left to right. Turned so the mating face is at the BOTTOM (as in KiCad), pin 1 is at the LEFT, 8 at the right, and the LED pins read 9, 10, 11, 12 from left to right. Looking into the jack with the contacts at the top: contact 1 left, contact 8 right, GREEN LED left (pins 9/10), YELLOW LED right (pins 11/12).",
+ "geometry": {
+  "pitch_mm": 1.27,
+  "body_mm": [
+   16.04,
+   21.3
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "Rev A/2 p.3, component side, mating face at the bottom, origin on the peg line at the centreline, +y to the rear: 8 signal holes dia 0.89: odd pins at y 6.35, x -4.45 (1), -1.91 (3), +0.63 (5), +3.17 (7); even pins at y 8.89, x -3.18 (2), -0.64 (4), +1.90 (6), +4.44 (8). 4 LED holes dia 1.02 at y -4.90: x -6.625 (9), -4.085 (10), +4.085 (11), +6.625 (12). 2 pegs dia 3.25 at x +/-5.715, y 0. 2 shield holes dia 1.63 at x +/-7.745, y 3.05. Front of the body 10.92 before the peg line, rear 10.68 behind it. Tolerance +/-0.08."
+ },
+ "limits": {
+  "LED_polarity": "GREEN: anode 9, cathode 10. YELLOW: anode 12, cathode 11. Identical in Rev A, Rev A/2 and the sibling HR911103A Rev A/3",
+  "LED_ratings": "Green 568 nm and yellow 585 nm: forward voltage 1.8 V min, 2.8 V max at 20 mA (p.2)",
+  "transformer": "1CT:1CT both channels; open-circuit inductance 350 uH min at 100 kHz, 100 mV, 8 mA DC bias (p.1)",
+  "isolation": "1500 Vrms, 0.5 mA, 60 s, cable side to chip side (p.1)",
+  "temperature": "0 to +70 C (p.1)",
+  "height": "13.50 mm (p.2)"
+ },
+ "uncertainties": [
+  "No HanRun drawing or other source that disagrees on LED polarity was found; claims of disagreement could not be reproduced.",
+  "Pins 4 and 5 are unnamed on the drawing; TCT and RCT are descriptive names (the same ones KiCad uses). LED pin names are descriptive too: the drawing shows only the diode symbols.",
+  "The x positions of the odd-numbered signal pins are scaled from the drawing, which prints no dimension for the 1.27 mm stagger; the KiCad footprint uses the same positions.",
+  "The two revisions draw the transformer phase dots on different ends of the windings; the connections are the same.",
+  "HR911103A looks alike but numbers its signal pins differently (centre taps on 3 and 6, chassis on 4 and 5, RD+ 7, RD- 8): not interchangeable."
+ ]
+}

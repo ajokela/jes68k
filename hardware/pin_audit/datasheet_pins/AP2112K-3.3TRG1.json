@@ -1,0 +1,81 @@
+{
+ "mpn": "AP2112K-3.3TRG1",
+ "manufacturer": "Diodes Incorporated",
+ "description": "3.3 V fixed output, 600 mA CMOS low-dropout regulator with active-high enable",
+ "mpn_check": "FOUND. DS39724 Rev. 2-2 p12 ordering table, columns Package | Temperature Range | Condition | Part Number | Marking ID | Packing: 'SOT25 | -40 to +85C | 3.3V | AP2112K-3.3TRG1 | G3P | 3000/7in/Tape & Reel'. Decoder on the same page: K = SOT25, 3.3 = 3.3V, TR = Tape & Reel, G1 = Green.",
+ "package": "SOT25 (Diodes package code K; the sheet says 'Previously identified as SOT-23-5 for this product'), 5 leads, no exposed pad",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "AP2112 600mA CMOS LDO Regulator with Enable",
+   "doc_no": "DS39724",
+   "rev_date": "Rev. 2-2, June 2017",
+   "url": "https://www.diodes.com/assets/Datasheets/AP2112.pdf",
+   "page": "p1 pin assignment drawing (SOT25 top view); p2 application circuit, pin table and block diagram; p3 absolute maximum, thermal and recommended operating; p8 electrical characteristics of the 3.3 V version; p12 ordering; p13 marking; p14 SOT25 outline and land pattern"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "VIN",
+   "type": "power_in",
+   "function": "Input voltage, 2.5 V to 6.0 V",
+   "requirement": "Input capacitor 1 uF, X7R or X5R (p2 Note 4). Absolute maximum 6.5 V (p3)."
+  },
+  {
+   "num": "2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Must be connected to ground."
+  },
+  {
+   "num": "3",
+   "name": "EN",
+   "type": "input",
+   "function": "Chip enable, HIGH = on, LOW = shutdown",
+   "requirement": "Must be driven high or tied to VIN to turn the regulator on. Internal 3.0 MOhm pull-DOWN (p8), so a floating EN leaves the output OFF. High level 1.5 to 6.0 V, low level 0 to 0.4 V (p8)."
+  },
+  {
+   "num": "4",
+   "name": "NC",
+   "type": "nc",
+   "function": "No connection",
+   "requirement": "Labelled NC on the p1 SOT25 top-view drawing. No requirement stated; may be left open."
+  },
+  {
+   "num": "5",
+   "name": "VOUT",
+   "type": "power_out",
+   "function": "3.3 V regulated output",
+   "requirement": "Output capacitor 1 uF, X7R or X5R (p2 Note 4). Discharged through about 60 Ohm when EN is low (p8)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on p1 (three pins on the left, two on the right): pin 1 is TOP-LEFT, 2 middle-left, 3 bottom-left, 4 bottom-right, 5 top-right. Numbers run counter-clockwise. The two-pin side has a gap in the middle.",
+ "geometry": {
+  "pitch_mm": 0.95,
+  "body_mm": [
+   3.0,
+   1.6
+  ],
+  "lead_span_mm": 2.8,
+  "recommended_land": "Diodes SOT25 suggested pad layout: 5 pads, X 0.55 (along the row) x Y 0.80 mm, pitch C2 0.95, row centre to row centre C1 2.40, overall Z 3.20, gap between rows G 1.60. Pad centres in mm (x right, y up, top view, pin 1 top-left): 1 (-1.20,+0.95), 2 (-1.20,0), 3 (-1.20,-0.95), 4 (+1.20,-0.95), 5 (+1.20,+0.95). (p14)"
+ },
+ "limits": {
+  "input_voltage_operating": "2.5 V min, 6.0 V max (p3)",
+  "input_voltage_abs_max": "6.5 V (p3)",
+  "output_voltage": "3.251 to 3.350 V (+/-1.5%), tested at VIN = 4.3 V (p8)",
+  "output_current": "600 mA minimum guaranteed maximum output current (p8)",
+  "dropout": "125 mV typ / 200 mV max at 300 mA; 250 mV typ / 400 mV max at 600 mA (p8)",
+  "en_threshold": "high 1.5 V min to 6.0 V max, low 0 to 0.4 V max (p8)",
+  "en_internal_pull": "3.0 MOhm pull-DOWN (p8)",
+  "input_capacitor": "1 uF X7R or X5R ceramic (p2)",
+  "output_capacitor": "1 uF X7R or X5R ceramic (p2)",
+  "short_circuit_current": "about 50 mA foldback (p8)",
+  "thermal": "theta JA 184 C/W for SOT25 (p3); thermal shutdown 160 C typ (p8); ambient -40 to +85 C (p3)"
+ },
+ "uncertainties": [
+  "Pin 4 = NC is printed only on the p1 top-view drawing. The p2 pin table has a dash in the SOT25 column of its NC row. The two do not conflict on any connected pin, and the KiCad symbol also calls pin 4 NC."
+ ]
+}

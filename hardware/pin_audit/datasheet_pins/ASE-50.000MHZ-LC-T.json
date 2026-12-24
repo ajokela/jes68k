@@ -1,0 +1,90 @@
+{
+ "mpn": "ASE-50.000MHZ-LC-T",
+ "manufacturer": "Abracon",
+ "description": "50.000 MHz 3.3 V CMOS crystal oscillator, 3.2 x 2.5 x 1.2 mm, tri-state/standby control",
+ "mpn_check": "NOT LISTED VERBATIM: the Abracon data sheet has no table of finished part numbers, only an option code (p3). It decodes without conflict: ASE = 3.3 V CMOS 3.2 x 2.5 mm series; 50.000MHZ = frequency; L = -40 to +85 C; C = +/-50 ppm overall stability; T = 1000 pcs/reel. Supply voltage is not an option letter: the whole ASE series is 3.3 V (3.135-3.465 V). The data sheet draws a hyphen between the L and C boxes, which would give ASE-50.000MHZ-L-C-T; distributors sell it as ASE-50.000MHZ-LC-T (LCSC C596955, seen on its product page).",
+ "package": "4-pad leadless SMD, 3.2 x 2.5 x 1.2 mm (Abracon ASE outline, p5)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "ASE Series, 3.3V CMOS Compatible 3.2 x 2.5mm SMD Crystal Oscillator",
+   "doc_no": "ASE Series",
+   "rev_date": "Revised 02-18-22",
+   "url": "https://abracon.com/Oscillators/ASEseries.pdf",
+   "page": "p1-2 electrical; p3 part identification; p5 drawing, land pattern and pin table"
+  },
+  {
+   "title": "ASE Series data sheet, earlier revision (same pins, land pattern and option code)",
+   "doc_no": "ASE Series",
+   "rev_date": "Revised 03.06.14",
+   "url": "https://web.archive.org/web/2018id_/https://abracon.com/Oscillators/ASEseries.pdf",
+   "page": "p2"
+  },
+  {
+   "title": "KiCad library Oscillator.kicad_sym, symbol ASE-xxxMHz (SECONDARY cross-check only), all 4 positions agree; footprint Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm matches the land pattern",
+   "doc_no": "",
+   "rev_date": "",
+   "url": "",
+   "page": ""
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "Tri-State (STBY)",
+   "type": "input",
+   "function": "Output enable / standby control. HIGH or open = oscillating, output active; LOW = no oscillation, output Hi-Z",
+   "requirement": "May be left open: \"1 (VIH >= 0.7*Vdd) or Open: Oscillation; 0 (VIL < 0.3*Vdd): No oscillation/Hi Z\" (p2). Must not be tied to GND if the clock is to run."
+  },
+  {
+   "num": "2",
+   "name": "GND/Case",
+   "type": "ground",
+   "function": "Ground, connected to the case",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "3",
+   "name": "Output",
+   "type": "output",
+   "function": "CMOS clock output",
+   "requirement": "Load 15 pF max (p1)."
+  },
+  {
+   "num": "4",
+   "name": "Vdd",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "3.135 V to 3.465 V only (p1). Approximately 0.01 uF bypass capacitor recommended between pins 2 and 4 (p5 note 1)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view (lid side) as drawn on p5, long side horizontal: pin 1 bottom-left at the dot, pin 2 bottom-right, pin 3 top-right, pin 4 top-left (counter-clockwise). GND (2) and Vdd (4) are on opposite corners. In the bottom view the bevelled terminal marks pin 1.",
+ "geometry": {
+  "pitch_mm": 2.1,
+  "body_mm": [
+   3.2,
+   2.5
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "Land pattern (p5): 4 pads 1.3 x 1.1 mm (x by y), centres 2.10 mm apart in x and 1.65 mm in y, i.e. pin 1 (-1.05, -0.825), 2 (+1.05, -0.825), 3 (+1.05, +0.825), 4 (-1.05, +0.825) from the part centre, y up. Leadless: terminals 0.9 x 0.65 mm under the body, so no lead span. Body 3.2 +/-0.2 x 2.5 +/-0.2 mm, height 1.2 mm max."
+ },
+ "limits": {
+  "Vdd_V": "3.135 min, 3.3 typ, 3.465 max (p1)",
+  "temperature_C": "-40 to +85 by option L (p3); series standard is -10 to +70",
+  "overall_stability_ppm": "+/-50 by option C (p3); series standard is +/-100",
+  "enable_pin": "HIGH: VIH >= 0.7 x Vdd or open = running. LOW: VIL < 0.3 x Vdd = stopped, Hi-Z. Standby current 10 uA max (p2)",
+  "Idd_mA": "6.5 typ, 19 max for 40.01-60 MHz (p1)",
+  "output": "VOH min 0.9 x Vdd, VOL max 0.1 x Vdd, load 15 pF max (p1)",
+  "duty_cycle_percent": "45 to 55 (p1)",
+  "rise_fall_ns": "2.4 typ, 4.0 max (p1)",
+  "startup_ms": "1 typ, 2 max (p1)",
+  "bypass": "about 0.01 uF between pins 2 and 4 (p5 note 1)"
+ },
+ "uncertainties": [
+  "No absolute maximum supply or input voltage is given anywhere in the data sheet. Do not assume that the enable pin tolerates 5 V.",
+  "The size of the internal pull-up behind the \"open = oscillation\" statement is not specified.",
+  "The option letters are read from a code printed with a hyphen between temperature and stability; that \"LC\" without the hyphen means the same is supported by distributor listings, not by an Abracon document.",
+  "Note 2 (p5): the outline varies with frequency range, but pin configuration and land pattern are the same."
+ ]
+}

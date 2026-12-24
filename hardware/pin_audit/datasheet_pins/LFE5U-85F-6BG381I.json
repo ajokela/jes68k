@@ -1,0 +1,3771 @@
+{
+ "mpn": "LFE5U-85F-6BG381I",
+ "manufacturer": "Lattice Semiconductor",
+ "description": "ECP5 FPGA without SERDES, 84K LUTs (sold as 85K), speed grade -6 (slowest), lead-free 381-ball caBGA, industrial grade",
+ "mpn_check": "VALID. FPGA-DS-02012-3.4 p102, table 5.2.2 Industrial, row: \"LFE5U-85F-6BG381I | -6 | Lead free caBGA | 381 | Industrial | 84 | No\" (last column: SerDes). Decode on p99: LFE5U = ECP5 FPGA, 85F = 85K LUTs, 6 = slowest, BG381 = 381-ball caBGA, I = Industrial. Also listed in Lattice PCN04A-17.",
+ "package": "381-ball caBGA, code BG381, 17 x 17 mm, 0.80 mm pitch, 20 x 20 grid with 19 empty positions (FPGA-DS-02053-8.8 p121)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "ECP5U-85 Pinout (CSV) - MAIN SOURCE of every ball name, bank, pair and dual function",
+   "doc_no": "none printed (Lattice document id 50487)",
+   "rev_date": "Revision 1.0, Nov. 2, 2015",
+   "url": "https://www.latticesemi.com/view_document?document_id=50487",
+   "page": "column CABGA381"
+  },
+  {
+   "title": "ECP5 and ECP5-5G Family Data Sheet",
+   "doc_no": "FPGA-DS-02012-3.4",
+   "rev_date": "September 2025",
+   "url": "https://www.latticesemi.com/view_document?document_id=50461",
+   "page": "43, 51-54, 56-59, 85, 90, 93-95, 98, 99, 102"
+  },
+  {
+   "title": "ECP5 and ECP5-5G Hardware Checklist",
+   "doc_no": "FPGA-TN-02038-2.1",
+   "rev_date": "September 2025",
+   "url": "https://www.latticesemi.com/view_document?document_id=50482",
+   "page": "10, 12, 13, 15, 18, 19, 27, 29"
+  },
+  {
+   "title": "ECP5 and ECP5-5G sysCONFIG User Guide",
+   "doc_no": "FPGA-TN-02039-2.6",
+   "rev_date": "October 2026",
+   "url": "https://www.latticesemi.com/view_document?document_id=50462",
+   "page": "11, 14-21, 23, 27"
+  },
+  {
+   "title": "ECP5 and ECP5-5G sysI/O Usage Guide",
+   "doc_no": "FPGA-TN-02032-1.4",
+   "rev_date": "January 2023",
+   "url": "https://www.latticesemi.com/view_document?document_id=50464",
+   "page": "8, 10, 13, 14"
+  },
+  {
+   "title": "ECP5 and ECP5-5G sysCLOCK PLL/DLL Design and User Guide",
+   "doc_no": "FPGA-TN-02200-1.4",
+   "rev_date": "September 2025",
+   "url": "https://www.latticesemi.com/view_document?document_id=50465",
+   "page": "13, 16, 36, 54"
+  },
+  {
+   "title": "ECP5 and ECP5-5G SerDes/PCS Usage Guide",
+   "doc_no": "FPGA-TN-02206-1.8",
+   "rev_date": "February 2025",
+   "url": "https://www.latticesemi.com/view_document?document_id=50463",
+   "page": "66"
+  },
+  {
+   "title": "Package Diagrams (381-ball caBGA drawing)",
+   "doc_no": "FPGA-DS-02053-8.8",
+   "rev_date": "July 2026",
+   "url": "https://www.latticesemi.com/view_document?document_id=213",
+   "page": "121"
+  },
+  {
+   "title": "PCB Layout Recommendations for BGA Packages",
+   "doc_no": "FPGA-TN-02024-5.7",
+   "rev_date": "September 2026",
+   "url": "https://www.latticesemi.com/view_document?document_id=671",
+   "page": "11, 13, 95"
+  },
+  {
+   "title": "LFE5U BSDL file, LFE5U_85F_caBGA381.bsm",
+   "doc_no": "FPGA-MD-02097-1.2",
+   "rev_date": "April 2025 (file version 1.13, 12/2/2016)",
+   "url": "https://www.latticesemi.com/view_document?document_id=54703",
+   "page": "pin map"
+  },
+  {
+   "title": "ECP5U caBGA381 Pin Migration (CSV)",
+   "doc_no": "none printed (Lattice document id 50483)",
+   "rev_date": "Revision 1.1, Feb. 23, 2016",
+   "url": "https://www.latticesemi.com/view_document?document_id=50483",
+   "page": "LFE5U-85 columns"
+  },
+  {
+   "title": "ECP5U & ECP5UM caBGA381 Pin Migration (CSV)",
+   "doc_no": "none printed (Lattice document id 52306)",
+   "rev_date": "Revision 1.0, Mar 19, 2018",
+   "url": "https://www.latticesemi.com/view_document?document_id=52306",
+   "page": "note at the bottom"
+  },
+  {
+   "title": "ECP5UM-85 Pinout (CSV), used only for the LFE5UM names of the SERDES-area balls",
+   "doc_no": "none printed (Lattice document id 50493)",
+   "rev_date": "Revision 1.0, Nov. 2, 2015",
+   "url": "https://www.latticesemi.com/view_document?document_id=50493",
+   "page": "column CABGA381"
+  },
+  {
+   "title": "ECP5-85F CABGA381 die pad to ball table",
+   "doc_no": "none printed (Lattice document id 54148)",
+   "rev_date": "Revision 0.1 Preliminary, 9-Jan-24",
+   "url": "https://www.latticesemi.com/view_document?document_id=54148",
+   "page": "all"
+  },
+  {
+   "title": "Lattice Answer Database article 4076 (GND and RESERVED balls of the -85)",
+   "doc_no": "4076",
+   "rev_date": "undated",
+   "url": "https://www.latticesemi.com/en/Support/AnswerDatabase/4/0/7/4076",
+   "page": "web page"
+  },
+  {
+   "title": "SECONDARY: Project Trellis I/O database, LFE5U-85F, package CABGA381",
+   "doc_no": "prjtrellis-db",
+   "rev_date": "master, fetched 2026-12-23",
+   "url": "https://raw.githubusercontent.com/YosysHQ/prjtrellis-db/master/ECP5/LFE5U-85F/iodb.json",
+   "page": "CABGA381"
+  },
+  {
+   "title": "SECONDARY: KiCad symbol LFE5U-85F-6BG381x and footprint Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
+   "doc_no": "KiCad bundled libraries",
+   "rev_date": "as installed",
+   "url": "",
+   "page": "-"
+  },
+  {
+   "title": "SECONDARY: public open-hardware constraint file for an ECP5 CABGA381 board (ULX3S v2.0)",
+   "doc_no": "ulx3s_v20.lpf",
+   "rev_date": "master, fetched 2026-12-23",
+   "url": "https://raw.githubusercontent.com/emard/ulx3s/master/doc/constraints/ulx3s_v20.lpf",
+   "page": "-"
+  }
+ ],
+ "pins": [
+  {
+   "num": "A2",
+   "name": "PL35A",
+   "type": "bidir",
+   "function": "site=PL35A; bank=7; pair=true, partner PL35B at B1; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A3",
+   "name": "PL14C",
+   "type": "bidir",
+   "function": "site=PL14C; bank=7; pair=true, partner PL14D at B3; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A4",
+   "name": "PL11A",
+   "type": "bidir",
+   "function": "site=PL11A; bank=7; pair=true, partner PL11B at A5; dual=ULC_GPLL0T_IN; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A5",
+   "name": "PL11B",
+   "type": "bidir",
+   "function": "site=PL11B; bank=7; pair=complement, partner PL11A at A4; dual=ULC_GPLL0C_IN; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A6",
+   "name": "PT4A",
+   "type": "bidir",
+   "function": "site=PT4A; bank=0; pair=true, partner PT4B at B6; dual=ULC_GPLL1T_IN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A7",
+   "name": "PT18A",
+   "type": "bidir",
+   "function": "site=PT18A; bank=0; pair=true, partner PT18B at A8; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A8",
+   "name": "PT18B",
+   "type": "bidir",
+   "function": "site=PT18B; bank=0; pair=complement, partner PT18A at A7; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A9",
+   "name": "PT60A",
+   "type": "bidir",
+   "function": "site=PT60A; bank=0; pair=true, partner PT60B at B10; dual=GR_PCLK0_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A10",
+   "name": "PT63A",
+   "type": "bidir",
+   "function": "site=PT63A; bank=0; pair=true, partner PT63B at A11; dual=PCLKT0_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A11",
+   "name": "PT63B",
+   "type": "bidir",
+   "function": "site=PT63B; bank=0; pair=complement, partner PT63A at A10; dual=PCLKC0_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Do NOT bring in a single-ended clock here; only PCLKT works for that (DS-02012 p93), and top banks have no differential input. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A12",
+   "name": "PT76A",
+   "type": "bidir",
+   "function": "site=PT76A; bank=1; pair=true, partner PT76B at A13; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A13",
+   "name": "PT76B",
+   "type": "bidir",
+   "function": "site=PT76B; bank=1; pair=complement, partner PT76A at A12; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A14",
+   "name": "PT83A",
+   "type": "bidir",
+   "function": "site=PT83A; bank=1; pair=true, partner PT83B at C14; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A15",
+   "name": "PT103A",
+   "type": "bidir",
+   "function": "site=PT103A; bank=1; pair=none usable: partner PT103B is not bonded in CABGA381, single-ended only; dual=none; diff_input=no; lvds_output=no",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A16",
+   "name": "PT110A",
+   "type": "bidir",
+   "function": "site=PT110A; bank=1; pair=true, partner PT110B at B16; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A17",
+   "name": "PT116A",
+   "type": "bidir",
+   "function": "site=PT116A; bank=1; pair=true, partner PT116B at B18; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A18",
+   "name": "PT119A",
+   "type": "bidir",
+   "function": "site=PT119A; bank=1; pair=true, partner PT119B at B19; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "A19",
+   "name": "PT121A",
+   "type": "bidir",
+   "function": "site=PT121A; bank=1; pair=true, partner PT121B at B20; dual=URC_GPLL1T_IN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B1",
+   "name": "PL35B",
+   "type": "bidir",
+   "function": "site=PL35B; bank=7; pair=complement, partner PL35A at A2; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B2",
+   "name": "PL35C",
+   "type": "bidir",
+   "function": "site=PL35C; bank=7; pair=true, partner PL35D at C2; dual=VREF1_7; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Becomes VREF1 of this bank only if referenced (SSTL/HSUL) inputs are used; otherwise normal I/O (DS-02012 p93). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B3",
+   "name": "PL14D",
+   "type": "bidir",
+   "function": "site=PL14D; bank=7; pair=complement, partner PL14C at A3; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B4",
+   "name": "PL14B",
+   "type": "bidir",
+   "function": "site=PL14B; bank=7; pair=complement, partner PL14A at C4; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B5",
+   "name": "PL11C",
+   "type": "bidir",
+   "function": "site=PL11C; bank=7; pair=true, partner PL11D at C5; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B6",
+   "name": "PT4B",
+   "type": "bidir",
+   "function": "site=PT4B; bank=0; pair=complement, partner PT4A at A6; dual=ULC_GPLL1C_IN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "B8",
+   "name": "PT15B",
+   "type": "bidir",
+   "function": "site=PT15B; bank=0; pair=complement, partner PT15A at C8; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B9",
+   "name": "PT58A",
+   "type": "bidir",
+   "function": "site=PT58A; bank=0; pair=true, partner PT58B at C10; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B10",
+   "name": "PT60B",
+   "type": "bidir",
+   "function": "site=PT60B; bank=0; pair=complement, partner PT60A at A9; dual=GR_PCLK0_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B11",
+   "name": "PT65A",
+   "type": "bidir",
+   "function": "site=PT65A; bank=0; pair=true, partner PT65B at C11; dual=PCLKT0_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B12",
+   "name": "PT71A",
+   "type": "bidir",
+   "function": "site=PT71A; bank=1; pair=true, partner PT71B at C12; dual=PCLKT1_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B13",
+   "name": "PT78A",
+   "type": "bidir",
+   "function": "site=PT78A; bank=1; pair=true, partner PT78B at C13; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "B15",
+   "name": "PT105A",
+   "type": "bidir",
+   "function": "site=PT105A; bank=1; pair=true, partner PT105B at C15; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B16",
+   "name": "PT110B",
+   "type": "bidir",
+   "function": "site=PT110B; bank=1; pair=complement, partner PT110A at A16; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B17",
+   "name": "PT114A",
+   "type": "bidir",
+   "function": "site=PT114A; bank=1; pair=true, partner PT114B at C17; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B18",
+   "name": "PT116B",
+   "type": "bidir",
+   "function": "site=PT116B; bank=1; pair=complement, partner PT116A at A17; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B19",
+   "name": "PT119B",
+   "type": "bidir",
+   "function": "site=PT119B; bank=1; pair=complement, partner PT119A at A18; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "B20",
+   "name": "PT121B",
+   "type": "bidir",
+   "function": "site=PT121B; bank=1; pair=complement, partner PT121A at A19; dual=URC_GPLL1C_IN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C1",
+   "name": "PL38A",
+   "type": "bidir",
+   "function": "site=PL38A; bank=7; pair=true, partner PL38B at D1; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C2",
+   "name": "PL35D",
+   "type": "bidir",
+   "function": "site=PL35D; bank=7; pair=complement, partner PL35C at B2; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C3",
+   "name": "PL17C",
+   "type": "bidir",
+   "function": "site=PL17C; bank=7; pair=true, partner PL17D at D3; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C4",
+   "name": "PL14A",
+   "type": "bidir",
+   "function": "site=PL14A; bank=7; pair=true, partner PL14B at B4; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C5",
+   "name": "PL11D",
+   "type": "bidir",
+   "function": "site=PL11D; bank=7; pair=complement, partner PL11C at B5; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C6",
+   "name": "PT11A",
+   "type": "bidir",
+   "function": "site=PT11A; bank=0; pair=true, partner PT11B at C7; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C7",
+   "name": "PT11B",
+   "type": "bidir",
+   "function": "site=PT11B; bank=0; pair=complement, partner PT11A at C6; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C8",
+   "name": "PT15A",
+   "type": "bidir",
+   "function": "site=PT15A; bank=0; pair=true, partner PT15B at B8; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C9",
+   "name": "PT54A",
+   "type": "bidir",
+   "function": "site=PT54A; bank=0; pair=none usable: partner PT54B is not bonded in CABGA381, single-ended only; dual=none; diff_input=no; lvds_output=no",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C10",
+   "name": "PT58B",
+   "type": "bidir",
+   "function": "site=PT58B; bank=0; pair=complement, partner PT58A at B9; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C11",
+   "name": "PT65B",
+   "type": "bidir",
+   "function": "site=PT65B; bank=0; pair=complement, partner PT65A at B11; dual=PCLKC0_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Do NOT bring in a single-ended clock here; only PCLKT works for that (DS-02012 p93), and top banks have no differential input. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C12",
+   "name": "PT71B",
+   "type": "bidir",
+   "function": "site=PT71B; bank=1; pair=complement, partner PT71A at B12; dual=PCLKC1_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Do NOT bring in a single-ended clock here; only PCLKT works for that (DS-02012 p93), and top banks have no differential input. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C13",
+   "name": "PT78B",
+   "type": "bidir",
+   "function": "site=PT78B; bank=1; pair=complement, partner PT78A at B13; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C14",
+   "name": "PT83B",
+   "type": "bidir",
+   "function": "site=PT83B; bank=1; pair=complement, partner PT83A at A14; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C15",
+   "name": "PT105B",
+   "type": "bidir",
+   "function": "site=PT105B; bank=1; pair=complement, partner PT105A at B15; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C16",
+   "name": "PT112A",
+   "type": "bidir",
+   "function": "site=PT112A; bank=1; pair=true, partner PT112B at D16; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C17",
+   "name": "PT114B",
+   "type": "bidir",
+   "function": "site=PT114B; bank=1; pair=complement, partner PT114A at B17; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C18",
+   "name": "PR11A",
+   "type": "bidir",
+   "function": "site=PR11A; bank=2; pair=true, partner PR11B at D17; dual=URC_GPLL0T_IN; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "C19",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "C20",
+   "name": "PR35A",
+   "type": "bidir",
+   "function": "site=PR35A; bank=2; pair=true, partner PR35B at D19; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D1",
+   "name": "PL38B",
+   "type": "bidir",
+   "function": "site=PL38B; bank=7; pair=complement, partner PL38A at C1; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D2",
+   "name": "PL38C",
+   "type": "bidir",
+   "function": "site=PL38C; bank=7; pair=true, partner PL38D at E1; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D3",
+   "name": "PL17D",
+   "type": "bidir",
+   "function": "site=PL17D; bank=7; pair=complement, partner PL17C at C3; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "D5",
+   "name": "PL17B",
+   "type": "bidir",
+   "function": "site=PL17B; bank=7; pair=complement, partner PL17A at E4; dual=none; dqs=LDQSN17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D6",
+   "name": "PT6B",
+   "type": "bidir",
+   "function": "site=PT6B; bank=0; pair=complement, partner PT6A at E6; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D7",
+   "name": "PT9B",
+   "type": "bidir",
+   "function": "site=PT9B; bank=0; pair=complement, partner PT9A at E7; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D8",
+   "name": "PT13B",
+   "type": "bidir",
+   "function": "site=PT13B; bank=0; pair=complement, partner PT13A at E8; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D9",
+   "name": "PT20A",
+   "type": "bidir",
+   "function": "site=PT20A; bank=0; pair=true, partner PT20B at E9; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D10",
+   "name": "PT56A",
+   "type": "bidir",
+   "function": "site=PT56A; bank=0; pair=true, partner PT56B at E10; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D11",
+   "name": "PT69A",
+   "type": "bidir",
+   "function": "site=PT69A; bank=1; pair=true, partner PT69B at E11; dual=PCLKT1_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D12",
+   "name": "PT74A",
+   "type": "bidir",
+   "function": "site=PT74A; bank=1; pair=true, partner PT74B at E12; dual=GR_PCLK1_0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D13",
+   "name": "PT80A",
+   "type": "bidir",
+   "function": "site=PT80A; bank=1; pair=true, partner PT80B at E13; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D14",
+   "name": "PT85A",
+   "type": "bidir",
+   "function": "site=PT85A; bank=1; pair=true, partner PT85B at E14; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D15",
+   "name": "PT107A",
+   "type": "bidir",
+   "function": "site=PT107A; bank=1; pair=true, partner PT107B at E15; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D16",
+   "name": "PT112B",
+   "type": "bidir",
+   "function": "site=PT112B; bank=1; pair=complement, partner PT112A at C16; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D17",
+   "name": "PR11B",
+   "type": "bidir",
+   "function": "site=PR11B; bank=2; pair=complement, partner PR11A at C18; dual=URC_GPLL0C_IN; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D18",
+   "name": "PR14A",
+   "type": "bidir",
+   "function": "site=PR14A; bank=2; pair=true, partner PR14B at E17; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D19",
+   "name": "PR35B",
+   "type": "bidir",
+   "function": "site=PR35B; bank=2; pair=complement, partner PR35A at C20; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "D20",
+   "name": "PR35C",
+   "type": "bidir",
+   "function": "site=PR35C; bank=2; pair=true, partner PR35D at E19; dual=VREF1_2; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Becomes VREF1 of this bank only if referenced (SSTL/HSUL) inputs are used; otherwise normal I/O (DS-02012 p93). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E1",
+   "name": "PL38D",
+   "type": "bidir",
+   "function": "site=PL38D; bank=7; pair=complement, partner PL38C at D2; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E2",
+   "name": "PL44D",
+   "type": "bidir",
+   "function": "site=PL44D; bank=7; pair=complement, partner PL44C at F2; dual=PCLKC7_0; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E3",
+   "name": "PL20B",
+   "type": "bidir",
+   "function": "site=PL20B; bank=7; pair=complement, partner PL20A at F4; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E4",
+   "name": "PL17A",
+   "type": "bidir",
+   "function": "site=PL17A; bank=7; pair=true, partner PL17B at D5; dual=none; dqs=LDQS17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E5",
+   "name": "PL20C",
+   "type": "bidir",
+   "function": "site=PL20C; bank=7; pair=true, partner PL20D at F5; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E6",
+   "name": "PT6A",
+   "type": "bidir",
+   "function": "site=PT6A; bank=0; pair=true, partner PT6B at D6; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E7",
+   "name": "PT9A",
+   "type": "bidir",
+   "function": "site=PT9A; bank=0; pair=true, partner PT9B at D7; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E8",
+   "name": "PT13A",
+   "type": "bidir",
+   "function": "site=PT13A; bank=0; pair=true, partner PT13B at D8; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E9",
+   "name": "PT20B",
+   "type": "bidir",
+   "function": "site=PT20B; bank=0; pair=complement, partner PT20A at D9; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E10",
+   "name": "PT56B",
+   "type": "bidir",
+   "function": "site=PT56B; bank=0; pair=complement, partner PT56A at D10; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E11",
+   "name": "PT69B",
+   "type": "bidir",
+   "function": "site=PT69B; bank=1; pair=complement, partner PT69A at D11; dual=PCLKC1_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Do NOT bring in a single-ended clock here; only PCLKT works for that (DS-02012 p93), and top banks have no differential input. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E12",
+   "name": "PT74B",
+   "type": "bidir",
+   "function": "site=PT74B; bank=1; pair=complement, partner PT74A at D12; dual=GR_PCLK1_1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E13",
+   "name": "PT80B",
+   "type": "bidir",
+   "function": "site=PT80B; bank=1; pair=complement, partner PT80A at D13; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E14",
+   "name": "PT85B",
+   "type": "bidir",
+   "function": "site=PT85B; bank=1; pair=complement, partner PT85A at D14; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E15",
+   "name": "PT107B",
+   "type": "bidir",
+   "function": "site=PT107B; bank=1; pair=complement, partner PT107A at D15; dual=none; diff_input=no; lvds_output=emulated only",
+   "requirement": "May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E16",
+   "name": "PR11C",
+   "type": "bidir",
+   "function": "site=PR11C; bank=2; pair=true, partner PR11D at F16; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E17",
+   "name": "PR14B",
+   "type": "bidir",
+   "function": "site=PR14B; bank=2; pair=complement, partner PR14A at D18; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E18",
+   "name": "PR14C",
+   "type": "bidir",
+   "function": "site=PR14C; bank=2; pair=true, partner PR14D at F18; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E19",
+   "name": "PR35D",
+   "type": "bidir",
+   "function": "site=PR35D; bank=2; pair=complement, partner PR35C at D20; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "E20",
+   "name": "PR38A",
+   "type": "bidir",
+   "function": "site=PR38A; bank=2; pair=true, partner PR38B at F19; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F1",
+   "name": "PL47B",
+   "type": "bidir",
+   "function": "site=PL47B; bank=6; pair=complement, partner PL47A at G2; dual=PCLKC6_1; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F2",
+   "name": "PL44C",
+   "type": "bidir",
+   "function": "site=PL44C; bank=7; pair=true, partner PL44D at E2; dual=PCLKT7_0; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F3",
+   "name": "PL44B",
+   "type": "bidir",
+   "function": "site=PL44B; bank=7; pair=complement, partner PL44A at G3; dual=PCLKC7_1; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F4",
+   "name": "PL20A",
+   "type": "bidir",
+   "function": "site=PL20A; bank=7; pair=true, partner PL20B at E3; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F5",
+   "name": "PL20D",
+   "type": "bidir",
+   "function": "site=PL20D; bank=7; pair=complement, partner PL20C at E5; dual=none; dqs=LDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F6",
+   "name": "VCCAUX",
+   "type": "power_in",
+   "function": "Auxiliary supply, 2.5 V nominal",
+   "requirement": "Connect to 2.5 V, 2.375 to 2.625 V, always, whatever features are used (DS-02012 p51 note 1). NOT 3.3 V: absolute maximum is 2.75 V (DS-02012 p51)."
+  },
+  {
+   "num": "F7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "F8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "F9",
+   "name": "VCCIO0",
+   "type": "power_in",
+   "function": "I/O supply, bank 0 (top)",
+   "requirement": "Connect to the I/O voltage of bank 0, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "F10",
+   "name": "VCCIO0",
+   "type": "power_in",
+   "function": "I/O supply, bank 0 (top)",
+   "requirement": "Connect to the I/O voltage of bank 0, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "F11",
+   "name": "VCCIO1",
+   "type": "power_in",
+   "function": "I/O supply, bank 1 (top)",
+   "requirement": "Connect to the I/O voltage of bank 1, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "F12",
+   "name": "VCCIO1",
+   "type": "power_in",
+   "function": "I/O supply, bank 1 (top)",
+   "requirement": "Connect to the I/O voltage of bank 1, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "F13",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "F14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "F15",
+   "name": "VCCAUX",
+   "type": "power_in",
+   "function": "Auxiliary supply, 2.5 V nominal",
+   "requirement": "Connect to 2.5 V, 2.375 to 2.625 V, always, whatever features are used (DS-02012 p51 note 1). NOT 3.3 V: absolute maximum is 2.75 V (DS-02012 p51)."
+  },
+  {
+   "num": "F16",
+   "name": "PR11D",
+   "type": "bidir",
+   "function": "site=PR11D; bank=2; pair=complement, partner PR11C at E16; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F17",
+   "name": "PR17A",
+   "type": "bidir",
+   "function": "site=PR17A; bank=2; pair=true, partner PR17B at G18; dual=none; dqs=RDQS17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F18",
+   "name": "PR14D",
+   "type": "bidir",
+   "function": "site=PR14D; bank=2; pair=complement, partner PR14C at E18; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F19",
+   "name": "PR38B",
+   "type": "bidir",
+   "function": "site=PR38B; bank=2; pair=complement, partner PR38A at E20; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "F20",
+   "name": "PR38C",
+   "type": "bidir",
+   "function": "site=PR38C; bank=2; pair=true, partner PR38D at G20; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G1",
+   "name": "PL47D",
+   "type": "bidir",
+   "function": "site=PL47D; bank=6; pair=complement, partner PL47C at H2; dual=PCLKC6_0; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G2",
+   "name": "PL47A",
+   "type": "bidir",
+   "function": "site=PL47A; bank=6; pair=true, partner PL47B at F1; dual=PCLKT6_1; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G3",
+   "name": "PL44A",
+   "type": "bidir",
+   "function": "site=PL44A; bank=7; pair=true, partner PL44B at F3; dual=PCLKT7_1; dqs=LDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G4",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G5",
+   "name": "PL41B",
+   "type": "bidir",
+   "function": "site=PL41B; bank=7; pair=complement, partner PL41A at H4; dual=none; dqs=LDQSN41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G6",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G13",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G16",
+   "name": "PR17C",
+   "type": "bidir",
+   "function": "site=PR17C; bank=2; pair=true, partner PR17D at H16; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G17",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "G18",
+   "name": "PR17B",
+   "type": "bidir",
+   "function": "site=PR17B; bank=2; pair=complement, partner PR17A at F17; dual=none; dqs=RDQSN17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G19",
+   "name": "PR41A",
+   "type": "bidir",
+   "function": "site=PR41A; bank=2; pair=true, partner PR41B at H20; dual=GR_PCLK2_1; dqs=RDQS41; diff_input=yes; lvds_output=true",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "G20",
+   "name": "PR38D",
+   "type": "bidir",
+   "function": "site=PR38D; bank=2; pair=complement, partner PR38C at F20; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H1",
+   "name": "PL53C",
+   "type": "bidir",
+   "function": "site=PL53C; bank=6; pair=true, partner PL53D at K1; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H2",
+   "name": "PL47C",
+   "type": "bidir",
+   "function": "site=PL47C; bank=6; pair=true, partner PL47D at G1; dual=PCLKT6_0; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H3",
+   "name": "PL41D",
+   "type": "bidir",
+   "function": "site=PL41D; bank=7; pair=complement, partner PL41C at H5; dual=none; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H4",
+   "name": "PL41A",
+   "type": "bidir",
+   "function": "site=PL41A; bank=7; pair=true, partner PL41B at G5; dual=GR_PCLK7_1; dqs=LDQS41; diff_input=yes; lvds_output=true",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H5",
+   "name": "PL41C",
+   "type": "bidir",
+   "function": "site=PL41C; bank=7; pair=true, partner PL41D at H3; dual=GR_PCLK7_0; dqs=LDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO7, not hot-socketable: do not drive above VCCIO7 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H6",
+   "name": "VCCIO7",
+   "type": "power_in",
+   "function": "I/O supply, bank 7 (left)",
+   "requirement": "Connect to the I/O voltage of bank 7, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "H7",
+   "name": "VCCIO7",
+   "type": "power_in",
+   "function": "I/O supply, bank 7 (left)",
+   "requirement": "Connect to the I/O voltage of bank 7, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "H8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H9",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H10",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H11",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H12",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "H14",
+   "name": "VCCIO2",
+   "type": "power_in",
+   "function": "I/O supply, bank 2 (right)",
+   "requirement": "Connect to the I/O voltage of bank 2, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "H15",
+   "name": "VCCIO2",
+   "type": "power_in",
+   "function": "I/O supply, bank 2 (right)",
+   "requirement": "Connect to the I/O voltage of bank 2, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "H16",
+   "name": "PR17D",
+   "type": "bidir",
+   "function": "site=PR17D; bank=2; pair=complement, partner PR17C at G16; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H17",
+   "name": "PR20B",
+   "type": "bidir",
+   "function": "site=PR20B; bank=2; pair=complement, partner PR20A at H18; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H18",
+   "name": "PR20A",
+   "type": "bidir",
+   "function": "site=PR20A; bank=2; pair=true, partner PR20B at H17; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "H19",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "H20",
+   "name": "PR41B",
+   "type": "bidir",
+   "function": "site=PR41B; bank=2; pair=complement, partner PR41A at G19; dual=none; dqs=RDQSN41; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J1",
+   "name": "PL53B",
+   "type": "bidir",
+   "function": "site=PL53B; bank=6; pair=complement, partner PL53A at K2; dual=none; dqs=LDQSN53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J3",
+   "name": "PL50C",
+   "type": "bidir",
+   "function": "site=PL50C; bank=6; pair=true, partner PL50D at K3; dual=GR_PCLK6_1; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J4",
+   "name": "PL50A",
+   "type": "bidir",
+   "function": "site=PL50A; bank=6; pair=true, partner PL50B at J5; dual=GR_PCLK6_0; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J5",
+   "name": "PL50B",
+   "type": "bidir",
+   "function": "site=PL50B; bank=6; pair=complement, partner PL50A at J4; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J6",
+   "name": "VCCIO7",
+   "type": "power_in",
+   "function": "I/O supply, bank 7 (left)",
+   "requirement": "Connect to the I/O voltage of bank 7, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "J7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "J9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "J14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "J15",
+   "name": "VCCIO2",
+   "type": "power_in",
+   "function": "I/O supply, bank 2 (right)",
+   "requirement": "Connect to the I/O voltage of bank 2, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "J16",
+   "name": "PR20D",
+   "type": "bidir",
+   "function": "site=PR20D; bank=2; pair=complement, partner PR20C at J17; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J17",
+   "name": "PR20C",
+   "type": "bidir",
+   "function": "site=PR20C; bank=2; pair=true, partner PR20D at J16; dual=none; dqs=RDQ17; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J18",
+   "name": "PR41C",
+   "type": "bidir",
+   "function": "site=PR41C; bank=2; pair=true, partner PR41D at K18; dual=GR_PCLK2_0; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J19",
+   "name": "PR44A",
+   "type": "bidir",
+   "function": "site=PR44A; bank=2; pair=true, partner PR44B at K19; dual=PCLKT2_1; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "J20",
+   "name": "PR44C",
+   "type": "bidir",
+   "function": "site=PR44C; bank=2; pair=true, partner PR44D at K20; dual=PCLKT2_0; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K1",
+   "name": "PL53D",
+   "type": "bidir",
+   "function": "site=PL53D; bank=6; pair=complement, partner PL53C at H1; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K2",
+   "name": "PL53A",
+   "type": "bidir",
+   "function": "site=PL53A; bank=6; pair=true, partner PL53B at J1; dual=none; dqs=LDQS53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K3",
+   "name": "PL50D",
+   "type": "bidir",
+   "function": "site=PL50D; bank=6; pair=complement, partner PL50C at J3; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K4",
+   "name": "PL56A",
+   "type": "bidir",
+   "function": "site=PL56A; bank=6; pair=true, partner PL56B at K5; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K5",
+   "name": "PL56B",
+   "type": "bidir",
+   "function": "site=PL56B; bank=6; pair=complement, partner PL56A at K4; dual=VREF1_6; dqs=LDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Becomes VREF1 of this bank only if referenced (SSTL/HSUL) inputs are used; otherwise normal I/O (DS-02012 p93). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K6",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "K9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "K14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "K16",
+   "name": "PR29A",
+   "type": "bidir",
+   "function": "site=PR29A; bank=2; pair=true, partner PR29B at K17; dual=none; dqs=RDQS29; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K17",
+   "name": "PR29B",
+   "type": "bidir",
+   "function": "site=PR29B; bank=2; pair=complement, partner PR29A at K16; dual=none; dqs=RDQSN29; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K18",
+   "name": "PR41D",
+   "type": "bidir",
+   "function": "site=PR41D; bank=2; pair=complement, partner PR41C at J18; dual=none; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K19",
+   "name": "PR44B",
+   "type": "bidir",
+   "function": "site=PR44B; bank=2; pair=complement, partner PR44A at J19; dual=PCLKC2_1; dqs=RDQ41; diff_input=yes; lvds_output=true",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "K20",
+   "name": "PR44D",
+   "type": "bidir",
+   "function": "site=PR44D; bank=2; pair=complement, partner PR44C at J20; dual=PCLKC2_0; dqs=RDQ41; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO2, not hot-socketable: do not drive above VCCIO2 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L1",
+   "name": "PL89C",
+   "type": "bidir",
+   "function": "site=PL89C; bank=6; pair=true, partner PL89D at N1; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L2",
+   "name": "PL86D",
+   "type": "bidir",
+   "function": "site=PL86D; bank=6; pair=complement, partner PL86C at L3; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L3",
+   "name": "PL86C",
+   "type": "bidir",
+   "function": "site=PL86C; bank=6; pair=true, partner PL86D at L2; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L4",
+   "name": "PL56C",
+   "type": "bidir",
+   "function": "site=PL56C; bank=6; pair=true, partner PL56D at L5; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L5",
+   "name": "PL56D",
+   "type": "bidir",
+   "function": "site=PL56D; bank=6; pair=complement, partner PL56C at L4; dual=none; dqs=LDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L6",
+   "name": "VCCIO6",
+   "type": "power_in",
+   "function": "I/O supply, bank 6 (left)",
+   "requirement": "Connect to the I/O voltage of bank 6, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "L7",
+   "name": "VCCIO6",
+   "type": "power_in",
+   "function": "I/O supply, bank 6 (left)",
+   "requirement": "Connect to the I/O voltage of bank 6, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "L8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "L9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "L10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "L11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "L12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "L13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "L14",
+   "name": "VCCIO3",
+   "type": "power_in",
+   "function": "I/O supply, bank 3 (right)",
+   "requirement": "Connect to the I/O voltage of bank 3, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "L15",
+   "name": "VCCIO3",
+   "type": "power_in",
+   "function": "I/O supply, bank 3 (right)",
+   "requirement": "Connect to the I/O voltage of bank 3, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "L16",
+   "name": "PR50A",
+   "type": "bidir",
+   "function": "site=PR50A; bank=3; pair=true, partner PR50B at L17; dual=GR_PCLK3_0; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L17",
+   "name": "PR50B",
+   "type": "bidir",
+   "function": "site=PR50B; bank=3; pair=complement, partner PR50A at L16; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L18",
+   "name": "PR50C",
+   "type": "bidir",
+   "function": "site=PR50C; bank=3; pair=true, partner PR50D at M18; dual=GR_PCLK3_1; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Reaches the primary clock network through some general routing (TN-02200 p36); second choice after PCLKT. Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L19",
+   "name": "PR47C",
+   "type": "bidir",
+   "function": "site=PR47C; bank=3; pair=true, partner PR47D at M19; dual=PCLKT3_0; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "L20",
+   "name": "PR47A",
+   "type": "bidir",
+   "function": "site=PR47A; bank=3; pair=true, partner PR47B at M20; dual=PCLKT3_1; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Direct primary (global) clock input; for a single-ended clock use this T ball (DS-02012 p93, TN-02200 p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M1",
+   "name": "PL89B",
+   "type": "bidir",
+   "function": "site=PL89B; bank=6; pair=complement, partner PL89A at N2; dual=none; dqs=LDQSN89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M2",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M3",
+   "name": "PL86B",
+   "type": "bidir",
+   "function": "site=PL86B; bank=6; pair=complement, partner PL86A at N3; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M4",
+   "name": "PL83A",
+   "type": "bidir",
+   "function": "site=PL83A; bank=6; pair=true, partner PL83B at N5; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M5",
+   "name": "PL77A",
+   "type": "bidir",
+   "function": "site=PL77A; bank=6; pair=none usable: partner PL77B is not bonded in CABGA381, single-ended only; dual=none; dqs=LDQS77; diff_input=no; lvds_output=no",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M6",
+   "name": "VCCIO6",
+   "type": "power_in",
+   "function": "I/O supply, bank 6 (left)",
+   "requirement": "Connect to the I/O voltage of bank 6, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "M7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "M9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "M14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M15",
+   "name": "VCCIO3",
+   "type": "power_in",
+   "function": "I/O supply, bank 3 (right)",
+   "requirement": "Connect to the I/O voltage of bank 3, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12)."
+  },
+  {
+   "num": "M16",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "M17",
+   "name": "PR53B",
+   "type": "bidir",
+   "function": "site=PR53B; bank=3; pair=complement, partner PR53A at N16; dual=none; dqs=RDQSN53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M18",
+   "name": "PR50D",
+   "type": "bidir",
+   "function": "site=PR50D; bank=3; pair=complement, partner PR50C at L18; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M19",
+   "name": "PR47D",
+   "type": "bidir",
+   "function": "site=PR47D; bank=3; pair=complement, partner PR47C at L19; dual=PCLKC3_0; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "M20",
+   "name": "PR47B",
+   "type": "bidir",
+   "function": "site=PR47B; bank=3; pair=complement, partner PR47A at L20; dual=PCLKC3_1; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Complement half of a clock pair: do NOT bring in a single-ended clock here (DS-02012 p93, TN-02200 p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N1",
+   "name": "PL89D",
+   "type": "bidir",
+   "function": "site=PL89D; bank=6; pair=complement, partner PL89C at L1; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N2",
+   "name": "PL89A",
+   "type": "bidir",
+   "function": "site=PL89A; bank=6; pair=true, partner PL89B at M1; dual=none; dqs=LDQS89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N3",
+   "name": "PL86A",
+   "type": "bidir",
+   "function": "site=PL86A; bank=6; pair=true, partner PL86B at M3; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N4",
+   "name": "PL83C",
+   "type": "bidir",
+   "function": "site=PL83C; bank=6; pair=true, partner PL83D at P5; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N5",
+   "name": "PL83B",
+   "type": "bidir",
+   "function": "site=PL83B; bank=6; pair=complement, partner PL83A at M4; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N6",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "N7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "N8",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N9",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N10",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N11",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N12",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N13",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Core supply, 1.1 V nominal",
+   "requirement": "Connect to 1.1 V, 1.045 to 1.155 V (DS-02012 p51). 1.2 V is only for LFE5UM5G. All 20 VCC balls must be connected."
+  },
+  {
+   "num": "N14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "N15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "N16",
+   "name": "PR53A",
+   "type": "bidir",
+   "function": "site=PR53A; bank=3; pair=true, partner PR53B at M17; dual=none; dqs=RDQS53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N17",
+   "name": "PR56A",
+   "type": "bidir",
+   "function": "site=PR56A; bank=3; pair=true, partner PR56B at P16; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N18",
+   "name": "PR53C",
+   "type": "bidir",
+   "function": "site=PR53C; bank=3; pair=true, partner PR53D at P17; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N19",
+   "name": "PR83A",
+   "type": "bidir",
+   "function": "site=PR83A; bank=3; pair=true, partner PR83B at N20; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "N20",
+   "name": "PR83B",
+   "type": "bidir",
+   "function": "site=PR83B; bank=3; pair=complement, partner PR83A at N19; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P1",
+   "name": "PL92A",
+   "type": "bidir",
+   "function": "site=PL92A; bank=6; pair=true, partner PL92B at P2; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P2",
+   "name": "PL92B",
+   "type": "bidir",
+   "function": "site=PL92B; bank=6; pair=complement, partner PL92A at P1; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P3",
+   "name": "PL92C",
+   "type": "bidir",
+   "function": "site=PL92C; bank=6; pair=true, partner PL92D at P4; dual=LLC_GPLL0T_IN; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P4",
+   "name": "PL92D",
+   "type": "bidir",
+   "function": "site=PL92D; bank=6; pair=complement, partner PL92C at P3; dual=LLC_GPLL0C_IN; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P5",
+   "name": "PL83D",
+   "type": "bidir",
+   "function": "site=PL83D; bank=6; pair=complement, partner PL83C at N4; dual=none; dqs=LDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO6, not hot-socketable: do not drive above VCCIO6 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P6",
+   "name": "VCCAUX",
+   "type": "power_in",
+   "function": "Auxiliary supply, 2.5 V nominal",
+   "requirement": "Connect to 2.5 V, 2.375 to 2.625 V, always, whatever features are used (DS-02012 p51 note 1). NOT 3.3 V: absolute maximum is 2.75 V (DS-02012 p51)."
+  },
+  {
+   "num": "P7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P9",
+   "name": "VCCIO8",
+   "type": "power_in",
+   "function": "I/O supply, bank 8 (bottom)",
+   "requirement": "Connect to the I/O voltage of bank 8, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12). Supplies all sysCONFIG and JTAG balls (DS-02012 p93, TN-02039 p14); must match the SPI flash supply (TN-02038 p19). For Master SPI it must be above the flash VIH before at least one of VCC and VCCAUX reaches its POR level (DS-02012 p52)."
+  },
+  {
+   "num": "P10",
+   "name": "VCCIO8",
+   "type": "power_in",
+   "function": "I/O supply, bank 8 (bottom)",
+   "requirement": "Connect to the I/O voltage of bank 8, 1.14 to 3.465 V (DS-02012 p51). Do not leave open even if the bank is unused (TN-02038 p12). Supplies all sysCONFIG and JTAG balls (DS-02012 p93, TN-02039 p14); must match the SPI flash supply (TN-02038 p19). For Master SPI it must be above the flash VIH before at least one of VCC and VCCAUX reaches its POR level (DS-02012 p52)."
+  },
+  {
+   "num": "P11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P13",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "P15",
+   "name": "VCCAUX",
+   "type": "power_in",
+   "function": "Auxiliary supply, 2.5 V nominal",
+   "requirement": "Connect to 2.5 V, 2.375 to 2.625 V, always, whatever features are used (DS-02012 p51 note 1). NOT 3.3 V: absolute maximum is 2.75 V (DS-02012 p51)."
+  },
+  {
+   "num": "P16",
+   "name": "PR56B",
+   "type": "bidir",
+   "function": "site=PR56B; bank=3; pair=complement, partner PR56A at N17; dual=VREF1_3; dqs=RDQ53; diff_input=yes; lvds_output=true",
+   "requirement": "Becomes VREF1 of this bank only if referenced (SSTL/HSUL) inputs are used; otherwise normal I/O (DS-02012 p93). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P17",
+   "name": "PR53D",
+   "type": "bidir",
+   "function": "site=PR53D; bank=3; pair=complement, partner PR53C at N18; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P18",
+   "name": "PR83D",
+   "type": "bidir",
+   "function": "site=PR83D; bank=3; pair=complement, partner PR83C at P19; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P19",
+   "name": "PR83C",
+   "type": "bidir",
+   "function": "site=PR83C; bank=3; pair=true, partner PR83D at P18; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "P20",
+   "name": "PR86A",
+   "type": "bidir",
+   "function": "site=PR86A; bank=3; pair=true, partner PR86B at R20; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "R1",
+   "name": "PB4A",
+   "type": "bidir",
+   "function": "site=PB4A; bank=8; pair=true, partner PB4B at T1; dual=D7/IO7; diff_input=no; lvds_output=emulated only",
+   "requirement": "Not used in Master SPI. No internal pull before or during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "R2",
+   "name": "PB15A",
+   "type": "bidir",
+   "function": "site=PB15A; bank=8; pair=true, partner PB15B at R3; dual=HOLDN/DI/BUSY/CSSPIN/CEN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Master SPI: this is CSSPIN, FPGA OUTPUT, active low, to flash CS#. 4.7 k to 10 k pull-up to VCCIO8 (TN-02039 p14 note 2, p18; TN-02038 p15 Table 6.2)."
+  },
+  {
+   "num": "R3",
+   "name": "PB15B",
+   "type": "bidir",
+   "function": "site=PB15B; bank=8; pair=complement, partner PB15A at R2; dual=DOUT/CSON; diff_input=no; lvds_output=emulated only",
+   "requirement": "FPGA drives this ball HIGH from power-up until the user design changes it (TN-02039 p19): do not connect to another driver, and do not use for a signal that must stay low before configuration."
+  },
+  {
+   "num": "R4",
+   "name": "CFG_2",
+   "type": "strap",
+   "function": "CFG_2 (CFGMDN2); bank=8; dedicated input, internal weak pull-up, sampled at the rising edge of INITN",
+   "requirement": "Master SPI needs CFG_2 = 0 (CFG[2:0] = 010). Low needs a pull-down below 500 ohm, or a direct tie to GND (TN-02039 p15; TN-02038 p18 Fig 6.3 shows 0 ohm)."
+  },
+  {
+   "num": "R5",
+   "name": "TDI",
+   "type": "input",
+   "function": "TDI; JTAG data INTO the FPGA; powered by VCCIO8 (CSV lists bank 40); internal weak pull-up",
+   "requirement": "4.7 k pull-up to VCCIO8 recommended (TN-02038 p15 Table 6.1)."
+  },
+  {
+   "num": "R16",
+   "name": "PR56C",
+   "type": "bidir",
+   "function": "site=PR56C; bank=3; pair=true, partner PR56D at R17; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "R17",
+   "name": "PR56D",
+   "type": "bidir",
+   "function": "site=PR56D; bank=3; pair=complement, partner PR56C at R16; dual=none; dqs=RDQ53; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "R18",
+   "name": "PR89B",
+   "type": "bidir",
+   "function": "site=PR89B; bank=3; pair=complement, partner PR89A at T19; dual=none; dqs=RDQSN89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "R19",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "R20",
+   "name": "PR86B",
+   "type": "bidir",
+   "function": "site=PR86B; bank=3; pair=complement, partner PR86A at P20; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "T1",
+   "name": "PB4B",
+   "type": "bidir",
+   "function": "site=PB4B; bank=8; pair=complement, partner PB4A at R1; dual=D6/IO6; diff_input=no; lvds_output=emulated only",
+   "requirement": "Not used in Master SPI. No internal pull before or during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "T2",
+   "name": "PB13A",
+   "type": "bidir",
+   "function": "site=PB13A; bank=8; pair=true, partner PB13B at U2; dual=SN/CSN; diff_input=no; lvds_output=emulated only",
+   "requirement": "Not used in Master SPI. Internal pull-up during configuration; 4.7 k pull-up only if Slave SPI is used (TN-02039 p14 note 1, p19)."
+  },
+  {
+   "num": "T3",
+   "name": "PB18A",
+   "type": "bidir",
+   "function": "site=PB18A; bank=8; pair=none: no differential partner in the pinout, single-ended only; dual=WRITEN; diff_input=no; lvds_output=no",
+   "requirement": "Internal pull-up during configuration (TN-02039 p14). Pulled low, Master SPI first sends 0xFF on MOSI; high, configuration starts at once (TN-02039 p19). May float."
+  },
+  {
+   "num": "T4",
+   "name": "CFG_1",
+   "type": "strap",
+   "function": "CFG_1 (CFGMDN1); bank=8; dedicated input, internal weak pull-up, sampled at the rising edge of INITN",
+   "requirement": "Master SPI needs CFG_1 = 1 (CFG[2:0] = 010). 4.7 k pull-up to VCCIO8 (TN-02039 p15; TN-02038 p18 Fig 6.3)."
+  },
+  {
+   "num": "T5",
+   "name": "TCK",
+   "type": "input",
+   "function": "TCK; JTAG clock input; powered by VCCIO8 (CSV lists bank 40); no internal pull",
+   "requirement": "4.7 k pull-down to GND (TN-02039 p21; TN-02038 p15 Table 6.1)."
+  },
+  {
+   "num": "T6",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCA0 on LFE5UM-85; LFE5U BSDL calls it VCCA0)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCA0."
+  },
+  {
+   "num": "T7",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHTX0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHTX0_D0CH0."
+  },
+  {
+   "num": "T8",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHRX0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHRX0_D0CH0."
+  },
+  {
+   "num": "T9",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHRX1_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHRX1_D0CH1."
+  },
+  {
+   "num": "T10",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHTX1_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHTX1_D0CH1."
+  },
+  {
+   "num": "T11",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHTX0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHTX0_D1CH0."
+  },
+  {
+   "num": "T12",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHRX0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHRX0_D1CH0."
+  },
+  {
+   "num": "T13",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHRX1_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHRX1_D1CH1."
+  },
+  {
+   "num": "T14",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCHTX1_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCHTX1_D1CH1."
+  },
+  {
+   "num": "T15",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCA1 on LFE5UM-85; LFE5U BSDL calls it VCCA1)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCA1."
+  },
+  {
+   "num": "T16",
+   "name": "PR77A",
+   "type": "bidir",
+   "function": "site=PR77A; bank=3; pair=none usable: partner PR77B is not bonded in CABGA381, single-ended only; dual=none; dqs=RDQS77; diff_input=no; lvds_output=no",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "T17",
+   "name": "PR92D",
+   "type": "bidir",
+   "function": "site=PR92D; bank=3; pair=complement, partner PR92C at U16; dual=LRC_GPLL0C_IN; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "T18",
+   "name": "PR89D",
+   "type": "bidir",
+   "function": "site=PR89D; bank=3; pair=complement, partner PR89C at U19; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "T19",
+   "name": "PR89A",
+   "type": "bidir",
+   "function": "site=PR89A; bank=3; pair=true, partner PR89B at R18; dual=none; dqs=RDQS89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "T20",
+   "name": "PR86C",
+   "type": "bidir",
+   "function": "site=PR86C; bank=3; pair=true, partner PR86D at U20; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "U1",
+   "name": "PB6A",
+   "type": "bidir",
+   "function": "site=PB6A; bank=8; pair=true, partner PB6B at V1; dual=D5/MISO2/IO5; diff_input=no; lvds_output=emulated only",
+   "requirement": "Not used in Master SPI. No internal pull before or during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "U2",
+   "name": "PB13B",
+   "type": "bidir",
+   "function": "site=PB13B; bank=8; pair=complement, partner PB13A at T2; dual=CS1N; diff_input=no; lvds_output=emulated only",
+   "requirement": "Slave parallel mode only. Internal pull-up during configuration (TN-02039 p14, p19)."
+  },
+  {
+   "num": "U3",
+   "name": "CCLK",
+   "type": "bidir",
+   "function": "CCLK; bank=8; dedicated; dual=MCLK/SCK; Master SPI clock output to flash, clock input in slave modes",
+   "requirement": "Master SPI: connect to flash CLK. 1 k pull-up to VCCIO8 (TN-02039 p14 note 6, p27), or 510 ohm to 1 k plus 22 to 80 ohm in series near the driver (TN-02038 p15 Table 6.2). Not a general I/O: user logic reaches it only through the USRMCLK macro (TN-02039 p27)."
+  },
+  {
+   "num": "U4",
+   "name": "CFG_0",
+   "type": "strap",
+   "function": "CFG_0 (CFGMDN0); bank=8; dedicated input, internal weak pull-up, sampled at the rising edge of INITN",
+   "requirement": "Master SPI needs CFG_0 = 0 (CFG[2:0] = 010). Low needs a pull-down below 500 ohm, or a direct tie to GND (TN-02039 p15; TN-02038 p18 Fig 6.3 shows 0 ohm)."
+  },
+  {
+   "num": "U5",
+   "name": "TMS",
+   "type": "input",
+   "function": "TMS; JTAG mode select input; powered by VCCIO8 (CSV lists bank 40); internal weak pull-up",
+   "requirement": "4.7 k pull-up to VCCIO8 recommended (TN-02038 p15 Table 6.1)."
+  },
+  {
+   "num": "U6",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCA0 on LFE5UM-85; LFE5U BSDL calls it VCCA0)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCA0."
+  },
+  {
+   "num": "U7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U10",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U11",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U13",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "U15",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCA1 on LFE5UM-85; LFE5U BSDL calls it VCCA1)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCA1."
+  },
+  {
+   "num": "U16",
+   "name": "PR92C",
+   "type": "bidir",
+   "function": "site=PR92C; bank=3; pair=true, partner PR92D at T17; dual=LRC_GPLL0T_IN; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Dedicated reference input for that corner PLL only, not a primary clock input (TN-02200 p13, p54). Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "U17",
+   "name": "PR92B",
+   "type": "bidir",
+   "function": "site=PR92B; bank=3; pair=complement, partner PR92A at U18; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "U18",
+   "name": "PR92A",
+   "type": "bidir",
+   "function": "site=PR92A; bank=3; pair=true, partner PR92B at U17; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=true",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "U19",
+   "name": "PR89C",
+   "type": "bidir",
+   "function": "site=PR89C; bank=3; pair=true, partner PR89D at T18; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "U20",
+   "name": "PR86D",
+   "type": "bidir",
+   "function": "site=PR86D; bank=3; pair=complement, partner PR86C at T20; dual=none; dqs=RDQ89; diff_input=yes; lvds_output=emulated only",
+   "requirement": "Clamped to VCCIO3, not hot-socketable: do not drive above VCCIO3 (DS-02012 p52, TN-02032 p10). May float if unused: tri-stated with pull-down (DS-02012 p93)."
+  },
+  {
+   "num": "V1",
+   "name": "PB6B",
+   "type": "bidir",
+   "function": "site=PB6B; bank=8; pair=complement, partner PB6A at U1; dual=D4/MOSI2/IO4; diff_input=no; lvds_output=emulated only",
+   "requirement": "Not used in Master SPI. No internal pull before or during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "V2",
+   "name": "PB11A",
+   "type": "bidir",
+   "function": "site=PB11A; bank=8; pair=true, partner PB11B at W2; dual=D1/MISO/IO1; diff_input=no; lvds_output=emulated only",
+   "requirement": "Master SPI: FPGA INPUT, from flash data out (DO/Q/IO1). 10 k pull-up to VCCIO8 (TN-02039 p14 note 4, p19, p27)."
+  },
+  {
+   "num": "V3",
+   "name": "INITN",
+   "type": "open_drain",
+   "function": "INITN; bank=8; dedicated; open-drain bidirectional, active low",
+   "requirement": "4.7 k pull-up to VCCIO8 (TN-02038 p15 Table 6.2); \"must be pulled high by an external resistor\" (TN-02039 p23). Held low from outside, it delays configuration."
+  },
+  {
+   "num": "V4",
+   "name": "TDO",
+   "type": "output",
+   "function": "TDO; JTAG data OUT of the FPGA; powered by VCCIO8 (CSV lists bank 40); internal weak pull-up",
+   "requirement": "4.7 k pull-up to VCCIO8 recommended (TN-02038 p15 Table 6.1)."
+  },
+  {
+   "num": "V5",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V6",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V8",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V9",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V10",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCAUXA0 on LFE5UM-85; LFE5U BSDL calls it VCCAUXA0)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCAUXA0."
+  },
+  {
+   "num": "V11",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCAUXA0 on LFE5UM-85; LFE5U BSDL calls it VCCAUXA0)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCAUXA0."
+  },
+  {
+   "num": "V12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V13",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V14",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V16",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V17",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCAUXA1 on LFE5UM-85; LFE5U BSDL calls it VCCAUXA1)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCAUXA1."
+  },
+  {
+   "num": "V18",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is VCCAUXA1 on LFE5UM-85; LFE5U BSDL calls it VCCAUXA1)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as VCCAUXA1."
+  },
+  {
+   "num": "V19",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "V20",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W1",
+   "name": "PB9A",
+   "type": "bidir",
+   "function": "site=PB9A; bank=8; pair=true, partner PB9B at Y2; dual=D3/IO3; diff_input=no; lvds_output=emulated only",
+   "requirement": "Quad SPI: connect to flash IO3 (HOLD#/RESET#) with a 10 k pull-up to VCCIO8 (TN-02039 p14 note 5). Not used in x1/x2 SPI. No internal pull during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "W2",
+   "name": "PB11B",
+   "type": "bidir",
+   "function": "site=PB11B; bank=8; pair=complement, partner PB11A at V2; dual=D0/MOSI/IO0; diff_input=no; lvds_output=emulated only",
+   "requirement": "Master SPI: FPGA OUTPUT, to flash data in (DI/D/IO0). 10 k pull-up to VCCIO8 (TN-02039 p14 note 4, p19, p27)."
+  },
+  {
+   "num": "W3",
+   "name": "PROGRAMN",
+   "type": "input",
+   "function": "PROGRAMN; bank=8; dedicated input, active low, internal pull-up",
+   "requirement": "4.7 k pull-up to VCCIO8 (TN-02038 p15 Table 6.2). Must not go low until all rails are stable (TN-02039 p15). Low pulse >=110 ns is accepted, <=50 ns rejected (DS-02012 p85)."
+  },
+  {
+   "num": "W4",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXP0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W5",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXN0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W6",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W7",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W8",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXP0_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W9",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXN0_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W10",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (also RESERVED on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W11",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (also RESERVED on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W12",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W13",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXP0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W14",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXN0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W15",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W16",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W17",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXP0_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W18",
+   "name": "RESERVED",
+   "type": "reserved",
+   "function": "RESERVED (the same ball is HDTXN0_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "DO NOT CONNECT: \"should not be connected to anything on the board\" (DS-02012 p93). Not GND, not a supply."
+  },
+  {
+   "num": "W19",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground (analog ground GNDA in the BSDL)",
+   "requirement": "Connect to GND."
+  },
+  {
+   "num": "W20",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is REFCLKN_D1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as REFCLKN_D1."
+  },
+  {
+   "num": "Y2",
+   "name": "PB9B",
+   "type": "bidir",
+   "function": "site=PB9B; bank=8; pair=complement, partner PB9A at W1; dual=D2/IO2; diff_input=no; lvds_output=emulated only",
+   "requirement": "Quad SPI: connect to flash IO2 (WP#) with a 10 k pull-up to VCCIO8 (TN-02039 p14 note 5). Not used in x1/x2 SPI. No internal pull during configuration (TN-02039 p23)."
+  },
+  {
+   "num": "Y3",
+   "name": "DONE",
+   "type": "open_drain",
+   "function": "DONE; bank=8; dedicated; open-drain bidirectional, high = configured",
+   "requirement": "4.7 k pull-up to VCCIO8 drawn in TN-02038 p18 Fig 6.3 (not listed in its Table 6.2); internal weak pull-up exists (TN-02039 p17). Held low from outside, the device never enters user mode (TN-02039 p17)."
+  },
+  {
+   "num": "Y5",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXP0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXP0_D0CH0."
+  },
+  {
+   "num": "Y6",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXN0_D0CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXN0_D0CH0."
+  },
+  {
+   "num": "Y7",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXP0_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXP0_D0CH1."
+  },
+  {
+   "num": "Y8",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXN0_D0CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXN0_D0CH1."
+  },
+  {
+   "num": "Y11",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is REFCLKP_D0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as REFCLKP_D0."
+  },
+  {
+   "num": "Y12",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is REFCLKN_D0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as REFCLKN_D0."
+  },
+  {
+   "num": "Y14",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXP0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXP0_D1CH0."
+  },
+  {
+   "num": "Y15",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXN0_D1CH0 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXN0_D1CH0."
+  },
+  {
+   "num": "Y16",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXP0_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXP0_D1CH1."
+  },
+  {
+   "num": "Y17",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is HDRXN0_D1CH1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as HDRXN0_D1CH1."
+  },
+  {
+   "num": "Y19",
+   "name": "GND",
+   "type": "ground",
+   "function": "GND on LFE5U (SERDES area; the same ball is REFCLKP_D1 on LFE5UM-85; LFE5U BSDL calls it NC)",
+   "requirement": "Connect to GND: required on ECP5U when migration to LFE5UM is not planned (TN-02038 p27). Only a board that must also accept LFE5UM-85 wires it as REFCLKP_D1."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Component side, marking up: ball A1 position is the upper-left corner. Columns 1 to 20 run left to right, rows A to Y run top to bottom. The bottom (ball) view in the drawing is the mirror image, with A1 upper right.",
+ "grid_top_view": {
+  "rows_top_to_bottom": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E",
+   "F",
+   "G",
+   "H",
+   "J",
+   "K",
+   "L",
+   "M",
+   "N",
+   "P",
+   "R",
+   "T",
+   "U",
+   "V",
+   "W",
+   "Y"
+  ],
+  "letters_skipped": [
+   "I",
+   "O",
+   "Q",
+   "S",
+   "X",
+   "Z"
+  ],
+  "columns_left_to_right": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "a1_corner": "upper left in top view",
+  "positions_without_ball": [
+   "A1",
+   "A20",
+   "R6",
+   "R7",
+   "R8",
+   "R9",
+   "R10",
+   "R11",
+   "R12",
+   "R13",
+   "R14",
+   "R15",
+   "Y1",
+   "Y4",
+   "Y9",
+   "Y10",
+   "Y13",
+   "Y18",
+   "Y20"
+  ],
+  "note": "A1 itself has no ball. 400 positions - 19 empty = 381 balls (FPGA-DS-02053-8.8 p121, checked by detecting all 381 circles in the drawing)."
+ },
+ "geometry": {
+  "pitch_mm": 0.8,
+  "body_mm": [
+   17.0,
+   17.0
+  ],
+  "lead_span_mm": 15.2,
+  "recommended_land": "FPGA-TN-02024-5.7 p13, row \"381, 554, 756 BBG/caBGA\": NSMD land diameter 0.260 mm, or SMD solder-mask opening 0.300 mm. The package side is SMD with a 0.300 mm opening, and Lattice recommends the same pad type on the PCB (p11). Ball centre from body centre, top view, +y down: x = (column - 10.5) x 0.8 mm, y = (row index - 9.5) x 0.8 mm with A = 0 ... Y = 19. Ball diameter 0.35/0.40/0.45 mm, height 1.76 mm max (FPGA-DS-02053-8.8 p121)."
+ },
+ "limits": {
+  "citation_key": "DS-02012 = FPGA-DS-02012-3.4 (Sept 2025); TN-02038 = FPGA-TN-02038-2.1; TN-02039 = FPGA-TN-02039-2.6; TN-02032 = FPGA-TN-02032-1.4; TN-02200 = FPGA-TN-02200-1.4; TN-02206 = FPGA-TN-02206-1.8; TN-02024 = FPGA-TN-02024-5.7; DS-02053 = FPGA-DS-02053-8.8. PDF page = printed page.",
+  "function_field_format": "For the 205 I/O balls \"function\" is a list of key=value items separated by \"; \": site, bank, pair, dual, dqs (left/right banks only), diff_input, lvds_output. \"true\" = positive half of the pair, \"complement\" = negative half.",
+  "vcc": "1.045 to 1.155 V, 1.1 V nominal; absolute maximum 1.32 V (DS-02012 p51). 1.2 V is for LFE5UM5G only.",
+  "vccaux": "2.375 to 2.625 V, 2.5 V nominal; absolute maximum 2.75 V (DS-02012 p51).",
+  "vccio": "1.14 to 3.465 V per bank; absolute maximum 3.63 V (DS-02012 p51). 3.3 V LVCMOS needs 3.135 to 3.465 V (DS-02012 p56 Table 3.11).",
+  "supply_notes": "All supplies except VREF must be in their valid range whatever features are used (DS-02012 p51 note 1). Supplies of the same voltage, except SERDES supplies, should be connected together (note 2).",
+  "io_abs_max": "-0.5 to 3.63 V on any input or I/O (DS-02012 p51); VIH max 3.465 V for every LVCMOS/LVTTL standard (DS-02012 p57). No ball is 5 V tolerant.",
+  "thresholds": "LVCMOS33/LVTTL33 VIL max 0.8 V, VIH min 2.0 V; LVCMOS25 0.7/1.7 V; LVCMOS18/15/12 0.35/0.65 x VCCIO (DS-02012 p57 Table 3.12). Average DC current at most 10 mA per I/O within a bank (p58 note 1).",
+  "junction_temperature": "Industrial grade -40 to 100 C; absolute maximum 125 C (DS-02012 p51).",
+  "static_current_typ": "LFE5U-85F: ICC 212 mA, ICCAUX 26 mA, ICCIO 0.5 mA per bank, TJ = 85 C, 0 Hz; start-up peak not given (DS-02012 p54).",
+  "ramp_rate": "0.01 to 10 V/ms for all supplies, monotonic (DS-02012 p52 Table 3.3). VCCAUX must also not exceed 30 mV/us between 0 and 3 V (p51 note 4).",
+  "power_up_sequence": "VCCIO supplies before or together with VCC and VCCAUX (TN-02038 p13, DS-02012 p43). For Master SPI, VCCIO8 must be above the VIH of the SPI flash before at least one of VCC and VCCAUX reaches its POR level; if VCCIO8 comes last, hold PROGRAMN or INITN low until it has (DS-02012 p52).",
+  "power_on_reset": "Only VCC (0.90 to 1.00 V), VCCAUX (2.00 to 2.20 V) and VCCIO8 (0.95 to 1.06 V) are monitored on the way up; VCCIO8 is not monitored on the way down (DS-02012 p52 Table 3.4).",
+  "hot_socketing": "Left and right banks (2, 3, 6, 7) do not support hot-socketing: pins conduct if driven above VCCIO, and A/B or C/D pins are low-impedance to each other while VCCIO is up and VCC is not, with possible damage (DS-02012 p52, p53 note 5).",
+  "mixed_voltage_inputs": "Left/right banks: a 3.3 V input is allowed only with VCCIO = 3.3 V, a 2.5 V input only with VCCIO = 2.5 or 3.3 V. Top/bottom banks (0, 1, 8): 1.2, 2.5 and 3.3 V inputs at any VCCIO. Outputs always follow VCCIO (TN-02032 p13 Table 4.2).",
+  "config_bank": "VCCIO8 (balls P9, P10) supplies every sysCONFIG ball, dedicated and shared, and the JTAG port (DS-02012 p93; TN-02039 p14, p18, p20). No other bank carries configuration pins.",
+  "cfg_mode_pins": "CFG[2:0] = R4 (CFG_2), T4 (CFG_1), U4 (CFG_0). Master SPI = 010; Slave SPI = 001; slave serial = 101; slave parallel = 111; JTAG works in any setting (TN-02039 p15 Table 4.6, TN-02038 p15 Table 6.3).",
+  "config_pullups": {
+   "PROGRAMN (W3)": "4.7 k to VCCIO8 (TN-02038 p15 Table 6.2)",
+   "INITN (V3)": "4.7 k to VCCIO8, external resistor mandatory (TN-02038 p15, TN-02039 p23)",
+   "DONE (Y3)": "4.7 k to VCCIO8 as drawn (TN-02038 p18 Fig 6.3); internal weak pull-up exists (TN-02039 p17)",
+   "CCLK/MCLK (U3)": "1 k to VCCIO8 (TN-02039 p14 note 6), or 510 ohm to 1 k plus 22 to 80 ohm series (TN-02038 p15)",
+   "CSSPIN (R2)": "4.7 k to 10 k to VCCIO8 (TN-02039 p18, TN-02038 p15)",
+   "MOSI (W2), MISO (V2)": "10 k to VCCIO8 (TN-02039 p14 note 4)",
+   "IO2 (Y2), IO3 (W1)": "10 k to VCCIO8 for quad SPI (TN-02039 p14 note 5)",
+   "TDI (R5), TMS (U5), TDO (V4)": "4.7 k to VCCIO8 (TN-02038 p15 Table 6.1)",
+   "TCK (T5)": "4.7 k pull-DOWN to GND (TN-02038 p15 Table 6.1, TN-02039 p21)"
+  },
+  "config_timing": "INITN rises at most 33 ms after the last of VCC, VCCAUX, VCCIO8; Master SPI clock starts at 2.4 MHz nominal and is at most 62 MHz selected, +/-20 %; TCK at most 25 MHz (DS-02012 p85, p90; TN-02039 p17, p18).",
+  "spi_flash": "Flash supply must match VCCIO8 (TN-02038 p19). Largest uncompressed -85 bitstream 18.35 Mb: 32 Mb flash, or 64 Mb for dual boot (TN-02039 p11 Table 4.1).",
+  "serdes_balls_on_lfe5u": {
+   "rule": "LFE5U has no SERDES and its pinout has no VCCA, VCCAUXA, VCCHRX, VCCHTX, HDRX, HDTX or REFCLK balls. In their places are 28 GND balls and 10 RESERVED balls. Connect the GND balls to GND (\"required to be connected to GND when migrating to LFE5UM is not considered\", TN-02038 p27) and leave the RESERVED balls open (DS-02012 p93).",
+   "migration_only": "If the board must also accept LFE5UM-85, wire these balls as the LFE5UM pinout says; the LFE5U may still be fitted (TN-02038 p27; note in the ECP5U & ECP5UM migration CSV).",
+   "gnd_balls_that_are_supplies_or_signals_on_lfe5um": {
+    "T6": "VCCA0",
+    "T7": "VCCHTX0_D0CH0",
+    "T8": "VCCHRX0_D0CH0",
+    "T9": "VCCHRX1_D0CH1",
+    "T10": "VCCHTX1_D0CH1",
+    "T11": "VCCHTX0_D1CH0",
+    "T12": "VCCHRX0_D1CH0",
+    "T13": "VCCHRX1_D1CH1",
+    "T14": "VCCHTX1_D1CH1",
+    "T15": "VCCA1",
+    "U6": "VCCA0",
+    "U15": "VCCA1",
+    "V10": "VCCAUXA0",
+    "V11": "VCCAUXA0",
+    "V17": "VCCAUXA1",
+    "V18": "VCCAUXA1",
+    "W20": "REFCLKN_D1",
+    "Y5": "HDRXP0_D0CH0",
+    "Y6": "HDRXN0_D0CH0",
+    "Y7": "HDRXP0_D0CH1",
+    "Y8": "HDRXN0_D0CH1",
+    "Y11": "REFCLKP_D0",
+    "Y12": "REFCLKN_D0",
+    "Y14": "HDRXP0_D1CH0",
+    "Y15": "HDRXN0_D1CH0",
+    "Y16": "HDRXP0_D1CH1",
+    "Y17": "HDRXN0_D1CH1",
+    "Y19": "REFCLKP_D1"
+   },
+   "reserved_balls_and_lfe5um_name": {
+    "W4": "HDTXP0_D0CH0",
+    "W5": "HDTXN0_D0CH0",
+    "W8": "HDTXP0_D0CH1",
+    "W9": "HDTXN0_D0CH1",
+    "W10": "RESERVED",
+    "W11": "RESERVED",
+    "W13": "HDTXP0_D1CH0",
+    "W14": "HDTXN0_D1CH0",
+    "W17": "HDTXP0_D1CH1",
+    "W18": "HDTXN0_D1CH1"
+   }
+  },
+  "global_clock_direct": {
+   "rule": "Only PCLKT balls can bring a single-ended clock straight onto the primary (global) clock network; on banks 2, 3, 6, 7 the PCLKT/PCLKC pair takes a differential clock (DS-02012 p93; TN-02200 p16, p54).",
+   "PCLKT": {
+    "PCLKT0_1": "A10",
+    "PCLKT0_0": "B11",
+    "PCLKT1_0": "B12",
+    "PCLKT1_1": "D11",
+    "PCLKT7_0": "F2",
+    "PCLKT6_1": "G2",
+    "PCLKT7_1": "G3",
+    "PCLKT6_0": "H2",
+    "PCLKT2_1": "J19",
+    "PCLKT2_0": "J20",
+    "PCLKT3_0": "L19",
+    "PCLKT3_1": "L20"
+   },
+   "PCLKC_complement_only": {
+    "PCLKC0_1": "A11",
+    "PCLKC0_0": "C11",
+    "PCLKC1_0": "C12",
+    "PCLKC7_0": "E2",
+    "PCLKC1_1": "E11",
+    "PCLKC6_1": "F1",
+    "PCLKC7_1": "F3",
+    "PCLKC6_0": "G1",
+    "PCLKC2_1": "K19",
+    "PCLKC2_0": "K20",
+    "PCLKC3_0": "M19",
+    "PCLKC3_1": "M20"
+   }
+  },
+  "global_clock_through_general_routing": {
+   "rule": "GR_PCLK balls reach the primary clock network through some general routing; not for DDR interfaces (TN-02200 p36).",
+   "balls": {
+    "GR_PCLK0_1": "A9",
+    "GR_PCLK0_0": "B10",
+    "GR_PCLK1_0": "D12",
+    "GR_PCLK1_1": "E12",
+    "GR_PCLK2_1": "G19",
+    "GR_PCLK7_1": "H4",
+    "GR_PCLK7_0": "H5",
+    "GR_PCLK6_1": "J3",
+    "GR_PCLK6_0": "J4",
+    "GR_PCLK2_0": "J18",
+    "GR_PCLK3_0": "L16",
+    "GR_PCLK3_1": "L18"
+   }
+  },
+  "pll_inputs": {
+   "rule": "Dedicated input of one corner PLL, no primary clock routing. If the clock must also drive logic or more than one PLL, use a PCLK ball (TN-02200 p13, p54 Table B.1).",
+   "balls": {
+    "ULC_GPLL0T_IN": "A4",
+    "ULC_GPLL0C_IN": "A5",
+    "ULC_GPLL1T_IN": "A6",
+    "URC_GPLL1T_IN": "A19",
+    "ULC_GPLL1C_IN": "B6",
+    "URC_GPLL1C_IN": "B20",
+    "URC_GPLL0T_IN": "C18",
+    "URC_GPLL0C_IN": "D17",
+    "LLC_GPLL0T_IN": "P3",
+    "LLC_GPLL0C_IN": "P4",
+    "LRC_GPLL0C_IN": "T17",
+    "LRC_GPLL0T_IN": "U16"
+   }
+  },
+  "vref_balls": {
+   "VREF1_7": "B2",
+   "VREF1_2": "D20",
+   "VREF1_6": "K5",
+   "VREF1_3": "P16"
+  },
+  "lvds_rule": "True LVDS output: only A/B pairs of banks 2, 3, 6, 7, with VCCIO 2.5 or 3.3 V. C/D pairs of those banks: true LVDS input, but only emulated output. Banks 0, 1, 8: no differential input at all, emulated output only, which needs external resistors (DS-02012 p43, p58, p59, p93; TN-02032 p10, p14).",
+  "lvds25e_resistors": "Emulated LVDS25E: 158 ohm in series per leg and 140 ohm across the pair at the driver, VCCIO 2.5 V, 8 mA (DS-02012 p59).",
+  "pair_list_format": "[true site, complement site, true ball, complement ball]",
+  "true_lvds_output_pairs": [
+   [
+    "PL35A",
+    "PL35B",
+    "A2",
+    "B1"
+   ],
+   [
+    "PL11A",
+    "PL11B",
+    "A4",
+    "A5"
+   ],
+   [
+    "PL38A",
+    "PL38B",
+    "C1",
+    "D1"
+   ],
+   [
+    "PL14A",
+    "PL14B",
+    "C4",
+    "B4"
+   ],
+   [
+    "PR11A",
+    "PR11B",
+    "C18",
+    "D17"
+   ],
+   [
+    "PR35A",
+    "PR35B",
+    "C20",
+    "D19"
+   ],
+   [
+    "PR14A",
+    "PR14B",
+    "D18",
+    "E17"
+   ],
+   [
+    "PL17A",
+    "PL17B",
+    "E4",
+    "D5"
+   ],
+   [
+    "PR38A",
+    "PR38B",
+    "E20",
+    "F19"
+   ],
+   [
+    "PL20A",
+    "PL20B",
+    "F4",
+    "E3"
+   ],
+   [
+    "PR17A",
+    "PR17B",
+    "F17",
+    "G18"
+   ],
+   [
+    "PL47A",
+    "PL47B",
+    "G2",
+    "F1"
+   ],
+   [
+    "PL44A",
+    "PL44B",
+    "G3",
+    "F3"
+   ],
+   [
+    "PR41A",
+    "PR41B",
+    "G19",
+    "H20"
+   ],
+   [
+    "PL41A",
+    "PL41B",
+    "H4",
+    "G5"
+   ],
+   [
+    "PR20A",
+    "PR20B",
+    "H18",
+    "H17"
+   ],
+   [
+    "PL50A",
+    "PL50B",
+    "J4",
+    "J5"
+   ],
+   [
+    "PR44A",
+    "PR44B",
+    "J19",
+    "K19"
+   ],
+   [
+    "PL53A",
+    "PL53B",
+    "K2",
+    "J1"
+   ],
+   [
+    "PL56A",
+    "PL56B",
+    "K4",
+    "K5"
+   ],
+   [
+    "PR29A",
+    "PR29B",
+    "K16",
+    "K17"
+   ],
+   [
+    "PR50A",
+    "PR50B",
+    "L16",
+    "L17"
+   ],
+   [
+    "PR47A",
+    "PR47B",
+    "L20",
+    "M20"
+   ],
+   [
+    "PL83A",
+    "PL83B",
+    "M4",
+    "N5"
+   ],
+   [
+    "PL89A",
+    "PL89B",
+    "N2",
+    "M1"
+   ],
+   [
+    "PL86A",
+    "PL86B",
+    "N3",
+    "M3"
+   ],
+   [
+    "PR53A",
+    "PR53B",
+    "N16",
+    "M17"
+   ],
+   [
+    "PR56A",
+    "PR56B",
+    "N17",
+    "P16"
+   ],
+   [
+    "PR83A",
+    "PR83B",
+    "N19",
+    "N20"
+   ],
+   [
+    "PL92A",
+    "PL92B",
+    "P1",
+    "P2"
+   ],
+   [
+    "PR86A",
+    "PR86B",
+    "P20",
+    "R20"
+   ],
+   [
+    "PR89A",
+    "PR89B",
+    "T19",
+    "R18"
+   ],
+   [
+    "PR92A",
+    "PR92B",
+    "U18",
+    "U17"
+   ]
+  ],
+  "true_input_emulated_output_pairs": [
+   [
+    "PL14C",
+    "PL14D",
+    "A3",
+    "B3"
+   ],
+   [
+    "PL35C",
+    "PL35D",
+    "B2",
+    "C2"
+   ],
+   [
+    "PL11C",
+    "PL11D",
+    "B5",
+    "C5"
+   ],
+   [
+    "PL17C",
+    "PL17D",
+    "C3",
+    "D3"
+   ],
+   [
+    "PL38C",
+    "PL38D",
+    "D2",
+    "E1"
+   ],
+   [
+    "PR35C",
+    "PR35D",
+    "D20",
+    "E19"
+   ],
+   [
+    "PL20C",
+    "PL20D",
+    "E5",
+    "F5"
+   ],
+   [
+    "PR11C",
+    "PR11D",
+    "E16",
+    "F16"
+   ],
+   [
+    "PR14C",
+    "PR14D",
+    "E18",
+    "F18"
+   ],
+   [
+    "PL44C",
+    "PL44D",
+    "F2",
+    "E2"
+   ],
+   [
+    "PR38C",
+    "PR38D",
+    "F20",
+    "G20"
+   ],
+   [
+    "PR17C",
+    "PR17D",
+    "G16",
+    "H16"
+   ],
+   [
+    "PL53C",
+    "PL53D",
+    "H1",
+    "K1"
+   ],
+   [
+    "PL47C",
+    "PL47D",
+    "H2",
+    "G1"
+   ],
+   [
+    "PL41C",
+    "PL41D",
+    "H5",
+    "H3"
+   ],
+   [
+    "PL50C",
+    "PL50D",
+    "J3",
+    "K3"
+   ],
+   [
+    "PR20C",
+    "PR20D",
+    "J17",
+    "J16"
+   ],
+   [
+    "PR41C",
+    "PR41D",
+    "J18",
+    "K18"
+   ],
+   [
+    "PR44C",
+    "PR44D",
+    "J20",
+    "K20"
+   ],
+   [
+    "PL89C",
+    "PL89D",
+    "L1",
+    "N1"
+   ],
+   [
+    "PL86C",
+    "PL86D",
+    "L3",
+    "L2"
+   ],
+   [
+    "PL56C",
+    "PL56D",
+    "L4",
+    "L5"
+   ],
+   [
+    "PR50C",
+    "PR50D",
+    "L18",
+    "M18"
+   ],
+   [
+    "PR47C",
+    "PR47D",
+    "L19",
+    "M19"
+   ],
+   [
+    "PL83C",
+    "PL83D",
+    "N4",
+    "P5"
+   ],
+   [
+    "PR53C",
+    "PR53D",
+    "N18",
+    "P17"
+   ],
+   [
+    "PL92C",
+    "PL92D",
+    "P3",
+    "P4"
+   ],
+   [
+    "PR83C",
+    "PR83D",
+    "P19",
+    "P18"
+   ],
+   [
+    "PR56C",
+    "PR56D",
+    "R16",
+    "R17"
+   ],
+   [
+    "PR86C",
+    "PR86D",
+    "T20",
+    "U20"
+   ],
+   [
+    "PR92C",
+    "PR92D",
+    "U16",
+    "T17"
+   ],
+   [
+    "PR89C",
+    "PR89D",
+    "U19",
+    "T18"
+   ]
+  ],
+  "emulated_output_only_pairs": [
+   [
+    "PT4A",
+    "PT4B",
+    "A6",
+    "B6"
+   ],
+   [
+    "PT18A",
+    "PT18B",
+    "A7",
+    "A8"
+   ],
+   [
+    "PT60A",
+    "PT60B",
+    "A9",
+    "B10"
+   ],
+   [
+    "PT63A",
+    "PT63B",
+    "A10",
+    "A11"
+   ],
+   [
+    "PT76A",
+    "PT76B",
+    "A12",
+    "A13"
+   ],
+   [
+    "PT83A",
+    "PT83B",
+    "A14",
+    "C14"
+   ],
+   [
+    "PT110A",
+    "PT110B",
+    "A16",
+    "B16"
+   ],
+   [
+    "PT116A",
+    "PT116B",
+    "A17",
+    "B18"
+   ],
+   [
+    "PT119A",
+    "PT119B",
+    "A18",
+    "B19"
+   ],
+   [
+    "PT121A",
+    "PT121B",
+    "A19",
+    "B20"
+   ],
+   [
+    "PT58A",
+    "PT58B",
+    "B9",
+    "C10"
+   ],
+   [
+    "PT65A",
+    "PT65B",
+    "B11",
+    "C11"
+   ],
+   [
+    "PT71A",
+    "PT71B",
+    "B12",
+    "C12"
+   ],
+   [
+    "PT78A",
+    "PT78B",
+    "B13",
+    "C13"
+   ],
+   [
+    "PT105A",
+    "PT105B",
+    "B15",
+    "C15"
+   ],
+   [
+    "PT114A",
+    "PT114B",
+    "B17",
+    "C17"
+   ],
+   [
+    "PT11A",
+    "PT11B",
+    "C6",
+    "C7"
+   ],
+   [
+    "PT15A",
+    "PT15B",
+    "C8",
+    "B8"
+   ],
+   [
+    "PT112A",
+    "PT112B",
+    "C16",
+    "D16"
+   ],
+   [
+    "PT20A",
+    "PT20B",
+    "D9",
+    "E9"
+   ],
+   [
+    "PT56A",
+    "PT56B",
+    "D10",
+    "E10"
+   ],
+   [
+    "PT69A",
+    "PT69B",
+    "D11",
+    "E11"
+   ],
+   [
+    "PT74A",
+    "PT74B",
+    "D12",
+    "E12"
+   ],
+   [
+    "PT80A",
+    "PT80B",
+    "D13",
+    "E13"
+   ],
+   [
+    "PT85A",
+    "PT85B",
+    "D14",
+    "E14"
+   ],
+   [
+    "PT107A",
+    "PT107B",
+    "D15",
+    "E15"
+   ],
+   [
+    "PT6A",
+    "PT6B",
+    "E6",
+    "D6"
+   ],
+   [
+    "PT9A",
+    "PT9B",
+    "E7",
+    "D7"
+   ],
+   [
+    "PT13A",
+    "PT13B",
+    "E8",
+    "D8"
+   ],
+   [
+    "PB4A",
+    "PB4B",
+    "R1",
+    "T1"
+   ],
+   [
+    "PB15A",
+    "PB15B",
+    "R2",
+    "R3"
+   ],
+   [
+    "PB13A",
+    "PB13B",
+    "T2",
+    "U2"
+   ],
+   [
+    "PB6A",
+    "PB6B",
+    "U1",
+    "V1"
+   ],
+   [
+    "PB11A",
+    "PB11B",
+    "V2",
+    "W2"
+   ],
+   [
+    "PB9A",
+    "PB9B",
+    "W1",
+    "Y2"
+   ]
+  ],
+  "single_ended_only_balls": [
+   [
+    "PT103A",
+    "A15"
+   ],
+   [
+    "PT54A",
+    "C9"
+   ],
+   [
+    "PL77A",
+    "M5"
+   ],
+   [
+    "PB18A",
+    "T3"
+   ],
+   [
+    "PR77A",
+    "T16"
+   ]
+  ],
+  "decoupling": "VCC 3 x 10 uF + 100 nF per pin; VCCAUX 120 ohm ferrite bead + 10 uF + 100 nF per pin; each VCCIO bank 10 uF + 100 nF per pin, 1 uF bulk is enough for an unused bank (TN-02038 p10 Table 3.1).",
+  "supply_balls": {
+   "VCC": [
+    "H8",
+    "H9",
+    "H10",
+    "H11",
+    "H12",
+    "H13",
+    "J8",
+    "J13",
+    "K8",
+    "K13",
+    "L8",
+    "L13",
+    "M8",
+    "M13",
+    "N8",
+    "N9",
+    "N10",
+    "N11",
+    "N12",
+    "N13"
+   ],
+   "VCCAUX": [
+    "F6",
+    "F15",
+    "P6",
+    "P15"
+   ],
+   "VCCIO0": [
+    "F9",
+    "F10"
+   ],
+   "VCCIO1": [
+    "F11",
+    "F12"
+   ],
+   "VCCIO2": [
+    "H14",
+    "H15",
+    "J15"
+   ],
+   "VCCIO3": [
+    "L14",
+    "L15",
+    "M15"
+   ],
+   "VCCIO6": [
+    "L6",
+    "L7",
+    "M6"
+   ],
+   "VCCIO7": [
+    "H6",
+    "H7",
+    "J6"
+   ],
+   "VCCIO8": [
+    "P9",
+    "P10"
+   ]
+  },
+  "ball_counts": {
+   "total": 381,
+   "io": 205,
+   "io_per_bank": {
+    "0": 27,
+    "1": 33,
+    "2": 34,
+    "3": 33,
+    "6": 33,
+    "7": 32,
+    "8": 13
+   },
+   "VCC": 20,
+   "VCCAUX": 4,
+   "VCCIO": 18,
+   "GND": 113,
+   "RESERVED": 10,
+   "JTAG": 4,
+   "dedicated_config": 7,
+   "check": "equals the LFE5U-85 / 381 caBGA column of DS-02012 p98"
+  },
+  "jtag_idcode": "0x41113043 (LFE5U BSDL, version 0100, part 0001000100010011, maker 000001000011)"
+ },
+ "uncertainties": [
+  "The package drawing shows ball positions only, not signal names. Names rest on Lattice tables: the pinout CSV agrees on all 205 I/O, configuration, JTAG, VCC, VCCAUX, VCCIO and the 59 core GND balls with the Lattice BSDL file and the Lattice die-pad table.",
+  "Lattice documents name 64 SERDES-area balls (rows T to Y) differently for the same LFE5U-85 part. Pinout CSV, migration CSV and data sheet counts: 54 GND + 10 RESERVED. BSDL: VCCA0/VCCA1/VCCAUXA0/VCCAUXA1 (8), GNDA (26), NC (30). This table follows the pinout CSV.",
+  "Lattice gives conflicting advice for unused SERDES supplies: ground them (TN-02038 p12); power VCCA and leave the rest open (TN-02038 p29 item 2.4, TN-02206 p66); connect VCCA to VCC (DS-02012 p95). Those texts describe LFE5UM parts. The only text that names ECP5U is TN-02038 p27: connect to GND.",
+  "Unused I/O bank supply: TN-02032 p8 recommends 0 V, TN-02038 p12 says connect to a power rail, and DS-02012 p51 note 1 asks for the valid range. All agree that it must not float.",
+  "CFG low strap: TN-02039 p15 wants less than 500 ohm, TN-02038 p15 says 1 to 10 k in the text but shows 0 ohm to GND in Fig 6.3. Below 500 ohm satisfies the stricter one.",
+  "DONE pull-up appears in TN-02038 Fig 6.3 but not in its Table 6.2.",
+  "The pinout CSV is Revision 1.0 of 2015. No newer LFE5U-85 pinout was found; its ball counts still equal the September 2025 data sheet p98.",
+  "The BSDL header says it is preliminary and not verified on silicon.",
+  "Project Trellis and the KiCad symbol agree with the CSV, but both were probably made from it, so they are weak as independent evidence.",
+  "W10 and W11 are RESERVED here; the die-pad table names them ATSTP_D0 and ATSTN_D0 (analog test).",
+  "Land pattern: the 0.260/0.300 mm values are from revision 5.7 (September 2026), which changed them; the earlier values could not be obtained. The KiCad footprint uses 0.4 mm pads. No copper diameter is given for the SMD option."
+ ]
+}
