@@ -12,8 +12,8 @@ Vertical Genesis Card-Edge Slot (EDAC 345-064-520-201).
 
 Verified 64-Pin Genesis Slot Orientation (Sanni CartReader / PlutieDev / Mega Drive Service Manual):
   - Front of dock (y = BY1, bottom edge) faces user (cartridge front label faces user; USB-C at rear y = BY0).
-  - Top/Rear Row (y = cy - 2.54 mm): Side A (A32 Left -> A1 Right: A32=GND, A31=+5V, A18=GND, A2=+5V, A1=GND).
-  - Bottom/Front Row (y = cy + 2.54 mm): Side B (B32 Left -> B1 Right: B32=/CART, B31=/TIME, ..., B1=SL1).
+  - Top/Rear Row (y = cy - 2.54 mm): Side A (A1 Left -> A32 Right: A1=GND, A2=+5V, A18=GND, A31=+5V, A32=GND).
+  - Bottom/Front Row (y = cy + 2.54 mm): Side B (B1 Left -> B32 Right: B1=SL1, ..., B31=/TIME, B32=/CART).
 
 Run with KiCad 10's Python:
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 \
@@ -61,8 +61,8 @@ def pt(x_mm: float, y_mm: float) -> pcbnew.VECTOR2I:
 # 100% VERIFIED 64-PIN SEGA GENESIS / MEGA DRIVE CARTRIDGE SLOT PINOUT
 # Verified against Sanni CartReader, PlutieDev, GamesX & Mega Drive Service Manual:
 # Looking at the FRONT (label) side of the cartridge:
-#   - Side A = Rear/Back Row (A32 Left -> A1 Right)
-#   - Side B = Front/Label Row (B32 Left -> B1 Right; B32=/CART is leftmost!)
+#   - Side A = Rear/Back Row (A1 Left -> A32 Right)
+#   - Side B = Front/Label Row (B1 Left -> B32 Right; B32=/CART is rightmost!)
 # =============================================================================
 GENESIS_64PIN_NETS = {
     # Side A (Rear Row, A1..A32 Left -> Right)
@@ -126,7 +126,7 @@ class GenesisCartDockBuilder:
         ds.m_MinClearance = mm(0.10)
         ds.m_ViasMinSize = mm(0.40)
         ds.m_MinThroughDrill = mm(0.20)
-        ds.m_HoleClearance = mm(0.16)
+        ds.m_HoleClearance = mm(0.19)
         ds.m_HoleToHoleMin = mm(0.20)
         ds.m_CopperEdgeClearance = mm(0.30)
 
@@ -245,7 +245,7 @@ class GenesisCartDockBuilder:
             ("22uF", "0805"): ("GRM21BR61C226ME44L", "C_0805_2012Metric"),
         }
         mpn, fp_name = mpn_map[(val, pkg)]
-        self.add_fp(ref, "Capacitor_SMD.pretty", fp_name, x, y, rot, val=val, mpn=mpn, desc=f"Capacitor {val} {pkg}")
+        self.add_fp(ref, "Capacitor_SMD.pretty", fp_name, x, y, rot, val=val, mpn=mpn, desc=f"Capacitor {val} {pkg}" + (" or any 22uF X5R 0805, 16 V or more" if val == "22uF" else ""))
         self.wire(ref, {"1": n1, "2": n2})
 
     def add_res(self, ref: str, val: str, x: float, y: float, n1: str, n2: str, rot: float = 0.0):
@@ -267,8 +267,8 @@ class GenesisCartDockBuilder:
         Mega Drive vertical card-edge connector (EDAC 345-064-520-201).
         Row spacing: 5.08mm (0.200").
         CRIT-5 VERIFIED ORIENTATION (cartridge front label facing user at y=BY1):
-          - Top/Rear Row (y = -2.54mm): Side A (A32 Left -> A1 Right)
-          - Bottom/Front Row (y = +2.54mm): Side B (B32 Left -> B1 Right)
+          - Top/Rear Row (y = -2.54mm): Side A (A1 Left -> A32 Right)
+          - Bottom/Front Row (y = +2.54mm): Side B (B1 Left -> B32 Right)
         """
         fp = pcbnew.FOOTPRINT(self.board)
         fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "Genesis_64Pin_Slot_P2.54mm_Vertical"))
@@ -284,9 +284,9 @@ class GenesisCartDockBuilder:
         row_half = 2.54               # 5.08 mm row-to-row
 
         for i in range(32):
-            # CRIT-5: Pin 1 (A1/B1) on RIGHT (+half_span), Pin 32 (A32/B32) on LEFT (-half_span)
+            # CRIT-5: Pin 1 (A1/B1) on LEFT (-half_span), Pin 32 (A32/B32) on RIGHT (+half_span)
             # matching real Mega Drive / Genesis console slot when cart front label faces user!
-            dx = +half_span - i * pitch
+            dx = -half_span + i * pitch
             idx = i + 1
             for pnum, dy in [(f"A{idx}", -row_half), (f"B{idx}", +row_half)]:
                 pad = pcbnew.PAD(fp)
@@ -377,10 +377,10 @@ class GenesisCartDockBuilder:
 
         labels = [
             ("JES-DG64 REV 0.1 — SEGA GENESIS 64-PIN USB-C DOCK", BX0 + BW / 2.0, BY1 - 2.3, 1.0),
-            ("CART FRONT LABEL FACING THIS EDGE (B32 LEFT -> B1 RIGHT)", BX0 + BW / 2.0, BY1 - 4.4, 0.80),
+            ("CART FRONT LABEL FACING THIS EDGE (B1 LEFT -> B32 RIGHT)", BX0 + BW / 2.0, BY1 - 4.4, 0.80),
             ("https://tinycomputers.io/", 62.0, BY0 + 31.2, 0.90),
-            ("A32", BX0 + BW / 2.0 - 39.4, BY0 + 50.0, 0.80),
-            ("A1", BX0 + BW / 2.0 + 39.4, BY0 + 50.0, 0.80),
+            ("A1", BX0 + BW / 2.0 - 39.4, BY0 + 50.0, 0.80),
+            ("A32", BX0 + BW / 2.0 + 39.4, BY0 + 50.0, 0.80),
         ]
         for text, lx, ly, sz in labels:
             t = pcbnew.PCB_TEXT(self.board)
@@ -522,23 +522,24 @@ class GenesisCartDockBuilder:
 
         # CRIT-4: RP2350B Polarized VREG Inductor (Pin 1 dot -> VREG_LX, <= 2.5mm from Pin 63, 0 vias!)
         # + Official 33R + 4.7uF VREG_AVDD (Pin 61) RC filter!
-        l1_fp = self.add_fp("L1", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", cx + 4.0, BY0 + 15.4, 0.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016, POLARIZED: Pin 1 -> VREG_LX)")
+        l1_fp = self.add_fp("L1", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", 102.65, 62.80, 180.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016, POLARIZED: dot at pad 2, the 1.1 V end)")
         for lyr in (pcbnew.F_SilkS, pcbnew.F_Fab):
             dot = pcbnew.PCB_SHAPE(l1_fp)
             dot.SetShape(pcbnew.SHAPE_T_CIRCLE)
             dot.SetLayer(lyr)
-            dot.SetCenter(pt(cx + 4.0 - 1.45, BY0 + 15.4 - 0.70))
-            dot.SetEnd(pt(cx + 4.0 - 1.25, BY0 + 15.4 - 0.70))
+            dot.SetCenter(pt(101.20, 63.50))
+            dot.SetEnd(pt(101.40, 63.50))
             dot.SetWidth(mm(0.20))
             dot.SetFilled(True)
             l1_fp.Add(dot)
+        for pad in l1_fp.Pads(): pad.SetSize(pcbnew.VECTOR2I(mm(0.70), mm(1.70)))
         self.wire("L1", {"1": "VREG_LX", "2": "+1V1"})
-        self.add_cap("C7", "4.7uF", cx + 4.0, BY0 + 12.8, "+1V1", "GND", rot=180.0)
-        self.add_cap("C8", "4.7uF", cx + 8.0, BY0 + 15.4, "+3V3", "GND")
-        self.add_cap("C_AVDD", "4.7uF", cx + 8.0, BY0 + 12.8, "VREG_AVDD", "GND")
+        self.add_cap("C7", "4.7uF", 102.05, 64.89, "+1V1", "GND")
+        self.add_cap("C8", "4.7uF", 102.05, 66.41, "+3V3", "GND")
+        self.add_cap("C_AVDD", "4.7uF", 105.40, 66.30, "VREG_AVDD", "GND", rot=90.0)
         self.add_res("R_AVDD", "33R",   cx + 12.0, BY0 + 12.8, "+3V3", "VREG_AVDD")
         self.add_cap("C9", "100nF", cx - 8.5, BY0 + 17.5, "+3V3", "GND", rot=90.0)
-        self.add_cap("C11", "100nF", cx - 8.5, BY0 + 26.5, "+1V1", "GND", rot=90.0)
+        self.add_cap("C11", "4.7uF", cx - 8.5, BY0 + 26.5, "+1V1", "GND", rot=90.0)
         self.add_cap("C12", "100nF", cx + 10.5, BY0 + 26.5, "+3V3", "GND", rot=90.0)
 
         self.add_fp("Y1", "Crystal.pretty", "Crystal_SMD_3225-4Pin_3.2x2.5mm", cx, BY0 + 31.4, 0.0, val="12.000MHz", mpn="ABM8-272-T3", desc="12MHz Crystal for RP2350B")
@@ -614,12 +615,12 @@ class GenesisCartDockBuilder:
             (
                 "U_LATCH_M", 77.0, "LCLK_M",
                 ["MD_VA9", "MD_VA10", "MD_VA11", "MD_VA12", "MD_VA13", "MD_VA14", "MD_VA15", "MD_VA16"],
-                "Octal 5V Latch: Genesis Address VA[16:9]",
+                "Octal 5V Latch: Genesis Address VA[16:9]. TTL inputs only: AHCT574 or VHCT574, never AHC, VHC, HC, 374, 573. Alternate 74VHCT574AMTCX",
             ),
             (
                 "U_LATCH_H", 96.0, "LCLK_H",
                 ["MD_VA17", "MD_VA18", "MD_VA19", "MD_VA20", "MD_VA21", "MD_VA22", "MD_VA23", "MD_M3_N_DRV"],
-                "Octal 5V Latch: Genesis Address VA[23:17] + /M3 Mode",
+                "Octal 5V Latch: Genesis Address VA[23:17] + /M3 Mode. TTL inputs only: AHCT574 or VHCT574, never AHC, VHC, HC, 374, 573. Alternate 74VHCT574AMTCX",
             ),
         ], 1):
             self.add_fp(
@@ -742,8 +743,8 @@ class GenesisCartDockBuilder:
         l1_1 = pxy("L1", "1")
         l1_2 = pxy("L1", "2")
         c7_1 = pxy("C7", "1")
-        lock_poly([u4_63, (u4_63[0], l1_1[1]), l1_1], "VREG_LX", 0.22)
-        lock_poly([l1_2, (l1_2[0], c7_1[1]), c7_1], "+1V1", 0.22)
+        lock_poly([u4_63, (102.0, 64.35), (103.2, 63.15), l1_1], "VREG_LX", 0.22)
+        lock_poly([l1_2, (101.3, 63.9), c7_1], "+1V1", 0.60)
 
         def dist_pt_rect(px, py, x0, y0, x1, y1):
             cx_c = max(x0, min(px, x1))

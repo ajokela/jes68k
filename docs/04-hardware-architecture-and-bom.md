@@ -170,7 +170,7 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 Following the exact modular `J_ACC` USB-C dock standard established by JES-01's `JES-DN72` (NES) and `JES-DS50` (SMS):
 
 - **Board & Stackup:** `118.0 × 68.0 mm`, **4-layer PCBWay FR4** (`F.Cu`, `In1.Cu = GND`, `In2.Cu = +3V3`, `B.Cu` with `+5V_CART` `1 oz` copper flood), single-sided top-only turnkey SMD + 1 hand-soldered 64-pin (`2×32`, `2.54 mm` pitch, `5.08 mm` row spacing) vertical Sega Genesis card-edge slot (**EDAC `345-064-520-201`**).
-- **Verified Slot Orientation (`PlutieDev` / Sega Mega Drive Service Manual):** Cartridge front label faces the user (`y = BY1`, bottom edge), USB-C exits rear (`y = BY0`, top edge); Rear row = **`A32` (Left) → `A1` (Right)**, Front row = **`B32` (Left) → `B1` (Right)**.
+- **Verified Slot Orientation (`PlutieDev` / Sega Mega Drive Service Manual):** Cartridge front label faces the user (`y = BY1`, bottom edge), USB-C exits rear (`y = BY0`, top edge); Rear row = **`A1` (Left) → `A32` (Right)**, Front row = **`B1` (Left) → `B32` (Right)**.
 - **Full 64-Pin Bus Coverage (`47 / 48` `RP2350B` GPIOs):**
   - **`U_LS_D` (`SN74LVCH16T245DGG`):** Full 16-bit bidirectional data bus `VD[15:0]`.
   - **`U_LS_A` (`SN74LVCH16T245DGG`):** Direct `VA[8:1]` + 8 primary controls (`/CE0`, `/CAS0`, `/AS`, `/LWR`, `/UWR`, `/TIME`, `/VRES`, `/ASEL`).

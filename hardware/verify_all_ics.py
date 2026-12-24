@@ -1143,9 +1143,9 @@ def main():
     jfp = dock.FindFootprintByReference("J_CART")
     p_a1, p_a32, p_b1 = jfp.FindPadByNumber("A1").GetPosition(), jfp.FindPadByNumber("A32").GetPosition(), jfp.FindPadByNumber("B1").GetPosition()
     jcart_drill = pcbnew.ToMM(jfp.FindPadByNumber("A1").GetDrillSize().x)
-    # CRIT-5: Verified Sega Genesis cart-label-front orientation: A32/B32 on LEFT, A1/B1 on RIGHT!
-    check(p_a32.x < p_a1.x and p_a1.y < p_b1.y and abs(pcbnew.ToMM(p_a1.x - p_a32.x) - 78.74) < 0.02 and abs(jcart_drill - 1.10) < 0.02,
-          f"CRIT-5: J_CART exact 78.74mm span, verified B32-LEFT->B1-RIGHT orientation & 1.10mm EDAC drill (drill={jcart_drill:.2f}mm)")
+    # CRIT-5: Verified Sega Genesis cart-label-front orientation: A1/B1 on LEFT, A32/B32 on RIGHT!
+    check(p_a1.x < p_a32.x and p_a1.y < p_b1.y and abs(pcbnew.ToMM(p_a32.x - p_a1.x) - 78.74) < 0.02 and abs(jcart_drill - 1.10) < 0.02,
+          f"CRIT-5: J_CART exact 78.74mm span, verified B1-LEFT->B32-RIGHT orientation & 1.10mm EDAC drill (drill={jcart_drill:.2f}mm)")
 
     # CRIT-4, H5, H9: Verify DG64 L1 polarity (Pin 1=VREG_LX, 0 vias), VREG_AVDD RC filter, <=10uF VBUS caps, +5V_VBUS Blue LED!
     dg_vlx_vias = [t for t in dock.GetTracks() if type(t).__name__ == "PCB_VIA" and t.GetNetname() == "VREG_LX"]

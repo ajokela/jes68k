@@ -45,11 +45,11 @@ Before approving PCBWay SMT assembly, inspect the component overlay proof they s
 Before soldering `J_CART` (`EDAC 345-064-520-201`) onto `JES-DG64`, confirm cartridge pinout chirality directly on a real Sega Genesis cartridge:
 
 - [ ] Hold a real Genesis cartridge with the **front label facing you** and edge fingers pointing down:
-  - **Front row (label side):** **`B32` (`/CART`)** is on the **far left**, **`B1`** is on the **far right** (matching Sega Mega Drive / PlutieDev slot view).
-  - **Rear row (back side):** **`A32` (`GND`)** is on the **far left**, `A18` (`GND`) is near center, **`A1` (`GND`)** is on the **far right**.
-- [ ] Touch a multimeter in continuity mode between **`A1`/`A18`/`A32` (`GND`)** and **`B32` (`/CART`, leftmost front contact)** on the cartridge edge connector:
+  - **Front row (label side):** **`B1`** is on the **far left**, **`B32` (`/CART`)** is on the **far right** (matching Sega Mega Drive / PlutieDev slot view).
+  - **Rear row (back side):** **`A1` (`GND`)** is on the **far left**, `A18` (`GND`) is near center, **`A32` (`GND`)** is on the **far right**.
+- [ ] Touch a multimeter in continuity mode between **`A1`/`A18`/`A32` (`GND`)** and **`B32` (`/CART`, rightmost front contact)** on the cartridge edge connector:
   - Standard Genesis/Mega Drive carts tie `/CART` (`B32`) directly to `GND` so it should **beep** (0 Ω).
-- [ ] Confirm **`B32` on the `JES-DG64` PCB** sits at the **front-left** corner of `J_CART` (matching silkscreen `CART FRONT LABEL FACING THIS EDGE (B32 LEFT -> B1 RIGHT)`).
+- [ ] Confirm **`B32` on the `JES-DG64` PCB** sits at the **front-right** corner of `J_CART` (matching silkscreen `CART FRONT LABEL FACING THIS EDGE (B1 LEFT -> B32 RIGHT)`).
 
 ---
 

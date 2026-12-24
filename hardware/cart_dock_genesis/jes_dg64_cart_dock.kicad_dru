@@ -1,0 +1,4 @@
+(version 1)
+(rule "cartridge 5 V"
+  (condition "A.NetName == '+5V_CART'")
+  (constraint track_width (min 0.25mm)))
