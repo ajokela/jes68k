@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""The public page does not include Apple's Mac ROM and System 7 or Sun's SunOS. This test opens the page in Chrome with
+those files missing, as on the live site, and checks that a visitor is told so and can start both with their own copies.
+
+    python3 emulator/tests/test_page_own_copies.py [notice|sun|mac] [--shots DIR]
+
+Needs Python Playwright and Google Chrome. The "sun" and "mac" parts need your own files in emulator/web/os/ and are
+skipped without them.
+"""
+import functools
+import gzip
+import http.server
+import shutil
+import sys
+import tempfile
+import threading
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+WEB = Path(__file__).resolve().parents[1] / "web"
+OS = WEB / "os"
+BLOCKED = ["mac-iici.rom", "system7-world.dsk.gz", "sunos411-vmunix.gz", "sunos411-root.img.gz"]
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def do_GET(self):
+        if self.path.split("?")[0].rsplit("/", 1)[-1] in BLOCKED:
+            return self.send_error(403)
+        super().do_GET()
+
+
+def hint(page, text, seconds):
+    page.wait_for_function("t => document.getElementById('focusHint').textContent.includes(t)", arg=text, timeout=seconds * 1000)
+
+
+def disk_reads(page, label, count, seconds):
+    """The system is really loading from the visitor's disk: the status line counts the sectors read."""
+    page.wait_for_function("""([label, n]) => {
+        const m = document.getElementById('focusHint').textContent.match(new RegExp(label + ' R([0-9]+)'));
+        return m && Number(m[1]) >= n; }""", arg=[label, count], timeout=seconds * 1000)
+
+
+def notice(page, url, shot):
+    page.goto(url + "/?boot=sun3x")
+    page.wait_for_selector("#sunGuide", state="visible", timeout=15000)
+    assert "not included" in page.inner_text("#sunGuide")
+    assert "HTTP 403" not in page.inner_text("body"), "visitor sees a bare error"
+    assert page.is_visible("#btnSunLoadDisk") and page.is_visible("#btnSunLoadKernel")
+    assert page.is_disabled("#btnSunLoadKernel"), "the kernel needs its disk first"
+    shot("sun_notice")
+    page.click("#btnLinux")
+    page.wait_for_selector("#sunGuide", state="hidden", timeout=30000)
+    page.goto(url + "/?boot=mac")
+    page.wait_for_selector("#macGuide", state="visible", timeout=15000)
+    assert "not included" in page.inner_text("#macGuide")
+    page.wait_for_timeout(2500)
+    assert "System 7.5 Ready" not in page.inner_text("#focusHint"), "the self-test must not pass itself off as System 7"
+    shot("mac_notice")
+
+
+def sun(page, url, shot):
+    page.goto(url + "/?boot=sun3x")
+    page.wait_for_selector("#sunGuide", state="visible", timeout=15000)
+    page.set_input_files("#sunDiskInput", str(OS / "sunos411-root.img.gz"))
+    page.wait_for_selector("#btnSunLoadKernel:enabled", timeout=60000)
+    page.set_input_files("#sunKernelInput", str(OS / "sunos411-vmunix.gz"))
+    disk_reads(page, "sd0", 2100, 90)  # about 2,140 at the login prompt
+    assert page.is_hidden("#sunGuide")
+    shot("sun_own_copy")
+
+
+def mac(page, url, shot):
+    with tempfile.TemporaryDirectory() as d:
+        disk = Path(d) / "my-system7.dsk"
+        with gzip.open(OS / "system7-world.dsk.gz") as a, open(disk, "wb") as b:
+            shutil.copyfileobj(a, b, 1 << 20)
+        page.goto(url + "/?boot=mac")
+        page.wait_for_selector("#macGuide", state="visible", timeout=15000)
+        page.set_input_files("#macDiskInput", str(disk))
+        hint(page, "Attached my-system7.dsk", 60)
+        page.set_input_files("#macRomInput", str(OS / "mac-iici.rom"))
+        page.wait_for_selector("#macGuide", state="hidden", timeout=15000)
+        disk_reads(page, "SCSI", 3000, 100)  # far beyond the start of System 7, close to the Finder
+        shot("mac_own_copy")
+
+
+def main():
+    args = sys.argv[1:]
+    shots = Path(args[args.index("--shots") + 1]) if "--shots" in args else None
+    names = [a for a in args if a in ("notice", "sun", "mac")] or ["notice", "sun", "mac"]
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    need = {"notice": [], "sun": BLOCKED[2:], "mac": BLOCKED[:2]}
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome")
+        for n in names:
+            if not all((OS / f).exists() for f in need[n]):
+                print(f"  [SKIP] {n}: no own copies in {OS}")
+                continue
+            page = browser.new_page(viewport={"width": 1400, "height": 1000})
+            globals()[n](page, f"http://127.0.0.1:{srv.server_port}", lambda name: shots and page.screenshot(path=str(shots / f"{name}.png")))
+            page.close()
+            print(f"  [PASS] own copies: {n}")
+        browser.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -11,7 +11,7 @@ VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
 ARM_GCC    := arm-none-eabi-gcc
 QEMU_ARM   := qemu-system-arm
 
-.PHONY: all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
+.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
 
 all: test
 
@@ -146,6 +146,12 @@ test-emu:
 	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_emu && /tmp/jes16_test_emu && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu
 	node emulator/tests/test_wasm.mjs
 	python3 tools/jes16_dev_server.py --selftest
+
+# Needs Python Playwright and Google Chrome, so it is not part of "make test".
+# If your python3 has no Playwright: make test-page PAGE_PYTHON=/path/to/python3
+PAGE_PYTHON ?= python3
+test-page:
+	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 
 test-fw:
 	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID), Bootinfo & MC68030 ROM Tests ---"

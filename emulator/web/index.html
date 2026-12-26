@@ -487,6 +487,7 @@
     font-weight: 600;
   }
   .amiga-guide a:hover { text-decoration: underline; }
+  .amiga-guide button:disabled { opacity: 0.45; cursor: not-allowed; }
   .amiga-guide-note {
     font-size: 10.5px;
     color: #5b584f;
@@ -979,6 +980,33 @@
         <input type="file" id="amigaAdfInput" accept=".adf,.ADF,.gz" hidden />
       </div>
       <!-- How to Boot Original Commodore AmigaOS Instructions -->
+      <div class="amiga-guide" id="sunGuide" style="display:none;">
+        <div class="amiga-guide-hdr">
+          <span>SunOS: bring your own copy</span>
+          <span class="pill">Stays in Your Browser &middot; Never Uploaded</span>
+        </div>
+        <div>SunOS is Sun's software, so it is <strong>not included</strong> on this site. With your own copy of SunOS 4.1.1 for the Sun-3/80 it runs here:</div>
+        <ol>
+          <li><button class="tactile" id="btnSunLoadDisk">Attach SunOS disk</button> your root disk image (<code>.img</code> or <code>.img.gz</code>)</li>
+          <li><button class="tactile" id="btnSunLoadKernel" disabled>Load SunOS kernel</button> the <code>vmunix</code> file from that system (plain or <code>.gz</code>)</li>
+        </ol>
+        <div class="amiga-guide-note">
+          Only have the installation files? <a href="https://github.com/ajokela/jes68k/blob/main/tools/build_sun3x_disk.py" target="_blank" rel="noopener">Our build script</a> makes both files from your own SunOS 4.1.1 installation archive.
+        </div>
+        <input type="file" id="sunDiskInput" accept=".img,.gz" hidden />
+        <input type="file" id="sunKernelInput" hidden />
+      </div>
+      <div class="amiga-guide" id="macGuide" style="display:none;">
+        <div class="amiga-guide-hdr">
+          <span>Mac System 7: bring your own copy</span>
+          <span class="pill">Stays in Your Browser &middot; Never Uploaded</span>
+        </div>
+        <div>The Mac ROM and System 7 are Apple's software, so they are <strong>not included</strong> on this site. The screen above shows our own self-test. With your own copies, System 7 runs here:</div>
+        <ol>
+          <li>Click <strong>Attach Sys 7 .hda/.dsk</strong> above and choose your System 7 disk image.</li>
+          <li>Click <strong>Load Mac IIci .rom</strong> above and choose your 512 KB Mac IIci ROM.</li>
+        </ol>
+      </div>
       <div class="amiga-guide" id="amigaGuide" style="display:none;">
         <div class="amiga-guide-hdr">
           <span>How to Boot Original Commodore AmigaOS (Workbench 1.3 / 2.1 / 3.1 / 3.2)</span>
@@ -1084,10 +1112,10 @@
         <div class="mode-btns" id="launcherGrid">
           <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
           <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
-          <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Boot real SunOS 4.1.1 (sun3x) on Sun-3/80 Hydra (MC68030 + MC68882 + ESP100 SCSI + LANCE le0)">&#9728; SunOS 4.1.1 (3/80)</button>
+          <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Sun-3/80 (MC68030 + MC68882 + ESP100 SCSI + LANCE le0). SunOS is not included: bring your own copy">&#9728; SunOS 4.1.1 (3/80)</button>
           <button class="tactile openbsd" id="btnOpenBSD" data-target="openbsd" title="Boot real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B SCSI + LANCE le0)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2.5px;margin-right:3px;"><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="10.2" y1="6.3" x2="10.2" y2="2.6"/><line x1="6.0" y1="7.8" x2="3.6" y2="5.1"/><line x1="14.2" y1="7.8" x2="16.4" y2="5.1"/><line x1="10.2" y1="18.7" x2="10.2" y2="22.0"/><line x1="6.0" y1="17.2" x2="3.6" y2="19.9"/><line x1="14.2" y1="17.2" x2="16.4" y2="19.9"/><line x1="3.8" y1="10.6" x2="1.5" y2="9.4"/><line x1="3.8" y1="14.6" x2="1.5" y2="15.8"/></g><ellipse cx="10.2" cy="12.5" rx="6.6" ry="5.9" fill="currentColor"/><path d="M16.1,12.5 L22.6,8.0 L21.0,12.5 L22.6,17.0 Z" fill="currentColor"/><circle cx="7.4" cy="10.8" r="1.55" fill="#7c5204"/><circle cx="7.0" cy="10.4" r="0.55" fill="#ffffff"/><path d="M4.2,13.8 Q5.6,14.8 7.0,13.9" fill="none" stroke="#7c5204" stroke-width="1.3" stroke-linecap="round"/></svg>OpenBSD 5.5 (147)</button>
           <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)">&#10003; Amiga 3000 (ECS)</button>
-          <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
+          <button class="tactile macii" id="btnMacII" data-target="mac" title="Classic Macintosh IIci: our self-test, or System 7 with your own Mac ROM and disk (not included)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)">&#8862; Calculator</button>
           <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)">&#9638; MicroSD Boot Menu</button>
@@ -1198,6 +1226,8 @@
   const cmdBarOpenBSD = document.getElementById("cmdBarOpenBSD");
   const cmdBarAmiga = document.getElementById("cmdBarAmiga");
   const amigaGuide = document.getElementById("amigaGuide");
+  const macGuide = document.getElementById("macGuide");
+  const sunGuide = document.getElementById("sunGuide");
   let sunShowBwtwo = false;
 
   /* WebAudio 44.1 kHz Stereo Engine (Sega Genesis PSG+YM2612 & Classic Mac IIci ASC) */
@@ -1300,6 +1330,8 @@
     cmdBarOpenBSD.style.display = (kind === "openbsd") ? "flex" : "none";
     cmdBarAmiga.style.display   = (kind === "amiga") ? "flex" : "none";
     amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
+    macGuide.style.display      = "none"; /* shown by startMacSelfTest() */
+    sunGuide.style.display      = "none"; /* shown by showSunGuide() */
     ti68kKeypadPanel.classList.toggle("visible", kind === "ti68k");
     if (kind !== "ti68k") resetTIKeypad();
     screenWrap.style.cursor     = (kind === "mac" || kind === "amiga") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
@@ -1910,9 +1942,11 @@
   async function fetchGunzip(url) {
     const resp = await fetch(url);
     if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
-    const ds = new DecompressionStream("gzip");
-    const ab = await new Response(resp.body.pipeThrough(ds)).arrayBuffer();
-    return new Uint8Array(ab);
+    return gunzip(resp.body);
+  }
+
+  async function gunzip(stream) {
+    return new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   }
 
   // Stream a gzipped disk image straight into sparse 64 KB paged VirtIO-blk ld0 (only 64 KB temp buffer!)
@@ -2070,30 +2104,20 @@
     setMenuStatus("Loading SunOS 4.1.1 vmunix + SCSI root disk...");
     focusHint.textContent = "Streaming SunOS 4.1.1 root disk into sparse ESP100 SCSI sd0...";
     try {
-      const [kernel, diskResp] = await Promise.all([
-        fetchGunzip("os/sunos411-vmunix.gz"),
-        fetch("os/sunos411-root.img.gz"),
-      ]);
-      if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/sunos411-root.img.gz (run 'make sunos-disk')`);
+      /* SunOS is not part of the public site: without the two files the visitor is asked for their own copy */
+      const kernelResp = await fetch("os/sunos411-vmunix.gz");
+      const diskResp = kernelResp.ok ? await fetch("os/sunos411-root.img.gz") : null;
+      if (!diskResp || !diskResp.ok) {
+        showSunGuide();
+        return;
+      }
+      const kernel = await gunzip(kernelResp.body);
       await streamGunzipToSparseDisk(diskResp.body, 274 * 512, (pct) => {
         statusOverride = `Streaming 68.5 MB SunOS 4.1.1 root disk into SCSI sd0: ${pct}%`;
         dasmBox.textContent = statusOverride;
         setMenuStatus(`Streaming SunOS 4.1.1 SCSI root disk: ${pct}%`);
       });
-      const kPtr = Mod._malloc(kernel.length);
-      Mod.HEAPU8.set(kernel, kPtr);
-      const ok = Mod._jes16_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
-      Mod._free(kPtr);
-      if (!ok) throw new Error("Sun-3/80 loader rejected SunOS 4.1.1 a.out kernel");
-      sunShowBwtwo = false;
-      Mod._jes16_wasm_sun3x_set_video(0);
-      btnSunVideo.classList.remove("active");
-      btnSunVideo.textContent = "Video: ttya";
-      setBootKind("sun3x");
-      setTurbo(true);
-      statusOverride = "";
-      focusHint.textContent = "Booting SunOS 4.1.1 (GENERIC) on Sun-3/80 Hydra...";
-      screenWrap.focus();
+      bootSunKernel(kernel);
     } catch (err) {
       statusOverride = `SunOS 4.1.1 boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2101,6 +2125,66 @@
       btnSun3x.disabled = false;
     }
   }
+
+  function bootSunKernel(kernel) {
+    const kPtr = Mod._malloc(kernel.length);
+    Mod.HEAPU8.set(kernel, kPtr);
+    const ok = Mod._jes16_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
+    Mod._free(kPtr);
+    if (!ok) throw new Error("this is not a SunOS 4.1.1 kernel for the Sun-3/80");
+    sunShowBwtwo = false;
+    Mod._jes16_wasm_sun3x_set_video(0);
+    btnSunVideo.classList.remove("active");
+    btnSunVideo.textContent = "Video: ttya";
+    setBootKind("sun3x");
+    setTurbo(true);
+    statusOverride = "";
+    focusHint.textContent = "Booting SunOS 4.1.1 (GENERIC) on Sun-3/80 Hydra...";
+    screenWrap.focus();
+  }
+
+  const btnSunLoadDisk = document.getElementById("btnSunLoadDisk");
+  const btnSunLoadKernel = document.getElementById("btnSunLoadKernel");
+  const sunDiskInput = document.getElementById("sunDiskInput");
+  const sunKernelInput = document.getElementById("sunKernelInput");
+
+  function showSunGuide() {
+    enterBootMenu();
+    btnSunLoadKernel.disabled = true;
+    sunGuide.style.display = "block";
+    focusHint.textContent = "SunOS is not included · Load your own copy below the screen";
+    setMenuStatus("SunOS is not included: load your own copy below the screen");
+  }
+
+  btnSunLoadDisk.addEventListener("click", () => sunDiskInput.click());
+  btnSunLoadKernel.addEventListener("click", () => sunKernelInput.click());
+  sunDiskInput.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    btnSunLoadKernel.disabled = true;
+    try {
+      await handleFile(file);
+      btnSunLoadKernel.disabled = false;
+      focusHint.textContent = `Attached ${file.name} · Now load the SunOS kernel (vmunix)`;
+    } catch (err) {
+      statusOverride = `Could not read ${file.name}: ${err.message}`;
+      focusHint.textContent = statusOverride;
+    }
+    e.target.value = "";
+  });
+  sunKernelInput.addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      const packed = head[0] === 0x1f && head[1] === 0x8b;
+      bootSunKernel(packed ? await gunzip(file.stream()) : new Uint8Array(await file.arrayBuffer()));
+    } catch (err) {
+      statusOverride = `Could not start ${file.name}: ${err.message}`;
+      focusHint.textContent = statusOverride;
+    }
+    e.target.value = "";
+  });
   btnSun3x.addEventListener("click", startSunOS411);
   btnSunVideo.addEventListener("click", () => {
     sunShowBwtwo = !sunShowBwtwo;
@@ -2445,6 +2529,7 @@
     setTurbo(false);
     if (Mod._jes16_wasm_boot_mac_selftest()) {
       setBootKind("mac");
+      macGuide.style.display = "block";
       focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB) · Drop 512KB .rom + Sys 7 .hda/.dsk";
       screenWrap.focus();
     }
@@ -2996,7 +3081,7 @@
           focusHint.textContent = `Mac IIci POST: Testing 64 MB RAM (${effMhz.toFixed(0)} MHz fast-forward)...`;
         } else if (macAutoBootTurbo && t.mac_loaded) {
           focusHint.textContent = `Booting System 7.5 (${effMhz.toFixed(0)} MHz · SCSI R${t.mac_scsi_rd}) — Finder ready soon...`;
-        } else if (t.mac_loaded && !statusOverride) {
+        } else if (t.mac_loaded && !statusOverride && !t.mac_label.includes("Self-Test")) {
           focusHint.textContent = `Mac IIci / System 7.5 Ready (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · Move/Click Mouse & Type (ADB)`;
         }
       }
