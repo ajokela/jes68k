@@ -1,11 +1,14 @@
 # The boot race: a 60-second 4K film for the JES-68K
 
-Status: finished and published on 2026-12-26: https://youtu.be/hZztPqVPvIU and https://jes.quest/jes68k/
-Sample frame: `2026-12-25-boot-race-frame.png` (from the finished film, 15 seconds into the race)
+Status: finished and published on 2026-12-26: https://youtu.be/dPMDUrxgN08 and https://jes.quest/jes68k/
+Sample frame: `2026-12-25-boot-race-frame.png` (51 seconds into the race)
+
+Corrected the same day: the first version showed NetBSD, OpenBSD and SunOS with shortened start-ups. Now every system runs
+its full start-up scripts with its usual services, so NetBSD is last instead of OpenBSD, and Linux is ready before SunOS.
 
 ## Idea
 All eight systems start at the same moment on one split screen, with a running clock. Each one lights up when you could
-start using it. The calculator wins at once. OpenBSD arrives last, long after everyone else has gone home.
+start using it. The calculator wins at once. NetBSD arrives last, long after everyone else has gone home.
 
 **Why:** the site says "eight 68K worlds" but never shows them together, and the commercial shows the Mac only in a self-test.
 A race makes people watch to the end. **After watching, they should** click through and boot one themselves.
@@ -15,21 +18,23 @@ A race makes people watch to the end. **After watching, they should** click thro
 | Film time | On screen | Clock |
 |---|---|---|
 | 0-5 s | Dark room, the front lights of the machine come on one by one (the board has no power switch). "One machine. Eight worlds." | 0:00 |
-| 5-33 s | Real time. Calculator (0.15 s), Genesis (1.9), Amiga (4.4), SunOS (11.3), Linux (19.6), NetBSD (27.3) | 0:00-0:28 |
-| 33-40 s | Four times as fast. The Mac's tile, black until now, smiles and reaches its desktop (54) | 0:28-0:56 |
-| 40-48 s | Eleven times as fast. Only OpenBSD is left, scrolling (143.7) | 0:56-2:24 |
-| 48-52 s | OpenBSD finishes. All eight tiles are alive | stopped |
+| 5-20 s | Real time. Calculator (0.15 s), Genesis (1.9), Amiga (4.4) | 0:00-0:15 |
+| 20-30.7 s | Four times as fast. Linux (19.6), SunOS (29.8), then the Mac smiles and reaches its desktop (54.1) | 0:15-0:58 |
+| 30.7-48 s | 32 times as fast. OpenBSD (252.2), then only NetBSD is left, scrolling (610.4) | 0:58-10:10 |
+| 48-52 s | NetBSD has finished. All eight tiles are alive | stopped |
 | 52-60 s | Order of finish, then "Boot one yourself: jes68k.jes.quest" | - |
 
-Speeding up is always shown on screen ("4x", "11x"), and the clock keeps showing the true time.
+Speeding up is always shown on screen ("4x", "32x"), and the clock keeps showing the true time.
 
 ## Sound
 The sound carries it, as with the games you remember. An original chip tune gains one instrument each time a system finishes,
 so all eight play together only at the end. Every finish gets its own short sound. No Apple startup chime: it is a trademark.
 
 ## Rules
-- Real emulator footage, never mocked up. Two small lines on screen throughout: "JES-68K emulator, each system at its own clock
-  speed. No hardware has been built yet." and "The calculator is our own program. NetBSD and SunOS use shortened start-up scripts."
+- Real emulator footage, never mocked up. Two small lines on screen throughout: "JES-68K emulator, own clock speeds, full
+  start-up scripts. No hardware built yet." and "The calculator, the small Linux and the AROS start-up disk are our own."
+- The clock starts with the kernel, the emulated disk has no delays, and each Unix system has been started once before.
+  In SunOS only the steps for a separate /usr partition and for the NIS network directory are left out.
 - The calculator is our own small program, not Texas Instruments software, so its tile says "JES CALCULATOR". It works out the
   two sums on its opening screen itself. (Corrected on 2026-12-26: before, the answers were stored text under a TI name.)
 - Clock speeds: calculator 12 MHz, Genesis 7.67 MHz, all others 25 MHz.
