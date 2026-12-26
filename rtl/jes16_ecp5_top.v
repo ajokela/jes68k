@@ -1,5 +1,5 @@
 // ============================================================================
-// JES-16 (jes68k) Rev 0.1 — Pin-Locked Lattice LFE5U-85F-6BG381C Top-Level SoC
+// JES-16 (jes68k) Rev 0.1 — Pin-Locked Lattice LFE5U-85F (caBGA-381) Top-Level SoC
 // 100% 1:1 Port Parity with hardware/jes16_rev01.lpf (All 205/205 ECP5 User I/Os!)
 //
 // Red-Team Hardened Real-Silicon Architecture (All RTL-C1..C8 & H1..H7 Closed):
@@ -143,11 +143,14 @@ module jes16_ecp5_top (
 `endif
 
     // Power-On Reset (gated on PLL lock, registered cleanly on clk_sys_50m for 125 MHz recovery margin!)
+    // It also waits until the CPU clock pin has taken over (jes16_cpu_clk_out). A loss of lock shorter than one clock could be
+    // missed here, but it switches that pin off for 10 us, and that is never missed.
+    wire cpu_clk_on;
     reg [15:0] por_cnt   = 16'd0;
     reg        sys_rst_n = 1'b0;
     wire       por_done  = (por_cnt == 16'hFFFF);
     always @(posedge clk_sys_50m) begin
-        if (!pll_locked) begin
+        if (!pll_locked || !cpu_clk_on) begin
             por_cnt   <= 16'd0;
             sys_rst_n <= 1'b0;
         end else if (!por_done) begin
@@ -185,20 +188,19 @@ module jes16_ecp5_top (
     wire clk_50m_tick_100m = 1'b1;
 `endif
 
-    // Clean dedicated ECP5 IOLOGIC ODDRX1F clock forwarding for MC68030 CLK (25 MHz) & SDRAM CLK (~50 MHz)
+    // Clean dedicated ECP5 IOLOGIC ODDRX1F clock forwarding for MC68030 CLK (25 MHz) & SDRAM CLK (~50 MHz).
+    // The CPU clock pin stays Hi-Z until the PLL is locked: until then the board's own 25 MHz clock (Y4, U_KEEPCLK) drives the line.
 `ifdef SYNTHESIS
-    ODDRX1F u_oddr_cpu_clk (
-        .D0(1'b1), .D1(1'b0), .SCLK(clk_pix_25m), .RST(1'b0), .Q(fpga_cpu_clk)
-    );
+    wire clk_cpu_25m = clk_pix_25m;
     ODDRX1F u_oddr_sdram_clk (
         .D0(1'b0), .D1(1'b1), .SCLK(clk_sys_50m), .RST(1'b0), .Q(sdram_clk)
     );
 `else
-    reg cpu_clk_div = 1'b0;
-    always @(posedge clk_sys_50m) cpu_clk_div <= ~cpu_clk_div;
-    assign fpga_cpu_clk = cpu_clk_div;
-    assign sdram_clk    = ~clk_sys_50m;
+    reg clk_cpu_25m = 1'b0;
+    always @(posedge clk_sys_50m) clk_cpu_25m <= ~clk_cpu_25m;
+    assign sdram_clk = ~clk_sys_50m;
 `endif
+    jes16_cpu_clk_out u_cpu_clk_out (.clk_25m(clk_cpu_25m), .pll_locked(pll_locked), .pin(fpga_cpu_clk), .on(cpu_clk_on));
 
     // ------------------------------------------------------------------------
     // 2. Pack/Unpack Scalar LPF Pins into Clean Verilog Buses + Tri-State Pads

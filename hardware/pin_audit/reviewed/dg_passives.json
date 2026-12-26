@@ -22,9 +22,9 @@
    "+1V1",
    "GND"
   ],
-  "value": "100nF",
+  "value": "4.7uF",
   "verdict": "note",
-  "why": "The only 100 nF for three DVDD pins; the RP2350 datasheet asks for 100 nF at two of them and a further 4.7 uF at the third (p401)."
+  "why": "4.7 uF on the RP2350 core supply, the second one the datasheet asks for; it also wants 100 nF at two of the three DVDD pins (p401)."
  },
  "C12": {
   "nets": [

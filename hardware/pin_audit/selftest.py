@@ -110,32 +110,6 @@ def pads_misplaced(tag, rng, _):
     return tried, missed, ""
 
 
-def half_a_rework(tag, rng, _):
-    """A change by hand that was reviewed in advance. All of it must pass; without one of its pads or extra parts it must not."""
-    t, missed, tried = Bench(tag), [], 0
-
-    def board_with(pads):
-        parts = {ref: copy.deepcopy(t.good[ref]) for ref, _ in pads}
-        for (ref, num), net in pads.items():
-            for p in parts[ref]["pads"]:
-                p["net"] = net if p["num"] == num else p["net"]
-        return {**t.good, **parts}
-    now = {(ref, p["num"]): p["net"] for ref, fp in t.good.items() for p in fp["pads"]}
-    for plan in t.audit.plans:
-        pads = {tuple(pad.split(".")): net for pad, net in plan["pads"].items()}
-        new = {pad: net for pad, net in pads.items() if now[pad] != net}
-        for left_out in [None] + sorted(new):
-            if new:
-                tried += 1
-                if bool(t.new_faults(board_with({k: v for k, v in new.items() if k != left_out}))) != (left_out is not None):
-                    missed.append(f"without {'.'.join(left_out)}" if left_out else "the complete change is not accepted")
-        for left_out in plan["extra_parts"] if set(plan["extra_parts"]) <= set(t.good) else []:
-            tried += 1
-            if not t.new_faults({ref: part for ref, part in t.good.items() if ref != left_out}):
-                missed.append(f"without {left_out}")
-    return tried, missed, ""
-
-
 def pad_not_solderable(tag, rng, _):
     """One pad far too narrow, without an opening in the solder mask, or without solder paste."""
     t, missed, tried = Bench(tag), [], 0
@@ -313,7 +287,6 @@ TESTS = {
     "wrong column in BOM or CPL": order_file_wrong,
     "excused pin or hole moved": excused_pin_moved,
     "two-pad part reversed, resized": two_pads_wrong,
-    "planned rework, whole or partial": half_a_rework,
     "part removed from the board": part_removed,
 }
 

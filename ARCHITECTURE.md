@@ -42,7 +42,7 @@ flowchart LR
 
     LS["5x SN74LVCH16T245 + 1x SN74LVC16T245 (Ioff Dual-Rail Shifters) + 2x SN74AHCT1G125 + BSS138 Open-Drain"]
 
-    subgraph FPGA["3.3 V Lattice ECP5-85F SoC (LFE5U-85F-6BG381I · 205/205 I/Os)"]
+    subgraph FPGA["3.3 V Lattice ECP5-85F SoC (LFE5U-85F-8BG381I · 205/205 I/Os)"]
         BRIDGE["MC68030 Bus Bridge (100 MHz 2x) + 6x Goldfish PIC + 2x RTC + TTY"]
         ARB["5-Port Priority SDRAM Arbiter + JEDEC CL=2 Ctrl"]
         VIO_BLK["VirtIO-MMIO v2 Block (ld0) + SDIO/SPI Engine"]
@@ -105,29 +105,30 @@ The mainboard (`hardware/jes16_rev01.kicad_pcb`, generated programmatically by [
 | Parameter | Specification |
 |---|---|
 | **Dimensions** | `150.0 × 128.0 mm`, `1.6 mm` FR-4, `3.0 mm` corner radius, 4× M3 mounting holes (`H1..H4` at `5.5 mm` corner insets) |
-| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`336` BOM parts / `326` POP SMT, `485` nets, `0` non-EP via-in-SMD-pad, `99/99` automated audit) |
+| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`350` BOM parts / `340` POP SMT, `489` nets, `0` non-EP via-in-SMD-pad, `113/113` automated audit) |
 | **ECP5 User I/O Allocation** | `205 / 205` pins 100% locked across 7 banks (`hardware/jes16_rev01.lpf` & `hardware/jes16_rev01_pinout.json`) |
 | **RF Keepout Zone** | All 6 copper layers cleared underneath the Raspberry Pi RM2 PCB antenna tip while preserving a solid GND return under the shielded `CYW43439` RF can |
 
 | Layer | Role | Controlled Impedance / Notes |
 |---|---|---|
-| `F.Cu` (L1) | Top Component & High-Speed Signal Layer | Primary BGA fanout, SDRAM, RMII, HDMI TMDS (`100 Ω` diff), USB (`90 Ω` diff), locked `0.80 mm` buck switching loops |
+| `F.Cu` (L1) | Top Component & High-Speed Signal Layer | Primary BGA fanout, SDRAM, RMII, short ends of the fast pairs (HDMI, USB and Ethernet run mainly on `In2.Cu` and `In3.Cu`), locked `0.80 mm` buck switching loops |
 | `In1.Cu` (L2) | Solid Ground Plane (`GND`) | Continuous unbroken RF/high-speed return reference beneath L1 |
 | `In2.Cu` (L3) | Inner Horizontal Signal Layer (`SigH`) | Horizontal bus routing (`CPU_A[31:0]`, `CPU_D[31:0]`, SDRAM) |
 | `In3.Cu` (L4) | Inner Vertical Signal Layer (`SigV`) | Vertical bus routing orthogonal to L3 to minimize crosstalk |
 | `In4.Cu` (L5) | Solid Power Plane (`+3V3`) | Low-inductance main digital distribution plane with multi-via buck stitching |
-| `B.Cu` (L6) | Bottom Signal & Split Power Floods (`+5V`, `+1V1`, `GND`) | Heavy `+5V` vintage bay & `+1V1` ECP5 core floods + BGA decoupling capacitors |
+| `B.Cu` (L6) | Bottom Signal & Split Power Floods (`+5V`, `+1V1`, `GND`) | Heavy `+5V` vintage bay & `+1V1` ECP5 core floods that reach down to the core capacitors at the lower edge of the BGA; no parts on this side |
 
 ### 2.2 5 V Vintage Bay & Physical MC68881/MC68882 FPU Interconnect
 
 Both the `MC68030RC` (128-pin PGA, Case `789C-01`) and `MC68881RC`/`MC68882RC` (68-pin PGA, Case `765A-03`) reside strictly in the 5 V domain so CPU-to-FPU coprocessor transfers occur directly at full 5 V speed without crossing the FPGA level shifters:
 
 * **Direct 32-Bit Coprocessor Bus:** `D[31:0]`, `A[4:1]`, `R/W`, `/AS`, `/DS`, `/RESET`, and `CPU_CLK_5V` connect directly between CPU and FPU (`A0 = SIZE = +5V` strapped for 32-bit port width per Motorola `MC68881UM` Table 9-2).
-* **Combinational CpID=1 Hardware Decode (`2× SN74AHCT138`):** Decodes `FC[2:0] == 3'b111`, `A[19:16] == 4'b0010` (Coprocessor Space), and `A[15:13] == 3'b001` (CpID 1) directly in 5 V logic to generate `/FPU_CS_N`.
+* **Combinational CpID=1 Hardware Decode (`2× MC74ACT138`):** Decodes `FC[2:0] == 3'b111`, `A[19:16] == 4'b0010` (Coprocessor Space), and `A[15:13] == 3'b001` (CpID 1) directly in 5 V logic to generate `/FPU_CS_N`.
 * **Automatic Empty-Socket Detection (`~SENSE`):** Pin `B4` (`~SENSE`) on the PGA-68 FPU socket is grounded internally inside every physical `MC68881`/`MC68882` chip and pulled up via `10 kΩ` on the PCB. If no FPU is populated, the hardware decoder automatically gates `/FPU_CS_N` inactive and returns a clean `/BERR` on CpID=1 accesses so NetBSD/Linux/Mac OS cleanly detects *FPU absent* (taking Line-F emulation without hanging the bus).
-* **Bus Termination Combiner (`SN74AHCT08`):** Combines the FPGA's translated `/DSACK0`, `/DSACK1`, and `/BERR` with the FPU's local `/DSACK0` and `/DSACK1` outputs without bus contention.
+* **Bus Termination Combiner (`MC74ACT08`):** Combines the FPGA's translated `/DSACK0`, `/DSACK1`, and `/BERR` with the FPU's local `/DSACK0` and `/DSACK1` outputs without bus contention.
 * **Clock & Reset Protection:**
   * `2× SN74AHCT1G125` single-gate buffers translate the FPGA's `ODDRX1F`-driven `25 MHz` clock cleanly to 5 V TTL/CMOS thresholds for `MC68030` and `MC68882`.
+  * **CPU Clock That Never Stops (`Y4` + `U_KEEPCLK`):** a `68030` may be damaged if its clock stops while it has power. Whenever the FPGA is empty, resetting or being reprogrammed, a second `50 MHz` oscillator halved by an `SN74LVC1G80` feeds the clock buffers with `25 MHz` through `330 Ω`. The FPGA takes over once its PLL has locked ([`rtl/jes16_cpu_clk_out.v`](rtl/jes16_cpu_clk_out.v)).
   * `BSS138` open-drain MOSFETs drive bidirectional `/RESET` and `/HALT` so the `MC68030` `RESET` instruction can safely pull `/RESET` low while the FPGA samples it.
   * **Unconfigured-FPGA Reset Guard (`Q_DONE`):** Holds `/RESET` actively low whenever `FPGA_DONE == 0`, preventing an unconfigured FPGA from releasing the `MC68030` into an undefined bus state during power-up or bitstream hot-swap.
 
@@ -140,9 +141,9 @@ Both the `MC68030RC` (128-pin PGA, Case `789C-01`) and `MC68881RC`/`MC68882RC` (
 | | 3. `J_USBA` Dual Stacked USB-A Host | Downstream of `FE1.1s` hub, two individual `AP2151WG-7` 500 mA switches + `47 µF` reservoirs |
 | | 4. `J_ETH` RJ45 100BASE-TX (`vioif0`) | `LAN8720A` (`PHYAD=0`) + integrated magnetics MagJack |
 | | 5. `J_ETH1` RJ45 100BASE-TX (`vioif1`) | `LAN8720A` (`PHYAD=1`) + integrated magnetics MagJack |
-| | 6. `J_CON` Cisco-Pinout RJ45 Console | `MAX3232ECSE+T` (`±15 kV` ESD) true RS-232 (`115200 8N1`), wired-OR RX with RP2350B via `BAT54A` |
+| | 6. `J_CON` Cisco-Pinout RJ45 Console | `MAX3232ECSE+` (`±15 kV` ESD) true RS-232 (`115200 8N1`), wired-OR RX with RP2350B via `BAT54A` |
 | | 7. `J_AUDIO` 3.5 mm Stereo Headphone | `PCM5102A` I2S DAC → 2:1 `10 kΩ` attenuator → `TPA6132A2` cap-free amp on quiet `+3V3_ANA` rail |
-| | 8. `J_HDMI` HDMI Type-A Video | `LVCMOS33D` (`SLEWRATE=FAST`) TMDS from ECP5 Bank 1; `AP2331SA-7` 200 mA `+5V_HDMI` switch; DDC/CEC/HPD via RP2350B `I2C0` |
+| | 8. `J_HDMI` HDMI Type-A Video | `LVCMOS33D` (`SLEWRATE=FAST`) TMDS from ECP5 Bank 1; `AP2331SA-7` 200 mA `+5V_HDMI` switch; DDC/CEC/HPD wired to the RP2350B (`I2C0`), not used by the firmware yet |
 | **Front Panel** | `SW_RST` Reset Button | Captive plunger → RP2350B `GPIO22` (`BTN_RST_N`) |
 | | 5× Acrylic Light-Pipe LEDs | `D_PWR` (Power), `D_68K` (MC68030 Active), `D_Z80` (Audio/Genesis Mode), `D_ETH` (LAN Link/Act), `D_BT` (Royal Blue Bluetooth 5.2 on RP2350B `GPIO41`) |
 | | `SW_MODE` Mode / Pairing Button | Captive plunger → RP2350B `GPIO23` (`BTN_MODE_N`) |
@@ -157,14 +158,14 @@ Model JES-68K runs from a single **5 V / 3 A USB-C** input (`J_PWR`), splitting 
 ```mermaid
 flowchart LR
     VBUS["J_PWR USB-C +5V (3.5A 1812 PPTC + Pre-Fuse TVS)"] --> V5["+5V Vintage & USB Rail (1oz B.Cu Plane)"]
-    V5 --> CPU5["MC68030RC + MC68882RC + 5V Glue + Level Shifter VccB"]
+    V5 --> CPU5["MC68030RC + MC68882RC + 5V Glue + U_LS6 VccB"]
     V5 --> USBSW["1x AP2171 (1A J_ACC) + 2x AP2151 (500mA USB-A1/A2) + 47uF"]
     V5 --> BUCK33["U_BUCK33: AP63300WU-7 (3.33V / 3A Sync Buck, SRP5030T 3.3uH)"]
     V5 --> BUCK11["U_BUCK11: AP63200WU-7 (1.10V / 2A Sync Buck, +3V3-Sequenced EN)"]
     V5 --> LDO33A["U_LDO33A: AP2112K-3.3 (Low-Noise LDO, ~55 mA Audio Only)"]
 
     BUCK33 --> V33["+3V3 Main Digital Rail (In4.Cu Plane)"]
-    V33 --> DIG33["ECP5 VCCIO0..8 + 2x SDRAM + RP2350B + RM2 + W25Q128 + FE1.1s + MAX3232E + Shifter VccA"]
+    V33 --> DIG33["ECP5 VCCIO0..8 + 2x SDRAM + RP2350B + RM2 + W25Q128 + FE1.1s + MAX3232E + Shifter VccA + VccB of U_LS1..U_LS5"]
     V33 --> FB_ETH["Ferrite Bead Filter -> +3V3_ETH (2x LAN8720A PHYs)"]
     V33 --> LDO25["U_LDO25: AP2112K-2.5 (2.5V / 600 mA LDO)"]
 
@@ -175,6 +176,8 @@ flowchart LR
 
 **Key Electrical Protections:**
 * **Zero Back-Powering (`Ioff`):** All six 16-bit bus transceivers (`U_LS1..U_LS5` `SN74LVCH16T245DGGR` with bus-hold; `U_LS6` non-bus-hold `SN74LVC16T245DGGR` so pull-ups never fight bus-hold) feature partial-power-down `Ioff` circuitry, eliminating floating CMOS shoot-through during MC68030 reset and asymmetric rail ramps.
+* **CPU-Side Logic Levels:** `VCCB` is `+3V3` on `U_LS1..U_LS5` and `+5V` on `U_LS6`, which only drives the CPU. The `MC68030` and `MC68882` guarantee only 2.4 V for a high: with `+5V` on `VCCB` these inputs would need 3.5 V, with `+3V3` they need 2.0 V, and they still accept 5 V signals.
+* **FPGA Power-On Protection (`Q_LSOE`):** The address shifters `U_LS3` and `U_LS4` stay off until the FPGA core has had its `+1V1` for 3 to 12 ms. Before that, a driven pin on the FPGA's left side has a low-impedance path to its neighbour, and Lattice warns of possible damage (`FPGA-DS-02012`, section 3.6).
 * **Audio / Ethernet Rail Separation:** The dual `LAN8720A` PHYs (~180 mA combined) draw from a dedicated ferrite-filtered `+3V3_ETH` branch off the 3 A `+3V3` buck, keeping `U_LDO33A` cool (~55 mA) and completely free of Ethernet switching noise (`TPA6132A2` strapped `G0=+3V3_ANA, G1=GND` for `0 dB` gain / `22 mW` headroom).
 * **USB Source-Current Sensing & Fault Protection:** `PWR_CC1/2` are sampled through `47 kΩ` series isolation resistors (`R_CC_ADC1/2`, preserving cold-socket `vRd-3.0` on unpowered plug-in!) by RP2350B `ADC2`/`ADC3` (`GPIO42`/`GPIO43`) so downstream USB host switches (`AP2171WG-7` 1 A on `J_ACC`, `AP2151WG-7` 500 mA on `USB-A1`/`USB-A2`) stay OFF on 500 mA PC debug connections and enable cleanly on `≥ 1.5 A / 3.0 A` USB-C supplies, with 15 ms software debounce on `USB_FLG_N`.
 
@@ -182,18 +185,18 @@ flowchart LR
 
 ## 4. Lattice ECP5-85F FPGA SoC Architecture
 
-The top-level RTL ([`rtl/jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v)) targets the **Lattice `LFE5U-85F-6BG381I`** (pin-compatible with `-6BG381C`/`-8BG381C`/`-8BG381I`, `84k LUT4`, `208 × 18 kb` EBR, `156 × 18×18` DSP slices) and achieves **100% 205/205 pin parity** with `hardware/jes16_rev01.lpf`.
+The top-level RTL ([`rtl/jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v)) targets the **Lattice `LFE5U-85F-8BG381I`** (pin-compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`, `84k LUT4`, `208 × 18 kb` EBR, `156 × 18×18` DSP slices) and achieves **100% 205/205 pin parity** with `hardware/jes16_rev01.lpf`.
 
 ### 4.1 Single-PLL Phase-Locked Clock Tree (`500 MHz` VCO `EHXPLLL`)
 
-A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by an `NB3L553DG` 1:4 low-skew clock fanout IC driving ECP5 ball `G2`, `U_ETH`, and `U_ETH1`) feeds an internal `EHXPLLL` (`VCO = 500 MHz`) producing four globally phase-locked clocks (eliminating multi-clock CDC hazards between CPU, SDRAM, Ethernet, and HDMI):
+A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by a `553MLFT` 1:4 low-skew clock fanout IC driving ECP5 ball `G2`, `U_ETH`, and `U_ETH1`) feeds an internal `EHXPLLL` (`VCO = 500 MHz`) producing four globally phase-locked clocks (eliminating multi-clock CDC hazards between CPU, SDRAM, Ethernet, and HDMI):
 
 | Output | Divider | Frequency | Consumers |
 |---|---|---|---|
 | `CLKOP` | `/10` | **50.0 MHz** | SDRAM controller, 5-port arbiter, VirtIO-MMIO engines, Dual RMII Ethernet MACs (`ETH_REFCLK`), IPC loader, peripheral tick |
 | `CLKOS` | `/5` | **100.0 MHz** | `MC68030` Bus Bridge (`BUS_2X_MODE=1`, `10 ns` sampling captures every `15 ns` back-to-back `/AS` high pulse) |
 | `CLKOS2` | `/4` | **125.0 MHz** | HDMI `10:1` TMDS serializer DDR bit clock (`250 Mbps` / lane for `640×480@60`) |
-| `CLKOS3` | `/20` | **25.0 MHz** | HDMI `640×480@60` pixel clock + `MC68030RC` / `MC68882RC` CPU clock (output via dedicated `ODDRX1F` primitive) |
+| `CLKOS3` | `/20` | **25.0 MHz** | HDMI `640×480@60` pixel clock + `MC68030RC` / `MC68882RC` CPU clock (output via `ODDRX1F`, switched on after PLL lock) |
 
 * **SDRAM Clock Alignment:** `SDRAM_CLK` (`50 MHz`) is driven via an inverted `ODDRX1F` (`180°` phase shift relative to FPGA launch edges) so setup/hold margins at both `W9825G6KH-6` packages are centered across PVT.
 
@@ -229,6 +232,7 @@ A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by an 
 | Module | File | Function |
 |---|---|---|
 | Top-Level SoC | [`rtl/jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v) | `EHXPLLL`, `ODDRX1F`, 5-port SDRAM arbiter, shared microSD tri-state mux, peripheral wiring |
+| CPU Clock Output | [`rtl/jes16_cpu_clk_out.v`](rtl/jes16_cpu_clk_out.v) | Drives the `25 MHz` CPU clock only while the PLL is locked; otherwise the pin is off and `Y4` + `U_KEEPCLK` on the board supply the clock |
 | CPU Bus Bridge | [`rtl/jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v) | 100 MHz `MC68030` bridge, 6× Goldfish PIC, 2× 64-bit Goldfish RTC, full-duplex DMA Goldfish TTY, `virtctrl` |
 | Stage-1 Boot ROM | [`rtl/jes16_bootrom.v`](rtl/jes16_bootrom.v) | 4 KB `68030` ROM mapped at `0xFF00_4000` (and reset overlay `0x0000_0000..0x0000_0007`) |
 | SDRAM Controller | [`rtl/jes16_sdram_ctrl.v`](rtl/jes16_sdram_ctrl.v) | Dual `W9825G6KH-6` JEDEC init (PREALL, 8× autorefresh, MRS CL=2), periodic refresh, DQM byte masking |
@@ -287,7 +291,7 @@ The **RP2350B (QFN-80)** runs bare-metal Pico SDK C11 firmware ([`firmware/rp235
 |---|---|---|
 | Bank 8 Fast IPC & UART1 | `GPIO0..9` | `IPC_CLK`, `IPC_CS_N`, `IPC_D[3:0]`, `IPC_IRQ_N`, `FPGA_PROG_N`, `IPC_UART_TX/RX` (`115200 8N1` console bridge) |
 | ECP5 Config & Flash | `GPIO10..15` | `FPGA_INIT_N`, `FPGA_DONE`, Hardware `SPI1` (`MISO/CS_N/CCLK/MOSI`) to `W25Q128JVSIQ` for unbrickable flashing |
-| HDMI Sideband | `GPIO16..19` | Hardware `I2C0` (`HDMI_SDA/SCL`) EDID/DDC, `HDMI_CEC`, `HDMI_HPD` |
+| HDMI Sideband | `GPIO16..19` | Hardware `I2C0` (`HDMI_SDA/SCL`) EDID/DDC, `HDMI_CEC`, `HDMI_HPD`: wired, not used by the firmware yet |
 | Power Safety & Buttons | `GPIO20..23` | `USB_PWR_EN`, `USB_FLG_N`, Front `BTN_RST_N`, Front `BTN_MODE_N` |
 | USB Hub & Debug UART | `GPIO26, 28..31` | `HUB_RST_N` (`FE1.1s`), `UART0` debug header (`J_UART`), `PIO-USB` Host `D+/D-` (`GPIO30..31`) |
 | Shared microSD Fallback | `GPIO32..36` | Hardware `SPI0` (`MISO/CS_N/CLK/MOSI/CD_N`) active only when FPGA tri-states SD bus (`FPGA_PROG_N=0` or IPC `SD_HOLD`) |
@@ -387,7 +391,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 | **PCB** | `118.0 × 68.0 mm`, 4-layer FR-4, EDAC `345-064-520-201` 64-pin edge connector (`2.54 mm` pitch) |
 | **Controller** | `RP2350B` (QFN-80) speaking USB CDC/Vendor over rear USB-C to mainboard `J_ACC` |
 | **5 V / 3.3 V Translation** | `2× SN74LVCH16T245` (`U_LS_A`/`U_LS_D`) + `1× SN74LVC16T245` (`U_LS_AUX`, non-bus-hold, all `Ioff` protected) + `2× SN74AHCT574` address latches for full 24-bit word-addressed Genesis ROM (`A[23:1]`) + 16-bit data (`D[15:0]`) |
-| **SRAM-Safe Power Gating** | Software-switched `AP2171WG-7` 5 V cartridge rail prevents battery-backed SRAM corruption on hot insertion/removal (`JECD_CMD_POWER_OFF` cuts power cleanly before eject) |
+| **SRAM-Safe Power Gating** | Software-switched `AP2171WG-7` 5 V cartridge rail is meant to prevent battery-backed SRAM corruption on hot insertion/removal; the dock's firmware needs the two fixes in section 6 of [`RED_TEAM_PRE_ORDER.md`](RED_TEAM_PRE_ORDER.md) first (`JECD_CMD_POWER_OFF` cuts power cleanly before eject) |
 | **Framing Protocol (`JECD`)** | Shared across the JES family (`0x01=NES72`, `0x02=SMS50`, `0x03=GENESIS64`): `[0..3]="JECD"`, `[4]=cmd`, `[5]=status`, `[6..7]=len (LE <= 1024)`, `[8..N]=payload`, `[N+1..N+2]=CRC-16/CCITT-FALSE` |
 | **Supported Commands** | `0x01 PING`, `0x02 PROBE_CART` (parses `$0100` Sega header/checksum/SRAM range), `0x03 READ_ROM`, `0x04 READ_SRAM`, `0x05 WRITE_SRAM`, `0x06 POWER_OFF` |
 
@@ -440,7 +444,7 @@ To validate every software layer and every physical hardware pin prior to PCB fa
 flowchart TD
     S1["Stage 1: Firmware Unit Suites (make test-fw) — RP2350B Boot, FAT32, W25Q, HID, BT 5.2, Menu, Bootinfo, JES-DG64 JECD"]
     S2["Stage 2: Native C11 SoC & Multi-OS Tests (make test-emu) — virt68k, Linux/NetBSD Boot, Mac, Sun3x, Amiga, Genesis, TI-68k, MVME147"]
-    S3["Stage 3: 10x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM/Blk, HDMI, IPC"]
+    S3["Stage 3: 12x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM/Blk, HDMI, IPC, CPU Clock"]
     S4["Stage 4: Hardware PCB & Pinout Red-Team Audit (make test-hw) — KiCad DRC + 205/205 LPF Parity + Every-IC Net Verification (verify_all_ics.py)"]
     S5["Stage 5: Full-Board 205-Pin Co-Simulation (make test-cosim) — Verilator Unmodified jes16_ecp5_top.v + External IC Models + Real ARM Cortex-M33 QEMU"]
 
@@ -465,7 +469,7 @@ flowchart TD
 | Directory / File | Contents |
 |---|---|
 | [`hardware/`](hardware/) | Programmatic KiCad 10 6-layer mainboard generator ([`build_jes16_pcb.py`](hardware/build_jes16_pcb.py)), [`jes16_rev01.kicad_pcb`](hardware/jes16_rev01.kicad_pcb), [`jes16_rev01.lpf`](hardware/jes16_rev01.lpf), [`jes16_rev01_pinout.json`](hardware/jes16_rev01_pinout.json), [`verify_all_ics.py`](hardware/verify_all_ics.py), Gerber/BOM/CPL fabrication exports, and [`cart_dock_genesis/`](hardware/cart_dock_genesis/) (`JES-DG64` 4-layer PCB) |
-| [`rtl/`](rtl/) | Synthesizable Lattice ECP5-85F Verilog RTL ([`jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v), [`jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v), SDRAM, VirtIO-MMIO block/dual-net, HDMI VT100, I2S audio, IPC loader) + 10 Icarus Verilog testbenches |
+| [`rtl/`](rtl/) | Synthesizable Lattice ECP5-85F Verilog RTL ([`jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v), [`jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v), SDRAM, VirtIO-MMIO block/dual-net, HDMI VT100, I2S audio, IPC loader, CPU clock output) + 12 Icarus Verilog testbenches |
 | [`firmware/rp2350_sysctrl/`](firmware/rp2350_sysctrl/) | RP2350B system controller Pico SDK firmware: FPGA loader, FAT32, W25Q flash, MicroSD Boot Menu, USB HID, CLI, and **RM2 CYW43439 Bluetooth 5.2** stack ([`jes16_hw.h`](firmware/rp2350_sysctrl/include/jes16_hw.h), [`jes16_bt.h`](firmware/rp2350_sysctrl/include/jes16_bt.h)) |
 | [`firmware/cart_dock_genesis/`](firmware/cart_dock_genesis/) | `JES-DG64` RP2350B cartridge reader firmware & [`jecd_protocol.h`](firmware/cart_dock_genesis/include/jecd_protocol.h) framing layer |
 | [`boot/m68k_bootrom/`](boot/m68k_bootrom/) | `m68k` bootinfo ABI generator & unit tests (`NetBSD/virt68k` & `Linux m68k` boot records) |

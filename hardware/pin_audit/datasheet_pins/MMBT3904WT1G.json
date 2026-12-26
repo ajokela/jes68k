@@ -1,0 +1,61 @@
+{
+ "mpn": "MMBT3904WT1G",
+ "manufacturer": "onsemi",
+ "description": "NPN general-purpose transistor, 40 V, 200 mA",
+ "mpn_check": "FOUND. MMBT3904WT1/D Rev. 11 p13 ordering table: 'MMBT3904WT1G | AM | SC-70/SOT-323 (Pb-Free) | 3,000 / Tape & Reel'. p1: SC-70 (SOT-323), CASE 419, STYLE 3. Look-alikes in the same package: MMBT3906WT1G is the PNP type (marking 2A).",
+ "package": "SC-70 (SOT-323), onsemi CASE 419, STYLE 3",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "MMBT3904WT1G, NPN; MMBT3906WT1G, PNP: General Purpose Transistors",
+   "doc_no": "MMBT3904WT1/D",
+   "rev_date": "Rev. 11, November 2026 (case outline 98ASB42819B issue R, 11 Oct 2022)",
+   "url": "https://www.onsemi.com/pdf/datasheet/mmbt3904wt1-d.pdf",
+   "page": "p1 symbol with pin numbers, maximum ratings, marking; p2 electrical characteristics; p13 ordering; p15 case outline, soldering footprint, STYLE 3 pin list"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "BASE",
+   "type": "input",
+   "function": "Base",
+   "requirement": "Needs a resistor in series: the base-emitter voltage stays at 0.65 to 0.85 V (p2). Emitter-base at most 6 V in reverse (p1)."
+  },
+  {
+   "num": "2",
+   "name": "EMITTER",
+   "type": "passive",
+   "function": "Emitter",
+   "requirement": "The more negative side of an NPN transistor."
+  },
+  {
+   "num": "3",
+   "name": "COLLECTOR",
+   "type": "passive",
+   "function": "Collector",
+   "requirement": "At most 40 V above the emitter (p1)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "SC-70, TOP view as drawn on p15. With the two-pin side at the BOTTOM: pin 1 (base) is bottom-LEFT, pin 2 (emitter) is bottom-RIGHT, pin 3 (collector) is alone at top-centre. With the two-pin side on the LEFT: pin 1 is TOP-left, pin 2 is BOTTOM-left, pin 3 is alone on the right.",
+ "geometry": {
+  "pitch_mm": 1.3,
+  "body_mm": [
+   2.0,
+   1.24
+  ],
+  "lead_span_mm": 2.1,
+  "recommended_land": "p15: 3 pads 0.70 (along the row) x 0.90 mm, rows 1.90 mm centre to centre, the two pads 1.30 mm apart. Pad centres in mm (x right, y up, top view, two-pin side at the bottom): 1 (-0.65,-0.95), 2 (+0.65,-0.95), 3 (0,+0.95)."
+ },
+ "limits": {
+  "collector_emitter_voltage_max": "40 V (p1)",
+  "emitter_base_voltage_max": "6 V (p1)",
+  "collector_current_max": "200 mA (p1)",
+  "current_gain": "at least 40 at 0.1 mA, 70 at 1 mA, 100 to 300 at 10 mA, VCE 1 V (p2)",
+  "saturation_voltage": "VCE at most 0.2 V at 10 mA with 1 mA of base current (p2)",
+  "base_emitter_voltage": "0.65 to 0.85 V at 10 mA with 1 mA of base current (p2)",
+  "power_dissipation": "150 mW at 25 C, 833 C/W (p1)"
+ },
+ "uncertainties": []
+}

@@ -15,7 +15,6 @@ sources instead:
   reviewed/<board>.json        what each pin is CONNECTED TO, and the judgement on it
   reviewed/order_codes.json    the exact part each review was about, the replacements that were compared
                                as well, and the parts PCBWay must not fit
-  reviewed/planned_rework.json changes by hand that were reviewed in advance: new nets and extra parts
 
 It fails if
   * a chip, connector or polarised part has no outside pin table
@@ -29,7 +28,8 @@ It fails if
   * a pad cannot be soldered: narrower than 0.15 mm, covered by solder mask or without solder paste
   * a value does not agree with the order code in the BOM
   * the BOM or the placement file says something else than the board: value, footprint, quantity, position, rotation, side
-  * the placement file lists a through-hole part or a part on the underside
+  * the placement file lists a through-hole part
+  * a part sits on the underside, or a surface-mounted part is left for you to solder: PCBWay fits the top side only
   * a part is marked "do not fit" that should be fitted, or the other way round
   * a reviewed part, a pin of a header or a mounting hole is missing
   * a net, a value or an order code has changed since it was reviewed, or the review recorded a fault
@@ -219,19 +219,8 @@ class Audit:
         self.replace = codes["replace"][tag]        # why the reviewed code should not be ordered any more
         if use_review and not (self.review and self.review_passives and self.review_codes):
             raise SystemExit(f"{tag}: the reviewed net list is empty, so nothing would be compared with it")
-        self.plans = load("reviewed/planned_rework.json")[tag] if use_review else []
         self.ranges = load("supply_ranges.json")
         self.views = {ref: v for v in load("orientation.json").values() for ref in v["refs"]}
-
-    def planned_rework(self):
-        """{(part, pin): net} of the changes by hand that were reviewed in advance. Half a change does not count: it stays a fault."""
-        nets = {(ref, p["num"]): p["net"] for ref, fp in self.board.items() for p in fp["pads"]}
-        done = {}
-        for plan in self.plans:
-            pads = {tuple(pad.split(".")): net for pad, net in plan["pads"].items()}
-            if all(nets.get(pad) == net for pad, net in pads.items()):
-                done.update(pads)
-        return done
 
     def bad(self, ref, pin, what):
         """Record a fault, unless a reviewer looked at exactly this pin on this net and accepted it with a reason."""
@@ -250,9 +239,6 @@ class Audit:
     def run(self):
         self.fail, self.accepted, self.notes, self.rows, self.ledger = [], [], [], [], []
         self.passives, self.mirror_ok, self.mirror_untested, self.two_pads_ok = [], [], [], []
-        self.planned = self.planned_rework()
-        self.by_hand = {ref: part for plan in self.plans if set(plan["extra_parts"]) <= set(self.board)
-                        for ref, part in plan["extra_parts"].items()}
         driven = defaultdict(list)   # net -> [(ref, pin, type)]
         for ref in sorted(self.board, key=pin_key):
             fp = self.board[ref]
@@ -301,12 +287,14 @@ class Audit:
         for ref, fp in self.board.items():
             if re.fullmatch(r"H\d+", ref):
                 continue
-            if ref in self.by_hand and ref not in self.bom:
-                continue
             if ref not in self.bom:
                 self.bad(ref, "-", "is on the board but not in the BOM")
                 continue
             row = self.bom[ref]
+            if fp["side"] != "F":
+                self.bad(ref, "-", "is on the underside, but PCBWay fits parts on the top only")
+            if ref in self.not_fitted and any(p["num"] and p["kind"] == "smd" for p in fp["pads"]):
+                self.bad(ref, "-", "is a surface-mounted part that PCBWay is told not to fit")
             for column, have in (("Value", fp["value"]), ("Footprint", fp["footprint"].split(":")[-1]),
                                  ("Qty", str(len(row["Designator"].split()))),
                                  ("Mount", "SMT" if any(p["num"] and p["kind"] == "smd" for p in fp["pads"]) else "THT"),
@@ -329,8 +317,6 @@ class Audit:
                 self.bad(ref, "-", f"placement file: column Populate says {row['Populate']}, the part is {'not ' if ref in self.not_fitted else ''}to be fitted")
             if self.bom.get(ref, {}).get("Mount") == "THT":
                 self.bad(ref, "-", "is a through-hole part but stands in the placement file")
-            if fp["side"] != "F":
-                self.bad(ref, "-", "is on the underside, but PCBWay fits parts on the top only")
             x, y, turn = (float(row[k]) for k in ("Mid X(mm)", "Mid Y(mm)", "Rotation"))
             bx, by, side = fp["x"] - ORIGIN[self.tag][0], ORIGIN[self.tag][1] - fp["y"], "Top" if fp["side"] == "F" else "Bottom"
             # written as "not all right", because a coordinate "nan" is neither larger nor smaller than anything
@@ -353,11 +339,10 @@ class Audit:
         if drawn and ordered and drawn.group(1) != ordered:
             self.bad(ref, "-", f"footprint is {drawn.group(1)}, the order code {self.mpn[ref]} is {ordered}")
         if self.review_passives:
-            rev, nets = self.review_passives.get(ref) or self.by_hand.get(ref), sorted(min(n) for n in pads.values())
-            planned = sorted(net for (part, _), net in self.planned.items() if part == ref)
+            rev, nets = self.review_passives.get(ref), sorted(min(n) for n in pads.values())
             if rev is None:
                 self.bad(ref, "-", "has never been reviewed")
-            elif nets != (planned or rev["nets"]) or (rev["value"] != fp["value"] and self.mpn.get(ref) not in self.approved.get(ref, [])):
+            elif nets != rev["nets"] or (rev["value"] != fp["value"] and self.mpn.get(ref) not in self.approved.get(ref, [])):
                 self.bad(ref, "-", f"changed since review: {rev['value']} {rev['nets']} then, {fp['value']} {nets} now")
             elif rev.get("verdict") == "note" and rev["value"] == fp["value"]:
                 self.notes.append((ref, "", rev["why"]))
@@ -401,7 +386,8 @@ class Audit:
         self.check_mirror(ref, fp, pads)
 
     def check_pads(self, ref, fp, pads):
-        """Can every pad be soldered, and is every reviewed pin there? Large centre pads get their paste through separate windows."""
+        """Can every pad be soldered, and is every reviewed pin there? Large centre pads get their paste through separate windows,
+        parts that you solder yourself need none."""
         windows = [(p["x"], p["y"]) for p in fp["pads"] if not p["num"] and any("Paste" in la for la in p["layers"])]
         for p in fp["pads"]:
             if not p["num"]:
@@ -410,7 +396,7 @@ class Audit:
                 self.bad(ref, "-", f"pad {p['num']} is only {min(p['size'])} mm wide")
             if not any("Mask" in la for la in p["layers"]):
                 self.bad(ref, "-", f"pad {p['num']} is covered by solder mask")
-            if p["kind"] == "smd" and not any("Paste" in la for la in p["layers"]) \
+            if p["kind"] == "smd" and ref not in self.not_fitted and not any("Paste" in la for la in p["layers"]) \
                     and not any(math.dist((p["x"], p["y"]), w) < 0.75 * max(p["size"]) for w in windows):
                 self.bad(ref, "-", f"pad {p['num']} gets no solder paste")
         for num in sorted(set(self.review.get(ref, {})) - set(pads), key=pin_key):
@@ -422,8 +408,6 @@ class Audit:
         rev = self.review.get(ref, {}).get(num)
         if rev is None:
             self.bad(ref, num, f"{pname or 'pin'} on '{net}' has never been reviewed")
-        elif (ref, num) in self.planned:
-            return
         elif rev["net"] != net:
             self.bad(ref, num, f"{rev['datasheet_name']}: changed since review, '{rev['net'] or 'open'}' then, '{net or 'open'}' now")
         elif rev["verdict"] == "fault":

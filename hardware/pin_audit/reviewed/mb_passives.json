@@ -49,9 +49,9 @@
    "+3V3_ANA",
    "GND"
   ],
-  "value": "1uF",
-  "verdict": "note",
-  "why": "1 uF on the amplifier supply; the datasheet asks for 2.2 uF within 5 mm (p17)."
+  "value": "2.2uF",
+  "verdict": "ok",
+  "why": "2.2 uF on the amplifier supply, 3.9 mm away, as the datasheet asks (p17)."
  },
  "C_AMP_VSS": {
   "nets": [
@@ -265,9 +265,9 @@
    "+3V3_ANA",
    "GND"
   ],
-  "value": "100nF",
+  "value": "4.7uF",
   "verdict": "note",
-  "why": "100 nF is the only capacitor near AVDD and CPVDD of the audio converter; its datasheet shows 0.1 uF + 10 uF at each of the two pins (Fig. 33, p26)."
+  "why": "4.7 uF is the only capacitor near AVDD and CPVDD of the audio converter; its datasheet shows 0.1 uF + 10 uF at each of the two pins (Fig. 33, p26)."
  },
  "C_DAC_CP": {
   "nets": [
@@ -283,9 +283,9 @@
    "+3V3",
    "GND"
   ],
-  "value": "100nF",
+  "value": "4.7uF",
   "verdict": "note",
-  "why": "100 nF on DVDD; Fig. 33 also shows 10 uF there, which the +3V3 rail only offers further away."
+  "why": "4.7 uF on DVDD; Fig. 33 shows 0.1 uF + 10 uF there."
  },
  "C_DAC_LDO": {
   "nets": [
@@ -546,7 +546,7 @@
   ],
   "value": "100nF",
   "verdict": "note",
-  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+  "why": "100 nF on the FPGA core supply, 9 to 12 mm from the nearest ball, on thin track. With C_FPGA15-C_FPGA19 there are ten capacitors for 20 supply balls; Lattice asks for one per ball (TN-02038 p10)."
  },
  "C_FPGA10": {
   "nets": [
@@ -593,6 +593,51 @@
   "verdict": "note",
   "why": "100 nF on the FPGA's 3.3 V I/O supply; there are 7 for 18 balls and Lattice asks for one per ball and 10 uF per bank (TN-02038 p10)."
  },
+ "C_FPGA15": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the FPGA core supply at the lower edge of the chip, 8 to 12 mm from the nearest ball, with vias of its own into the +1V1 pour and the ground plane. 1 uF rather than 100 nF, because by calculation 100 nF leaves the supply weak around 2 MHz. Lattice asks for one capacitor per power pin, as close as possible (FPGA-TN-02038-2.1 p28). Closer would only be possible on the underside, where PCBWay fits no parts."
+ },
+ "C_FPGA16": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the FPGA core supply at the lower edge of the chip, 8 to 12 mm from the nearest ball, with vias of its own into the +1V1 pour and the ground plane. 1 uF rather than 100 nF, because by calculation 100 nF leaves the supply weak around 2 MHz. Lattice asks for one capacitor per power pin, as close as possible (FPGA-TN-02038-2.1 p28). Closer would only be possible on the underside, where PCBWay fits no parts."
+ },
+ "C_FPGA17": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the FPGA core supply at the lower edge of the chip, 8 to 12 mm from the nearest ball, with vias of its own into the +1V1 pour and the ground plane. 1 uF rather than 100 nF, because by calculation 100 nF leaves the supply weak around 2 MHz. Lattice asks for one capacitor per power pin, as close as possible (FPGA-TN-02038-2.1 p28). Closer would only be possible on the underside, where PCBWay fits no parts."
+ },
+ "C_FPGA18": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the FPGA core supply at the lower edge of the chip, 8 to 12 mm from the nearest ball, with vias of its own into the +1V1 pour and the ground plane. 1 uF rather than 100 nF, because by calculation 100 nF leaves the supply weak around 2 MHz. Lattice asks for one capacitor per power pin, as close as possible (FPGA-TN-02038-2.1 p28). Closer would only be possible on the underside, where PCBWay fits no parts."
+ },
+ "C_FPGA19": {
+  "nets": [
+   "+1V1",
+   "GND"
+  ],
+  "value": "1uF",
+  "verdict": "note",
+  "why": "1 uF on the FPGA core supply at the lower edge of the chip, 8 to 12 mm from the nearest ball, with vias of its own into the +1V1 pour and the ground plane. 1 uF rather than 100 nF, because by calculation 100 nF leaves the supply weak around 2 MHz. Lattice asks for one capacitor per power pin, as close as possible (FPGA-TN-02038-2.1 p28). Closer would only be possible on the underside, where PCBWay fits no parts."
+ },
  "C_FPGA2": {
   "nets": [
    "+1V1",
@@ -600,7 +645,7 @@
   ],
   "value": "100nF",
   "verdict": "note",
-  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+  "why": "100 nF on the FPGA core supply, 9 to 12 mm from the nearest ball, on thin track. With C_FPGA15-C_FPGA19 there are ten capacitors for 20 supply balls; Lattice asks for one per ball (TN-02038 p10)."
  },
  "C_FPGA3": {
   "nets": [
@@ -609,7 +654,7 @@
   ],
   "value": "100nF",
   "verdict": "note",
-  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+  "why": "100 nF on the FPGA core supply, 9 to 12 mm from the nearest ball, on thin track. With C_FPGA15-C_FPGA19 there are ten capacitors for 20 supply balls; Lattice asks for one per ball (TN-02038 p10)."
  },
  "C_FPGA4": {
   "nets": [
@@ -618,7 +663,7 @@
   ],
   "value": "100nF",
   "verdict": "note",
-  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+  "why": "100 nF on the FPGA core supply, 9 to 12 mm from the nearest ball, on thin track. With C_FPGA15-C_FPGA19 there are ten capacitors for 20 supply balls; Lattice asks for one per ball (TN-02038 p10)."
  },
  "C_FPGA5": {
   "nets": [
@@ -627,7 +672,7 @@
   ],
   "value": "100nF",
   "verdict": "note",
-  "why": "100 nF on the FPGA core supply; there are 5 for 20 supply balls and Lattice asks for one per ball (TN-02038 p10)."
+  "why": "100 nF on the FPGA core supply, 9 to 12 mm from the nearest ball, on thin track. With C_FPGA15-C_FPGA19 there are ten capacitors for 20 supply balls; Lattice asks for one per ball (TN-02038 p10)."
  },
  "C_FPGA6": {
   "nets": [
@@ -671,8 +716,8 @@
    "GND"
   ],
   "value": "10uF",
-  "verdict": "ok",
-  "why": "10 uF on +1V1; with the 2 x 22 uF of the regulator the rail has more than the 3 x 10 uF Lattice asks for."
+  "verdict": "note",
+  "why": "10 uF on +1V1, the only large one near the FPGA, on about 12 mm of thin track. Lattice asks for 3 x 10 uF (TN-02038 p10); the 2 x 22 uF of the regulator are about 65 mm away. Enough for the present FPGA design, by calculation."
  },
  "C_FPGA_3V3B": {
   "nets": [
@@ -820,12 +865,12 @@
  },
  "C_LS1B": {
   "nets": [
-   "+5V",
+   "+3V3",
    "GND"
   ],
   "value": "100nF",
   "verdict": "ok",
-  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS5.18 (VCCB)."
+  "why": "100 nF 50 V bypass from +3V3 to GND for the B side supply of the shifter, next to U_LS4.7 (VCCB)."
  },
  "C_LS2A": {
   "nets": [
@@ -838,12 +883,12 @@
  },
  "C_LS2B": {
   "nets": [
-   "+5V",
+   "+3V3",
    "GND"
   ],
   "value": "100nF",
   "verdict": "ok",
-  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS3.7 (VCCB)."
+  "why": "100 nF 50 V bypass from +3V3 to GND for the B side supply of the shifter, next to U_LS3.7 (VCCB)."
  },
  "C_LS3A": {
   "nets": [
@@ -856,12 +901,12 @@
  },
  "C_LS3B": {
   "nets": [
-   "+5V",
+   "+3V3",
    "GND"
   ],
   "value": "100nF",
   "verdict": "ok",
-  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS2.7 (VCCB)."
+  "why": "100 nF 50 V bypass from +3V3 to GND for the B side supply of the shifter, next to U_LS2.7 (VCCB)."
  },
  "C_LS4A": {
   "nets": [
@@ -874,12 +919,12 @@
  },
  "C_LS4B": {
   "nets": [
-   "+5V",
+   "+3V3",
    "GND"
   ],
   "value": "100nF",
   "verdict": "ok",
-  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS1.7 (VCCB)."
+  "why": "100 nF 50 V bypass from +3V3 to GND for the B side supply of the shifter, next to U_LS1.7 (VCCB)."
  },
  "C_LS5A": {
   "nets": [
@@ -892,12 +937,12 @@
  },
  "C_LS5B": {
   "nets": [
-   "+5V",
+   "+3V3",
    "GND"
   ],
   "value": "100nF",
   "verdict": "ok",
-  "why": "100 nF 50 V bypass from +5V to GND; the nearest supply pin on this rail is U_LS5.7 (VCCB)."
+  "why": "100 nF 50 V bypass from +3V3 to GND for the B side supply of the shifter, next to U_LS5.7 (VCCB)."
  },
  "C_LS6A": {
   "nets": [
@@ -967,9 +1012,9 @@
    "GND",
    "RP_DVDD"
   ],
-  "value": "100nF",
+  "value": "4.7uF",
   "verdict": "ok",
-  "why": "100 nF on the RP2350 core supply; the datasheet also asks for a second 4.7 uF at the DVDD pin furthest from the regulator (p401)."
+  "why": "4.7 uF on the RP2350 core supply, the second one the datasheet asks for at the DVDD pin furthest from the regulator (p401)."
  },
  "C_RP_DV2": {
   "nets": [
@@ -1408,9 +1453,9 @@
    "FPGA_CFG0",
    "GND"
   ],
-  "value": "4.7K",
-  "verdict": "note",
-  "why": "4.7 k to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15). The FPGA's own pull-up of up to 150 uA can lift the pin to 0.71 V, close to the 0.8 V limit for a low."
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15)."
  },
  "R_CFG1": {
   "nets": [
@@ -1426,9 +1471,9 @@
    "FPGA_CFG2",
    "GND"
   ],
-  "value": "4.7K",
-  "verdict": "note",
-  "why": "4.7 k to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15). The FPGA's own pull-up of up to 150 uA can lift the pin to 0.71 V, close to the 0.8 V limit for a low."
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm to GND sets this configuration pin low; Lattice asks for less than 500 ohm or a direct ground (TN-02039 p15)."
  },
  "R_CLK_PD": {
   "nets": [
@@ -1437,7 +1482,7 @@
   ],
   "value": "10K",
   "verdict": "ok",
-  "why": "10 k to GND keeps the CPU and FPU clock buffers at a fixed level while the FPGA is not configured."
+  "why": "10 k to GND holds the input of both clock buffers low at power-on, until the clock of U_KEEPCLK starts. Against 330 ohm it takes only 0.1 V off the high level."
  },
  "R_CLK_SER": {
   "nets": [
@@ -1453,9 +1498,9 @@
    "+3V3",
    "FPGA_DATA_OE_N"
   ],
-  "value": "4.7K",
+  "value": "1K",
   "verdict": "ok",
-  "why": "4.7 k pull-up to +3V3 keeps the data-bus level shifters U_LS1 and U_LS2 off (active-low enable) while the FPGA is not configured."
+  "why": "1 k pull-up to +3V3 keeps the data-bus level shifters U_LS1 and U_LS2 off (active-low enable) while the FPGA is not configured. Before +1V1 is up the FPGA pin may draw up to 1 mA (FPGA-DS-02012-3.4 table 3.5, IDK_HS); 1 k then leaves 2.1 to 2.3 V, and the shifters need 2.0 V (SCES635B)."
  },
  "R_DDC_SCL": {
   "nets": [
@@ -2284,5 +2329,59 @@
   "value": "10K",
   "verdict": "ok",
   "why": "10 k pull-up to +3V3 on the shared open-drain fault line of the three USB power switches."
+ },
+ "R_KEEPCLK": {
+  "nets": [
+   "FPGA_CPU_CLK",
+   "KEEP_25M"
+  ],
+  "value": "330R",
+  "verdict": "ok",
+  "why": "330 ohm lets the board's own 25 MHz drive the CPU clock line while the FPGA pin is open, and lets the FPGA win (at most about 8.5 mA) as soon as it drives."
+ },
+ "C_KEEPCLK": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF bypass at U_KEEPCLK.5 (VCC), 2.1 mm away."
+ },
+ "C_Y4": {
+  "nets": [
+   "+3V3",
+   "GND"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the oscillator Y4 (its datasheet asks for about 10 nF)."
+ },
+ "R_LSOE_PU": {
+  "nets": [
+   "+3V3",
+   "LS_ADDR_OE_N"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k pull-up to +3V3, the VCCA of U_LS3 and U_LS4: keeps their active-low enable high until Q_LSOE switches on, as TI asks for power-up (SCES635B section 11)."
+ },
+ "R_LSOE_B": {
+  "nets": [
+   "+1V1",
+   "LS_ADDR_ON"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "10 k from +1V1 to the base of Q_LSOE: about 35 uA. With C_LSOE it makes the delay of 3 to 12 ms after +1V1 (calculated for -10 to 70 C and the tolerances of both parts)."
+ },
+ "C_LSOE": {
+  "nets": [
+   "GND",
+   "LS_ADDR_ON"
+  ],
+  "value": "1uF",
+  "verdict": "ok",
+  "why": "1 uF at the base of Q_LSOE: with R_LSOE_B it delays the switching on of U_LS3 and U_LS4 until the FPGA core has had its +1V1 for 3 to 12 ms. The CPU is still held in reset then."
  }
 }

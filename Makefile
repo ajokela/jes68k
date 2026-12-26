@@ -43,7 +43,7 @@ jev-judge:
 
 bitstream:
 	mkdir -p build
-	$(YOSYS) -l build/yosys.log -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
+	$(YOSYS) -l build/yosys.log -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
 	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_ecp5_top.json --textcfg build/jes16_virt68k.config --report build/jes16_pnr_report.json
 	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_virt68k.config build/jes16_virt68k.bit
 	python3 -c 'import struct; d=open("build/jes16_virt68k.bit","rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] Flashable LFE5U-85F QSPI 62MHz bitstream: build/jes16_virt68k.bit ({len(d)/1024:.1f} KB, IDCODE=0x{idc:08X})")'
@@ -208,7 +208,15 @@ test-rtl:
 	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_2x_cdc \
 	  rtl/jes16_bootrom.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/tb_jes16_2x_cdc.v \
 	  && $(VVP) /tmp/jes16_tb_2x_cdc && rm -f /tmp/jes16_tb_2x_cdc
-	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
+	$(IVERILOG) -g2012 -Wall -DSYNTHESIS -o /tmp/jes16_tb_cpu_clk \
+	  rtl/jes16_cpu_clk_out.v rtl/tb_jes16_cpu_clk_out.v \
+	  && $(VVP) /tmp/jes16_tb_cpu_clk && rm -f /tmp/jes16_tb_cpu_clk
+	$(IVERILOG) -g2012 -Wall -DSYNTHESIS -s tb_jes16_ecp5_top_clock -o /tmp/jes16_tb_top_clk \
+	  rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v \
+	  rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v \
+	  rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v rtl/tb_jes16_ecp5_top_clock.v \
+	  && $(VVP) /tmp/jes16_tb_top_clk && rm -f /tmp/jes16_tb_top_clk
+	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
 	python3 -c 'import json, re; lpf=set(re.findall(r"LOCATE COMP \"([^\"]+)\"", open("hardware/jes16_rev01.lpf").read())); rtl=set(json.load(open("/tmp/jes16_ecp5_top.json"))["modules"]["jes16_ecp5_top"]["ports"].keys()); assert lpf==rtl, f"LPF mismatch: {lpf^rtl}"; print(f"  [PASS] 100% 1:1 LPF <-> jes16_ecp5_top.v synthesized netlist parity ({len(lpf)}/205 pins)")'
 	rm -f /tmp/jes16_ecp5_top.json
 	$(YOSYS) -q -p "read_verilog rtl/jes16_mac_ti_genesis_modes.v; synth_ecp5 -top jes16_mac_ti_genesis_modes"
@@ -237,6 +245,7 @@ COSIM_RTL_SRCS := \
 	rtl/jes16_hdmi_audio.v \
 	rtl/jes16_ipc_sdram_loader.v \
 	rtl/jes16_m68030_virt68k_bridge.v \
+	rtl/jes16_cpu_clk_out.v \
 	rtl/jes16_ecp5_top.v
 
 M33_CFLAGS := -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O2 -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections

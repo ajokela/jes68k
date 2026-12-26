@@ -19,9 +19,14 @@ import re
 import subprocess
 import sys
 import tempfile
+import zipfile
+import zlib
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import pcbnew
 import wx
+
+import export_fab_and_renders as fab_export
 
 wx.DisableAsserts()
 _WX_APP = wx.App(False)
@@ -61,7 +66,7 @@ RP2350B_GPIO_TO_PIN = {
     44: "55", 45: "56", 46: "57", 47: "58",
 }
 
-# TI SN74LVCH16T245DGG (TSSOP-48, SCES635B p. 4) exact 16-channel pin pairs (B=5V, A=3.3V)
+# TI SN74LVCH16T245DGG (TSSOP-48, SCES635B p. 4) exact 16-channel pin pairs (B=5V bus, A=3.3V)
 LS16T245_CH_PINS = [
     ("2", "47"), ("3", "46"), ("5", "44"), ("6", "43"),
     ("8", "41"), ("9", "40"), ("11", "38"), ("12", "37"),
@@ -71,16 +76,18 @@ LS16T245_CH_PINS = [
 
 VERIFIED_MPN_FOOTPRINT = {
     "NO SOURCE — USER HAND-SOLDER": ("Motorola_PGA-128_13x13_P2.54mm_Socket", "Motorola_PGA-68_10x10_P2.54mm_Socket"),
-    "LFE5U-85F-6BG381I": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
+    "LFE5U-85F-8BG381I": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
     "W9825G6KH-6": "TSOP-II-54_22.2x10.16mm_P0.8mm",
     "SN74LVCH16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74LVC16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74AHCT1G125DBVR": "SOT-23-5",
     "SN74AHCT1G32DBVR": "SOT-23-5",
+    "SN74LVC1G80DBVR": "SOT-23-5",
+    "MMBT3904WT1G": "SOT-323_SC-70",
     "MC74ACT138DTR2G": "TSSOP-16_4.4x5mm_P0.65mm",
     "MC74ACT08DTR2G": "TSSOP-14_4.4x5mm_P0.65mm",
     "SN74AHCT574PWR": "TSSOP-20_4.4x6.5mm_P0.65mm",
-    "NB3L553DG": "SOIC-8_3.9x4.9mm_P1.27mm",
+    "553MLFT": "SOIC-8_3.9x4.9mm_P1.27mm",
     "BSS138LT1G": "SOT-23",
     "BAT54A,215": "SOT-23",
     "MBR0520LT1G": "D_SOD-123",
@@ -92,10 +99,10 @@ VERIFIED_MPN_FOOTPRINT = {
     "LAN8720A-CP-TR": "HVQFN-24-1EP_4x4mm_P0.5mm_EP2.5x2.5mm",
     "HR911105A": "RJ45_Hanrun_HR911105A_Horizontal",
     "54602-908LF": "RJ45_Amphenol_54602-x08_Horizontal",
-    "MAX3232ECSE+T": "SOIC-16_3.9x9.9mm_P1.27mm",
+    "MAX3232ECSE+": "SOIC-16_3.9x9.9mm_P1.27mm",
     "PCM5102APWR": "TSSOP-20_4.4x6.5mm_P0.65mm",
     "TPA6132A2RTER": "Texas_RTE_WQFN-16-1EP_3x3mm_P0.5mm_EP1.2x0.8mm",
-    "SJ-3523-SMT": "Jack_3.5mm_CUI_SJ-3523-SMT_Horizontal",
+    "SJ-3523-SMT-TR": "Jack_3.5mm_CUI_SJ-3523-SMT_Horizontal",
     "208658-1001": "HDMI_A_Molex_208658-1001_Horizontal",
     "USB4105-GF-A": "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
     "UJ2-ADH-1-TH": "USB_A_CUI_UJ2-ADH-TH_Horizontal_Stacked",
@@ -112,7 +119,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "PRTR5V0U4D,125": "SOT-23-6",
     "ASE-50.000MHZ-LC-T": "Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm",
     "ABM8-272-T3": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
-    "ABM8-12.000MHZ-B2-T": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
+    "E3SB12E00004KE": "Crystal_SMD_3225-4Pin_3.2x2.5mm",
     "SRP5030T-3R3M": "L_Bourns_SRP5030T",
     "SRN4018-3R3M": "L_Bourns-SRN4018",
     "BLM18PG121SN1D": "L_0603_1608Metric",
@@ -127,6 +134,7 @@ VERIFIED_MPN_FOOTPRINT = {
     "61300411121": "PinHeader_1x04_P2.54mm_Vertical",
     "61300211121": "PinHeader_1x02_P2.54mm_Vertical",
     # Passives
+    "GRM155R61E105KA12D": "C_0402_1005Metric",
     "GRM1885C1H470JA01D": "C_0603_1608Metric",
     "GRM1885C1H680JA01D": "C_0603_1608Metric",
     "GRM1885C1H471JA01D": "C_0603_1608Metric",
@@ -190,8 +198,11 @@ def parse_c_defines(path: str) -> dict:
 
 def check_courtyard_overlaps(board, label: str):
     boxes = {}
+    sides = {}   # a part with drilled pads counts on both sides
     for fp in board.GetFootprints():
         ref = fp.GetReference()
+        drilled = any(p.GetAttribute() in (pcbnew.PAD_ATTRIB_PTH, pcbnew.PAD_ATTRIB_NPTH) for p in fp.Pads())
+        sides[ref] = {"F", "B"} if drilled else {"B" if fp.IsFlipped() else "F"}
         xs, ys = [], []
         for g in fp.GraphicalItems():
             if g.GetLayer() == pcbnew.F_CrtYd:
@@ -214,7 +225,7 @@ def check_courtyard_overlaps(board, label: str):
             x2a, y2a, x2b, y2b = boxes[r2]
             ox = min(x1b, x2b) - max(x1a, x2a)
             oy = min(y1b, y2b) - max(y1a, y2a)
-            if ox > 0.05 and oy > 0.05:
+            if ox > 0.05 and oy > 0.05 and sides[r1] & sides[r2]:
                 overlaps.append((r1, r2, round(ox, 2), round(oy, 2)))
     check(len(overlaps) == 0, f"{label}: 0 courtyard overlaps across {len(refs)} footprints (found={overlaps})")
 
@@ -330,6 +341,17 @@ def verify_ecp5_1v1_single_island(board):
         n_islands == 1 and len(u2_1v1_vias) == 20 and covered == 20 and l2_covered >= 4,
         f"V4-H1: B.Cu +1V1 flood is 1 continuous unbroken island (islands={n_islands}) covering {covered}/20 U2 core vias & {l2_covered} L2 buck vias",
     )
+    # The strip from the regulator to U2 causes most of the voltage drop: how much copper is left between the via holes?
+    narrowest = (99.0, 0.0)
+    for step in range(107):
+        x, cut = 52.0 + step * 0.5, pcbnew.SHAPE_POLY_SET()
+        cut.NewOutline()
+        for px, py in [(x, 60.0), (x + 0.02, 60.0), (x + 0.02, 115.0), (x, 115.0)]:
+            cut.Append(pcbnew.FromMM(px), pcbnew.FromMM(py))
+        cut.BooleanIntersection(fp_poly)
+        narrowest = min(narrowest, (cut.Area() / 1e12 / 0.02, x))
+    check(narrowest[0] >= 4.0,
+          f"B.Cu +1V1 strip between regulator and U2 has at least 4 mm of copper everywhere (narrowest {narrowest[0]:.2f} mm at x={narrowest[1]:.1f})")
 
 
 def verify_silk_and_dsn_hygiene(board, dsn_path: str, label: str):
@@ -427,6 +449,138 @@ def verify_bom_and_cpl(board, bom_path: str, cpl_path: str, mpn_map: dict, bx0: 
     check(len(bad_mpn) == 0, f"{label}: 100% BOM MPN <-> verified KiCad footprint parity (issues={bad_mpn[:4]})")
 
 
+def export_again(cfg: dict) -> dict:
+    """Make the files for PCBWay from the board as it is now: {name in the ZIP: content}."""
+    with tempfile.TemporaryDirectory(prefix=f"{cfg['prefix']}_now_") as tmp:
+        fab_export.export_order_files(cfg, tmp, os.path.join(tmp, f"{cfg['prefix']}_top_assembly.pdf"))
+        return {fn: open(os.path.join(tmp, fn), "rb").read() for fn in os.listdir(tmp)}
+
+
+def without_dates(name: str, data: bytes) -> list:
+    """What counts in an order file: the lines without the time of export, or the drawing streams of a PDF."""
+    if name.endswith(".pdf"):
+        # decompressobj, because the pattern takes a last byte 0x0D of the packed data for part of the line end
+        streams = re.findall(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S)
+        return [zlib.decompressobj().decompress(s) if s[:1] == b"\x78" else s for s in streams]
+    return [ln for ln in data.splitlines() if not re.search(rb"CreationDate|Created by KiCad|DRILL file .* date ", ln)]
+
+
+def verilog_code(name: str) -> str:
+    """FPGA source without its comments, so that a line which was only commented out does not count."""
+    txt = open(os.path.join(ROOT_DIR, "rtl", name), encoding="utf-8").read()
+    return re.sub(r"/\*.*?\*/|//[^\n]*", "", txt, flags=re.S)
+
+
+def point_to_track(p, a, b) -> float:
+    """Distance of point p from the straight track a-b."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
+
+
+def verify_zip_is_current(cfg: dict, fresh: dict, label: str):
+    """An old ZIP beside a new BOM would get old copper made. So compare it with files exported a moment ago."""
+    zip_path = os.path.join(cfg["fab_dir"], f"{cfg['prefix']}_pcbway_gerbers.zip")
+    pdf_name = f"{cfg['prefix']}_top_assembly.pdf"
+    missing = [f for f in (zip_path, os.path.join(cfg["fab_dir"], pdf_name)) if not os.path.exists(f)]
+    if missing:
+        check(False, f"{label}: files for PCBWay are missing ({', '.join(missing)}; cure: make fab)")
+        return
+    with zipfile.ZipFile(zip_path) as zf:
+        have = {n: zf.read(n) for n in zf.namelist()}
+    old = [n for n in sorted(set(have) | set(fresh)) if n not in have or n not in fresh
+           or without_dates(n, have[n]) != without_dates(n, fresh[n])]
+    if open(os.path.join(cfg["fab_dir"], pdf_name), "rb").read() != have.get(pdf_name):
+        old.append(f"{pdf_name} beside the ZIP")
+    check(not old, f"{label}: the ZIP for PCBWay matches the board ({len(fresh)} files; not up to date={old[:4]}, cure: make fab)")
+
+
+def verify_drawing_marks(board, bom_path: str, dots: dict, label: str):
+    """The assembly drawing shows KiCad's own DNP flags and the F.Fab layer, so both have to say what the BOM and the silkscreen say."""
+    bom_dnp = {r for row in csv.DictReader(open(bom_path)) if row["Populate"] == "DNP" for r in row["Designator"].split()}
+    flag_dnp = {fp.GetReference() for fp in board.GetFootprints() if fp.IsDNP() and not re.fullmatch(r"H\d+", fp.GetReference())}
+    wrong = []
+    for ref, pin in dots.items():
+        fp = board.FindFootprintByReference(ref)
+        for layer, name in ((pcbnew.F_SilkS, "silkscreen"), (pcbnew.F_Fab, "F.Fab")):
+            at = [g.GetCenter() for g in fp.GraphicalItems()
+                  if g.GetLayer() == layer and g.GetClass() == "PCB_SHAPE" and g.GetShape() == pcbnew.SHAPE_T_CIRCLE and g.IsSolidFill()]
+            nearest = [min((round(pcbnew.ToMM((p.GetPosition() - c).EuclideanNorm()), 2), p.GetNumber()) for p in fp.Pads()) for c in at]
+            if len(nearest) != 1 or nearest[0][1] != pin or nearest[0][0] > 2.0:
+                wrong.append((ref, name, nearest))
+    check(bom_dnp == flag_dnp and not wrong,
+          f"{label}: KiCad's do-not-fit flags equal the BOM (differences={sorted(bom_dnp ^ flag_dnp)}); "
+          f"dots of {', '.join(dots)} at the right pin on silkscreen and F.Fab (wrong={wrong})")
+
+
+def verify_all_parts_on_top(board, label: str):
+    """PCBWay fits the top side only, and nobody is to solder small parts by hand."""
+    parts = [fp for fp in board.GetFootprints() if not re.fullmatch(r"H\d+", fp.GetReference())]
+    below = sorted(fp.GetReference() for fp in parts if fp.IsFlipped())
+    by_hand = sorted(fp.GetReference() for fp in parts if fp.GetAttributes() & pcbnew.FP_DNP and any(p.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for p in fp.Pads()))
+    check(not below and not by_hand,
+          f"{label}: all {len(parts)} parts are on the top side, and PCBWay fits every surface-mounted one (on the underside={below[:5]}, left to hand-solder={by_hand[:5]})")
+
+
+def verify_pinout_json(board, path: str, bom_path: str, label: str, fpga_pins: int = 205):
+    """jes16_rev01_pinout.json feeds the bench binder, so an old one would put wrong pins and places on paper."""
+    d = json.load(open(path))
+    mpn = {r: row["MPN"] for row in csv.DictReader(open(bom_path)) for r in row["Designator"].split()}
+    u2 = pad_net_map(board, "U2")
+    wrong = sorted({fp.GetReference() for fp in board.GetFootprints()} ^ {i["ref"] for i in d["bom_items"]})
+    for i in d["bom_items"]:
+        fp = board.FindFootprintByReference(i["ref"])
+        if fp and ((fp.GetValue(), mpn.get(i["ref"], i["mpn"])) != (i["value"], i["mpn"])
+                   or math.hypot(pcbnew.ToMM(fp.GetPosition().x) - i["x"], pcbnew.ToMM(fp.GetPosition().y) - i["y"]) > 0.002
+                   or abs((fp.GetOrientationDegrees() - i["rot"] + 180.0) % 360.0 - 180.0) > 0.1
+                   or fp.IsDNP() != (i["dnp"] == "DNP")):
+            wrong.append(i["ref"])
+    wrong += [e["ball"] for e in d["fpga_lpf"] if u2.get(e["ball"]) != e["net"]]
+    check(not wrong and len(d["fpga_lpf"]) == fpga_pins, f"{label}: {os.path.basename(path)} matches board and BOM ({len(d['bom_items'])} parts, {len(d['fpga_lpf'])} FPGA pins; differences={wrong[:4]})")
+
+
+def verify_order_settings(board, pro_path: str, coil: str, min_hole_clearance: float, label: str, keepout_right: float = None):
+    """Settings that a later edit could lose without any rule check noticing."""
+    rule = json.load(open(pro_path))["board"]["design_settings"]["rules"]["min_hole_clearance"]
+    pads = {(round(pcbnew.ToMM(p.GetSize().x), 2), round(pcbnew.ToMM(p.GetSize().y), 2)) for p in board.FindFootprintByReference(coil).Pads()}
+    right = [round(pcbnew.ToMM(z.GetBoundingBox().GetRight()), 2) for z in board.Zones() if z.GetIsRuleArea()]
+    check(rule >= min_hole_clearance and pads == {(0.7, 1.7)} and (keepout_right is None or right == [keepout_right]),
+          f"{label}: hole clearance rule {rule} mm (>= {min_hole_clearance}), pads of {coil} {sorted(pads)} mm"
+          + (f", radio keep-out up to x = {right} mm" if keepout_right else ""))
+
+
+def verify_esd_ground_vias(board, refs: tuple, label: str):
+    """Pin 2 of each USB-C protection array needs a ground via of its own close by, joined by a wide track."""
+    missing = []
+    for ref in refs:
+        pad = board.FindFootprintByReference(ref).FindPadByNumber("2").GetPosition()
+        near = [v.GetPosition() for v in board.GetTracks() if v.GetClass() == "PCB_VIA" and v.GetNetname() == "GND"
+                and pcbnew.ToMM((v.GetPosition() - pad).EuclideanNorm()) < 2.0]
+        joined = [t for t in board.GetTracks() if t.GetClass() == "PCB_TRACK" and t.GetNetname() == "GND" and t.GetLayer() == pcbnew.F_Cu
+                  and t.GetWidth() >= pcbnew.FromMM(0.4) and any({(t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)}
+                                                                 == {(pad.x, pad.y), (v.x, v.y)} for v in near)]
+        if not joined:
+            missing.append(ref)
+    check(not missing, f"{label}: {' and '.join(refs)} pin 2 have a ground via within 2 mm (missing={missing})")
+
+
+def verify_ses_shifter_supply(board, ses_path: str, pads: list, label: str):
+    """The routing file must not bring +5V back to the CPU side of U_LS1..U_LS5, which is on +3V3: make pcb reads it."""
+    txt = open(ses_path, encoding="utf-8").read()
+    net = re.split(r'\(net "?\+5V"?\s', txt[txt.index("(network_out"):], maxsplit=1)[1].split("\n      (net ", 1)[0]
+    tracks = []
+    for path in re.findall(r"\(path F\.Cu \d+\s+([-\d\s]+)\)", net):
+        xy = [int(v) / 1e4 for v in path.split()]
+        pts = list(zip(xy[::2], (-y for y in xy[1::2])))
+        tracks += zip(pts, pts[1:])
+    hits = []
+    for ref, num in pads:
+        p = board.FindFootprintByReference(ref).FindPadByNumber(num).GetPosition()
+        if any(point_to_track((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)), a, b) < 0.30 for a, b in tracks):
+            hits.append(f"{ref}.{num}")
+    check(len(tracks) > 50 and not hits, f"{label}: jes16_rev01.ses has no +5V track at the {len(pads)} shifter pads that are on +3V3 (found={hits})")
+
+
 def verify_ep_gnd_vias(board, specs: list, label: str):
     """PCB-C2 & PCB-H1: Verify every QFN Exposed Pad has locked tented 0.40/0.20mm GND vias inside pad bounds."""
     vias = [t for t in board.GetTracks() if type(t).__name__ == "PCB_VIA" and t.GetNetname() == "GND"]
@@ -518,6 +672,8 @@ def verify_ecp5_power_against_kicad_sym(u2_map: dict):
 
 
 def main():
+    pool = ThreadPoolExecutor(2)   # the two exports take a while, so they run beside the other checks
+    fresh = [pool.submit(export_again, cfg) for cfg in fab_export.BOARDS]
     print("=== 1. JES-16 (jes68k) Rev 0.1 6-Layer Motherboard Audit ===")
     board = pcbnew.LoadBoard(PCB_PATH)
     check(board.GetCopperLayerCount() == 6, "JES-16 Motherboard is 6-layer PCBWay FR4 stackup")
@@ -572,16 +728,17 @@ def main():
     u2_sig = {n for n in u2.values() if n not in ("GND", "+3V3", "+1V1", "+2V5", "NC")}
     check(len(u1_sig & u2_sig) == 0, f"ZERO direct 5V-to-3.3V leaks between MC68030 & ECP5 (leaks={u1_sig & u2_sig})")
 
-    # 1B. Pin-by-pin 48-pin audit of ALL 6 SN74LVCH16T245DGG transceivers
-    verify_16t245_full(board, "U_LS4", "+5V", "GND", "GND", "GND", "GND",
+    # 1B. Pin-by-pin 48-pin audit of ALL 6 SN74LVCH16T245DGG transceivers. VCCB is +3V3 on U_LS1..U_LS5, because the CPU only
+    #     guarantees 2.4 V for a high and the inputs would need 3.5 V on +5V. U_LS6 only drives the CPU and stays on +5V.
+    verify_16t245_full(board, "U_LS4", "+3V3", "GND", "GND", "LS_ADDR_OE_N", "LS_ADDR_OE_N",
                        [(f"CPU_A{16+i}", f"FPGA_A{16+i}") for i in range(16)], "JES-16")
-    verify_16t245_full(board, "U_LS3", "+5V", "GND", "GND", "GND", "GND",
+    verify_16t245_full(board, "U_LS3", "+3V3", "GND", "GND", "LS_ADDR_OE_N", "LS_ADDR_OE_N",
                        [(f"CPU_A{i}", f"FPGA_A{i}") for i in range(16)], "JES-16")
-    verify_16t245_full(board, "U_LS2", "+5V", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
+    verify_16t245_full(board, "U_LS2", "+3V3", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
                        [(f"CPU_D{16+i}", f"FPGA_D{16+i}") for i in range(16)], "JES-16")
-    verify_16t245_full(board, "U_LS1", "+5V", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
+    verify_16t245_full(board, "U_LS1", "+3V3", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
                        [(f"CPU_D{i}", f"FPGA_D{i}") for i in range(16)], "JES-16")
-    verify_16t245_full(board, "U_LS5", "+5V", "GND", "GND", "GND", "GND", [
+    verify_16t245_full(board, "U_LS5", "+3V3", "GND", "GND", "GND", "GND", [
         ("CPU_RW", "FPGA_RW"), ("CPU_AS_N", "FPGA_AS_N"), ("CPU_DS_N", "FPGA_DS_N"), ("CPU_SIZ0", "FPGA_SIZ0"),
         ("CPU_SIZ1", "FPGA_SIZ1"), ("CPU_FC0", "FPGA_FC0"), ("CPU_FC1", "FPGA_FC1"), ("CPU_FC2", "FPGA_FC2"),
         ("CPU_RMC_N", "FPGA_RMC_N"), ("CPU_BG_N", "FPGA_BG_N"), ("CPU_CBREQ_N", "FPGA_CBREQ_N"), ("CPU_ECS_N", "FPGA_ECS_N"),
@@ -678,9 +835,9 @@ def main():
         and all(board.FindFootprintByReference(r).GetValue() == "2.7K" for r in ("R_DS0_PU", "R_DS1_PU", "R_BERR_PU"))
         and board.FindFootprintByReference("R_AS_PU").GetValue() == "1.5K"
         and all(board.FindFootprintByReference(r).GetValue() == "4.7K" for r in (
-            "R_DATA_OE", "R_SD_CD", "R_SD_CMD", "R_SD_D0", "R_SD_D1", "R_SD_D2", "R_SD_D3",
+            "R_SD_CD", "R_SD_CMD", "R_SD_D0", "R_SD_D1", "R_SD_D2", "R_SD_D3",
         )),
-        "V4-H4/H5: U_FPU_COMB, U_FPU_CLKBUF, R_AS_PU=1.5K, 2.7K DSACK/BERR pull-ups & 7x 4.7K ECP5 pre-config pull-ups verified",
+        "V4-H4/H5: U_FPU_COMB, U_FPU_CLKBUF, R_AS_PU=1.5K, 2.7K DSACK/BERR pull-ups & 6x 4.7K microSD pull-ups verified",
     )
     # Unconfigured-FPGA MC68030 protection: FPGA_DONE=0 -> FPGA_NOT_DONE=+3V3 -> holds /RESET & /HALT LOW, U_LS6 Hi-Z; CLKBUFs always-on (~OE=GND)!
     check(
@@ -695,6 +852,38 @@ def main():
         and set(pad_net_map(board, "R_FL_WP").values()) == {"FPGA_FL_WP_N", "+3V3"}
         and set(pad_net_map(board, "R_RP_QSPI_CS").values()) == {"RP_QSPI_CS_N", "+3V3"},
         "Unconfigured-FPGA MC68030 reset/halt/U_LS6 gating, always-on CLKBUF, JTAG TCK/MUTE pulls & Flash pulls verified",
+    )
+    # A CPU clock that never stops: Y4 divided by two drives FPGA_CPU_CLK through 330 ohm whenever the FPGA pin is high-impedance.
+    # That needs the FPGA code as well: a pin that drives before its PLL runs would hold the clock still. This only reads the code;
+    # make test-rtl simulates it, so run that too after a change in rtl/.
+    top_v, pin_v = verilog_code("jes16_ecp5_top.v"), verilog_code("jes16_cpu_clk_out.v")
+    check(
+        pad_net_map(board, "Y4") == {"1": "+3V3", "2": "GND", "3": "KEEP_50M", "4": "+3V3"}
+        and pad_net_map(board, "U_KEEPCLK") == {"1": "KEEP_25M", "2": "KEEP_50M", "3": "GND", "4": "KEEP_25M", "5": "+3V3"}
+        and board.FindFootprintByReference("U_KEEPCLK").GetValue() == "SN74LVC1G80DBVR"
+        and set(pad_net_map(board, "R_KEEPCLK").values()) == {"KEEP_25M", "FPGA_CPU_CLK"}
+        and board.FindFootprintByReference("R_KEEPCLK").GetValue() == "330R"
+        and re.search(r"jes16_cpu_clk_out \w+ \(\.clk_25m\(clk_cpu_25m\), \.pll_locked\(pll_locked\), \.pin\(fpga_cpu_clk\), \.on\(cpu_clk_on\)\);", top_v)
+        and re.search(r"if \(!pll_locked \|\| !cpu_clk_on\) begin\s+por_cnt\s+<= 16'd0;\s+sys_rst_n <= 1'b0;", top_v)
+        and "assign fpga_cpu_clk" not in top_v and ".Q(fpga_cpu_clk)" not in top_v
+        and "assign pin = oe ? q : 1'bz;" in pin_v and ".D0(1'b1), .D1(1'b0), .SCLK(clk_25m)" in pin_v,
+        "CPU clock never stops: Y4 / 2 via U_KEEPCLK and 330 ohm on FPGA_CPU_CLK, and the FPGA code leaves the pin open until its PLL has locked",
+    )
+
+    # FPGA power-on protection: the address shifters must stay off until the FPGA core has its +1V1. Before that a pin of the FPGA's left
+    # side that is driven can pull its neighbour through the chip (Lattice FPGA-DS-02012, section 3.6). R_LSOE_PU keeps U_LS3 and U_LS4
+    # off, Q_LSOE switches them on a few milliseconds after +1V1; R_LSOE_B and C_LSOE make the delay. R_DATA_OE does the same for the data
+    # shifters U_LS1 and U_LS2 until the FPGA runs: 1K, because the FPGA pin may draw up to 1 mA before +1V1 is up (table 3.5).
+    pads_on = lambda net: sorted(f"{f.GetReference()}.{p.GetNumber()}" for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == net)
+    check(
+        pads_on("LS_ADDR_OE_N") == ["Q_LSOE.3", "R_LSOE_PU.1", "U_LS3.25", "U_LS3.48", "U_LS4.25", "U_LS4.48"]
+        and pads_on("LS_ADDR_ON") == ["C_LSOE.1", "Q_LSOE.1", "R_LSOE_B.2"]
+        and pad_net_map(board, "Q_LSOE").get("2") == "GND" and pad_net_map(board, "C_LSOE").get("2") == "GND"
+        and pad_net_map(board, "R_LSOE_PU").get("2") == "+3V3" and pad_net_map(board, "R_LSOE_B").get("1") == "+1V1"
+        and [board.FindFootprintByReference(r).GetValue() for r in ("Q_LSOE", "R_LSOE_PU", "R_LSOE_B", "C_LSOE")] == ["MMBT3904W", "10K", "10K", "1uF"]
+        and pads_on("FPGA_DATA_OE_N") == ["R_DATA_OE.2", "U2.E11", "U_LS1.25", "U_LS1.48", "U_LS2.25", "U_LS2.48"]
+        and pad_net_map(board, "R_DATA_OE").get("1") == "+3V3" and board.FindFootprintByReference("R_DATA_OE").GetValue() == "1K",
+        "FPGA power-on protection: U_LS3 & U_LS4 stay off (10K to +3V3) until Q_LSOE switches them on, 10K x 1uF after +1V1; U_LS1 & U_LS2 held off by 1K",
     )
 
     # 1C. ECP5-85F Official Symbol Parity, Clocks, HDMI, Flash & LPF Parity
@@ -715,9 +904,10 @@ def main():
     lpf_bad = [(s, b, u2.get(b)) for s, b in lpf_entries if u2.get(b, "").lower() != s.lower()]
     hdmi_fast = len(re.findall(r'IOBUF PORT "hdmi_[^"]+_raw"[^;]*SLEWRATE=FAST;', lpf_txt))
     check(len(lpf_entries) >= 200 and len(lpf_bad) == 0 and "MASTER_SPI_PORT=DISABLE" in lpf_txt
-          and hdmi_fast == 8 and 'IOBUF PORT "fpga_cpu_rst_n" IO_TYPE=LVCMOS33 PULLMODE=NONE;' in lpf_txt,
-          f"ECP5 .lpf has 100% 1:1 PCB parity + MASTER_SPI_PORT=DISABLE + 8/8 HDMI SLEWRATE=FAST + PULLMODE=NONE ({len(lpf_entries)} signals)")
-    # M1: Verify NB3L553DG 1:4 50MHz clock fanout buffer
+          and hdmi_fast == 8 and 'IOBUF PORT "fpga_cpu_rst_n" IO_TYPE=LVCMOS33 PULLMODE=NONE;' in lpf_txt
+          and 'IOBUF PORT "fpga_cpu_clk" IO_TYPE=LVCMOS33 DRIVE=16 SLEWRATE=SLOW;' in lpf_txt,
+          f"ECP5 .lpf has 100% 1:1 PCB parity + MASTER_SPI_PORT=DISABLE + 8/8 HDMI SLEWRATE=FAST + PULLMODE=NONE + CPU clock 16 mA slow ({len(lpf_entries)} signals)")
+    # M1: Verify 553MLFT 1:4 50MHz clock fanout buffer
     clk50 = pad_net_map(board, "U_CLK50")
     check(
         clk50["1"] == "+3V3" and clk50["4"] == "GND" and clk50["5"] == "CLK_50M_RAW" and clk50["8"] == "+3V3"
@@ -725,7 +915,7 @@ def main():
         and set(pad_net_map(board, "R_OSC_FPGA").values()) == {"CLK50_Q0", "CLK_50M"}
         and set(pad_net_map(board, "R_OSC_ETH").values()) == {"CLK50_Q1", "ETH_REFCLK"}
         and set(pad_net_map(board, "R_OSC_ETH1").values()) == {"CLK50_Q2", "ETH1_REFCLK"},
-        "M1: U_CLK50 (NB3L553DG) 1:4 50MHz CMOS clock fanout buffer cleanly drives ECP5, U_ETH & U_ETH1",
+        "M1: U_CLK50 (553MLFT) 1:4 50MHz CMOS clock fanout buffer cleanly drives ECP5, U_ETH & U_ETH1",
     )
     verify_bga_mask_dams(board, "U2")
     verify_ep_gnd_vias(board, [("U_RP", "81", 4), ("U_ETH", "25", 4), ("U_ETH1", "25", 4), ("U_AMP", "17", 1)], "JES-16 Motherboard")
@@ -1103,6 +1293,16 @@ def main():
     dangling = {n: ps for n, ps in net_pads.items() if len(ps) < 2 and n not in allowed_1pin}
     check(len(dangling) == 0, f"JES-16 ZERO dangling nets across {len(net_pads)} nets (found={dangling})")
     verify_bom_and_cpl(board, BOM_PATH, CPL_PATH, VERIFIED_MPN_FOOTPRINT, 25.0, 168.0, "JES-16 Motherboard")
+    verify_pinout_json(board, PCB_PATH.replace(".kicad_pcb", "_pinout.json"), BOM_PATH, "JES-16 Motherboard")
+    verify_all_parts_on_top(board, "JES-16 Motherboard")
+    verify_drawing_marks(board, BOM_PATH, {"Y1": "1", "Y4": "1", "L_RP": "2"}, "JES-16 Motherboard")
+    verify_order_settings(board, PCB_PATH.replace(".kicad_pcb", ".kicad_pro"), "L_RP", 0.19, "JES-16 Motherboard", keepout_right=138.75)
+    verify_esd_ground_vias(board, ("D_ESD_PWR", "D_ESD_ACC"), "JES-16 Motherboard")
+    verify_ses_shifter_supply(
+        board, PCB_PATH.replace(".kicad_pcb", ".ses"),
+        [(f"U_LS{i}", n) for i in range(1, 6) for n in ("7", "18")] + [(f"C_LS{i}B", "1") for i in range(1, 6)], "JES-16 Motherboard",
+    )
+    verify_zip_is_current(fab_export.BOARDS[0], fresh[0].result(), "JES-16 Motherboard")
 
     # =========================================================================
     # 2. JES-DG64 SEGA GENESIS 64-PIN USB-C CARTRIDGE READER DOCK AUDIT
@@ -1231,6 +1431,10 @@ def main():
     check(len(d_dangling) == 0, f"JES-DG64 ZERO dangling nets across {len(d_net_pads)} nets (found={d_dangling})")
     dock_mpn_map = dict(VERIFIED_MPN_FOOTPRINT)
     verify_bom_and_cpl(dock, DOCK_BOM_PATH, DOCK_CPL_PATH, dock_mpn_map, 40.0, 118.0, "JES-DG64 Cart Dock")
+    verify_all_parts_on_top(dock, "JES-DG64 Cart Dock")
+    verify_drawing_marks(dock, DOCK_BOM_PATH, {"L1": "2"}, "JES-DG64 Cart Dock")
+    verify_order_settings(dock, DOCK_PCB_PATH.replace(".kicad_pcb", ".kicad_pro"), "L1", 0.19, "JES-DG64 Cart Dock")
+    verify_zip_is_current(fab_export.BOARDS[1], fresh[1].result(), "JES-DG64 Cart Dock")
 
     print(f"\n=== FULL HARDWARE & FIRMWARE-PARITY AUDIT: {PASS_COUNT} PASSED, {len(FAILURES)} FAILED ===")
     if FAILURES:

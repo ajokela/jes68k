@@ -1,6 +1,6 @@
 // ============================================================================
 // JES-16 (jes68k) — IEEE 802.3 10/100 RMII Ethernet MAC + CRC-32 + MDIO
-// Target Hardware: Lattice LFE5U-85F-6BG381C <-> Microchip LAN8720A RMII PHY
+// Target Hardware: Lattice LFE5U-85F (caBGA-381) <-> Microchip LAN8720A RMII PHY
 // Shared 50.000 MHz Reference Clock (Y1 ASE-50.000MHZ-LC-T -> ECP5 G2 & PHY)
 //
 // Features:

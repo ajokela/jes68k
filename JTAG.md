@@ -3,10 +3,10 @@
 ## Compatible JTAG Programmer
 
 - **Tested / Recommended:** FT2232H-based Lattice **`HW-USBN-2B`** USB JTAG/SPI programmer (`30 Mb/s`, e.g., Amazon ASIN [`B0BKPZNGNW`](https://www.amazon.com/dp/B0BKPZNGNW), Tigard, or Sipeed FT2232D).
-- **Target FPGA:** Lattice ECP5 **`LFE5U-85F-6BG381I`** (pin-compatible with `-6BG381C`/`-8BG381C`/`-8BG381I`, expected JTAG IDCODE: **`0x41113043`**).
+- **Target FPGA:** Lattice ECP5 **`LFE5U-85F-8BG381I`** (pin-compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`, expected JTAG IDCODE: **`0x41113043`**).
 - **Configuration Flash:** Winbond **`W25Q128JVSIQ`** (`U_FL_FPGA`, 16 MB QSPI).
 
-> **Note:** JTAG is only needed for Day-1 bring-up and RTL debugging. Once `RP2350B` (`U_RP`) is flashed with `jes16_sysctrl.uf2`, normal operation loads ECP5 bitstreams automatically from the front microSD card (`J_SD`).
+> **Note:** JTAG is only needed for Day-1 bring-up and RTL debugging. Once `RP2350B` (`U_RP`) is flashed with `jes16_sysctrl.uf2`, new ECP5 bitstreams come from the front microSD card (`J_SD`), as described below the `openFPGALoader` commands.
 
 ---
 
@@ -53,14 +53,16 @@ brew install openfpgaloader
    ```bash
    openFPGALoader -c ft2232 --detect
    ```
-2. **Load bitstream directly to ECP5 SRAM** (volatile — fast iteration):
+2. **Load bitstream directly to ECP5 SRAM** (volatile — fast iteration). **Only with empty CPU and FPU sockets:** the CPU would run without a reset for about a second. On a new board do step 3 first, because the FPGA may refuse this way while its flash is empty:
    ```bash
    openFPGALoader -c ft2232 build/jes16_virt68k.bit
    ```
-3. **Burn bitstream into onboard `W25Q128JVSIQ` QSPI flash** (non-volatile):
+3. **Burn bitstream into onboard `W25Q128JVSIQ` QSPI flash** (non-volatile). **Also only with empty CPU and FPU sockets:** before the flash is written, the CPU would run without a reset for some milliseconds:
    ```bash
    openFPGALoader -c ft2232 -f build/jes16_virt68k.bit
    ```
+
+**With a CPU or FPU fitted, use the microSD card instead of JTAG:** copy `build/jes16_virt68k.bit` to the card as `/JES16/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of `J_PWR` (`JES-16 System Controller CLI`) and wait for `OK loaded`. The `crc32` in the answer must match the output of `crc32 build/jes16_virt68k.bit` on the Mac. Copying alone is not enough: once the flash holds a bitstream, the card's file is not taken over by itself, and `SW_RST` only restarts from the flash.
 
 *(If your FT2232H cable maps JTAG to Channel B instead of Channel A, pass `--ftdi-channel 1`.)*
 

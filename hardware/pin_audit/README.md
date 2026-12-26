@@ -26,7 +26,6 @@ Plain Python 3, no KiCad needed. It reads the `.kicad_pcb` files, the BOMs and t
 | `orientation.json` | where the pins sit, seen from the component side | package drawings and recommended layouts |
 | `reviewed/*.json` | what each pin is **connected to**, with a verdict and a reason | reviewers who compared the pin tables with the nets, the firmware and the FPGA pin file |
 | `reviewed/order_codes.json` | the exact part each review was about, replacements that were compared as well (`approved`), codes that should no longer be ordered (`replace`), and the parts that must stay unfitted (`not_fitted`) | the BOM at the time of the review, datasheets of the replacements |
-| `reviewed/planned_rework.json` | the first two changes by hand from section 3.2 of `RED_TEAM_PRE_ORDER.md` (supply of the shifters, five capacitors), reviewed in advance | the same documents |
 
 The first three make rules that need no judgement: ground on GND, supply inside its rating, no two
 outputs on one net, no input without a source, no missing pin, no mirrored footprint, every pad of a chip
@@ -61,11 +60,8 @@ A new order code goes into the `approved` list of its part in `order_codes.json`
 - **Another chip or another maker**: write its own file in `datasheet_pins/` from the maker's document.
   It also needs a line in `supply_ranges.json` if it has a supply pin.
 
-All order codes that `RED_TEAM_PRE_ORDER.md` recommends are approved already, alternates included, and so are
-the first two changes by hand in its section 3.2. A change by hand counts only when all of it is on the board.
-Name the five extra capacitors C_FPGA_B1 to C_FPGA_B5, value 100nF. The CPU clock and the enable line in that
-section are not approved, because nobody has built them yet. The sockets and the slot connector that you buy for
-yourself stay out of the scripts.
+All order codes that `RED_TEAM_PRE_ORDER.md` recommends are approved already, alternates included. The sockets and
+the slot connector that you buy for yourself stay out of the scripts.
 
 If you leave a part empty on purpose, add it to `not_fitted` in `order_codes.json`.
 
@@ -81,7 +77,8 @@ are right, so they are no fault, but change them before you order.
   footprint there, and any part that was turned or moved on the board, is noticed by `verify_all_ics.py` only.
 - Pad sizes are checked only for gross errors, hole sizes not at all. The card-detect pads 9 and 10 of J_SD have
   no position on file.
-- A pin 1 dot at the wrong pin is a fault. A dot that is missing is not noticed.
+- A pin 1 dot at the wrong pin is a fault. A missing dot is noticed only by `verify_all_ics.py`, and only for
+  Y1, Y4, L_RP and the dock's L1.
 - The value text and the description of a chip are not compared with its order code.
 - It does not look at copper, timing, signal quality, stock or solder. `verify_all_ics.py` and KiCad's
   DRC still have to pass.

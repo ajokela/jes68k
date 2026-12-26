@@ -1,0 +1,69 @@
+{
+ "mpn": "SN74LVC1G80DBVR",
+ "manufacturer": "Texas Instruments",
+ "description": "Single positive-edge-triggered D flip-flop, INVERTED output only",
+ "mpn_check": "FOUND. Package Option Addendum p18: \"SN74LVC1G80DBVR | Active | Production | SOT-23 (DBV) | 5 | 3000 | LARGE T&R | Yes | NIPDAU, SN | Level-1-260C-UNLIM | -40 to 125\". DBV = SOT-23-5, R = tape and reel. The look-alike SN74LVC1G79 has the same package; its output is not inverted (general knowledge, not from this document).",
+ "package": "SOT-23-5, TI package code DBV, drawing 4214839/K (p31)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "SN74LVC1G80 Single Positive-Edge-Triggered D-Type Flip-Flop",
+   "doc_no": "SCES221T",
+   "rev_date": "April 1999, revised August 2026",
+   "url": "https://www.ti.com/lit/ds/symlink/sn74lvc1g80.pdf",
+   "page": "p3 pins; p4-8 limits and timing; p13 function; p18 ordering; p31 package"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "D",
+   "type": "input",
+   "function": "Data input",
+   "requirement": "Must not float (p5 note 1). Stable from 1.3 ns before to 0.9 ns after the rising clock edge at 3.3 V (p6)."
+  },
+  {
+   "num": "2",
+   "name": "CLK",
+   "type": "input",
+   "function": "Clock input, positive edge",
+   "requirement": "Must not float (p5 note 1). Up to 160 MHz, at least 2.5 ns high and low (p6). Edges not slower than 10 ns/V at 3.3 V (p5)."
+  },
+  {
+   "num": "3",
+   "name": "GND",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground."
+  },
+  {
+   "num": "4",
+   "name": "Q#",
+   "type": "output",
+   "function": "INVERTED output (overbar in datasheet): takes the opposite of D at each rising clock edge",
+   "requirement": "Up to 24 mA at 3 V (p5)."
+  },
+  {
+   "num": "5",
+   "name": "VCC",
+   "type": "power_in",
+   "function": "Supply",
+   "requirement": "1.65 V to 5.5 V (p5)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view, figure 4-3 on p3: pin 1 top-left, pin 2 middle-left, pin 3 bottom-left, pin 4 bottom-right, pin 5 top-right (counter-clockwise). The side with only two pins holds 4 and 5.",
+ "limits": {
+  "VCC_V": "1.65 to 5.5 (p5)",
+  "VIH_min_V": "2.0 at 3.0 to 3.6 V (p5)",
+  "VIL_max_V": "0.8 at 3.0 to 3.6 V (p5)",
+  "VI_V": "0 to 5.5 (p5)",
+  "abs_max": "VCC -0.5 to 6.5 V; VI -0.5 to 6.5 V; VO -0.5 to VCC + 0.5 V; IO +/-50 mA (p4)",
+  "IOH_IOL_mA": "-24 / +24 at 3 V (p5)",
+  "VOH_VOL": "VOH min 2.3 V at -24 mA, 2.4 V at -16 mA; VOL max 0.55 V at 24 mA, 0.4 V at 16 mA; VCC 3 V (p6)",
+  "timing_ns": "VCC 3.3 V +/-0.3: set-up 1.3, hold 0.9 (p6); CLK to output 1.3 to 4.2 at 15 pF (p7), 2 to 6 at 30 or 50 pF to 125 C (p8)",
+  "function_table": "Rising CLK: D high gives output L, D low gives output H. CLK low: output keeps its state (p13)",
+  "temperature_C": "-40 to 125 (p5)"
+ },
+ "uncertainties": []
+}

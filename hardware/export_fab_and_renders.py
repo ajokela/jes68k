@@ -42,6 +42,45 @@ def run(cmd):
         raise RuntimeError(f"Command failed ({res.returncode}): {' '.join(cmd)}\n{res.stderr}")
 
 
+def export_order_files(cfg, gdir, assy_pdf):
+    """Gerbers, drill files and assembly drawing for PCBWay. verify_all_ics.py calls this too, to see whether the ZIP is up to date."""
+    pcb = cfg["pcb"]
+    # H10: Use --use-drill-file-origin / --drill-origin plot so Gerbers, Drills & CPL share exact (0,0) bottom-left!
+    run([
+        KICAD_CLI, "pcb", "export", "gerbers",
+        "--output", gdir,
+        "--layers", cfg["layers"],
+        "--use-drill-file-origin",
+        "--subtract-soldermask",
+        "--check-zones",
+        pcb,
+    ])
+    # The job file repeats KiCad's default layer stack and "Finish: None", which contradicts the order form (ENIG, PCBWay's stackup)
+    for fn in os.listdir(gdir):
+        if fn.endswith(".gbrjob"):
+            os.remove(os.path.join(gdir, fn))
+    run([
+        KICAD_CLI, "pcb", "export", "drill",
+        "--output", gdir + "/",
+        "--format", "excellon",
+        "--drill-origin", "plot",
+        "--excellon-units", "mm",
+        "--excellon-separate-th",
+        "--generate-map",
+        "--map-format", "gerberx2",
+        pcb,
+    ])
+    # H10: Top Assembly Drawing PDF (F.Fab + F.Silkscreen + Edge.Cuts, DNP crossed out) included in fab_dir & ZIP!
+    run([
+        KICAD_CLI, "pcb", "export", "pdf",
+        "--layers", "F.Fab,F.Silkscreen,Edge.Cuts",
+        "--black-and-white",
+        "--include-border-title",
+        "--crossout-DNP-footprints-on-fab-layers",
+        "-o", assy_pdf, pcb,
+    ])
+
+
 def export_board(cfg):
     os.makedirs(cfg["fab_dir"], exist_ok=True)
     os.makedirs(cfg["render_dir"], exist_ok=True)
@@ -49,38 +88,9 @@ def export_board(cfg):
     pref = cfg["prefix"]
 
     # 1. Export PCBWay Gerbers + Excellon Drills + Top Assembly Drawing PDF -> ZIP
-    #    H10: Use --use-drill-file-origin / --drill-origin plot so Gerbers, Drills & CPL share exact (0,0) bottom-left!
     with tempfile.TemporaryDirectory(prefix=f"{pref}_gerb_") as gdir:
-        run([
-            KICAD_CLI, "pcb", "export", "gerbers",
-            "--output", gdir,
-            "--layers", cfg["layers"],
-            "--use-drill-file-origin",
-            "--subtract-soldermask",
-            "--check-zones",
-            pcb,
-        ])
-        run([
-            KICAD_CLI, "pcb", "export", "drill",
-            "--output", gdir + "/",
-            "--format", "excellon",
-            "--drill-origin", "plot",
-            "--excellon-units", "mm",
-            "--excellon-separate-th",
-            "--generate-map",
-            "--map-format", "gerberx2",
-            pcb,
-        ])
-        # H10: Top Assembly Drawing PDF (F.Fab + F.Silkscreen + Edge.Cuts, DNP crossed out) included in fab_dir & ZIP!
         assy_pdf = os.path.join(cfg["fab_dir"], f"{pref}_top_assembly.pdf")
-        run([
-            KICAD_CLI, "pcb", "export", "pdf",
-            "--layers", "F.Fab,F.Silkscreen,Edge.Cuts",
-            "--black-and-white",
-            "--include-border-title",
-            "--crossout-DNP-footprints-on-fab-layers",
-            "-o", assy_pdf, pcb,
-        ])
+        export_order_files(cfg, gdir, assy_pdf)
         zip_path = os.path.join(cfg["fab_dir"], f"{pref}_pcbway_gerbers.zip")
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
             for fn in sorted(os.listdir(gdir)):

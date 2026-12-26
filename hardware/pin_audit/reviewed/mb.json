@@ -1305,7 +1305,7 @@
    "datasheet_name": "GATE",
    "net": "FPGA_NOT_DONE",
    "verdict": "note",
-   "why": "Gate on NOT_DONE: on while the FPGA is not configured. In the first milliseconds of power-up the net is still low, because R_DONE pulls DONE high until the FPGA core has power; the CPU has no clock then."
+   "why": "Gate on NOT_DONE: on while the FPGA is not configured. In the first milliseconds of power-up the net is still low, because R_DONE pulls DONE high until the FPGA core has power. The CPU may already have a clock then and run without a reset; nothing drives against it, and a full reset follows while the FPGA loads."
   },
   "2": {
    "datasheet_name": "SOURCE",
@@ -1385,7 +1385,7 @@
    "datasheet_name": "GATE",
    "net": "FPGA_NOT_DONE",
    "verdict": "note",
-   "why": "Gate on NOT_DONE: on while the FPGA is not configured. In the first milliseconds of power-up the net is still low, because R_DONE pulls DONE high until the FPGA core has power; the CPU has no clock then."
+   "why": "Gate on NOT_DONE: on while the FPGA is not configured. In the first milliseconds of power-up the net is still low, because R_DONE pulls DONE high until the FPGA core has power. The CPU may already have a clock then and run without a reset; nothing drives against it, and a full reset follows while the FPGA loads."
   },
   "2": {
    "datasheet_name": "SOURCE",
@@ -1821,7 +1821,7 @@
    "datasheet_name": "CLK",
    "net": "CPU_CLK_5V",
    "verdict": "note",
-   "why": "Clock arrives from U_CLKBUF.4 through 33 ohm with a full 5 V swing, but there is no clock until the FPGA is configured; the manual wants a clock whenever the CPU has power."
+   "why": "Clock arrives from U_CLKBUF.4 through 33 ohm. While the FPGA is silent it comes from Y4 and U_KEEPCLK. Only at power-on it starts about 4 to 6 ms after the 5 V; the manual wants it stable by the time the supply is up (section 7.8)."
   },
   "E11": {
    "datasheet_name": "GND",
@@ -2783,13 +2783,13 @@
    "datasheet_name": "PT69B",
    "net": "FPGA_DATA_OE_N",
    "verdict": "ok",
-   "why": "Output to the enable pins 25 and 48 of U_LS1 and U_LS2; 4.7K to +3V3 keeps the data bus off until the FPGA runs."
+   "why": "Output to the enable pins 25 and 48 of U_LS1 and U_LS2; 1K to +3V3 keeps the data bus off until the FPGA runs. The pin sinks 3.3 mA when it switches them on."
   },
   "E12": {
    "datasheet_name": "PT74B",
    "net": "FPGA_CPU_CLK",
    "verdict": "ok",
-   "why": "Clock output to the 5 V buffers U_CLKBUF.2 and U_FPU_CLKBUF.2 (TTL-level inputs); 10K holds it low before configuration."
+   "why": "Clock output to the 5 V buffers U_CLKBUF.2 and U_FPU_CLKBUF.2 (TTL-level inputs). While this pin is high-impedance, U_KEEPCLK drives the line through 330 ohm; rtl/jes16_cpu_clk_out.v keeps it so until the PLL has locked. After that the pin wins against at most about 8.5 mA."
   },
   "E13": {
    "datasheet_name": "PT80B",
@@ -3137,25 +3137,25 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.0 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "H11": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.1 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "H12": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.2 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "H13": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA4, 9.3 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "H14": {
    "datasheet_name": "VCCIO2",
@@ -3239,13 +3239,13 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.1 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "H9": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.0 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "J1": {
    "datasheet_name": "PL53B",
@@ -3275,7 +3275,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA4, 10.0 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "J14": {
    "datasheet_name": "GND",
@@ -3359,7 +3359,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 9.9 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "J9": {
    "datasheet_name": "GND",
@@ -3395,7 +3395,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 10.4 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "K14": {
    "datasheet_name": "GND",
@@ -3479,7 +3479,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest 100 nF is C_FPGA3, 10.7 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "K9": {
    "datasheet_name": "GND",
@@ -3515,7 +3515,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 9.6 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "L14": {
    "datasheet_name": "VCCIO3",
@@ -3599,7 +3599,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 10.4 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "L9": {
    "datasheet_name": "GND",
@@ -3635,7 +3635,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.8 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "M14": {
    "datasheet_name": "GND",
@@ -3719,7 +3719,7 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 9.7 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "M9": {
    "datasheet_name": "GND",
@@ -3737,25 +3737,25 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.4 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "N11": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.2 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "N12": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.1 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "N13": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.0 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "N14": {
    "datasheet_name": "GND",
@@ -3839,13 +3839,13 @@
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 9.0 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "N9": {
    "datasheet_name": "VCC",
    "net": "+1V1",
    "verdict": "note",
-   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right; but only five 100 nF capacitors serve 20 balls, 9 to 13 mm away."
+   "why": "Rule VCC: core supply ball is on +1V1 (divider gives 1.099 V), which is right. The nearest capacitor is C_FPGA15 (1 uF), 8.6 mm away. Lattice asks for 100 nF per ball, as close as possible; here five of 100 nF and five of 1 uF serve 20 balls, all on the top side because PCBWay fits no parts on the other."
   },
   "P1": {
    "datasheet_name": "PL92A",
@@ -4018,8 +4018,8 @@
   "R4": {
    "datasheet_name": "CFG_2",
    "net": "FPGA_CFG2",
-   "verdict": "note",
-   "why": "CFG2 = 0 through 4.7K to GND: right mode (010), but Lattice asks for less than 500 ohm; worst case is 0.71 V against a 0.8 V limit."
+   "verdict": "ok",
+   "why": "CFG2 = 0 through 470 ohm to GND, together mode 010 (start from flash). Lattice asks for less than 500 ohm."
   },
   "R5": {
    "datasheet_name": "TDI",
@@ -4234,8 +4234,8 @@
   "U4": {
    "datasheet_name": "CFG_0",
    "net": "FPGA_CFG0",
-   "verdict": "note",
-   "why": "CFG0 = 0 through 4.7K to GND: right mode (010), but Lattice asks for less than 500 ohm; worst case is 0.71 V against a 0.8 V limit."
+   "verdict": "ok",
+   "why": "CFG0 = 0 through 470 ohm to GND, together mode 010 (start from flash). Lattice asks for less than 500 ohm."
   },
   "U5": {
    "datasheet_name": "TMS",
@@ -4620,8 +4620,8 @@
   "14": {
    "datasheet_name": "VDD",
    "net": "+3V3_ANA",
-   "verdict": "note",
-   "why": "3.3 V is right (2.3 to 5.5 V allowed), but the capacitor is 1 uF and TI asks for 2.2 uF."
+   "verdict": "ok",
+   "why": "3.3 V is right (2.3 to 5.5 V allowed), with the 2.2 uF that TI asks for 3.9 mm away (TI: within 5 mm)."
   },
   "15": {
    "datasheet_name": "SGND",
@@ -4954,8 +4954,8 @@
   "2": {
    "datasheet_name": "A",
    "net": "FPGA_CPU_CLK",
-   "verdict": "note",
-   "why": "Input from FPGA pin U2.E12 (3.3 V is enough); R_CLK_PD holds it low, so there is no CPU clock until the FPGA is configured."
+   "verdict": "ok",
+   "why": "Input from FPGA pin U2.E12, or from U_KEEPCLK through 330 ohm while the FPGA does not drive, so the CPU has a clock whenever it has power. 3.3 V levels are enough for this input."
   },
   "3": {
    "datasheet_name": "GND",
@@ -4981,7 +4981,7 @@
    "datasheet_name": "CPVDD",
    "net": "+3V3_ANA",
    "verdict": "note",
-   "why": "3.3 V from U_LDO33A is right, but pins 1 and 8 share one 100 nF capacitor about 9 mm away; the datasheet draws 0.1 uF plus 10 uF at each pin."
+   "why": "3.3 V from U_LDO33A is right, but pins 1 and 8 share one 4.7 uF capacitor about 9 mm away; the datasheet draws 0.1 uF plus 10 uF at each pin."
   },
   "10": {
    "datasheet_name": "DEMP",
@@ -5053,7 +5053,7 @@
    "datasheet_name": "DVDD",
    "net": "+3V3",
    "verdict": "note",
-   "why": "+3V3 is right; the 100 nF capacitor is 7 mm away and the 10 uF of the datasheet drawing is not there."
+   "why": "+3V3 is right; its capacitor is 4.7 uF and 7 mm away, where the datasheet draws 0.1 uF plus 10 uF at the pin."
   },
   "3": {
    "datasheet_name": "CPGND",
@@ -5089,7 +5089,7 @@
    "datasheet_name": "AVDD",
    "net": "+3V3_ANA",
    "verdict": "note",
-   "why": "3.3 V from U_LDO33A is right, but it shares one 100 nF capacitor about 8 mm away with pin 1; the datasheet draws 0.1 uF plus 10 uF."
+   "why": "3.3 V from U_LDO33A is right, but it shares one 4.7 uF capacitor about 8 mm away with pin 1; the datasheet draws 0.1 uF plus 10 uF."
   },
   "9": {
    "datasheet_name": "AGND",
@@ -5639,7 +5639,7 @@
    "datasheet_name": "CLK",
    "net": "FPU_CLK_5V",
    "verdict": "note",
-   "why": "Clock arrives from U_FPU_CLKBUF.4 through 33 ohm, but it stands still until the FPGA is configured; the manual says it should not be gated off."
+   "why": "Clock arrives from U_FPU_CLKBUF.4 through 33 ohm; the manual says it should not be gated off. While the FPGA is silent it comes from Y4 and U_KEEPCLK. Only at power-on it starts about 4 to 6 ms after the 5 V."
   },
   "C3": {
    "datasheet_name": "GND",
@@ -5922,8 +5922,8 @@
   "2": {
    "datasheet_name": "A",
    "net": "FPGA_CPU_CLK",
-   "verdict": "note",
-   "why": "Input from FPGA pin U2.E12 (3.3 V is enough); R_CLK_PD holds it low, so there is no FPU clock until the FPGA is configured."
+   "verdict": "ok",
+   "why": "Input from FPGA pin U2.E12, or from U_KEEPCLK through 330 ohm while the FPGA does not drive, so the FPU has a clock whenever it has power. 3.3 V levels are enough for this input."
   },
   "3": {
    "datasheet_name": "GND",
@@ -6447,8 +6447,8 @@
   "2": {
    "datasheet_name": "XOUT",
    "net": "HUB_XOUT",
-   "verdict": "note",
-   "why": "Drives crystal Y3.1 with no extra parts, which is right, but Y3 may have 120 ohm ESR and the hub allows 50 ohm at most (p.9 Note 1)."
+   "verdict": "ok",
+   "why": "Drives crystal Y3.1 with no extra parts, which is right: the load capacitors are inside the hub. Y3 has at most 50 ohm ESR, as the hub asks (p.9 Note 1)."
   },
   "20": {
    "datasheet_name": "VDD5",
@@ -6508,8 +6508,8 @@
   "3": {
    "datasheet_name": "XIN",
    "net": "HUB_XIN",
-   "verdict": "note",
-   "why": "Listens to crystal Y3.3 with no extra parts, which is right, but Y3 may have 120 ohm ESR and the hub allows 50 ohm at most (p.9 Note 1)."
+   "verdict": "ok",
+   "why": "Listens to crystal Y3.3 with no extra parts, which is right: the load capacitors are inside the hub. Y3 has at most 50 ohm ESR, as the hub asks (p.9 Note 1)."
   },
   "4": {
    "datasheet_name": "DM4",
@@ -6628,26 +6628,26 @@
   "11": {
    "datasheet_name": "1B7",
    "net": "CPU_D6",
-   "verdict": "note",
-   "why": "Carries CPU D6 (U1.M12) to and from FPGA_D6 on pad 38, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D6 (U1.M12) to and from FPGA_D6 on pad 38, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "12": {
    "datasheet_name": "1B8",
    "net": "CPU_D7",
-   "verdict": "note",
-   "why": "Carries CPU D7 (U1.L11) to and from FPGA_D7 on pad 37, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D7 (U1.L11) to and from FPGA_D7 on pad 37, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "13": {
    "datasheet_name": "2B1",
    "net": "CPU_D8",
-   "verdict": "note",
-   "why": "Carries CPU D8 (U1.N13) to and from FPGA_D8 on pad 36, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D8 (U1.N13) to and from FPGA_D8 on pad 36, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "14": {
    "datasheet_name": "2B2",
    "net": "CPU_D9",
-   "verdict": "note",
-   "why": "Carries CPU D9 (U1.M11) to and from FPGA_D9 on pad 35, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D9 (U1.M11) to and from FPGA_D9 on pad 35, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "15": {
    "datasheet_name": "GND",
@@ -6658,38 +6658,38 @@
   "16": {
    "datasheet_name": "2B3",
    "net": "CPU_D10",
-   "verdict": "note",
-   "why": "Carries CPU D10 (U1.L10) to and from FPGA_D10 on pad 33, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D10 (U1.L10) to and from FPGA_D10 on pad 33, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "17": {
    "datasheet_name": "2B4",
    "net": "CPU_D11",
-   "verdict": "note",
-   "why": "Carries CPU D11 (U1.N12) to and from FPGA_D11 on pad 32, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D11 (U1.N12) to and from FPGA_D11 on pad 32, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "18": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "19": {
    "datasheet_name": "2B5",
    "net": "CPU_D12",
-   "verdict": "note",
-   "why": "Carries CPU D12 (U1.M10) to and from FPGA_D12 on pad 30, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D12 (U1.M10) to and from FPGA_D12 on pad 30, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "2": {
    "datasheet_name": "1B1",
    "net": "CPU_D0",
-   "verdict": "note",
-   "why": "Carries CPU D0 (U1.K13) to and from FPGA_D0 on pad 47, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D0 (U1.K13) to and from FPGA_D0 on pad 47, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "20": {
    "datasheet_name": "2B6",
    "net": "CPU_D13",
-   "verdict": "note",
-   "why": "Carries CPU D13 (U1.N11) to and from FPGA_D13 on pad 29, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D13 (U1.N11) to and from FPGA_D13 on pad 29, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "21": {
    "datasheet_name": "GND",
@@ -6700,14 +6700,14 @@
   "22": {
    "datasheet_name": "2B7",
    "net": "CPU_D14",
-   "verdict": "note",
-   "why": "Carries CPU D14 (U1.M9) to and from FPGA_D14 on pad 27, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D14 (U1.M9) to and from FPGA_D14 on pad 27, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "23": {
    "datasheet_name": "2B8",
    "net": "CPU_D15",
-   "verdict": "note",
-   "why": "Carries CPU D15 (U1.N10) to and from FPGA_D15 on pad 26, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D15 (U1.N10) to and from FPGA_D15 on pad 26, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "24": {
    "datasheet_name": "2DIR",
@@ -6719,7 +6719,7 @@
    "datasheet_name": "2OE#",
    "net": "FPGA_DATA_OE_N",
    "verdict": "ok",
-   "why": "Active-low enable from FPGA pin U2.E11; 4.7K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
+   "why": "Active-low enable from FPGA pin U2.E11; 1K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
   },
   "26": {
    "datasheet_name": "2A8",
@@ -6748,8 +6748,8 @@
   "3": {
    "datasheet_name": "1B2",
    "net": "CPU_D1",
-   "verdict": "note",
-   "why": "Carries CPU D1 (U1.K12) to and from FPGA_D1 on pad 46, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D1 (U1.K12) to and from FPGA_D1 on pad 46, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "30": {
    "datasheet_name": "2A5",
@@ -6869,37 +6869,37 @@
    "datasheet_name": "1OE#",
    "net": "FPGA_DATA_OE_N",
    "verdict": "ok",
-   "why": "Active-low enable from FPGA pin U2.E11; 4.7K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
+   "why": "Active-low enable from FPGA pin U2.E11; 1K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
   },
   "5": {
    "datasheet_name": "1B3",
    "net": "CPU_D2",
-   "verdict": "note",
-   "why": "Carries CPU D2 (U1.L13) to and from FPGA_D2 on pad 44, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D2 (U1.L13) to and from FPGA_D2 on pad 44, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "6": {
    "datasheet_name": "1B4",
    "net": "CPU_D3",
-   "verdict": "note",
-   "why": "Carries CPU D3 (U1.M13) to and from FPGA_D3 on pad 43, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D3 (U1.M13) to and from FPGA_D3 on pad 43, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "7": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "8": {
    "datasheet_name": "1B5",
    "net": "CPU_D4",
-   "verdict": "note",
-   "why": "Carries CPU D4 (U1.L12) to and from FPGA_D4 on pad 41, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D4 (U1.L12) to and from FPGA_D4 on pad 41, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "9": {
    "datasheet_name": "1B6",
    "net": "CPU_D5",
-   "verdict": "note",
-   "why": "Carries CPU D5 (U1.K11) to and from FPGA_D5 on pad 40, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D5 (U1.K11) to and from FPGA_D5 on pad 40, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   }
  },
  "U_LS2": {
@@ -6918,26 +6918,26 @@
   "11": {
    "datasheet_name": "1B7",
    "net": "CPU_D22",
-   "verdict": "note",
-   "why": "Carries CPU D22 (U1.M6) to and from FPGA_D22 on pad 38, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D22 (U1.M6) to and from FPGA_D22 on pad 38, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "12": {
    "datasheet_name": "1B8",
    "net": "CPU_D23",
-   "verdict": "note",
-   "why": "Carries CPU D23 (U1.N5) to and from FPGA_D23 on pad 37, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D23 (U1.N5) to and from FPGA_D23 on pad 37, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "13": {
    "datasheet_name": "2B1",
    "net": "CPU_D24",
-   "verdict": "note",
-   "why": "Carries CPU D24 (U1.M5) to and from FPGA_D24 on pad 36, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D24 (U1.M5) to and from FPGA_D24 on pad 36, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "14": {
    "datasheet_name": "2B2",
    "net": "CPU_D25",
-   "verdict": "note",
-   "why": "Carries CPU D25 (U1.N4) to and from FPGA_D25 on pad 35, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D25 (U1.N4) to and from FPGA_D25 on pad 35, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "15": {
    "datasheet_name": "GND",
@@ -6948,38 +6948,38 @@
   "16": {
    "datasheet_name": "2B3",
    "net": "CPU_D26",
-   "verdict": "note",
-   "why": "Carries CPU D26 (U1.N3) to and from FPGA_D26 on pad 33, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D26 (U1.N3) to and from FPGA_D26 on pad 33, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "17": {
    "datasheet_name": "2B4",
    "net": "CPU_D27",
-   "verdict": "note",
-   "why": "Carries CPU D27 (U1.M4) to and from FPGA_D27 on pad 32, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D27 (U1.M4) to and from FPGA_D27 on pad 32, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "18": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "19": {
    "datasheet_name": "2B5",
    "net": "CPU_D28",
-   "verdict": "note",
-   "why": "Carries CPU D28 (U1.N2) to and from FPGA_D28 on pad 30, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D28 (U1.N2) to and from FPGA_D28 on pad 30, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "2": {
    "datasheet_name": "1B1",
    "net": "CPU_D16",
-   "verdict": "note",
-   "why": "Carries CPU D16 (U1.N9) to and from FPGA_D16 on pad 47, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D16 (U1.N9) to and from FPGA_D16 on pad 47, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "20": {
    "datasheet_name": "2B6",
    "net": "CPU_D29",
-   "verdict": "note",
-   "why": "Carries CPU D29 (U1.M3) to and from FPGA_D29 on pad 29, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D29 (U1.M3) to and from FPGA_D29 on pad 29, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "21": {
    "datasheet_name": "GND",
@@ -6990,14 +6990,14 @@
   "22": {
    "datasheet_name": "2B7",
    "net": "CPU_D30",
-   "verdict": "note",
-   "why": "Carries CPU D30 (U1.L4) to and from FPGA_D30 on pad 27, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D30 (U1.L4) to and from FPGA_D30 on pad 27, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "23": {
    "datasheet_name": "2B8",
    "net": "CPU_D31",
-   "verdict": "note",
-   "why": "Carries CPU D31 (U1.N1) to and from FPGA_D31 on pad 26, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D31 (U1.N1) to and from FPGA_D31 on pad 26, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "24": {
    "datasheet_name": "2DIR",
@@ -7009,7 +7009,7 @@
    "datasheet_name": "2OE#",
    "net": "FPGA_DATA_OE_N",
    "verdict": "ok",
-   "why": "Active-low enable from FPGA pin U2.E11; 4.7K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
+   "why": "Active-low enable from FPGA pin U2.E11; 1K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
   },
   "26": {
    "datasheet_name": "2A8",
@@ -7038,8 +7038,8 @@
   "3": {
    "datasheet_name": "1B2",
    "net": "CPU_D17",
-   "verdict": "note",
-   "why": "Carries CPU D17 (U1.M8) to and from FPGA_D17 on pad 46, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D17 (U1.M8) to and from FPGA_D17 on pad 46, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "30": {
    "datasheet_name": "2A5",
@@ -7159,37 +7159,37 @@
    "datasheet_name": "1OE#",
    "net": "FPGA_DATA_OE_N",
    "verdict": "ok",
-   "why": "Active-low enable from FPGA pin U2.E11; 4.7K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
+   "why": "Active-low enable from FPGA pin U2.E11; 1K pull-up to +3V3 (R_DATA_OE) keeps the bank off until the FPGA is configured."
   },
   "5": {
    "datasheet_name": "1B3",
    "net": "CPU_D18",
-   "verdict": "note",
-   "why": "Carries CPU D18 (U1.N8) to and from FPGA_D18 on pad 44, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D18 (U1.N8) to and from FPGA_D18 on pad 44, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "6": {
    "datasheet_name": "1B4",
    "net": "CPU_D19",
-   "verdict": "note",
-   "why": "Carries CPU D19 (U1.N7) to and from FPGA_D19 on pad 43, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D19 (U1.N7) to and from FPGA_D19 on pad 43, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "7": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "8": {
    "datasheet_name": "1B5",
    "net": "CPU_D20",
-   "verdict": "note",
-   "why": "Carries CPU D20 (U1.M7) to and from FPGA_D20 on pad 41, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D20 (U1.M7) to and from FPGA_D20 on pad 41, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   },
   "9": {
    "datasheet_name": "1B6",
    "net": "CPU_D21",
-   "verdict": "note",
-   "why": "Carries CPU D21 (U1.N6) to and from FPGA_D21 on pad 40, bits match; as an input it needs 3.5 V but the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Carries CPU D21 (U1.N6) to and from FPGA_D21 on pad 40, bits match; as an input it needs 2.0 V on its +3V3 supply and gets at least 2.4 V; as an output it gives at least 2.4 V and the CPU and FPU need 2.0 V."
   }
  },
  "U_LS3": {
@@ -7208,26 +7208,26 @@
   "11": {
    "datasheet_name": "1B7",
    "net": "CPU_A6",
-   "verdict": "note",
-   "why": "Input from CPU A6 (U1.D11), partner of FPGA_A6; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A6 (U1.D11), partner of FPGA_A6; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "12": {
    "datasheet_name": "1B8",
    "net": "CPU_A7",
-   "verdict": "note",
-   "why": "Input from CPU A7 (U1.B13), partner of FPGA_A7; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A7 (U1.B13), partner of FPGA_A7; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "13": {
    "datasheet_name": "2B1",
    "net": "CPU_A8",
-   "verdict": "note",
-   "why": "Input from CPU A8 (U1.B12), partner of FPGA_A8; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A8 (U1.B12), partner of FPGA_A8; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "14": {
    "datasheet_name": "2B2",
    "net": "CPU_A9",
-   "verdict": "note",
-   "why": "Input from CPU A9 (U1.C11), partner of FPGA_A9; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A9 (U1.C11), partner of FPGA_A9; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "15": {
    "datasheet_name": "GND",
@@ -7238,38 +7238,38 @@
   "16": {
    "datasheet_name": "2B3",
    "net": "CPU_A10",
-   "verdict": "note",
-   "why": "Input from CPU A10 (U1.A13), partner of FPGA_A10; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A10 (U1.A13), partner of FPGA_A10; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "17": {
    "datasheet_name": "2B4",
    "net": "CPU_A11",
-   "verdict": "note",
-   "why": "Input from CPU A11 (U1.C10), partner of FPGA_A11; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A11 (U1.C10), partner of FPGA_A11; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "18": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "19": {
    "datasheet_name": "2B5",
    "net": "CPU_A12",
-   "verdict": "note",
-   "why": "Input from CPU A12 (U1.B11), partner of FPGA_A12; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A12 (U1.B11), partner of FPGA_A12; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "2": {
    "datasheet_name": "1B1",
    "net": "CPU_A0",
-   "verdict": "note",
-   "why": "Input from CPU A0 (U1.A2), partner of FPGA_A0; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A0 (U1.A2), partner of FPGA_A0; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "20": {
    "datasheet_name": "2B6",
    "net": "CPU_A13",
-   "verdict": "note",
-   "why": "Input from CPU A13 (U1.A12), partner of FPGA_A13; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A13 (U1.A12), partner of FPGA_A13; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "21": {
    "datasheet_name": "GND",
@@ -7280,14 +7280,14 @@
   "22": {
    "datasheet_name": "2B7",
    "net": "CPU_A14",
-   "verdict": "note",
-   "why": "Input from CPU A14 (U1.B10), partner of FPGA_A14; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A14 (U1.B10), partner of FPGA_A14; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "23": {
    "datasheet_name": "2B8",
    "net": "CPU_A15",
-   "verdict": "note",
-   "why": "Input from CPU A15 (U1.A11), partner of FPGA_A15; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A15 (U1.A11), partner of FPGA_A15; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "24": {
    "datasheet_name": "2DIR",
@@ -7297,9 +7297,9 @@
   },
   "25": {
    "datasheet_name": "2OE#",
-   "net": "GND",
-   "verdict": "note",
-   "why": "Tied to GND, so always on: about 5 ms at every power-up these outputs drive left-side FPGA ball pairs before the 1.1 V core is up, and Lattice asks to limit that current (FPGA-DS-02012 section 3.6)."
+   "net": "LS_ADDR_OE_N",
+   "verdict": "ok",
+   "why": "Active-low enable. 10K to +3V3 (R_LSOE_PU) keeps it off until Q_LSOE pulls it to GND, 3 to 12 ms after the FPGA's +1V1 is up. So these outputs no longer drive left-side FPGA ball pairs before the core has power (FPGA-DS-02012 section 3.6), and the pull-up TI asks for during power-up is there (SCES635B section 11)."
   },
   "26": {
    "datasheet_name": "2A8",
@@ -7328,8 +7328,8 @@
   "3": {
    "datasheet_name": "1B2",
    "net": "CPU_A1",
-   "verdict": "note",
-   "why": "Input from CPU A1 (U1.C4), partner of FPGA_A1; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A1 (U1.C4), partner of FPGA_A1; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "30": {
    "datasheet_name": "2A5",
@@ -7447,39 +7447,39 @@
   },
   "48": {
    "datasheet_name": "1OE#",
-   "net": "GND",
-   "verdict": "note",
-   "why": "Tied to GND, so always on: about 5 ms at every power-up these outputs drive left-side FPGA ball pairs before the 1.1 V core is up, and Lattice asks to limit that current (FPGA-DS-02012 section 3.6)."
+   "net": "LS_ADDR_OE_N",
+   "verdict": "ok",
+   "why": "Active-low enable. 10K to +3V3 (R_LSOE_PU) keeps it off until Q_LSOE pulls it to GND, 3 to 12 ms after the FPGA's +1V1 is up. So these outputs no longer drive left-side FPGA ball pairs before the core has power (FPGA-DS-02012 section 3.6), and the pull-up TI asks for during power-up is there (SCES635B section 11)."
   },
   "5": {
    "datasheet_name": "1B3",
    "net": "CPU_A2",
-   "verdict": "note",
-   "why": "Input from CPU A2 (U1.D13), partner of FPGA_A2; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A2 (U1.D13), partner of FPGA_A2; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "6": {
    "datasheet_name": "1B4",
    "net": "CPU_A3",
-   "verdict": "note",
-   "why": "Input from CPU A3 (U1.D12), partner of FPGA_A3; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A3 (U1.D12), partner of FPGA_A3; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "7": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "8": {
    "datasheet_name": "1B5",
    "net": "CPU_A4",
-   "verdict": "note",
-   "why": "Input from CPU A4 (U1.C13), partner of FPGA_A4; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A4 (U1.C13), partner of FPGA_A4; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "9": {
    "datasheet_name": "1B6",
    "net": "CPU_A5",
-   "verdict": "note",
-   "why": "Input from CPU A5 (U1.C12), partner of FPGA_A5; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A5 (U1.C12), partner of FPGA_A5; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   }
  },
  "U_LS4": {
@@ -7498,26 +7498,26 @@
   "11": {
    "datasheet_name": "1B7",
    "net": "CPU_A22",
-   "verdict": "note",
-   "why": "Input from CPU A22 (U1.B7), partner of FPGA_A22; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A22 (U1.B7), partner of FPGA_A22; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "12": {
    "datasheet_name": "1B8",
    "net": "CPU_A23",
-   "verdict": "note",
-   "why": "Input from CPU A23 (U1.A7), partner of FPGA_A23; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A23 (U1.A7), partner of FPGA_A23; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "13": {
    "datasheet_name": "2B1",
    "net": "CPU_A24",
-   "verdict": "note",
-   "why": "Input from CPU A24 (U1.A6), partner of FPGA_A24; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A24 (U1.A6), partner of FPGA_A24; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "14": {
    "datasheet_name": "2B2",
    "net": "CPU_A25",
-   "verdict": "note",
-   "why": "Input from CPU A25 (U1.B6), partner of FPGA_A25; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A25 (U1.B6), partner of FPGA_A25; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "15": {
    "datasheet_name": "GND",
@@ -7528,38 +7528,38 @@
   "16": {
    "datasheet_name": "2B3",
    "net": "CPU_A26",
-   "verdict": "note",
-   "why": "Input from CPU A26 (U1.A5), partner of FPGA_A26; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A26 (U1.A5), partner of FPGA_A26; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "17": {
    "datasheet_name": "2B4",
    "net": "CPU_A27",
-   "verdict": "note",
-   "why": "Input from CPU A27 (U1.B5), partner of FPGA_A27; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A27 (U1.B5), partner of FPGA_A27; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "18": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "19": {
    "datasheet_name": "2B5",
    "net": "CPU_A28",
-   "verdict": "note",
-   "why": "Input from CPU A28 (U1.A4), partner of FPGA_A28; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A28 (U1.A4), partner of FPGA_A28; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "2": {
    "datasheet_name": "1B1",
    "net": "CPU_A16",
-   "verdict": "note",
-   "why": "Input from CPU A16 (U1.B9), partner of FPGA_A16; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A16 (U1.B9), partner of FPGA_A16; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "20": {
    "datasheet_name": "2B6",
    "net": "CPU_A29",
-   "verdict": "note",
-   "why": "Input from CPU A29 (U1.B4), partner of FPGA_A29; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A29 (U1.B4), partner of FPGA_A29; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "21": {
    "datasheet_name": "GND",
@@ -7570,14 +7570,14 @@
   "22": {
    "datasheet_name": "2B7",
    "net": "CPU_A30",
-   "verdict": "note",
-   "why": "Input from CPU A30 (U1.A3), partner of FPGA_A30; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A30 (U1.A3), partner of FPGA_A30; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "23": {
    "datasheet_name": "2B8",
    "net": "CPU_A31",
-   "verdict": "note",
-   "why": "Input from CPU A31 (U1.B3), partner of FPGA_A31; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A31 (U1.B3), partner of FPGA_A31; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "24": {
    "datasheet_name": "2DIR",
@@ -7587,9 +7587,9 @@
   },
   "25": {
    "datasheet_name": "2OE#",
-   "net": "GND",
-   "verdict": "note",
-   "why": "Tied to GND, so always on: about 5 ms at every power-up these outputs drive left-side FPGA ball pairs before the 1.1 V core is up, and Lattice asks to limit that current (FPGA-DS-02012 section 3.6)."
+   "net": "LS_ADDR_OE_N",
+   "verdict": "ok",
+   "why": "Active-low enable. 10K to +3V3 (R_LSOE_PU) keeps it off until Q_LSOE pulls it to GND, 3 to 12 ms after the FPGA's +1V1 is up. So these outputs no longer drive left-side FPGA ball pairs before the core has power (FPGA-DS-02012 section 3.6), and the pull-up TI asks for during power-up is there (SCES635B section 11)."
   },
   "26": {
    "datasheet_name": "2A8",
@@ -7618,8 +7618,8 @@
   "3": {
    "datasheet_name": "1B2",
    "net": "CPU_A17",
-   "verdict": "note",
-   "why": "Input from CPU A17 (U1.A10), partner of FPGA_A17; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A17 (U1.A10), partner of FPGA_A17; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "30": {
    "datasheet_name": "2A5",
@@ -7737,39 +7737,39 @@
   },
   "48": {
    "datasheet_name": "1OE#",
-   "net": "GND",
-   "verdict": "note",
-   "why": "Tied to GND, so always on: about 5 ms at every power-up these outputs drive left-side FPGA ball pairs before the 1.1 V core is up, and Lattice asks to limit that current (FPGA-DS-02012 section 3.6)."
+   "net": "LS_ADDR_OE_N",
+   "verdict": "ok",
+   "why": "Active-low enable. 10K to +3V3 (R_LSOE_PU) keeps it off until Q_LSOE pulls it to GND, 3 to 12 ms after the FPGA's +1V1 is up. So these outputs no longer drive left-side FPGA ball pairs before the core has power (FPGA-DS-02012 section 3.6), and the pull-up TI asks for during power-up is there (SCES635B section 11)."
   },
   "5": {
    "datasheet_name": "1B3",
    "net": "CPU_A18",
-   "verdict": "note",
-   "why": "Input from CPU A18 (U1.C8), partner of FPGA_A18; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A18 (U1.C8), partner of FPGA_A18; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "6": {
    "datasheet_name": "1B4",
    "net": "CPU_A19",
-   "verdict": "note",
-   "why": "Input from CPU A19 (U1.A9), partner of FPGA_A19; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A19 (U1.A9), partner of FPGA_A19; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "7": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "8": {
    "datasheet_name": "1B5",
    "net": "CPU_A20",
-   "verdict": "note",
-   "why": "Input from CPU A20 (U1.B8), partner of FPGA_A20; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A20 (U1.B8), partner of FPGA_A20; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "9": {
    "datasheet_name": "1B6",
    "net": "CPU_A21",
-   "verdict": "note",
-   "why": "Input from CPU A21 (U1.A8), partner of FPGA_A21; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU A21 (U1.A8), partner of FPGA_A21; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   }
  },
  "U_LS5": {
@@ -7788,26 +7788,26 @@
   "11": {
    "datasheet_name": "1B7",
    "net": "CPU_FC1",
-   "verdict": "note",
-   "why": "Input from CPU FC1 (U1.C1), partner of FPGA_FC1; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU FC1 (U1.C1), partner of FPGA_FC1; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "12": {
    "datasheet_name": "1B8",
    "net": "CPU_FC2",
-   "verdict": "note",
-   "why": "Input from CPU FC2 (U1.D1), partner of FPGA_FC2; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU FC2 (U1.D1), partner of FPGA_FC2; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "13": {
    "datasheet_name": "2B1",
    "net": "CPU_RMC_N",
-   "verdict": "note",
-   "why": "Input from CPU ~RMC (U1.B1), partner of FPGA_RMC_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~RMC (U1.B1), partner of FPGA_RMC_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "14": {
    "datasheet_name": "2B2",
    "net": "CPU_BG_N",
-   "verdict": "note",
-   "why": "Input from CPU ~BG (U1.B2), partner of FPGA_BG_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~BG (U1.B2), partner of FPGA_BG_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "15": {
    "datasheet_name": "GND",
@@ -7818,38 +7818,38 @@
   "16": {
    "datasheet_name": "2B3",
    "net": "CPU_CBREQ_N",
-   "verdict": "note",
-   "why": "Input from CPU ~CBREQ (U1.K1), partner of FPGA_CBREQ_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~CBREQ (U1.K1), partner of FPGA_CBREQ_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "17": {
    "datasheet_name": "2B4",
    "net": "CPU_ECS_N",
-   "verdict": "note",
-   "why": "Input from CPU ~ECS (U1.M2), partner of FPGA_ECS_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~ECS (U1.M2), partner of FPGA_ECS_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "18": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "19": {
    "datasheet_name": "2B5",
    "net": "CPU_CIOUT_N",
-   "verdict": "note",
-   "why": "Input from CPU ~CIOUT (U1.C2), partner of FPGA_CIOUT_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~CIOUT (U1.C2), partner of FPGA_CIOUT_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "2": {
    "datasheet_name": "1B1",
    "net": "CPU_RW",
-   "verdict": "note",
-   "why": "Input from CPU R/~W (U1.L3), partner of FPGA_RW; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU R/~W (U1.L3), partner of FPGA_RW; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "20": {
    "datasheet_name": "2B6",
    "net": "CPU_IPEND_N",
-   "verdict": "note",
-   "why": "Input from CPU ~IPEND (U1.E13), partner of FPGA_IPEND_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~IPEND (U1.E13), partner of FPGA_IPEND_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "21": {
    "datasheet_name": "GND",
@@ -7908,8 +7908,8 @@
   "3": {
    "datasheet_name": "1B2",
    "net": "CPU_AS_N",
-   "verdict": "note",
-   "why": "Input from CPU ~AS (U1.J2), partner of FPGA_AS_N; needs 3.5 V, the 1.5K pull-up helps to reach it, but the CPU alone guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~AS (U1.J2), partner of FPGA_AS_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V and the 1.5K pull-up goes to +5V."
   },
   "30": {
    "datasheet_name": "2A5",
@@ -8034,32 +8034,32 @@
   "5": {
    "datasheet_name": "1B3",
    "net": "CPU_DS_N",
-   "verdict": "note",
-   "why": "Input from CPU ~DS (U1.K2), partner of FPGA_DS_N; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU ~DS (U1.K2), partner of FPGA_DS_N; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "6": {
    "datasheet_name": "1B4",
    "net": "CPU_SIZ0",
-   "verdict": "note",
-   "why": "Input from CPU SIZ0 (U1.L2), partner of FPGA_SIZ0; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU SIZ0 (U1.L2), partner of FPGA_SIZ0; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "7": {
    "datasheet_name": "VCCB",
-   "net": "+5V",
-   "verdict": "note",
-   "why": "B side supply on +5V is allowed, but it makes the B inputs need 3.5 V for a high while the CPU and FPU guarantee only 2.4 V."
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "B side supply on +3V3: the B inputs then need 2.0 V for a high (SCES635B p.7), the CPU and FPU guarantee 2.4 V (at +5V they would need 3.5 V). Pins in tri-state still take 0 to 5.5 V."
   },
   "8": {
    "datasheet_name": "1B5",
    "net": "CPU_SIZ1",
-   "verdict": "note",
-   "why": "Input from CPU SIZ1 (U1.K3), partner of FPGA_SIZ1; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU SIZ1 (U1.K3), partner of FPGA_SIZ1; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   },
   "9": {
    "datasheet_name": "1B6",
    "net": "CPU_FC0",
-   "verdict": "note",
-   "why": "Input from CPU FC0 (U1.D2), partner of FPGA_FC0; needs 3.5 V for a high while the CPU guarantees only 2.4 V."
+   "verdict": "ok",
+   "why": "Input from CPU FC0 (U1.D2), partner of FPGA_FC0; needs 2.0 V for a high on its +3V3 supply, the CPU guarantees 2.4 V."
   }
  },
  "U_LS6": {
@@ -8169,7 +8169,7 @@
    "datasheet_name": "2OE#",
    "net": "FPGA_NOT_DONE",
    "verdict": "note",
-   "why": "Active-low enable on FPGA_NOT_DONE: off while the FPGA loads. In the first milliseconds of power-up this net is low, because R_DONE pulls DONE high until the FPGA core has power; the CPU has no clock then."
+   "why": "Active-low enable on FPGA_NOT_DONE: off while the FPGA loads. In the first milliseconds of power-up this net is low, because R_DONE pulls DONE high until the FPGA core has power. U_LS6 then passes on random levels; nothing drives against it, and the CPU gets a full reset while the FPGA loads."
   },
   "26": {
    "datasheet_name": "2A8",
@@ -8319,7 +8319,7 @@
    "datasheet_name": "1OE#",
    "net": "FPGA_NOT_DONE",
    "verdict": "note",
-   "why": "Active-low enable on FPGA_NOT_DONE: off while the FPGA loads. In the first milliseconds of power-up this net is low, because R_DONE pulls DONE high until the FPGA core has power; the CPU has no clock then."
+   "why": "Active-low enable on FPGA_NOT_DONE: off while the FPGA loads. In the first milliseconds of power-up this net is low, because R_DONE pulls DONE high until the FPGA core has power. U_LS6 then passes on random levels; nothing drives against it, and the CPU gets a full reset while the FPGA loads."
   },
   "5": {
    "datasheet_name": "1B3",
@@ -8363,7 +8363,7 @@
    "datasheet_name": "DVDD",
    "net": "RP_DVDD",
    "verdict": "note",
-   "why": "1.1 V from the chip's own regulator is right, but the nearest 100 nF (C_RP_DV1) is 7.9 mm away; 2.6 mm on Raspberry Pi's board."
+   "why": "1.1 V from the chip's own regulator is right, and C_RP_DV1 is the second 4.7 uF the datasheet asks for, but it is 7.9 mm away; 2.6 mm on Raspberry Pi's board."
   },
   "11": {
    "datasheet_name": "GPIO12",
@@ -9742,8 +9742,8 @@
   "1": {
    "datasheet_name": "XTAL1",
    "net": "HUB_XOUT",
-   "verdict": "note",
-   "why": "Crystal pad to U_HUB.2 (XOUT); either way round is fine and the load capacitors are inside the hub, but this part allows 120 ohm ESR where the hub allows 50 ohm."
+   "verdict": "ok",
+   "why": "Crystal pad to U_HUB.2 (XOUT); either way round is fine and the load capacitors are inside the hub. 20 pF and at most 50 ohm, as the hub asks."
   },
   "2": {
    "datasheet_name": "GND",
@@ -9754,14 +9754,92 @@
   "3": {
    "datasheet_name": "XTAL2",
    "net": "HUB_XIN",
-   "verdict": "note",
-   "why": "Crystal pad to U_HUB.3 (XIN); either way round is fine and the load capacitors are inside the hub, but this part allows 120 ohm ESR where the hub allows 50 ohm."
+   "verdict": "ok",
+   "why": "Crystal pad to U_HUB.3 (XIN); either way round is fine and the load capacitors are inside the hub. 20 pF and at most 50 ohm, as the hub asks."
   },
   "4": {
    "datasheet_name": "GND",
    "net": "GND",
    "verdict": "ok",
    "why": "Case pad on GND."
+  }
+ },
+ "Y4": {
+  "1": {
+   "datasheet_name": "Tri-State (STBY)",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "Standby input is high (+3V3), which means the oscillator runs."
+  },
+  "2": {
+   "datasheet_name": "GND/Case",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground."
+  },
+  "3": {
+   "datasheet_name": "Output",
+   "net": "KEEP_50M",
+   "verdict": "ok",
+   "why": "Drives only the clock input of U_KEEPCLK, 2.8 mm away: about 5 pF, 15 pF allowed."
+  },
+  "4": {
+   "datasheet_name": "Vdd",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "+3V3 supply, inside 3.135 to 3.465 V, with 100 nF at 2.4 mm."
+  }
+ },
+ "U_KEEPCLK": {
+  "1": {
+   "datasheet_name": "D",
+   "net": "KEEP_25M",
+   "verdict": "ok",
+   "why": "Tied to the chip's own inverted output, so it changes at every rising clock edge and halves 50 MHz to 25 MHz. The output follows the clock after 1.3 ns or more, longer than the 0.9 ns hold time."
+  },
+  "2": {
+   "datasheet_name": "CLK",
+   "net": "KEEP_50M",
+   "verdict": "ok",
+   "why": "50 MHz from Y4.3; 160 MHz allowed."
+  },
+  "3": {
+   "datasheet_name": "GND",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground pin on GND."
+  },
+  "4": {
+   "datasheet_name": "Q#",
+   "net": "KEEP_25M",
+   "verdict": "ok",
+   "why": "Inverted output: back to D (pin 1), and through 330 ohm (R_KEEPCLK) to the CPU clock line FPGA_CPU_CLK."
+  },
+  "5": {
+   "datasheet_name": "VCC",
+   "net": "+3V3",
+   "verdict": "ok",
+   "why": "Supply on +3V3 with 100 nF at 2.1 mm. Never +5V: the line also ends at an FPGA pin that takes 3.3 V."
+  }
+ },
+ "Q_LSOE": {
+  "1": {
+   "datasheet_name": "BASE",
+   "net": "LS_ADDR_ON",
+   "verdict": "ok",
+   "why": "Base on +1V1 through 10K (R_LSOE_B), with 1 uF (C_LSOE) to GND. About 35 uA flow at 1.1 V, at least three times what the 0.33 mA of the collector needs (hFE at least 40 at 0.1 mA, p2)."
+  },
+  "2": {
+   "datasheet_name": "EMITTER",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Emitter on GND."
+  },
+  "3": {
+   "datasheet_name": "COLLECTOR",
+   "net": "LS_ADDR_OE_N",
+   "verdict": "ok",
+   "why": "Collector pulls the four enable pins of U_LS3 and U_LS4 (10K to +3V3) below 0.2 V when the transistor is on."
   }
  }
 }

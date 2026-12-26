@@ -1,5 +1,5 @@
 # Auto-generated from hardware/build_jes16_pcb.py — 100% PCB-to-Verilog Pin Parity
-# Target: Lattice LFE5U-85F-6BG381I (Model JES-68K Rev 0.1)
+# Target: Lattice LFE5U-85F-8BG381I (Model JES-68K Rev 0.1)
 
 SYSCONFIG CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON MCCLK_FREQ=62 MASTER_SPI_PORT=DISABLE;
 
@@ -92,7 +92,7 @@ IOBUF PORT "eth_txd1" IO_TYPE=LVCMOS33;
 LOCATE COMP "eth_txen" SITE "A19"; # VCCIO1
 IOBUF PORT "eth_txen" IO_TYPE=LVCMOS33;
 LOCATE COMP "fpga_cpu_clk" SITE "E12"; # VCCIO1
-IOBUF PORT "fpga_cpu_clk" IO_TYPE=LVCMOS33;
+IOBUF PORT "fpga_cpu_clk" IO_TYPE=LVCMOS33 DRIVE=16 SLEWRATE=SLOW;
 LOCATE COMP "fpga_cpu_halt_n" SITE "E14"; # VCCIO1
 IOBUF PORT "fpga_cpu_halt_n" IO_TYPE=LVCMOS33 PULLMODE=NONE;
 LOCATE COMP "fpga_cpu_rst_n" SITE "E13"; # VCCIO1

@@ -5550,7 +5550,8 @@
  },
  "ASE-50.000MHZ-LC-T": {
   "refs": [
-   "MB:Y1"
+   "MB:Y1",
+   "MB:Y4"
   ],
   "source": "Abracon ASE series, revised 02-18-22, page 5",
   "drawing_view": "top",
@@ -5772,5 +5773,60 @@
   ],
   "notes": "1-2-3-4 is the same in all revisions. The opposite row reads 5-6-7-8 left to right in V.11 and V.10, but 8-7-6-5 in V.9, which is the usual counter-clockwise order. 'pads' has only 1, 4 and 5, because 1-4-5 turns the same way in both numberings; a position error of 2.4 mm at pad 5 therefore means V.9 numbering, not a mirrored part. The real test is electrical: in every revision each resistor joins two pads directly opposite each other, so the two nets of one resistor must be on opposite pads.",
   "confidence": "low"
+ },
+ "SN74LVC1G80DBVR": {
+  "refs": [
+   "MB:U_KEEPCLK"
+  ],
+  "source": "TI SN74LVC1G80 SCES221T, figure 4-3 on page 3; DBV drawing 4214839/K, page 31",
+  "drawing_view": "top",
+  "converted": "None needed.",
+  "pads": {
+   "1": [
+    -1.3,
+    -0.95
+   ],
+   "2": [
+    -1.3,
+    0.0
+   ],
+   "3": [
+    -1.3,
+    0.95
+   ],
+   "4": [
+    1.3,
+    0.95
+   ],
+   "5": [
+    1.3,
+    -0.95
+   ]
+  },
+  "notes": "Same package and pin order as SN74AHCT1G125DBVR.",
+  "confidence": "high"
+ },
+ "MMBT3904WT1G": {
+  "refs": [
+   "MB:Q_LSOE"
+  ],
+  "source": "onsemi MMBT3904WT1/D rev 11, page 1 and case 419 (98ASB42819B issue R), page 15: top view and soldering footprint",
+  "drawing_view": "top",
+  "converted": "None needed.",
+  "pads": {
+   "1": [
+    -0.65,
+    0.95
+   ],
+   "2": [
+    0.65,
+    0.95
+   ],
+   "3": [
+    0.0,
+    -0.95
+   ]
+  },
+  "confidence": "high"
  }
 }

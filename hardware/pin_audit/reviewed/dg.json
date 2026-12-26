@@ -732,7 +732,7 @@
    "datasheet_name": "DVDD",
    "net": "+1V1",
    "verdict": "note",
-   "why": "DVDD on +1V1 is right; its 100 nF (C11) is 5.9 mm away."
+   "why": "DVDD on +1V1 is right; its capacitor (C11, 4.7 uF) is 5.9 mm away."
   },
   "11": {
    "datasheet_name": "GPIO12",
@@ -876,7 +876,7 @@
    "datasheet_name": "DVDD",
    "net": "+1V1",
    "verdict": "note",
-   "why": "DVDD on +1V1 is right, but this is the pin furthest from the regulator and should have 4.7 uF; only C11 100 nF is near, 9.1 mm away."
+   "why": "DVDD on +1V1 is right. This is the pin furthest from the regulator and should have the second 4.7 uF; that is C11, 9.1 mm away."
   },
   "33": {
    "datasheet_name": "SWCLK",
@@ -1002,7 +1002,7 @@
    "datasheet_name": "DVDD",
    "net": "+1V1",
    "verdict": "note",
-   "why": "DVDD on +1V1 is right, but it has no 100 nF of its own; the nearest capacitor (C7) is 9.8 mm away."
+   "why": "DVDD on +1V1 is right, but it has no 100 nF of its own; the nearest capacitor (C7, 4.7 uF) is 8.2 mm away."
   },
   "52": {
    "datasheet_name": "GPIO41_ADC1",
@@ -1085,8 +1085,8 @@
   "64": {
    "datasheet_name": "VREG_VIN",
    "net": "+3V3",
-   "verdict": "note",
-   "why": "VREG_VIN is on +3V3 with 4.7 uF (C8), but C8 is 5.2 mm away beyond the inductor; it should sit right at the pin."
+   "verdict": "ok",
+   "why": "VREG_VIN is on +3V3 with 4.7 uF (C8) at 1.5 mm."
   },
   "65": {
    "datasheet_name": "VREG_FB",
@@ -1110,13 +1110,13 @@
    "datasheet_name": "USB_OTP_VDD",
    "net": "+3V3",
    "verdict": "note",
-   "why": "USB_OTP_VDD on +3V3 is right, but the nearest capacitor (C8) is 6.7 mm away; 100 nF at the pin is asked for."
+   "why": "USB_OTP_VDD on +3V3 is right; the nearest capacitor (C8, 4.7 uF) is 1.9 mm away. The datasheet also asks for 100 nF at the pin."
   },
   "69": {
    "datasheet_name": "QSPI_IOVDD",
    "net": "+3V3",
-   "verdict": "note",
-   "why": "QSPI_IOVDD on +3V3 matches the flash supply, but the nearest capacitor (C8) is 7.1 mm away."
+   "verdict": "ok",
+   "why": "QSPI_IOVDD on +3V3 matches the flash supply; the nearest capacitor (C8, 4.7 uF) is 2.2 mm away."
   },
   "7": {
    "datasheet_name": "GPIO9",

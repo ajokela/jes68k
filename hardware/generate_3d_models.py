@@ -4,7 +4,7 @@ Generate dimensionally accurate, multi-material VRML 2.0 (.wrl) 3D models
 for every JES-16 Rev 0.1 custom/unmodeled KiCad 10 footprint:
   - U1      : Motorola MC68030RC ceramic PGA-128 + gold lid + machined socket
   - U_FPU   : Motorola MC68881RC/MC68882RC ceramic PGA-68 + gold lid + socket
-  - U2      : Lattice LFE5U-85F-6BG381C caBGA-381 (17x17 mm)
+  - U2      : Lattice LFE5U-85F caBGA-381 (17x17 mm)
   - U_RP    : Raspberry Pi RP2350B QFN-80 (10x10 mm)
   - J_ETH*  : HanRun HR911105A MagJack RJ45 (shielded nickel + green/amber LEDs)
   - J_CON   : Amphenol 54602-908LF Cisco RS-232 RJ45 (matte black PBT)
@@ -12,7 +12,7 @@ for every JES-16 Rev 0.1 custom/unmodeled KiCad 10 footprint:
   - J_AUDIO : CUI SJ-3523-SMT 3.5mm stereo audio jack
   - U_ETH*  : Microchip LAN8720A QFN-24 (4x4 mm)
   - U_AMP   : TI TPA6132A2RTE WQFN-16 (3x3 mm)
-  - Y1      : Abracon ASE 3.2x2.5 mm 50MHz crystal oscillator
+  - Y1, Y4  : Abracon ASE 3.2x2.5 mm 50MHz crystal oscillator
 
 KiCad VRML 2.0 conventions:
   - 1 VRML unit = 2.54 mm (0.1 inch)
@@ -222,7 +222,7 @@ def build_motorola_pga(filename: str, grid_n: int, inner_lo: int, inner_hi: int,
 
 
 def build_cabga381():
-    """Lattice LFE5U-85F-6BG381C caBGA-381 (17x17 mm)."""
+    """Lattice LFE5U-85F caBGA-381 (17x17 mm)."""
     v = VRMLBuilder()
     # Perimeter solder ball rows visible under the BT substrate (z=0.0..0.38mm)
     for r in (0, 1, 18, 19):

@@ -520,7 +520,7 @@ class GenesisCartDockBuilder:
             "55": "MCU_D12", "56": "MCU_D13", "57": "MCU_D14", "58": "MCU_D15",
         })
 
-        # CRIT-4: RP2350B Polarized VREG Inductor (Pin 1 dot -> VREG_LX, <= 2.5mm from Pin 63, 0 vias!)
+        # CRIT-4: RP2350B Polarized VREG Inductor (dot at pad 2, the 1.1 V end; VREG_LX <= 2.5mm from Pin 63, 0 vias!)
         # + Official 33R + 4.7uF VREG_AVDD (Pin 61) RC filter!
         l1_fp = self.add_fp("L1", "Inductor_SMD.pretty", "L_Cenker_CKCS201610", 102.65, 62.80, 180.0, val="3.3uH", mpn="AOTA-B201610S3R3-101-T", desc="RP2350B Official Pico 2 3.3uH 2.4A Shielded VREG Inductor (2016, POLARIZED: dot at pad 2, the 1.1 V end)")
         for lyr in (pcbnew.F_SilkS, pcbnew.F_Fab):
