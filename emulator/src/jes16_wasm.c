@@ -297,7 +297,9 @@ WASM_EXPORT int jes16_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
     const char *cmd = (rd && rd_len > 0u)
         ? "console=ttyGF0 earlycon=early_gf_tty,0xff008000 rdinit=/init"
         : "root=/dev/vda rw console=ttyGF0 earlycon=early_gf_tty,0xff008000";
-    return jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd) ? 1 : 0;
+    if (!jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd)) return 0;
+    g_wasm_emu.tty_bare_lf = true; /* the goldfish console driver sends LF without CR */
+    return 1;
 }
 
 WASM_EXPORT int jes16_wasm_disk_init_sparse(uint32_t sectors) {

@@ -164,6 +164,24 @@ static void test_gftty_dma_and_pic_irq(void) {
 }
 
 /* 4. VirtIO-MMIO v2 Block (ld0) + Dual-NIC Patch Cable (vioif0 <-> vioif1) DMA test! */
+/* Linux writes its kernel messages with bare line feeds; every other system sends CR LF itself. */
+static void test_linux_console_line_feed(void) {
+    jes16_emu_t emu;
+    const char *msg = "ab\ncd";
+    for (int linux_console = 0; linux_console < 2; linux_console++) {
+        assert(jes16_emu_init(&emu));
+        jes16_vt100_reset(&emu.vt);
+        emu.tty_bare_lf = linux_console != 0;
+        for (const char *p = msg; *p; p++) jes16_bus_write32(&emu, JES16_ADDR_GFTTY_BASE, (uint32_t)(uint8_t)*p);
+        uint32_t col = linux_console ? 0u : 2u;
+        assert((emu.vt.vram[1u * JES16_EMU_VT_COLS + col] & 0xFFu) == 'c');
+        jes16_emu_reset(&emu);
+        assert(!emu.tty_bare_lf);
+        jes16_emu_destroy(&emu);
+    }
+    printf("[PASS] Linux console line feeds\n");
+}
+
 static void test_virtio_blk_and_dual_net(void) {
     jes16_emu_t emu;
     assert(jes16_emu_init(&emu));
@@ -552,6 +570,51 @@ static void test_ti68k_core(void) {
 
     jes16_emu_destroy(&emu);
     printf("  [PASS] TI-89 / TI-92 Plus MC68000 + 4-Level Grayscale LCD ($600010) + 10x8 Keypad + .89u loader verified\n");
+}
+
+/* 8b. The built-in calculator is our own program: what it shows at start must be calculated, and it must not look like a TI product */
+static bool mem_has(const uint8_t *hay, size_t n, const char *s) {
+    size_t k = strlen(s);
+    for (size_t i = 0; i + k <= n; i++) if (memcmp(hay + i, s, k) == 0) return true;
+    return false;
+}
+
+static void test_ti68k_builtin_results_are_calculated(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_ti68k_builtin(&emu));
+    for (int f = 0; f < 30; f++) jes16_emu_step_frame(&emu);
+    assert(mem_has(emu.ti.ram, sizeof(emu.ti.ram), "sqrt(2) * 100"));
+    assert(mem_has(emu.ti.ram, sizeof(emu.ti.ram), "141.4"));          /* the answer is on the screen's list ... */
+    assert(!mem_has(emu.ti.rom, emu.ti.rom_size, "141.4"));            /* ... but is not stored in the program */
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Built-in calculator works out its opening examples itself\n");
+}
+
+static void test_ti68k_builtin_picture_starts_at_left_edge(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_ti68k_builtin(&emu));
+    for (int f = 0; f < 30; f++) jes16_emu_step_frame(&emu);
+    /* Top line of the F1 tab: one light dot, then 46 dark ones. A copy that lands beside its place moves this. */
+    const uint8_t *lcd = emu.ti.ram + 0x4C00u;
+    assert(lcd[0] == 0x7Fu && lcd[1] == 0xFFu && lcd[4] == 0xFFu);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Built-in calculator picture sits where it belongs\n");
+}
+
+static void test_ti68k_builtin_has_no_ti_nameplate(void) {
+    static uint32_t ours[640u * 24u];
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_ti68k_builtin(&emu));
+    jes16_ti68k_render_fb(&emu.ti, emu.vt.fb_rgba);
+    memcpy(ours, emu.vt.fb_rgba + 84u * 640u, sizeof(ours));
+    emu.ti.is_builtin_os = false; /* same machine with a user's own TI ROM: this one keeps the nameplate */
+    jes16_ti68k_render_fb(&emu.ti, emu.vt.fb_rgba);
+    assert(memcmp(ours, emu.vt.fb_rgba + 84u * 640u, sizeof(ours)) != 0);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Built-in calculator does not carry the TI nameplate\n");
 }
 
 /* 9. Dual-100M Ethernet Virtual Gateway: ARP, DHCP, ICMP, Cross-NIC L3 Routing, DNS, HTTP/TCP & Host Bridge! */
@@ -1183,11 +1246,15 @@ int main(void) {
     test_stage1_and_stage2_monitor();
     test_day1_bringup_rom();
     test_gftty_dma_and_pic_irq();
+    test_linux_console_line_feed();
     test_virtio_blk_and_dual_net();
     test_elf_loader_and_modes();
     test_sega_genesis_core();
     test_mac_iici_core();
     test_ti68k_core();
+    test_ti68k_builtin_picture_starts_at_left_edge();
+    test_ti68k_builtin_has_no_ti_nameplate();
+    test_ti68k_builtin_results_are_calculated();
     test_virtual_gateway_networking();
     test_sun3x_chipset();
     test_amiga3000_chipset();

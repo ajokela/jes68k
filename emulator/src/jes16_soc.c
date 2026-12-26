@@ -204,6 +204,7 @@ static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
 }
 
 static void tty_emit_tx_byte(jes16_emu_t *emu, uint8_t ch) {
+    if (ch == '\n' && emu->tty_bare_lf) jes16_vt100_putc(&emu->vt, '\r');
     jes16_vt100_putc(&emu->vt, ch);
     if (emu->tty_tx_cnt < sizeof(emu->tty_tx_log)) {
         emu->tty_tx_log[emu->tty_tx_tail] = ch;
@@ -887,6 +888,7 @@ void jes16_emu_reset(jes16_emu_t *emu) {
     emu->rtc[1].time_offset_ns = 1797850000ull * 1000000000ull;
 
     emu->tty_irq_en = false;
+    emu->tty_bare_lf = false;
     emu->tty_rx_head = emu->tty_rx_tail = emu->tty_rx_cnt = 0u;
     emu->tty_tx_head = emu->tty_tx_tail = emu->tty_tx_cnt = 0u;
 

@@ -929,14 +929,14 @@
       </div>
       <!-- Quick TI-89 / TI-92 Plus Calculator Bar -->
       <div class="cmd-bar" id="cmdBarTI" style="display:none;">
-        <span class="lbl">TI-92+ / TI-89 (Type QWERTY + Enter):</span>
+        <span class="lbl">Calculator (type a sum + Enter):</span>
         <button class="tactile" data-tikey="6,4">F1:Calc</button>
         <button class="tactile" data-tikey="4,4">F2:Graph</button>
         <button class="tactile" data-tikey="2,4">F3:CAS</button>
         <button class="tactile" data-tikey="8,4">F4:Gray4</button>
         <button class="tactile" data-tikey="7,4">F5:HW</button>
         <button class="tactile" id="btnTILoadRom">Load .tib/.89u/.9xu/.rom</button>
-        <button class="tactile" id="btnTIBuiltin">Built-In TI-92+ OS</button>
+        <button class="tactile" id="btnTIBuiltin">Built-in calculator (our own)</button>
         <input type="file" id="tiRomInput" accept=".tib,.89u,.9xu,.v2u,.rom,.bin" hidden />
       </div>
       <!-- Quick Sun-3/80 / SunOS 4.1.1 Workstation Bar -->
@@ -1005,7 +1005,7 @@
       <div class="panel ti68k-keypad-panel" id="ti68kKeypadPanel">
         <div class="ti68k-kp-head">
           <div class="ti68k-kp-title">
-            <h3>TI-92+ Keypad</h3>
+            <h3>Calculator keypad</h3>
             <span id="ti68kModBadge" class="ti68k-mod-badge" hidden>2ND</span>
           </div>
           <button type="button" class="tactile" id="btnTIKpLoadRom" style="padding:3px 8px; font-size:10px;">Load .ROM</button>
@@ -1089,7 +1089,7 @@
           <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)">&#10003; Amiga 3000 (ECS)</button>
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
-          <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
+          <button class="tactile" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)">&#8862; Calculator</button>
           <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)">&#9638; MicroSD Boot Menu</button>
           <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Hardware Monitor</button>
         </div>
@@ -1281,7 +1281,7 @@
       amiga: "AMIGA 3000 · ECS",
       genesis: "GENESIS · 68000",
       mac: "MAC II · 68030",
-      ti68k: "TI-92+ · 68000",
+      ti68k: "Calculator · 68000",
     };
     modeBadge.textContent = badges[kind] || MODE_NAMES[m] || "VIRT68K";
   }
@@ -1743,7 +1743,7 @@
     else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
     else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
     else if (bootKind === "amiga") focusHint.textContent = "Amiga 3000 ECS Active · LMB/RMB Mouse + Keyboard · Drop Kickstart .rom / Floppy .adf";
-    else if (bootKind === "ti68k") focusHint.textContent = "TI-92+ Active · Type Math + Enter · F1-F5 Tabs";
+    else if (bootKind === "ti68k") focusHint.textContent = "Calculator active · Type a sum + Enter · F1-F5 tabs";
     else focusHint.textContent = "Keyboard active (MC68030 TTY)";
   });
   screenWrap.addEventListener("blur", () => {
@@ -2642,7 +2642,7 @@
     setTurbo(false);
     if (Mod._jes16_wasm_boot_ti68k_builtin()) {
       setBootKind("ti68k");
-      focusHint.textContent = "TI-92+ Active · Type e.g. sin(pi/4) + Enter · F1-F5 Tabs · Drop .tib/.89u/.9xu/.rom";
+      focusHint.textContent = "Calculator active · Type e.g. sin(pi/4) + Enter · F1-F5 tabs · Drop .tib/.89u/.9xu/.rom";
       screenWrap.focus();
     }
   }

@@ -212,6 +212,7 @@ typedef struct jes16_emu {
     uint64_t           rtc_ns;          /* Monotonic simulation nanoseconds */
 
     bool               tty_irq_en;
+    bool               tty_bare_lf;   /* Linux kernel messages: LF alone starts a new line */
     uint32_t           tty_data_ptr;
     uint32_t           tty_data_ptr_hi;
     uint32_t           tty_data_len;

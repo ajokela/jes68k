@@ -1,6 +1,6 @@
 /*
  * JES-16 (jes68k) — Open-Source Bare-Metal MC68000 TI-92 Plus / TI-89 Graphing & CAS OS
- * Compiled directly to Motorola MC68000 machine code (-m68000 -Os -nostdlib) and runs on
+ * Compiled directly to Motorola MC68000 machine code (-m68000 -O1 -nostdlib) and runs on
  * genuine TI-92 Plus hardware registers:
  *   - $004C00 / $005C00 : 240x128 LCD DMA Framebuffer (dual-plane for 4-level grayscale!)
  *   - $600010           : LCD DMA Base Address (addr >> 3)
@@ -12,7 +12,7 @@
  * Features:
  *   F1: Calc  — Full recursive-descent scientific calculator (+,-,*,/,^,(),sqrt,sin,cos,tan,ln,exp,pi,e,ans,fact,prime)
  *   F2: Graph — Interactive real-time 240x128 Cartesian function plotter w/ zoom & function cycling
- *   F3: CAS   — Symbolic differentiation diff(expr) & quadratic solver solve(a,b,c)
+ *   F3: CAS   — Page of fixed textbook examples (text only, there is no symbolic engine yet)
  *   F4: Gray4 — Real hardware 4-level grayscale demo via Auto-Int 1 $600010 plane swapping
  *   F5: HW    — Live $600000 ASIC register & key-matrix monitor + PWM audio test
  */
@@ -662,7 +662,7 @@ static void render_input_line(bool cur_on) {
 static void render_calc(bool cur_on) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
-    draw_chrome_to(g_backbuf, "MAIN  RAD EXACT FUNC   TI-92+ 68K");
+    draw_chrome_to(g_backbuf, "MAIN  RAD APPROX FUNC  JES-68K");
 
     /* History rows (y = 15..98) */
     for (int i = 0; i < g_hist_cnt; i++) {
@@ -733,7 +733,7 @@ static void render_graph(void) {
 static void render_cas(void) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
-    draw_chrome_to(g_backbuf, "CAS SYMBOLIC ENGINE  MC68000");
+    draw_chrome_to(g_backbuf, "EXAMPLES: FIXED TEXT, NOT CALCULATED");
     lcd_str(g_backbuf, 6, 18, "JES-68K TI-92+ Symbolic CAS", 0);
     lcd_hline(g_backbuf, 6, 232, 27, 1);
     lcd_str(g_backbuf, 6, 33, "d/dx (x^3 + 2x^2 - 5x + 1)", 0);
@@ -853,6 +853,13 @@ static void eval_input(void) {
     g_in[0] = '\0';
 }
 
+/* Put a line in as if it had been typed, then calculate it. */
+static void run_example(const char *line) {
+    s_cpy(g_in, line);
+    g_in_len = s_len(g_in);
+    eval_input();
+}
+
 void ti_main(void) {
     /* Configure TI-92 Plus hardware registers */
     IO_LCD_BASE   = (uint16_t)(0x4C00u >> 3);
@@ -860,15 +867,14 @@ void ti_main(void) {
     IO_TIMER_CTRL = 0x1Bu; /* Enable Auto-Int 5 & LCD */
     IO_KEY_MASK   = 0x0000u;
 
-    /* Seed initial welcoming CAS/Calc examples in history */
-    push_hist("sin(pi/4)^2 + cos(pi/4)^2", "1");
-    push_hist("sqrt(2) * 100", "141.4214");
-    g_var_ans = 141 * FX_ONE + 27616;
-
     /* Enable Auto-Int 1 & Auto-Int 5 interrupts! */
     __asm__ volatile ("move.w #0x2000, %sr");
     ti_beep(40, 12);
     ti_beep(30, 12);
+
+    /* Two examples to start with. They are calculated here, never stored as finished text. */
+    run_example("sin(pi/4)^2 + cos(pi/4)^2");
+    run_example("sqrt(2) * 100");
 
     render_calc(true);
     uint32_t last_ai5 = g_ai5_ticks;
