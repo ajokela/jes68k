@@ -341,13 +341,13 @@ def main() -> int:
         rod_root.keyframe_insert("location", index=2, frame=f)
 
         # B. Staggered 4-tier component explosion wave above L1!
-        #    Rise wave:  Tier 1 (42->78), Tier 2 (48->84), Tier 3 (54->92), Tier 4 MC68030/68882 (60->100)
+        #    Rise wave:  Tier 1 (42->78), Tier 2 (48->84), Tier 3 (54->92), Tier 4 MC68030/68882 (48->92)
         #    Land wave:  Tier 1 (228->264), Tier 2 (234->270), Tier 3 (240->276), Tier 4 seats last (246->284)
         tier_windows = {
             1: (42, 78, 228, 264),
             2: (48, 84, 234, 270),
             3: (54, 92, 240, 276),
-            4: (60, 100, 246, 284),
+            4: (48, 92, 246, 284),  # leaves with Tier 2: a later start lets the sockets rise through the chips
         }
         for t, (a0, a1, b0, b1) in tier_windows.items():
             pt = ramp_window(f, a0, a1, b0, b1)

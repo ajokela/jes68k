@@ -116,7 +116,7 @@ def export_kicad_glb(pcb_path: str, glb_path: str, is_dg64: bool = False):
             "--include-zones",
             "--include-silkscreen",
             "--include-soldermask",
-            "--grid-origin",
+            "--user-origin", "0x0mm",  # sheet coordinates: the board files' grid origin is their lower-left corner
             "-o", glb_path,
             tmp_pcb,
         ]
