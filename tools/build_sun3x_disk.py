@@ -141,13 +141,18 @@ def compile_runner() -> Path:
         "emulator/src/jes16_vt100.c",
         "emulator/src/jes16_virtio.c",
         "emulator/src/jes16_net.c",
+        "emulator/src/jes16_z80.c",
         "emulator/src/jes16_genesis.c",
         "emulator/src/jes16_mac.c",
         "emulator/src/jes16_ti68k.c",
         "emulator/src/jes16_sun3x.c",
+        "emulator/src/jes16_amiga.c",
+        "emulator/src/jes16_mvme147.c",
         "emulator/src/jes16_soc.c",
         "emulator/src/jes16_stage2_rom.c",
         "boot/m68k_bootrom/jes16_bootinfo.c",
+        "firmware/rp2350_sysctrl/src/jes16_hid_kbd.c",
+        "firmware/rp2350_sysctrl/src/jes16_bt.c",
     ]
 
     objs = []
@@ -373,11 +378,11 @@ def make_config_tar(proto_tar_bytes: bytes) -> bytes:
             "/dev/sd0a / 4.2 rw 1 1\n"
             "/dev/sd0b swap swap rw 0 0\n"
         ),
-        "./etc/hostname.le0": (0o644, "jes16-sun380\n"),
+        "./etc/hostname.le0": (0o644, "jes68k-sun380\n"),
         "./etc/hosts": (0o644,
             "127.0.0.1\tlocalhost\n"
-            "10.16.0.10\tjes16-sun380 loghost\n"
-            "10.16.0.254\tgw gw.jes16.local\n"
+            "10.16.0.10\tjes68k-sun380 loghost\n"
+            "10.16.0.254\tgw gw.jes68k.local\n"
         ),
         "./etc/netmasks": (0o644, "10.16.0.0\t255.255.255.0\n"),
         "./etc/defaultrouter": (0o644, "10.16.0.254\n"),
@@ -419,11 +424,11 @@ def make_config_tar(proto_tar_bytes: bytes) -> bytes:
             "route add default 10.16.0.254 1 >/dev/null 2>&1\n"
             "echo 'le0 (10.16.0.10 -> gw 10.16.0.254).'\n"
             "if [ -x /usr/etc/ldconfig ]; then /usr/etc/ldconfig /usr/lib /usr/kvm; fi\n"
-            "echo 'JES-16 Sun-3/80 (MC68030 + MC68882) multi-user ready.'\n"
+            "echo 'JES-68K Sun-3/80 (MC68030 + MC68882) multi-user ready.'\n"
         ),
         "./etc/motd": (0o644,
             "SunOS Release 4.1.1 (GENERIC) #1: Fri Oct 12 16:21:29 PDT 1990\n"
-            "JES-16 Sun-3/80 (\"Hydra\") - MC68030 + MC68882 FPU, 32MB RAM, le0 10.16.0.10\n"
+            "JES-68K Sun-3/80 (\"Hydra\") - MC68030 + MC68882 FPU, 32MB RAM, le0 10.16.0.10\n"
             "Try: uname -a | ifconfig -a | /usr/etc/ping 10.16.0.254 | cc | vi | /usr/games/fortune\n"
         ),
         "./.cshrc": (0o644,
@@ -438,7 +443,7 @@ def make_config_tar(proto_tar_bytes: bytes) -> bytes:
             "PATH=/usr/ucb:/bin:/usr/bin:/usr/etc:/etc:/sbin:/usr/games:.; export PATH\n"
             "TERM=vt100; export TERM\n"
             "stty erase '^?' 2>/dev/null\n"
-            "PS1='jes16-sun380# '; export PS1\n"
+            "PS1='jes68k-sun380# '; export PS1\n"
         ),
         "./fastboot": (0o644, "fastboot\n"),
     }
@@ -579,7 +584,7 @@ def verify_multiuser_boot(runner_bin: Path, vmunix_path: Path, final_img: Path) 
     verify_script = CACHE / "verify_script.txt"
     verify_cmds = [
         ("login:", "root"),
-        ("jes16-sun380# ", "uname -a; arch; mach; df /; ifconfig -a; echo __'V1'__"),
+        ("jes68k-sun380# ", "uname -a; arch; mach; df /; ifconfig -a; echo __'V1'__"),
         ("__V1__", "/usr/etc/ping -s 10.16.0.254 56 2; echo __'V2'__"),
         ("__V2__", "/usr/games/fortune; echo 'main(){printf(\"FPU_PI=%.4f%c\",3.14159*1.0,10);return 0;}' > /tmp/t.c && cc -f68881 /tmp/t.c -o /tmp/t && /tmp/t && echo __'VERIFY_OK'__"),
         ("__VERIFY_OK__", "__DONE__"),

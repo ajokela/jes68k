@@ -63,7 +63,7 @@ bool jes16_validate_virt68k_bootinfo(const uint8_t *buf, size_t len,
 /*
  * Emit a standalone MC68030 Day-1 hardware bring-up ROM image (vector table + 68030 opcodes):
  *   - Initial SSP = 0x03FFFFF0, Initial PC = 0x00000040
- *   - Writes "JES-16 M68030 OK\r\n" to Goldfish TTY (0xFF008000) then idles cleanly
+ *   - Writes "JES-68K M68030 OK\r\n" to Goldfish TTY (0xFF008000) then idles cleanly
  */
 size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap);
 

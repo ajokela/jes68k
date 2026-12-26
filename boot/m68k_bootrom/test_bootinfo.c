@@ -39,7 +39,7 @@ int main(void) {
     assert(rd_be32(rom + 0x00) == 0x03FFFFF0u);
     assert(rd_be32(rom + 0x04) == 0x00000040u);
     assert(rd_be32(rom + 0x46) == 0xFF008000u); /* Goldfish TTY TX address inside movea.l */
-    assert(strcmp((const char *)(rom + 0x60), "JES-16 M68030 OK\r\n") == 0);
+    assert(strcmp((const char *)(rom + 0x60), "JES-68K M68030 OK\r\n") == 0);
     printf("  [PASS] MC68030 Day-1 bring-up diagnostic ROM (SSP/PC vectors + TTY banner) verified\n");
 
     printf("ALL JES-16 NETBSD/VIRT68K BOOTINFO & MC68030 ROM TESTS PASSED!\n");

@@ -21,9 +21,9 @@ const dtMs = performance.now() - t0;
 const outPtr = Mod._malloc(4096);
 const n1 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
 const bootTxt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n1));
-assert.ok(bootTxt.includes("JES-16 (jes68k) MC68030 Boot ROM v1.0"), "Missing Stage-1 banner");
+assert.ok(bootTxt.includes("JES-68K MC68030 Boot ROM v1.0"), "Missing Stage-1 banner");
 assert.ok(bootTxt.includes("64MB SDRAM:"), "Missing SDRAM probe");
-assert.ok(bootTxt.includes("jes16>"), "Missing Stage-2 prompt");
+assert.ok(bootTxt.includes("jes68k>"), "Missing Stage-2 prompt");
 
 // Verify 640x480 RGBA framebuffer has rendered ANSI bright-green 'J' at row 0 col 0
 const fbPtr = Mod._jes16_wasm_fb_ptr();
@@ -60,7 +60,7 @@ Mod._jes16_wasm_load_day1_rom();
 Mod._jes16_wasm_step_cycles(20000);
 const n3 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
 const d1Txt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n3));
-assert.equal(d1Txt, "JES-16 M68030 OK\r\n");
+assert.equal(d1Txt, "JES-68K M68030 OK\r\n");
 
 // Verify 512 MB sparse paged VirtIO-blk ld0 init & high-offset chunk write/telemetry
 assert.equal(Mod._jes16_wasm_disk_init_sparse(512 * 2048), 1, "512 MB sparse ld0 init failed");
@@ -81,7 +81,7 @@ for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
 const genTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
 assert.equal(genTelem.mode, 2, "Expected Genesis mode 2");
 assert.equal(genTelem.gen_loaded, 1);
-assert.ok(genTelem.gen_title.includes("JES-16 GENESIS DEMO"), "Missing Genesis demo cart title");
+assert.ok(genTelem.gen_title.includes("JES-68K GENESIS DEMO"), "Missing Genesis demo cart title");
 assert.ok(genTelem.gen_frames >= 8, "Genesis VDP frames did not advance");
 assert.ok(genTelem.gen_psg >= 3, "Genesis SN76489 PSG writes missing");
 assert.ok(genTelem.gen_ym >= 20, "Genesis YM2612 FM writes missing");
@@ -270,7 +270,7 @@ if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
     Mod._jes16_wasm_step_cycles(500000);
     const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
     if (n > 0) lxOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
-    if (lxStage === 0 && lxOut.includes("root@jes16:~# ")) {
+    if (lxStage === 0 && lxOut.includes("root@jes68k:~# ")) {
       for (const ch of "cat /proc/cpuinfo && ifconfig eth0 && ls -l /dev/vda && ping -c 2 -W 2 10.16.0.254 && ping -c 1 -W 2 10.16.1.254 && wget -qO- http://10.16.0.254/ && udhcpc -n -q -i eth0 && ifconfig eth0 && echo LX_\"\"NET_OK\n") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
@@ -281,7 +281,7 @@ if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
   }
   const lxDt = ((performance.now() - lxT0) / 1000).toFixed(2);
   const lxTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
-  assert.ok(lxOut.includes("Linux version 6.12.22-jes16"), "Missing Linux 6.12 banner");
+  assert.ok(lxOut.includes("Linux version 6.12.22-jes68k"), "Missing Linux 6.12 banner");
   assert.ok(lxOut.includes("virtio_blk virtio0: [vda] 1048576"), "Missing 512 MB VirtIO-blk vda");
   assert.ok(lxOut.includes("CPU:\t\t68030"), "Missing MC68030 /proc/cpuinfo");
   assert.ok(lxOut.includes("MMU:\t\t68030"), "Missing MC68030 MMU in /proc/cpuinfo");
@@ -290,7 +290,7 @@ if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
   assert.ok(lxOut.includes("brw-"), "Missing /dev/vda block device");
   assert.ok(lxOut.includes("2 packets transmitted, 2 packets received, 0% packet loss"), "Linux eth0 ping 10.16.0.254 failed");
   assert.ok(lxOut.includes("1 packets transmitted, 1 packets received, 0% packet loss"), "Linux eth1 ping 10.16.1.254 failed");
-  assert.ok(lxOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "Linux wget http://10.16.0.254/ failed");
+  assert.ok(lxOut.includes("JES-68K Dual-100M Ethernet Virtual Gateway"), "Linux wget http://10.16.0.254/ failed");
   assert.ok(lxOut.includes("10.16.0.10"), "Linux udhcpc DHCP lease 10.16.0.10 failed");
   assert.equal(lxTelem.berr, 0, "Unexpected bus errors during Linux 6.12 boot");
   const lxMhz = (lxTelem.cycles / (parseFloat(lxDt) * 1e6)).toFixed(1);
@@ -337,7 +337,7 @@ if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
     if (nbStage === 0 && nbOut.includes("login:")) {
       for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       nbStage = 1;
-    } else if (nbStage === 1 && nbOut.includes("jes16# ")) {
+    } else if (nbStage === 1 && nbOut.includes("jes68k# ")) {
       for (const ch of "uname -a && df -h / && ifconfig vioif0 && ping -c 2 -w 2 10.16.0.254 && ping -c 1 -w 2 10.16.1.254 && ftp -o - http://10.16.0.254/ && echo NB_\"\"NET_OK\r") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
@@ -355,12 +355,12 @@ if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
   assert.ok(nbOut.includes("vioif1 at virtio2"), "Missing VirtIO-net vioif1");
   assert.ok(nbOut.includes("root on ld0a dumps on ld0b"), "Missing ld0a root mount");
   assert.ok(nbOut.includes("/dev/rld0a: file system is clean"), "Did not reach /etc/rc fsck on ld0a");
-  assert.ok(nbOut.includes("NetBSD jes16 11.1_STABLE"), "uname -a failed in root shell");
+  assert.ok(nbOut.includes("NetBSD jes68k 11.1_STABLE"), "uname -a failed in root shell");
   assert.ok(nbOut.includes("/dev/ld0a"), "df -h / missing /dev/ld0a");
   assert.ok(nbOut.includes("inet 10.16.0.1"), "ifconfig vioif0 missing 10.16.0.1");
   assert.ok(nbOut.includes("2 packets transmitted, 2 packets received, 0.0% packet loss"), "NetBSD vioif0 ping 10.16.0.254 failed");
   assert.ok(nbOut.includes("1 packets transmitted, 1 packets received, 0.0% packet loss"), "NetBSD vioif1 ping 10.16.1.254 failed");
-  assert.ok(nbOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "NetBSD ftp http://10.16.0.254/ failed");
+  assert.ok(nbOut.includes("JES-68K Dual-100M Ethernet Virtual Gateway"), "NetBSD ftp http://10.16.0.254/ failed");
   assert.equal(nbTelem.berr, 0, "Unexpected bus errors during NetBSD boot");
   const nbMhz = (nbTelem.cycles / (parseFloat(nbDt) * 1e6)).toFixed(1);
   nbMsg = ` + real NetBSD 11.1_STABLE (MC68030+PMMU -> vioif0/1 ping+HTTP in ${nbDt}s @ ${nbMhz} MHz, 0 berr)`;
@@ -430,7 +430,7 @@ if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
     if (sStage === 0 && sOut.includes("login:")) {
       for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       sStage = 1;
-    } else if (sStage === 1 && sOut.includes("jes16-sun380# ")) {
+    } else if (sStage === 1 && sOut.includes("jes68k-sun380# ")) {
       for (const ch of "uname -a; /usr/etc/ping -s 10.16.0.254 56 2; echo SUN_'OK'\r") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
@@ -507,9 +507,9 @@ if (fs.existsSync(obKernPath) && fs.existsSync(obDiskPath)) {
   assert.equal(oTelem.mode, 6, "Expected MVME147 mode 6");
   assert.ok(oOut.includes("OpenBSD 5.5 (GENERIC)"), "Missing OpenBSD 5.5 GENERIC banner");
   assert.ok(oOut.includes("Motorola MVME147: 25MHz MC68030 CPU+MMU, MC68882 FPU"), "Missing MVME147 25MHz MC68030+68882 probe");
-  assert.ok(oOut.includes("OpenBSD jes16.local 5.5") && oOut.includes("mvme68k"), "OpenBSD uname -a failed");
+  assert.ok(oOut.includes("OpenBSD jes68k.local 5.5") && oOut.includes("mvme68k"), "OpenBSD uname -a failed");
   assert.ok(oOut.includes("2 packets transmitted, 2 packets received, 0.0% packet loss"), "OpenBSD le0 ping 10.16.0.254 failed");
-  assert.ok(oOut.includes("JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway"), "OpenBSD ftp http://10.16.0.254/ failed");
+  assert.ok(oOut.includes("JES-68K Dual-100M Ethernet Virtual Gateway"), "OpenBSD ftp http://10.16.0.254/ failed");
   assert.ok(oTelem.mvme_le_tx >= 2 && oTelem.mvme_le_rx >= 2, "OpenBSD LANCE le0 TX/RX counters missing");
   const oMhz = (oTelem.cycles / (parseFloat(oDt) * 1e6)).toFixed(1);
   obMsg = ` + real OpenBSD 5.5 (MVME147 -> sd0a + LANCE le0 ping+HTTP in ${oDt}s @ ${oMhz} MHz)`;

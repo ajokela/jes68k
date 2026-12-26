@@ -595,7 +595,7 @@ int main(void) {
     uart_init(uart0, 115200);
     gpio_set_function(JES16_PIN_DBG_UART_TX, GPIO_FUNC_UART);
     gpio_set_function(JES16_PIN_DBG_UART_RX, GPIO_FUNC_UART);
-    dbg_uart_puts("\r\n[JES-16] RP2350B SysCtrl Rev 0.1 (120 MHz, Dual-CDC + PIO-USB + RM2 BT 5.2)\r\n");
+    dbg_uart_puts("\r\n[JES-68K] RP2350B SysCtrl Rev 0.1 (120 MHz, Dual-CDC + PIO-USB + RM2 BT 5.2)\r\n");
 
     jes16_hid_kbd_init(&g_hid_kbd);
     const jes16_bt_sink_t bt_sink = {

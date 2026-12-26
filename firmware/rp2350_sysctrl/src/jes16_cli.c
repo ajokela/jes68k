@@ -38,7 +38,7 @@ int jes16_cli_exec_ext(
 
     if (strncmp(line, "help", 4u) == 0) {
         snprintf(resp, resp_cap,
-            "JES-16 System Controller CLI:\r\n"
+            "JES-68K System Controller CLI:\r\n"
             "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
             "  mode netbsd|mac|genesis|ti   - Load ECP5 bitstream from microSD\r\n"
             "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"

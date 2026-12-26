@@ -487,7 +487,7 @@ static void esp_execute_scsi_cdb(jes16_emu_t *emu) {
             e->data_buf[4] = 31u;
             if (alloc >= 36u) {
                 memcpy(&e->data_buf[8],  "QUANTUM ", 8);
-                memcpy(&e->data_buf[16], "PD210S  JES16   ", 16);
+                memcpy(&e->data_buf[16], "PD210S  JES68K  ", 16);
                 memcpy(&e->data_buf[32], "0100", 4);
             }
             e->data_len = alloc;
@@ -1306,7 +1306,7 @@ static void sun3x_build_openmon_prom(jes16_emu_t *emu, const char *bootargs) {
     /* +0x50: nmiClock (incremented in ms) */
     be32_w(g + 0x50u, 0u);
     /* +0x60: monId string */
-    memcpy(g + 0x60u, "JES-16 Sun-3/80 OpenMON 3.0.3", 30);
+    memcpy(g + 0x60u, "JES-68K Sun-3/80 OpenMON 3.0.3", 31);
 
     /* +0x100: struct bootparam (exact SunOS 4.1.1 / mon.h layout) */
     uint8_t *bp = g + 0x100u;
@@ -1633,7 +1633,7 @@ bool jes16_sun3x_boot_kernel(jes16_emu_t *emu, const uint8_t *aout, size_t len, 
     emu->net[0].link_up = true;
 
     jes16_vt100_puts(&emu->vt,
-        "\x1B[1;36mSun Workstation, Model Sun-3/80 Series (JES-16 OpenMON 3.0.3)\x1B[0m\r\n"
+        "\x1B[1;36mSun Workstation, Model Sun-3/80 Series (JES-68K OpenMON 3.0.3)\x1B[0m\r\n"
         "MC68030 + MC68882 FPU, 32MB Memory, HostID 42163880, Ethernet 08:00:20:16:38:80\r\n"
         "Booting: sd(0,0,0)vmunix ...\r\n\r\n");
 

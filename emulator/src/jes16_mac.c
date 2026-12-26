@@ -407,7 +407,7 @@ static void scsi_synth_apm_sector(uint32_t lba, uint64_t hfs_secs, uint8_t *dst)
         be32_put(dst + 0x04, 3u);
         be32_put(dst + 0x08, 64u);     /* pmPyPartStart = sector 64 */
         be32_put(dst + 0x0C, (uint32_t)hfs_secs);
-        memcpy(dst + 0x10, "JES-16 System 7", 15u);
+        memcpy(dst + 0x10, "JES-68K System 7", 16u);
         memcpy(dst + 0x30, "Apple_HFS", 9u);
         be32_put(dst + 0x54, (uint32_t)hfs_secs);
         be32_put(dst + 0x58, 0x00000037u);
@@ -456,7 +456,7 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
             break;
         }
 
-        case 0x12u: { /* INQUIRY (Apple-compatible Quantum Fireball JES-16) */
+        case 0x12u: { /* INQUIRY (Apple-compatible Quantum Fireball JES-68K) */
             uint32_t alloc = s->cdb[4];
             if (alloc == 0u) alloc = 36u;
             if (alloc > 96u) alloc = 96u;
@@ -468,7 +468,7 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
                 s->data_buf[3] = 0x01u; /* CCS response */
                 s->data_buf[4] = 31u;   /* Additional length */
                 memcpy(s->data_buf + 8,  "QUANTUM ", 8u);
-                memcpy(s->data_buf + 16, "FIREBALL JES-16 ", 16u);
+                memcpy(s->data_buf + 16, "FIREBALL JES-68K", 16u);
                 memcpy(s->data_buf + 32, "1.00", 4u);
             }
             s->data_len = alloc;
@@ -1712,15 +1712,15 @@ bool jes16_mac_load_selftest_rom(jes16_mac_t *mac) {
     const uint32_t S_L7    = ROM_BASE + OFF_STRS + 0x300u;
     const uint32_t S_L8    = ROM_BASE + OFF_STRS + 0x360u;
 
-    strcpy((char *)rom + OFF_STRS + 0x000u, "  File   Edit   View   Special          JES-16 Macintosh IIci");
-    strcpy((char *)rom + OFF_STRS + 0x060u, " JES-16 Macintosh IIci (MC68030) ");
-    strcpy((char *)rom + OFF_STRS + 0x0C0u, "Welcome to JES-16 Classic Mac IIci Mode!");
+    strcpy((char *)rom + OFF_STRS + 0x000u, "  File   Edit   View   Special         JES-68K Macintosh IIci");
+    strcpy((char *)rom + OFF_STRS + 0x060u, " JES-68K Macintosh IIci (MC68030)");
+    strcpy((char *)rom + OFF_STRS + 0x0C0u, "Welcome to JES-68K Classic Mac IIci Mode!");
     strcpy((char *)rom + OFF_STRS + 0x120u, "CPU: Motorola MC68030RC @ 25 MHz + PMMU + MC68882 FPU");
-    strcpy((char *)rom + OFF_STRS + 0x180u, "RAM: 16 MB Bank A (RBV Video) + 48 MB Bank B (64 MB Total)");
+    strcpy((char *)rom + OFF_STRS + 0x180u, "RAM: 16 MB Bank A (RBV) + 48 MB Bank B (64 MB Total)");
     strcpy((char *)rom + OFF_STRS + 0x1E0u, "Video: Mac IIci RBV + Ariel CLUT @ 640x480 8-bit QuickDraw");
     strcpy((char *)rom + OFF_STRS + 0x240u, "SCSI ID 0 INQUIRY (NCR5380): ");
     strcpy((char *)rom + OFF_STRS + 0x2A0u, "ADB Mouse & Keyboard Live! Move pointer or type below:");
-    strcpy((char *)rom + OFF_STRS + 0x300u, "To boot real Apple System 7: drag & drop your 512 KB Mac IIci");
+    strcpy((char *)rom + OFF_STRS + 0x300u, "To boot real System 7: drag & drop your 512 KB Mac IIci");
     strcpy((char *)rom + OFF_STRS + 0x360u, ".rom file + a System 7 .hda / .dsk SCSI hard disk image!");
 
     /* === Assemble MC68030 Diagnostic ROM Code === */
@@ -2106,7 +2106,7 @@ bool jes16_mac_load_selftest_rom(jes16_mac_t *mac) {
     ma_wr32(rom, 0x000u, 0x001FFFF0u);         /* Initial SSP in Bank A above VBR/VRAM */
     ma_wr32(rom, 0x004u, ROM_BASE + 0x0040u);  /* Initial PC = 0x4080_0040 */
 
-    bool ok = jes16_mac_load_rom(mac, rom, ROM_SZ, "JES-16 Mac IIci Self-Test ROM");
+    bool ok = jes16_mac_load_rom(mac, rom, ROM_SZ, "JES-68K Mac IIci Self-Test ROM");
     free(rom);
     if (ok) mac->is_selftest_rom = true;
     return ok;

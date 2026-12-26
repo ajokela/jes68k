@@ -7,7 +7,7 @@ Build a real, pre-installed 512 MB NetBSD/virt68k 11.1_STABLE FFSv2 root disk im
 The resulting sparse-friendly 512 MB disk image contains:
   - ld0a (448 MB, FFSv2): Full NetBSD 11.1_STABLE userland + /netbsd + /usr/games + pre-built /dev
   - ld0b (64 MB, swap):   Swap partition
-  - Clean fast-boot /etc/rc.conf (hostname=jes16, vioif0/vioif1 configured, vt100 console)
+  - Clean fast-boot /etc/rc.conf (hostname=jes68k, vioif0/vioif1 configured, vt100 console)
   - Cleanly fsck'd and unmounted so JES-16 MC68030 boots straight to login: in seconds!
 """
 
@@ -83,6 +83,9 @@ def run_qemu_install(kernel: Path, ramdisk: Path, target_img: Path, set_drives: 
         "-m", "256M",
         "-nographic",
         "-no-reboot",
+        # The emulator's clock always starts at 2026-12-21 10:46 UTC (jes16_soc.c). Build the disk just
+        # before that, or NetBSD boots with "clock lost N days ... CHECK AND RESET THE DATE!".
+        "-rtc", "base=2026-12-21T09:00:00",
         "-kernel", str(kernel),
         "-initrd", str(ramdisk),
         "-append", "root=md0a console=tty0",
@@ -143,7 +146,12 @@ def run_qemu_install(kernel: Path, ramdisk: Path, target_img: Path, set_drives: 
             f"K={cmd_seq}\n"
             f"(\nset -e\n{s}\n) && echo {quoted_ok} || echo {quoted_fail}\n"
         )
-        os.write(master_fd, script.encode("ascii"))
+        # Feed the guest in small paced chunks: one big write overruns the 1 KB guest tty input
+        # queue on long here-documents, and the shell then waits forever for a lost EOF line.
+        data = script.encode("ascii")
+        for off in range(0, len(data), 128):
+            os.write(master_fd, data[off:off + 128])
+            time.sleep(0.03)
         t0 = time.time()
         while True:
             if tag_ok.encode("ascii") in buf:
@@ -185,8 +193,8 @@ cd /dev && sh ./MAKEDEV ld0 ld1 ld2 ld3 ld4 && cd /
 disklabel ld0 | grep "total sectors: {DISK_SECTORS}"
 cat > /tmp/dl.proto << 'EOF'
 type: unknown
-disk: JES16-SDHC-512M
-label: JES16-NETBSD11
+disk: JES68K-SDHC-512
+label: JES68K-NETBSD11
 flags:
 bytes/sector: 512
 sectors/track: 63
@@ -234,12 +242,12 @@ ptyfs       /dev/pts ptyfs rw             0 0
 EOF
 
 cat > /mnt/etc/rc.conf << 'EOF'
-# JES-16 (jes68k) MC68030 + ECP5-85F NetBSD/virt68k 11.1_STABLE
+# JES-68K MC68030 + ECP5-85F NetBSD/virt68k 11.1_STABLE
 if [ -r /etc/defaults/rc.conf ]; then
     . /etc/defaults/rc.conf
 fi
 rc_configured=YES
-hostname="jes16"
+hostname="jes68k"
 no_swap=NO
 savecore=NO
 clear_tmp=NO
@@ -274,7 +282,7 @@ EOF
 cp /mnt/etc/rc /mnt/etc/rc.full
 cat > /mnt/etc/rc << 'EOF'
 #!/bin/sh
-# JES-16 (jes68k) Fast Multi-User NetBSD 11.1_STABLE startup (stock rc saved at /etc/rc.full)
+# JES-68K Fast Multi-User NetBSD 11.1_STABLE startup (stock rc saved at /etc/rc.full)
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 umask 022
 echo "Checking root filesystem..."
@@ -282,7 +290,7 @@ fsck -p /dev/rld0a
 mount -u -o rw,noatime /
 mount -a -t nonfs
 swapon -a
-hostname jes16
+hostname jes68k
 ifconfig lo0 inet 127.0.0.1 up
 ifconfig vioif0 inet 10.16.0.1/24 up
 ifconfig vioif1 inet 10.16.1.1/24 up
@@ -302,8 +310,8 @@ ls -lh /mnt/etc/rc /mnt/etc/rc.full /mnt/var/db/services.cdb /mnt/var/run/dev.cd
 cat > /mnt/etc/hosts << 'EOF'
 ::1             localhost localhost.
 127.0.0.1       localhost localhost.
-10.16.0.1       jes16
-10.16.0.254     gw0 gw.jes16.local jes16.local
+10.16.0.1       jes68k
+10.16.0.254     gw0 gw.jes68k.local jes68k.local
 10.16.1.254     gw1
 EOF
 
@@ -313,7 +321,7 @@ EOF
 
 cat > /mnt/etc/resolv.conf << 'EOF'
 nameserver 10.16.0.254
-search jes16.local
+search jes68k.local
 EOF
 
 cat > /mnt/etc/ttys << 'EOF'
@@ -325,7 +333,7 @@ EOF
 cat > /mnt/etc/motd << 'EOF'
 
   ========================================================================
-   JES-16 (jes68k)  |  Motorola MC68030 + PMMU + MC68882 FPU  |  64MB RAM
+   MODEL JES-68K    |  Motorola MC68030 + PMMU + MC68882 FPU  |  64MB RAM
    NetBSD/virt68k 11.1_STABLE  |  512MB VirtIO ld0  |  Dual 100M vioif0/1
   ========================================================================
 
@@ -338,7 +346,7 @@ cat > /mnt/root/.profile << 'EOF'
 export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/pkg/sbin:/usr/pkg/bin:/usr/local/sbin:/usr/local/bin:/usr/games
 export TERM=vt100
 export BLOCKSIZE=1k
-export PS1='jes16# '
+export PS1='jes68k# '
 export EDITOR=vi
 export PAGER=more
 EOF

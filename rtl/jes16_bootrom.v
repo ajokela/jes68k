@@ -99,23 +99,23 @@ module jes16_bootrom (
             10'h02C: rdata = 32'h1004_4E72; // 0x00B0
             10'h02D: rdata = 32'h2700_60FA; // 0x00B4
 
-            // 0x0100: "\x1B[1;32mJES-16 (jes68k) MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0"
+            // 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0"
             10'h040: rdata = 32'h1B5B_313B; // ESC [ 1 ;
             10'h041: rdata = 32'h3332_6D4A; // 3 2 m J
-            10'h042: rdata = 32'h4553_2D31; // E S - 1
-            10'h043: rdata = 32'h3620_286A; // 6   ( j
-            10'h044: rdata = 32'h6573_3638; // e s 6 8
-            10'h045: rdata = 32'h6B29_204D; // k )   M
-            10'h046: rdata = 32'h4336_3830; // C 6 8 0
-            10'h047: rdata = 32'h3330_2042; // 3 0   B
-            10'h048: rdata = 32'h6F6F_7420; // o o t  
-            10'h049: rdata = 32'h524F_4D20; // R O M  
-            10'h04A: rdata = 32'h7631_2E30; // v 1 . 0
-            10'h04B: rdata = 32'h0D0A_1B5B; // \r \n ESC [
-            10'h04C: rdata = 32'h306D_3634; // 0 m 6 4
-            10'h04D: rdata = 32'h4D42_2053; // M B   S
-            10'h04E: rdata = 32'h4452_414D; // D R A M
-            10'h04F: rdata = 32'h3A20_0000; // :   \0 \0
+            10'h042: rdata = 32'h4553_2D36; // E S - 6
+            10'h043: rdata = 32'h384B_204D; // 8 K   M
+            10'h044: rdata = 32'h4336_3830; // C 6 8 0
+            10'h045: rdata = 32'h3330_2042; // 3 0   B
+            10'h046: rdata = 32'h6F6F_7420; // o o t  
+            10'h047: rdata = 32'h524F_4D20; // R O M  
+            10'h048: rdata = 32'h7631_2E30; // v 1 . 0
+            10'h049: rdata = 32'h0D0A_1B5B; // \r \n ESC [
+            10'h04A: rdata = 32'h306D_3634; // 0 m 6 4
+            10'h04B: rdata = 32'h4D42_2053; // M B   S
+            10'h04C: rdata = 32'h4452_414D; // D R A M
+            10'h04D: rdata = 32'h3A20_0000; // :   \0 \0
+            10'h04E: rdata = 32'h0000_0000; // \0 \0 \0 \0
+            10'h04F: rdata = 32'h0000_0000; // \0 \0 \0 \0
 
             // 0x0150: "\x1B[32mOK\x1B[0m\r\n\0"
             10'h054: rdata = 32'h1B5B_3332; // ESC [ 3 2

@@ -43,11 +43,11 @@ static void test_stage1_and_stage2_monitor(void) {
     char tx[4096];
     size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
     tx[n] = '\0';
-    assert(strstr(tx, "JES-16 (jes68k) MC68030 Boot ROM v1.0") != NULL);
+    assert(strstr(tx, "JES-68K MC68030 Boot ROM v1.0") != NULL);
     assert(strstr(tx, "64MB SDRAM:") != NULL);
     assert(strstr(tx, "OK") != NULL);
     assert(strstr(tx, "MC68030RC Native Interactive Monitor") != NULL);
-    assert(strstr(tx, "jes16>") != NULL);
+    assert(strstr(tx, "jes68k>") != NULL);
 
     /* Verify VT100 HDMI pixel rendering: Row 0 Col 0 has bright green 'J' (0x55FF77 -> 0xFF77FF55 LE)! */
     jes16_vt100_render_rgba(&emu.vt, false);
@@ -95,10 +95,10 @@ static void test_day1_bringup_rom(void) {
     char tx[128];
     size_t n = jes16_emu_tty_drain_tx(&emu, (uint8_t *)tx, sizeof(tx) - 1u);
     tx[n] = '\0';
-    assert(strcmp(tx, "JES-16 M68030 OK\r\n") == 0);
+    assert(strcmp(tx, "JES-68K M68030 OK\r\n") == 0);
 
     jes16_emu_destroy(&emu);
-    printf("  [PASS] Standalone MC68030 Day-1 bring-up ROM ('JES-16 M68030 OK') executed on Musashi\n");
+    printf("  [PASS] Standalone MC68030 Day-1 bring-up ROM ('JES-68K M68030 OK') executed on Musashi\n");
 }
 
 /* 3. Goldfish TTY DMA + Goldfish PIC #1 Level-1 Autovector Interrupt on real MC68030! */
@@ -326,7 +326,7 @@ static void test_sega_genesis_core(void) {
     assert(jes16_emu_init(&emu));
     assert(jes16_emu_boot_genesis_demo(&emu));
     assert(emu.mode == JES16_EMU_MODE_GENESIS);
-    assert(strstr(emu.gen.cart_title, "JES-16 GENESIS DEMO") != NULL);
+    assert(strstr(emu.gen.cart_title, "JES-68K GENESIS DEMO") != NULL);
 
     /* Run 4 frames: VDP initializes H40 320x224, draws checkerboard + HUD + sprite, VBlank fires */
     for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
@@ -438,7 +438,7 @@ static void test_mac_iici_core(void) {
 
     /* Verify NCR5380 SCSI INQUIRY executed by native 68030 ROM & returned Quantum Fireball JES-16! */
     assert(emu.mac.scsi.cmds_executed >= 1u);
-    assert(memcmp(emu.ram + 0x00100908u, "QUANTUM FIREBALL JES-16", 23u) == 0);
+    assert(memcmp(emu.ram + 0x00100908u, "QUANTUM FIREBALL JES-68K", 24u) == 0);
 
     /* Verify RBV + Ariel CLUT rendered Classic White Menu Bar + Black Divider + Apple Green Rainbow Stripe */
     assert(emu.vt.fb_rgba[0u * 640u + 0u]   == 0xFFFFFFFFu); /* Menu bar pure white */
@@ -465,7 +465,7 @@ static void test_mac_iici_core(void) {
     assert(mx == 340u && my == 225u);
     assert(emu.ram[0x00100820u] == 'J');
 
-    /* Verify NCR5380 SCSI READ(10) sector 0 from our shared 512 MB sparse disk ("JES16-SDHC-512M ") */
+    /* Verify NCR5380 SCSI READ(10) sector 0 from our shared 512 MB sparse disk ("JES68K-SDHC-512M") */
     jes16_mac_write8(&emu, 0x50010000u, 0x01u); /* Target ID 0 */
     jes16_mac_write8(&emu, 0x50010010u, 0x05u); /* Assert SEL */
     jes16_mac_write8(&emu, 0x50010010u, 0x01u); /* Deassert SEL -> COMMAND phase */
@@ -475,7 +475,7 @@ static void test_mac_iici_core(void) {
     for (int i = 0; i < 512; i++) sec0[i] = jes16_mac_read8(&emu, 0x50006000u);
     assert(jes16_mac_read8(&emu, 0x50006000u) == 0x00u); /* Status GOOD */
     assert(jes16_mac_read8(&emu, 0x50006000u) == 0x00u); /* Message COMPLETE */
-    assert(memcmp(sec0, "JES16-SDHC-512M ", 16u) == 0);
+    assert(memcmp(sec0, "JES68K-SDHC-512M", 16u) == 0);
     assert(emu.mac.scsi.sectors_read == 1u);
 
     jes16_emu_destroy(&emu);
@@ -698,10 +698,10 @@ static void test_virtual_gateway_networking(void) {
     assert(routed[14 + 8] == 63u); /* TTL decremented 64 -> 63 */
     assert(emu.net_gw.routed_packets == 1u);
 
-    /* 5. Built-In Local DNS: jes16.local -> 10.16.0.254 */
+    /* 5. Built-In Local DNS: jes68k.local -> 10.16.0.254 */
     const uint8_t dns_q[] = {
         0xAB, 0xCD, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        5, 'j','e','s','1','6', 5, 'l','o','c','a','l', 0,
+        6, 'j','e','s','6','8','k', 5, 'l','o','c','a','l', 0,
         0x00, 0x01, 0x00, 0x01
     };
     uint8_t udp_dns[8 + sizeof(dns_q)];
@@ -739,7 +739,7 @@ static void test_virtual_gateway_networking(void) {
     send_vnet_frame(&emu, 0xFF010200u, 0x00320000u, &tx0, pkt, (uint16_t)(34u + glen));
     const uint8_t *http_rep = recv_vnet_frame(&emu, 0x00300000u, rx0++, &rlen);
     assert(strstr((const char *)(http_rep + 54u), "HTTP/1.0 200 OK") != NULL);
-    assert(strstr((const char *)(http_rep + 54u), "JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway") != NULL);
+    assert(strstr((const char *)(http_rep + 54u), "JES-68K Dual-100M Ethernet Virtual Gateway") != NULL);
 
     /* 7. Host Bridge TX Frame Queue (external traffic 1.1.1.1 -> host_tx ring!) */
     emu.net_gw.host_bridge_connected = true;

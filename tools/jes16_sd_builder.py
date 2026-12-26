@@ -105,7 +105,7 @@ def build_68030_bringup_rom() -> bytes:
     ]
     for i, w in enumerate(code_words):
         struct.pack_into(">H", rom, 0x40 + i * 2, w)
-    banner = b"JES-16 M68030 OK\r\n\x00"
+    banner = b"JES-68K M68030 OK\r\n\x00"
     rom[0x60 : 0x60 + len(banner)] = banner
     return bytes(rom)
 
@@ -123,7 +123,7 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
 
     with open(os.path.join(out_dir, "JES16", "JES16.CFG"), "w") as f:
         f.write(
-            "# JES-16 (jes68k) Boot Configuration (8.3 FAT32 paths for RP2350B)\n"
+            "# JES-68K Boot Configuration (8.3 FAT32 paths for RP2350B)\n"
             "default_mode=virt68k\n"
             f"eth_mac={mac}\n"
             f"netbsd_cmdline={cmdline}\n"
@@ -135,7 +135,7 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
 
     with open(os.path.join(out_dir, "JES16", "MENU.CFG"), "w") as f:
         f.write(
-            "# JES-16 (jes68k) MicroSD On-Screen Boot Menu Configuration\n"
+            "# JES-68K MicroSD On-Screen Boot Menu Configuration\n"
             "# Read automatically by RP2350B (jes16_menu.c) on power-up & SW_RST!\n"
             "default=0\n"
             "timeout=5\n"
@@ -168,7 +168,7 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
             "bitstream=/JES16/BIT/TI68K.BIT\n"
             "overlay=false\n"
             "\n"
-            "[JES-16 Stage-1 Interactive Monitor]\n"
+            "[JES-68K Stage-1 Interactive Monitor]\n"
             "mode=virt68k\n"
             "overlay=true\n"
             "unmap_bootrom=false\n"

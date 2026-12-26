@@ -734,7 +734,7 @@ static void render_cas(void) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
     draw_chrome_to(g_backbuf, "CAS SYMBOLIC ENGINE  MC68000");
-    lcd_str(g_backbuf, 6, 18, "JES-16 TI-92+ Symbolic CAS:", 0);
+    lcd_str(g_backbuf, 6, 18, "JES-68K TI-92+ Symbolic CAS", 0);
     lcd_hline(g_backbuf, 6, 232, 27, 1);
     lcd_str(g_backbuf, 6, 33, "d/dx (x^3 + 2x^2 - 5x + 1)", 0);
     lcd_str(g_backbuf, 60, 43, "= 3*x^2 + 4*x - 5", 0);
@@ -801,7 +801,7 @@ static void render_hw(void) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
     draw_chrome_to(g_backbuf, "TI-68K HARDWARE MONITOR  $600000");
-    lcd_str(g_backbuf, 6, 18, "JES-16 TI-89 / TI-92 Plus Core (MC68000)", 0);
+    lcd_str(g_backbuf, 6, 18, "JES-68K TI-89 / TI-92+ Core (MC68000)", 0);
     lcd_hline(g_backbuf, 6, 234, 27, 1);
 
     lcd_str(g_backbuf, 6, 34, "LCD DMA ($600010): ", 0);

@@ -136,6 +136,8 @@ def compile_runner() -> Path:
         "emulator/src/jes16_soc.c",
         "emulator/src/jes16_stage2_rom.c",
         "boot/m68k_bootrom/jes16_bootinfo.c",
+        "firmware/rp2350_sysctrl/src/jes16_hid_kbd.c",
+        "firmware/rp2350_sysctrl/src/jes16_bt.c",
     ]
 
     runner_c.write_text(r'''
@@ -438,7 +440,7 @@ def build_install_script(layout: dict[str, tuple[int, int, int]]) -> Path:
         # 7. Configure OpenBSD 5.5 networking, fstab, console, fast rc.conf.local, motd
         "SEND cat > /mnt/etc/fstab << 'EOF'\\n/dev/sd0a / ffs rw 1 1\\n/dev/sd0b none swap sw 0 0\\nEOF\\n",
         "WAIT 50 # ",
-        "SEND echo jes16.local > /mnt/etc/myname\\n",
+        "SEND echo jes68k.local > /mnt/etc/myname\\n",
         "WAIT 50 # ",
         "SEND echo 'inet 10.16.0.10 255.255.255.0 NONE' > /mnt/etc/hostname.le0 && chmod 640 /mnt/etc/hostname.le0\\n",
         "WAIT 50 # ",
@@ -446,7 +448,7 @@ def build_install_script(layout: dict[str, tuple[int, int, int]]) -> Path:
         "WAIT 50 # ",
         "SEND cat > /mnt/etc/resolv.conf << 'EOF'\\nnameserver 10.16.0.254\\nlookup file bind\\nEOF\\n",
         "WAIT 50 # ",
-        "SEND cat > /mnt/etc/hosts << 'EOF'\\n127.0.0.1 localhost\\n::1 localhost\\n10.16.0.10 jes16.local jes16\\n10.16.0.254 gateway gw.jes16.local\\nEOF\\n",
+        "SEND cat > /mnt/etc/hosts << 'EOF'\\n127.0.0.1 localhost\\n::1 localhost\\n10.16.0.10 jes68k.local jes68k\\n10.16.0.254 gateway gw.jes68k.local\\nEOF\\n",
         "WAIT 50 # ",
         "SEND cat > /mnt/etc/rc.conf.local << 'EOF'\\nsshd_flags=NO\\nsendmail_flags=NO\\nsmtpd_flags=NO\\nntpd_flags=NO\\nsndiod_flags=NO\\npf=NO\\npflogd_flags=NO\\nspamlogd_flags=NO\\nsavecore_flags=NO\\ncheck_quotas=NO\\naccounting=NO\\ncron_flags=NO\\nsyslogd_flags=NO\\nEOF\\n",
         "WAIT 50 # ",
@@ -455,7 +457,7 @@ def build_install_script(layout: dict[str, tuple[int, int, int]]) -> Path:
         "WAIT 50 # ",
         "SEND cat > /mnt/etc/ttys << 'EOF'\\nconsole \"/usr/libexec/getty mvme147\" vt100 on secure\\nttya \"/usr/libexec/getty mvme147\" unknown off secure\\nttyb \"/usr/libexec/getty mvme147\" unknown off\\nEOF\\n",
         "WAIT 50 # ",
-        "SEND cat > /mnt/etc/motd << 'EOF'\\nOpenBSD 5.5 (GENERIC) on JES-16 / Motorola MVME147 (MC68030 + MC68882)\\n\\n  Ethernet le0: 10.16.0.10/24  GW: 10.16.0.254 (Am7990 LANCE)\\n  Try: uname -a | dmesg | ping -c 3 10.16.0.254 | ftp -o - http://10.16.0.254/\\n       fortune | tetris | mg | ksh\\nEOF\\n",
+        "SEND cat > /mnt/etc/motd << 'EOF'\\nOpenBSD 5.5 (GENERIC) on JES-68K / Motorola MVME147 (MC68030 + MC68882)\\n\\n  Ethernet le0: 10.16.0.10/24  GW: 10.16.0.254 (Am7990 LANCE)\\n  Try: uname -a | dmesg | ping -c 3 10.16.0.254 | ftp -o - http://10.16.0.254/\\n       fortune | tetris | mg | ksh\\nEOF\\n",
         "WAIT 50 # ",
         # Pre-populate host key placeholders so /etc/rc make_keys() skips slow 2048-bit RSA/SSH keygen on 25MHz 68030
         "SEND mkdir -p /mnt/etc/isakmpd/private /mnt/etc/iked/private /mnt/etc/ssh && for f in /mnt/etc/isakmpd/private/local.key /mnt/etc/iked/private/local.key /mnt/etc/ssh/ssh_host_key /mnt/etc/ssh/ssh_host_rsa_key /mnt/etc/ssh/ssh_host_dsa_key /mnt/etc/ssh/ssh_host_ecdsa_key /mnt/etc/ssh/ssh_host_ed25519_key; do : > $f; chmod 600 $f; done && echo 'PATH=$PATH:/usr/games; export PATH' >> /mnt/root/.profile\\n",

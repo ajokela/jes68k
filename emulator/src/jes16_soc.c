@@ -191,11 +191,11 @@ static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
     rom[0x02C] = 0x10044E72u; /* 0x00B0 */
     rom[0x02D] = 0x270060FAu; /* 0x00B4 */
 
-    /* 0x0100: "\x1B[1;32mJES-16 (jes68k) MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0" */
-    rom[0x040] = 0x1B5B313Bu; rom[0x041] = 0x33326D4Au; rom[0x042] = 0x45532D31u; rom[0x043] = 0x3620286Au;
-    rom[0x044] = 0x65733638u; rom[0x045] = 0x6B29204Du; rom[0x046] = 0x43363830u; rom[0x047] = 0x33302042u;
-    rom[0x048] = 0x6F6F7420u; rom[0x049] = 0x524F4D20u; rom[0x04A] = 0x76312E30u; rom[0x04B] = 0x0D0A1B5Bu;
-    rom[0x04C] = 0x306D3634u; rom[0x04D] = 0x4D422053u; rom[0x04E] = 0x4452414Du; rom[0x04F] = 0x3A200000u;
+    /* 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0" */
+    rom[0x040] = 0x1B5B313Bu; rom[0x041] = 0x33326D4Au; rom[0x042] = 0x45532D36u; rom[0x043] = 0x384B204Du;
+    rom[0x044] = 0x43363830u; rom[0x045] = 0x33302042u; rom[0x046] = 0x6F6F7420u; rom[0x047] = 0x524F4D20u;
+    rom[0x048] = 0x76312E30u; rom[0x049] = 0x0D0A1B5Bu; rom[0x04A] = 0x306D3634u; rom[0x04B] = 0x4D422053u;
+    rom[0x04C] = 0x4452414Du; rom[0x04D] = 0x3A200000u; rom[0x04E] = 0x00000000u; rom[0x04F] = 0x00000000u;
 
     /* 0x0150: "\x1B[32mOK\x1B[0m\r\n\0" */
     rom[0x054] = 0x1B5B3332u; rom[0x055] = 0x6D4F4B1Bu; rom[0x056] = 0x5B306D0Du; rom[0x057] = 0x0A000000u;
@@ -1062,10 +1062,10 @@ void jes16_emu_attach_default_demo_disk(jes16_emu_t *emu) {
 
     uint8_t hdr[1024];
     memset(hdr, 0, sizeof(hdr));
-    memcpy(hdr, "JES16-SDHC-512M ", 16u);
+    memcpy(hdr, "JES68K-SDHC-512M", 16u);
     hdr[510] = 0x55u;
     hdr[511] = 0xAAu;
-    memcpy(hdr + 512u, "JES-16 Rev 0.1 Virtual 512MB microSD (VirtIO-blk ld0 @ 0xFF010000)\n", 67u);
+    memcpy(hdr + 512u, "JES-68K Rev 0.1 Virtual 512MB microSD (VirtIO-blk ld0 @ 0xFF010000)\n", 68u);
     (void)jes16_virtio_blk_write_bytes(&emu->blk, 0ull, hdr, sizeof(hdr));
 }
 

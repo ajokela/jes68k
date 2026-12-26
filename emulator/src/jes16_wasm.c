@@ -97,7 +97,7 @@ static const char DEFAULT_WASM_MENU_CFG[] =
     "[TI-92 Plus / TI-89 CAS]\n"
     "mode=ti68k\n"
     "rom=/TI68K/TI92PLUS.ROM\n"
-    "[JES-16 Stage-2 Hardware Monitor]\n"
+    "[JES-68K Stage-2 Hardware Monitor]\n"
     "mode=virt68k\n"
     "overlay=true\n";
 
@@ -143,7 +143,7 @@ WASM_EXPORT int jes16_wasm_menu_key(uint8_t ch) {
         wasm_menu_redraw();
     } else if (act == JES16_MENU_ACT_RESCAN) {
         snprintf(g_wasm_menu.status_msg, sizeof(g_wasm_menu.status_msg),
-                 "Rescanned /JES16/MENU.CFG: %u boot entries ready", (unsigned)g_wasm_menu.count);
+                 "Rescanned MENU.CFG: %u boot entries ready", (unsigned)g_wasm_menu.count);
         wasm_menu_redraw();
     }
     return (int)act;

@@ -75,13 +75,13 @@ size_t jes16_build_stage2_monitor(uint8_t *dst, size_t cap) {
     m68k_asm_t str = { .buf = dst, .cap = cap, .pos = 0x0800u, .base = 0x00001000u };
     uint32_t s_banner = emit_str(&str,
         "\x1B[1;36m============================================================\r\n"
-        "  JES-16 (jes68k) MC68030RC Native Interactive Monitor\r\n"
+        "  JES-68K MC68030RC Native Interactive Monitor\r\n"
         "  ECP5-85F | 64MB SDRAM | Dual 100M LAN | VirtIO-MMIO v2\r\n"
         "============================================================\x1B[0m\r\n"
         "Type \x1B[1;33mh\x1B[0m (help), \x1B[1;33mi\x1B[0m (probe hw), \x1B[1;33mr\x1B[0m (RTC), "
         "\x1B[1;33mm\x1B[0m (mem), \x1B[1;33mc\x1B[0m (cls), \x1B[1;33mq\x1B[0m (halt)\r\n"
         "Or drop a NetBSD/virt68k ELF kernel / microSD image above.\r\n");
-    uint32_t s_prompt = emit_str(&str, "\r\n\x1B[1;32mjes16>\x1B[0m ");
+    uint32_t s_prompt = emit_str(&str, "\r\n\x1B[1;32mjes68k>\x1B[0m ");
     uint32_t s_help = emit_str(&str,
         "\r\n\x1B[1;37mMC68030 Monitor Commands (running natively on 68030 CPU):\x1B[0m\r\n"
         "  \x1B[33mh\x1B[0m  Show this command list\r\n"

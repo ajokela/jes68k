@@ -247,7 +247,7 @@ static void virtio_blk_process_queue(jes16_emu_t *emu) {
             } else if (req_type == VBLK_T_FLUSH) {
                 status_byte = VBLK_S_OK;
             } else if (req_type == VBLK_T_GET_ID) {
-                const char *id = "JES16-SDHC-512M";
+                const char *id = "JES68K-SDHC-512M";
                 uint32_t n = (buf_len < 16u) ? buf_len : 16u;
                 if (buf_addr + buf_len <= JES16_EMU_RAM_SIZE) {
                     memset(emu->ram + buf_addr, 0, buf_len);

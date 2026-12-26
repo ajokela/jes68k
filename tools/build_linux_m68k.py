@@ -4,7 +4,7 @@ Reproducible MC68030 Linux 6.12 LTS + Static BusyBox 1.36.1 Builder for JES-16 (
 =======================================================================================
 Builds:
   - emulator/web/os/linux-vmlinux.gz      : Pure Motorola MC68030 + PMMU + MC68882 FPU
-                                            Linux 6.12.22-jes16 (CONFIG_VIRT + CONFIG_M68030)
+                                            Linux 6.12.22-jes68k (CONFIG_VIRT + CONFIG_M68030)
                                             with Goldfish PIC/RTC/TTY & VirtIO-blk/net drivers
   - emulator/web/os/linux-initrd.cpio.gz  : Statically linked MC68030 BusyBox 1.36.1 rootfs
 
@@ -40,12 +40,12 @@ if [ ! -d /work/busybox-1.36.1 ]; then
     curl -fsSL https://busybox.net/downloads/busybox-1.36.1.tar.bz2 | tar -xj -C /work
 fi
 
-echo "==> Building MC68030 Linux 6.12.22-jes16 kernel ($JOBS cores)..."
+echo "==> Building MC68030 Linux 6.12.22-jes68k kernel ($JOBS cores)..."
 cd /work/linux-6.12
 sed -i 's/^\tselect M68040/\t# JES-16: allow MC68030 or MC68040/' arch/m68k/Kconfig.machine
 make ARCH=m68k CROSS_COMPILE=m68k-linux-gnu- virt_defconfig >/dev/null
 cat >> .config <<'KCFG'
-CONFIG_LOCALVERSION="-jes16"
+CONFIG_LOCALVERSION="-jes68k"
 CONFIG_M68030=y
 # CONFIG_M68040 is not set
 # CONFIG_M68060 is not set
@@ -105,18 +105,18 @@ cp busybox /work/initrd_root/bin/busybox
 for cmd in sh ash setsid cttyhack ls cat echo mount umount mkdir rmdir rm cp mv ln chmod chown ps top free df du uname hostname dmesg ifconfig ip route ping ping6 arp arping wget udhcpc nslookup telnet ftpget ftpput tftp traceroute netstat httpd brctl whois vi sed awk grep head tail cut sort uniq wc tr hexdump od xxd date uptime clear reset poweroff reboot halt sleep env export printf test expr seq true false find xargs tar gzip gunzip dd mkfs.ext2 fdisk blkid lsblk mdev stty tty whoami id cal bc dc less more watch nc which diff patch cmp rev tac tee touch stat basename dirname readlink realpath; do
     ln -sf busybox /work/initrd_root/bin/"$cmd"
 done
-echo "jes16" > /work/initrd_root/etc/hostname
+echo "jes68k" > /work/initrd_root/etc/hostname
 echo "root:x:0:0:root:/root:/bin/sh" > /work/initrd_root/etc/passwd
 echo "root:x:0:" > /work/initrd_root/etc/group
 cat > /work/initrd_root/etc/hosts <<'HOSTS'
 127.0.0.1   localhost
-10.16.0.1   jes16
-10.16.0.254 gw0 gw.jes16.local jes16.local
+10.16.0.1   jes68k
+10.16.0.254 gw0 gw.jes68k.local jes68k.local
 10.16.1.254 gw1
 HOSTS
 cat > /work/initrd_root/etc/resolv.conf <<'DNS'
 nameserver 10.16.0.254
-search jes16.local
+search jes68k.local
 DNS
 cat > /work/initrd_root/usr/share/udhcpc/default.script <<'DHCP'
 #!/bin/sh
@@ -166,7 +166,7 @@ ifconfig eth1 10.16.1.1 netmask 255.255.255.0 up 2>/dev/null || true
 route add default gw 10.16.0.254 eth0 2>/dev/null || true
 printf '\033[1;32m'
 echo "========================================================================"
-echo "  JES-16 (jes68k) -- Linux 6.12 LTS on Motorola MC68030RC + PMMU + 68882"
+echo "  JES-68K -- Linux 6.12 LTS on Motorola MC68030RC + PMMU + 68882"
 echo "========================================================================"
 printf '\033[0m'
 uname -a

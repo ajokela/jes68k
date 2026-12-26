@@ -700,7 +700,7 @@ static void wd_execute_cdb(jes16_emu_t *emu) {
                     w->data_len    = (alloc < 6u) ? alloc : 6u;
                     w->phase       = SCSI_PH_DIN;
                 } else if (pg == 0x80u) {
-                    static const char ser[] = "JES16-MVME147-00";
+                    static const char ser[] = "JES68K-MVME14700";
                     w->data_buf[0] = 0x00u;
                     w->data_buf[1] = 0x80u;
                     w->data_buf[3] = 16u;
@@ -724,7 +724,7 @@ static void wd_execute_cdb(jes16_emu_t *emu) {
             w->data_buf[3] = 0x02u; /* SCSI-2 response format */
             w->data_buf[4] = 31u;   /* Additional length */
             if (alloc >= 36u) {
-                memcpy(&w->data_buf[8],  "JES16   ", 8);
+                memcpy(&w->data_buf[8],  "JES68K  ", 8);
                 memcpy(&w->data_buf[16], "MVME147-SD      ", 16);
                 memcpy(&w->data_buf[32], "0100", 4);
             }
@@ -1835,7 +1835,7 @@ bool jes16_mvme147_boot_elf(jes16_emu_t *emu, const uint8_t *elf, size_t len, ui
 
     jes16_vt100_reset(&emu->vt);
     jes16_vt100_puts(&emu->vt,
-        "\x1B[1;33mMotorola MVME147-022B  147-Bug Rev 2.43 (JES-16 Clean-Room)\x1B[0m\r\n"
+        "\x1B[1;33mMotorola MVME147-022B  147-Bug Rev 2.43 (JES-68K Clean-Room)\x1B[0m\r\n"
         "MC68030 + MC68882 FPU | 32MB RAM | PCC | WD33C93B SCSI | Am7990 LANCE\r\n"
         "Booting OpenBSD/mvme68k 5.5 from sd(0,0,0)...\r\n\r\n");
 

@@ -359,7 +359,7 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
     if (menu->count == 0u) {
         jes16_menu_item_t *it = &menu->items[menu->count++];
         memset(it, 0, sizeof(*it));
-        copy_str(it->title, sizeof(it->title), "JES-16 Stage-1 MC68030 Boot Monitor");
+        copy_str(it->title, sizeof(it->title), "JES-68K Stage-1 MC68030 Boot Monitor");
         it->mode       = JES16_MODE_NETBSD_VIRT68K;
         it->overlay_en = true;
     }
@@ -377,7 +377,7 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
     /* Keep every line <= 79 printable chars so 80-col VT100 never auto-wraps before CRLF */
     jes16_ipc_tty_puts(ipc, "\x1B[0m\x1B[2J\x1B[H");
     jes16_ipc_tty_puts(ipc, "\x1B[1;36m =============================================================================\r\n");
-    jes16_ipc_tty_puts(ipc, "   JES-16 (jes68k)  |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
+    jes16_ipc_tty_puts(ipc, "   MODEL JES-68K    |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
     jes16_ipc_tty_puts(ipc, " =============================================================================\x1B[0m\r\n\r\n");
 
     for (uint32_t i = 0u; i < menu->count && i < 16u; i++) {
@@ -561,7 +561,7 @@ int jes16_menu_boot_item(
     if (!jes16_ipc_acquire_cpu_hold(ipc, sys_hal->delay_ms, 25u)) {
         return -18;
     }
-    jes16_ipc_tty_puts(ipc, "\r\n\x1B[1;32m[JES-16] Loading: ");
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[1;32m[JES-68K] Loading: ");
     jes16_ipc_tty_puts(ipc, item->title);
     jes16_ipc_tty_puts(ipc, "...\x1B[0m\r\n");
 
@@ -612,7 +612,7 @@ int jes16_menu_boot_item(
     sys_hal->sd_spi_claim(false);
     sys->sd_bus_owned_by_rp = false;
 
-    jes16_ipc_tty_puts(ipc, "\x1B[1;32m[JES-16] SDRAM verified. Releasing MC68030 /RESET!\x1B[0m\r\n");
+    jes16_ipc_tty_puts(ipc, "\x1B[1;32m[JES-68K] SDRAM verified. Releasing MC68030 /RESET!\x1B[0m\r\n");
     jes16_ipc_set_cpu_hold(ipc, false);
 
     if (out_loaded_bytes) *out_loaded_bytes = total_loaded;

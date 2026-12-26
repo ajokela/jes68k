@@ -68,10 +68,10 @@ uint8_t const *tud_descriptor_configuration_cb(uint8_t index) {
 static char const *const string_desc_arr[] = {
     (const char[]){ 0x09, 0x04 },          /* 0: English (0x0409) */
     "JES Hardware",                        /* 1: Manufacturer */
-    "JES-16 MC68030 System Controller",    /* 2: Product */
+    "JES-68K MC68030 System Controller",   /* 2: Product */
     NULL,                                  /* 3: Serial (RP2350B unique flash ID) */
-    "JES-16 Goldfish TTY Console",         /* 4: CDC 0 */
-    "JES-16 System Controller CLI",        /* 5: CDC 1 */
+    "JES-68K Goldfish TTY Console",        /* 4: CDC 0 */
+    "JES-68K System Controller CLI",       /* 5: CDC 1 */
 };
 
 static uint16_t desc_str_buf[36];

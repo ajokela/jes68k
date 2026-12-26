@@ -601,7 +601,7 @@ module tb_jes16_sdram_blk;
 
         // --------------------------------------------------------------------
         // TEST 4: Mid-Sector Scatter-Gather (256B + 256B split across 2 descs!)
-        //         + VIRTIO_BLK_T_GET_ID ("JES16-SD0")
+        //         + VIRTIO_BLK_T_GET_ID ("JES68K-SD0")
         // --------------------------------------------------------------------
         blk_wr_le32(9'h064, 32'd1); // ACK previous IRQ
         for (i = 0; i < 512; i = i + 1) begin
@@ -644,7 +644,7 @@ module tb_jes16_sdram_blk;
                 fail("Mid-sector 256B+256B scatter-gather payload mismatch");
         blk_wr_le32(9'h064, 32'd1);
 
-        // VIRTIO_BLK_T_GET_ID (type = 8) -> returns "JES16-SD0"
+        // VIRTIO_BLK_T_GET_ID (type = 8) -> returns "JES68K-SD0"
         ram_put_b(REQ_ST, 8'hFF);
         ram_put_le32(REQ_HDR + 0, 32'd8); // T_GET_ID
         put_desc(Q_DESC, 16'd0, REQ_HDR, 32'd16, 16'h0001, 16'd1);
@@ -655,7 +655,8 @@ module tb_jes16_sdram_blk;
         blk_wr_le32(9'h050, 32'd0);
         t = 0;
         while (ram_get_le16(Q_USED + 2) != 16'd5 && t < 20000) begin @(posedge clk); t = t + 1; end
-        if (ram_get_b(REQ_ST) !== 8'h00 || ram_get_b(DATA_RD + 0) !== "J" || ram_get_b(DATA_RD + 8) !== "0")
+        if (ram_get_b(REQ_ST) !== 8'h00 || ram_get_b(DATA_RD + 0) !== "J" || ram_get_b(DATA_RD + 5) !== "K" ||
+            ram_get_b(DATA_RD + 9) !== "0" || ram_get_b(DATA_RD + 10) !== 8'h00)
             fail("VIRTIO_BLK_T_GET_ID failed");
         else if (errors == 0)
             $display("  [PASS] Mid-sector 256B+256B scatter-gather + CMD58 OCR + flash latency + GET_ID verified");

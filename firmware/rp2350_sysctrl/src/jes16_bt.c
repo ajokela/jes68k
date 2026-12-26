@@ -27,7 +27,7 @@ void jes16_bt_init(jes16_bt_t *bt, const jes16_bt_sink_t *sink) {
     /* Locally-administered IEEE BD_ADDR matching JES-16 OUI 02:4A:45:53:16:BT */
     bt->local_addr[0] = 0x02u; bt->local_addr[1] = 0x4Au; bt->local_addr[2] = 0x45u;
     bt->local_addr[3] = 0x53u; bt->local_addr[4] = 0x16u; bt->local_addr[5] = 0xB7u;
-    copy_str(bt->local_name, sizeof(bt->local_name), "JES-16 (68030)");
+    copy_str(bt->local_name, sizeof(bt->local_name), "JES-68K (68030)");
     jes16_hid_kbd_init(&bt->kbd_decoder);
     if (sink) bt->sink = *sink;
 }

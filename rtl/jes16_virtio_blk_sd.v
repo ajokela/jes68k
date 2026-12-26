@@ -777,12 +777,13 @@ module jes16_virtio_blk_sd #(
             5'd0:  id_byte = 8'h4A; // 'J'
             5'd1:  id_byte = 8'h45; // 'E'
             5'd2:  id_byte = 8'h53; // 'S'
-            5'd3:  id_byte = 8'h31; // '1'
-            5'd4:  id_byte = 8'h36; // '6'
-            5'd5:  id_byte = 8'h2D; // '-'
-            5'd6:  id_byte = 8'h53; // 'S'
-            5'd7:  id_byte = 8'h44; // 'D'
-            5'd8:  id_byte = 8'h30; // '0'
+            5'd3:  id_byte = 8'h36; // '6'
+            5'd4:  id_byte = 8'h38; // '8'
+            5'd5:  id_byte = 8'h4B; // 'K'
+            5'd6:  id_byte = 8'h2D; // '-'
+            5'd7:  id_byte = 8'h53; // 'S'
+            5'd8:  id_byte = 8'h44; // 'D'
+            5'd9:  id_byte = 8'h30; // '0'
             default: id_byte = 8'h00;
         endcase
     end
@@ -1231,7 +1232,7 @@ module jes16_virtio_blk_sd #(
                         end
                     end
 
-                    // --- VIRTIO_BLK_T_GET_ID: Write "JES16-SD0" serial string ---
+                    // --- VIRTIO_BLK_T_GET_ID: Write "JES68K-SD0" serial string ---
                     BDMA_GET_ID_WR: begin
                         if (!dma_req) begin
                             dma_req       <= 1'b1;

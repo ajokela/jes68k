@@ -34,7 +34,7 @@ STARTUP_SEQ = (
     b"Assign ENV: RAM:ENV\n"
     b"Assign T: RAM:T\n"
     b"Assign CLIPS: RAM:Clipboards\n"
-    b'Echo "JES-16 Commodore Amiga 3000 (MC68030 + MC68882 + ECS)"\n'
+    b'Echo "JES-68K Commodore Amiga 3000 (MC68030 + MC68882 + ECS)"\n'
     b"C:Version\n"
     b"C:Avail\n"
     b'Echo "Type Dir C: for AmigaDOS commands (Avail, List, Date, Type, Eval...)"\n'

@@ -1276,7 +1276,7 @@ int main(int argc, char **argv) {
     const std::string menu_cfg =
         "default=0\n"
         "timeout=0\n"
-        "[JES-16 Stage-2 Hardware Monitor]\n"
+        "[JES-68K Stage-2 Hardware Monitor]\n"
         "mode=virt68k\n"
         "payload=/JES16/MONITOR.BIN\n"
         "load_addr=0x00001000\n"
@@ -1358,11 +1358,11 @@ int main(int argc, char **argv) {
     jes16_menu_render(&menu, &ipc_hal);
     // Clock enough 50 MHz cycles to drain real 115200 UART TX FIFO & scan HDMI active area!
     board.drain_uart_idle();
-    if (board.uart.rx_log.find("JES-16") == std::string::npos ||
+    if (board.uart.rx_log.find("JES-68K") == std::string::npos ||
         board.uart.rx_log.find("Stage-2 Hardware Monitor") == std::string::npos) {
         std::fprintf(stderr, "[DEBUG Phase 2 UART (%zu B)]:\n%s\n", board.uart.rx_log.size(), board.uart.rx_log.c_str());
     }
-    assert(board.uart.rx_log.find("JES-16") != std::string::npos);
+    assert(board.uart.rx_log.find("JES-68K") != std::string::npos);
     assert(board.uart.rx_log.find("Stage-2 Hardware Monitor") != std::string::npos);
     assert(board.hdmi_lit_px > 100u && "HDMI VT100 rendered zero lit pixels for RP2350B Boot Menu!");
 
@@ -1417,16 +1417,16 @@ int main(int argc, char **argv) {
 
     for (int iter = 0; iter < 40000; iter++) {
         board.step_cpu_cycles(200);
-        if (strip_ansi(board.uart.rx_log).find("jes16>") != std::string::npos) break;
+        if (strip_ansi(board.uart.rx_log).find("jes68k>") != std::string::npos) break;
     }
     std::string p3_clean = strip_ansi(board.uart.rx_log);
-    if (p3_clean.find("jes16>") == std::string::npos || p3_clean.find("64MB SDRAM: OK") == std::string::npos) {
+    if (p3_clean.find("jes68k>") == std::string::npos || p3_clean.find("64MB SDRAM: OK") == std::string::npos) {
         std::fprintf(stderr, "[DEBUG Phase 3 UART (%zu B), PC=0x%08X]:\n%s\n",
                      p3_clean.size(), m68k_get_reg(NULL, M68K_REG_PC), p3_clean.c_str());
     }
-    assert(p3_clean.find("JES-16 (jes68k) MC68030 Boot ROM v1.0") != std::string::npos);
+    assert(p3_clean.find("JES-68K MC68030 Boot ROM v1.0") != std::string::npos);
     assert(p3_clean.find("64MB SDRAM: OK") != std::string::npos);
-    assert(p3_clean.find("jes16>") != std::string::npos);
+    assert(p3_clean.find("jes68k>") != std::string::npos);
     std::printf("  [PASS 3/7] Bank 8 IPC SDRAM DMA (%u B verified) -> Stage-1 Boot ROM (64MB SDRAM OK) -> Stage-2 Monitor prompt on real 68030 bus!\n",
                 loaded_bytes);
 
@@ -1698,19 +1698,19 @@ int main(int argc, char **argv) {
         // Run real Linux 6.12.22 LTS on Musashi MC68030+PMMU over the physical ECP5 pins!
         for (int iter = 0; iter < 60000; iter++) {
             board.step_cpu_cycles(500);
-            if (board.uart.rx_log.find("Linux version 6.12.22-jes16") != std::string::npos) {
+            if (board.uart.rx_log.find("Linux version 6.12.22-jes68k") != std::string::npos) {
                 board.run_ticks(80000); // Drain remainder of banner line over 115200 UART
                 break;
             }
         }
-        if (board.uart.rx_log.find("Linux version 6.12.22-jes16") == std::string::npos) {
+        if (board.uart.rx_log.find("Linux version 6.12.22-jes68k") == std::string::npos) {
             std::fprintf(stderr, "[DEBUG Phase 7 UART (%zu B), PC=0x%08X, BERR=%llu]:\n%s\n",
                          board.uart.rx_log.size(), m68k_get_reg(NULL, M68K_REG_PC),
                          (unsigned long long)board.bus_errors, board.uart.rx_log.c_str());
         }
-        assert(board.uart.rx_log.find("Linux version 6.12.22-jes16") != std::string::npos &&
-               "Linux 6.12.22-jes16 banner not received on real ECP5 ipc_uart_tx!");
-        std::printf("  [PASS 7/7] REAL Linux 6.12.22-jes16 booted through physical MC68030 pins -> Verilated jes16_ecp5_top.v -> W9825G6KH-6 -> 115200 UART!\n");
+        assert(board.uart.rx_log.find("Linux version 6.12.22-jes68k") != std::string::npos &&
+               "Linux 6.12.22-jes68k banner not received on real ECP5 ipc_uart_tx!");
+        std::printf("  [PASS 7/7] REAL Linux 6.12.22-jes68k booted through physical MC68030 pins -> Verilated jes16_ecp5_top.v -> W9825G6KH-6 -> 115200 UART!\n");
     } else {
         std::printf("  [SKIP 7/7] emulator/web/os/linux-vmlinux.gz not staged (run 'make linux-m68k' to enable)\n");
     }

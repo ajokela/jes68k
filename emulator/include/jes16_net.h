@@ -17,7 +17,7 @@ extern "C" {
  *
  * Modes:
  *   JES16_NET_MODE_GATEWAY (0): Built-in ARP, DHCP, ICMP, Cross-NIC L3 router
- *       (10.16.0.x <-> 10.16.1.x), local DNS (jes16.local), built-in HTTP/1.0
+ *       (10.16.0.x <-> 10.16.1.x), local DNS (jes68k.local), built-in HTTP/1.0
  *       status server on 10.16.x.254:80, plus optional Host WebSocket NAT bridge
  *       for real-world Internet DNS / ICMP / TCP / UDP!
  *   JES16_NET_MODE_PATCH   (1): Direct virtual Cat5e patch cable (Port 0 <-> Port 1).

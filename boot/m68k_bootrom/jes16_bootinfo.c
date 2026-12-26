@@ -148,7 +148,7 @@ size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap) {
      *   0x0054: nop                    -> 0x4E71
      *   0x0056: stop   #0x2700         -> 0x4E72 0x2700 (Halt cleanly w/ IRQs masked)
      *   0x005A: bra.s  -6              -> 0x60FA
-     *   0x0060: "JES-16 M68030 OK\r\n\0"
+     *   0x0060: "JES-68K M68030 OK\r\n\0"
      */
     static const uint16_t code_words[] = {
         0x41FA, 0x001E,
@@ -162,7 +162,7 @@ size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap) {
         0x4E72, 0x2700,
         0x60FA
     };
-    static const char banner[] = "JES-16 M68030 OK\r\n";
+    static const char banner[] = "JES-68K M68030 OK\r\n";
 
     if (!dst || cap < 128u) return 0u;
     memset(dst, 0, 128u);

@@ -7,7 +7,7 @@
  *   - DHCP Server (UDP 67->68: leases 10.16.0.10/24 on Port 0, 10.16.1.10/24 on Port 1)
  *   - ICMP Echo Responder (ping 10.16.0.254, ping 10.16.1.254)
  *   - Cross-NIC L3 IPv4 Router (routes 10.16.0.0/24 <-> 10.16.1.0/24 with TTL decrement)
- *   - Built-In Local DNS (jes16.local / gw.jes16.local / gateway -> 10.16.x.254)
+ *   - Built-In Local DNS (jes68k.local / gw.jes68k.local / gateway -> 10.16.x.254)
  *   - Built-In HTTP/1.0 Status Server (http://10.16.0.254/ & http://10.16.1.254/)
  *   - Host Bridge TX Queue (forwards external DNS/ICMP/TCP/UDP frames to JS WebSocket)
  */
@@ -378,8 +378,8 @@ static void handle_dhcp(jes16_emu_t *emu, int nic_idx, const uint8_t *src_mac,
     rep[o++] = 6u;  rep[o++] = 4u; wr_be32(rep + o, gw_ip); o += 4u;
     /* Option 28: Broadcast Address */
     rep[o++] = 28u; rep[o++] = 4u; wr_be32(rep + o, bcast_ip); o += 4u;
-    /* Option 15: Domain Name "jes16.local" */
-    const char *dom = "jes16.local";
+    /* Option 15: Domain Name "jes68k.local" */
+    const char *dom = "jes68k.local";
     uint8_t dlen = (uint8_t)strlen(dom);
     rep[o++] = 15u; rep[o++] = dlen; memcpy(rep + o, dom, dlen); o = (uint16_t)(o + dlen);
     /* Option 255: End */
@@ -400,7 +400,7 @@ static void handle_dhcp(jes16_emu_t *emu, int nic_idx, const uint8_t *src_mac,
 }
 
 /* ----------------------------------------------------------------------------
- * 3. Built-In Local DNS Resolver (jes16.local / gw.jes16.local -> 10.16.x.254)
+ * 3. Built-In Local DNS Resolver (jes68k.local / gw.jes68k.local -> 10.16.x.254)
  *    Returns true if handled locally; false if caller should forward to host!
  * ---------------------------------------------------------------------------- */
 static bool handle_local_dns(jes16_emu_t *emu, int nic_idx, const uint8_t *src_mac,
@@ -433,20 +433,20 @@ static bool handle_local_dns(jes16_emu_t *emu, int nic_idx, const uint8_t *src_m
 
     uint32_t resolved_ip = 0u;
     bool is_local = false;
-    if (ascii_ieq(qname, "jes16.local") || ascii_ieq(qname, "gw.jes16.local") ||
-        ascii_ieq(qname, "gateway.jes16.local") || ascii_ieq(qname, "gateway")) {
+    if (ascii_ieq(qname, "jes68k.local") || ascii_ieq(qname, "gw.jes68k.local") ||
+        ascii_ieq(qname, "gateway.jes68k.local") || ascii_ieq(qname, "gateway")) {
         resolved_ip = emu->net_gw.gw_ip[nic_idx];
         is_local = true;
-    } else if (ascii_ieq(qname, "gw0.jes16.local")) {
+    } else if (ascii_ieq(qname, "gw0.jes68k.local")) {
         resolved_ip = emu->net_gw.gw_ip[0];
         is_local = true;
-    } else if (ascii_ieq(qname, "gw1.jes16.local")) {
+    } else if (ascii_ieq(qname, "gw1.jes68k.local")) {
         resolved_ip = emu->net_gw.gw_ip[1];
         is_local = true;
-    } else if (ascii_ieq(qname, "lan0.jes16.local")) {
+    } else if (ascii_ieq(qname, "lan0.jes68k.local")) {
         resolved_ip = emu->net_gw.guest_ip[0];
         is_local = true;
-    } else if (ascii_ieq(qname, "lan1.jes16.local")) {
+    } else if (ascii_ieq(qname, "lan1.jes68k.local")) {
         resolved_ip = emu->net_gw.guest_ip[1];
         is_local = true;
     }
@@ -583,8 +583,8 @@ static void handle_local_tcp(jes16_emu_t *emu, int nic_idx, const uint8_t *src_m
 
         char body[768];
         int blen = snprintf(body, sizeof(body),
-            "JES-16 (jes68k) Dual-100M Ethernet Virtual Gateway\n"
-            "==================================================\n"
+            "JES-68K Dual-100M Ethernet Virtual Gateway\n"
+            "==========================================\n"
             "Port 0 (eth0/vioif0): 10.16.0.0/24  GW 10.16.0.254  TX=%u RX=%u\n"
             "Port 1 (eth1/vioif1): 10.16.1.0/24  GW 10.16.1.254  TX=%u RX=%u\n"
             "Host Internet Bridge: %s\n"

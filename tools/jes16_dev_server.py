@@ -1236,7 +1236,7 @@ async def _run_selftest() -> None:
         await w.drain()
         resp = await r.read()
         w.close()
-        assert b"200 OK" in resp and (b"MODEL JES-68K" in resp or b"MODEL JES-16" in resp), "HTTP index.html serve failed"
+        assert b"200 OK" in resp and (b"MODEL JES-68K" in resp), "HTTP index.html serve failed"
 
         # 2. Verify WebSocket /net handshake + DNS + TCP NAT over raw Ethernet frames!
         r, w = await asyncio.open_connection("127.0.0.1", port)
@@ -1416,13 +1416,13 @@ async def _serve(
     )
     server = await asyncio.start_server(dev.handle_client, host, port)
     mode = "HARDENED PUBLIC WSS RELAY" if public_relay else "Dev Server"
-    print(f"JES-16 {mode} running on http://{host}:{port}/  (WS Ethernet NAT bridge: ws://{host}:{port}/net)", flush=True)
+    print(f"JES-68K {mode} running on http://{host}:{port}/  (WS Ethernet NAT bridge: ws://{host}:{port}/net)", flush=True)
     async with server:
         await server.serve_forever()
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="JES-16 HTTP + WebSocket Ethernet NAT Dev Server")
+    ap = argparse.ArgumentParser(description="JES-68K HTTP + WebSocket Ethernet NAT Dev Server")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
     ap.add_argument("--dir", type=Path, default=DEFAULT_WEB_DIR)

@@ -1508,7 +1508,7 @@ bool jes16_genesis_load_demo_rom(jes16_genesis_t *gen) {
     }
 
     /* HUD text strings (NUL-terminated) */
-    memcpy(rom + ADDR_STR1, "  JES-16 SEGA GENESIS (MC68000) ", 33u);
+    memcpy(rom + ADDR_STR1, "  JES-68K SEGA GENESIS (MC68000)", 33u);
     memcpy(rom + ADDR_STR2, "  VDP 320x224 + PSG + YM2612 FM ", 33u);
     memcpy(rom + ADDR_STR3, "  ARROWS: FLY   Z/X/C: A/B/C SFX", 33u);
     memcpy(rom + ADDR_STR4, "  DROP ANY .MD/.BIN/.GEN/.SMD!  ", 33u);
@@ -1762,9 +1762,9 @@ bool jes16_genesis_load_demo_rom(jes16_genesis_t *gen) {
     wr_be32(rom, 0x078u, ADDR_VINT);   /* Level 6 Autovector = VBlank ISR */
 
     memcpy(rom + 0x100u, "SEGA GENESIS    ", 16u);
-    memcpy(rom + 0x110u, "(C)JES16 2026   ", 16u);
-    memcpy(rom + 0x120u, "JES-16 GENESIS DEMO CART                        ", 48u);
-    memcpy(rom + 0x150u, "JES-16 GENESIS DEMO CART                        ", 48u);
+    memcpy(rom + 0x110u, "(C)JES68K 2026  ", 16u);
+    memcpy(rom + 0x120u, "JES-68K GENESIS DEMO CART                       ", 48u);
+    memcpy(rom + 0x150u, "JES-68K GENESIS DEMO CART                       ", 48u);
     memcpy(rom + 0x180u, "GM JES-0016-00", 14u);
     memcpy(rom + 0x190u, "J               ", 16u);
     wr_be32(rom, 0x1A0u, 0x00000000u);

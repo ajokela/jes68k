@@ -332,7 +332,7 @@ void jes16_ti68k_render_fb(const jes16_ti68k_t *ti, uint32_t *fb_rgba_640x480) {
     draw_bezel_str(fb_rgba_640x480, ox - 8, oy + out_h + 8,
         "F1:Calc  F2:Graph  F3:CAS  F4:Gray4  F5:HW  |  Type QWERTY + Enter", col_sub);
     draw_bezel_str(fb_rgba_640x480, ox - 8, 434,
-        "Drop PedroM (.tib) or TI-89/TI-92+ (.89u/.9xu/.v2u/.rom) onto slot below", col_sub);
+        "Drop PedroM (.tib) or TI-89/TI-92+ (.89u/.9xu/.v2u/.rom) file below", col_sub);
 }
 
 void jes16_ti68k_tick_audio(jes16_ti68k_t *ti, uint32_t samples) {
@@ -425,7 +425,7 @@ bool jes16_ti68k_load_builtin_os(jes16_ti68k_t *ti) {
     ti->model         = JES16_TI_MODEL_92P;
     ti->rom_loaded    = true;
     ti->is_builtin_os = true;
-    memcpy(ti->rom_label, "JES-16 TI-92+ Calc/Graph/CAS", 29u);
+    memcpy(ti->rom_label, "JES-68K TI-92+ Calc/Graph/CAS", 30u);
     jes16_ti68k_reset(ti);
     return true;
 }

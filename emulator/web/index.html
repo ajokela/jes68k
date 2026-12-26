@@ -985,7 +985,7 @@
           <span class="pill">100% In-Browser · Never Uploaded</span>
         </div>
         <div>
-          Out of the box, JES-16 boots open-source <strong>AROS m68k</strong> (2 MB Chip + 16 MB 32-bit Fast RAM). To run authentic licensed Commodore Amiga Kickstart &amp; Workbench on the MC68030 + ECS chipset:
+          Out of the box, JES-68K boots open-source <strong>AROS m68k</strong> (2 MB Chip + 16 MB 32-bit Fast RAM). To run authentic licensed Commodore Amiga Kickstart &amp; Workbench on the MC68030 + ECS chipset:
         </div>
         <ol>
           <li><strong>Obtain legal ROMs &amp; ADFs:</strong> Purchase <a href="https://www.amigaforever.com/" target="_blank" rel="noopener">Cloanto Amiga Forever Plus Edition</a> (mount <code>amiga-forever-dvd.iso</code> — no Windows install or license key needed — and open <code>Amiga Files/Shared/</code> for <code>rom/rom.key</code>, <code>rom/amiga-os-310-a3000.rom</code>, and <code>adf/amiga-os-310-workbench.adf</code>) or <a href="https://www.hyperion-entertainment.com/" target="_blank" rel="noopener">Hyperion AmigaOS 3.2</a> (includes unencrypted 512 KB A3000 Kickstart 3.2 <code>.rom</code> + Workbench 3.2 <code>.adf</code> disks).</li>
@@ -1090,7 +1090,7 @@
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Classic Macintosh IIci MC68030 mode (Snow White Desktop or drop .rom + .hda/.dsk)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Reset into TI-89 / TI-92+ $600000 hardware mode (drop TI/PedroM ROM to boot)">&#8862; TI-89 / TI-92+</button>
-          <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (/JES16/MENU.CFG)">&#9638; MicroSD Boot Menu</button>
+          <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)">&#9638; MicroSD Boot Menu</button>
           <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Hardware Monitor</button>
         </div>
       </div>
@@ -1541,7 +1541,7 @@
         btVirtualPadMask |= bit;
         btn.classList.add("held");
         const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
-        if (bt.gamepads === 0) pairBtDeviceInWasm(0, 2, 2, "JES-16 BT Pad P1", 0xA05A, 0x5A160001);
+        if (bt.gamepads === 0) pairBtDeviceInWasm(0, 2, 2, "JES-68K BT Pad P1", 0xA05A, 0x5A160001);
       } else {
         btVirtualPadMask &= ~bit;
         btn.classList.remove("held");
@@ -1753,7 +1753,7 @@
       resetTIKeypad();
       Mod._jes16_wasm_ti68k_clear_keys();
     }
-    focusHint.textContent = "Click screen to control JES-16";
+    focusHint.textContent = "Click screen to control JES-68K";
   });
   screenWrap.addEventListener("keydown", (e) => {
     if (e.metaKey && (e.key === "r" || e.key === "v" || e.key === "c")) return;
@@ -2048,7 +2048,7 @@
       setBootKind("linux");
       setTurbo(true);
       statusOverride = "";
-      focusHint.textContent = "Booting Linux 6.12.22-jes16 (MC68030 + PMMU + 68882)...";
+      focusHint.textContent = "Booting Linux 6.12.22-jes68k (MC68030 + PMMU + 68882)...";
       screenWrap.focus();
     } catch (err) {
       statusOverride = `Linux boot error: ${err.message}`;
@@ -2938,7 +2938,7 @@
       if (bootKind === "menu") {
         cpuState.textContent = "CPU HOLD";
         cpuState.classList.remove("halt");
-        dasmBox.textContent = statusOverride || "MC68030 /RESET held · RP2350B SPI IPC driving HDMI VT100 (/JES16/MENU.CFG)";
+        dasmBox.textContent = statusOverride || "MC68030 /RESET held · RP2350B SPI IPC driving HDMI VT100 (MENU.CFG)";
       } else {
         cpuState.textContent = t.halted ? "HALTED" : (isIdle ? "IDLE (STOP)" : `${effMhz.toFixed(1)} MHz`);
         cpuState.classList.toggle("halt", !!t.halted);
@@ -2961,7 +2961,7 @@
         if (isIdle) {
           focusHint.textContent = "Linux 6.12.22 LTS Ready (MC68030 + 68882) — Type commands into shell";
         } else {
-          focusHint.textContent = `Booting MC68030 Linux 6.12.22-jes16 (${effMhz.toFixed(0)} MHz)...`;
+          focusHint.textContent = `Booting MC68030 Linux 6.12.22-jes68k (${effMhz.toFixed(0)} MHz)...`;
         }
       } else if (bootKind === "sun3x") {
         if (isIdle) {

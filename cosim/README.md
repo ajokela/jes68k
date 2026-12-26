@@ -24,11 +24,11 @@ Instantiates the **100% unmodified** synthesized Lattice ECP5-85F top-level SoC 
 ### 7 End-to-End Verification Phases
 1. **POR + JEDEC SDRAM Init**: 65,536-cycle Power-On Reset + `W9825G6KH-6` `CL=2` init before `/RESET` & `/HALT` release.
 2. **RP2350B Bootloader + Shared microSD + W25Q128 + Boot Menu**: Streams real `build/jes16_virt68k.bit` (498.5 KB) off microSD SPI into `W25Q128`, parses `/JES16/MENU.CFG`, renders ANSI Boot Menu over Bank 8 IPC to UART + HDMI VT100, processes USB HID keyboard report.
-3. **IPC SDRAM DMA -> Stage-1 Boot ROM -> Stage-2 Monitor**: `jes16_menu_boot_item()` loads Stage-2 into SDRAM via Bank 8 IPC, verifies word 0, releases `/RESET`, and boots the MC68030 through the real `jes16_bootrom.v` SDRAM test to the `jes16>` prompt.
+3. **IPC SDRAM DMA -> Stage-1 Boot ROM -> Stage-2 Monitor**: `jes16_menu_boot_item()` loads Stage-2 into SDRAM via Bank 8 IPC, verifies word 0, releases `/RESET`, and boots the MC68030 through the real `jes16_bootrom.v` SDRAM test to the `jes68k>` prompt.
 4. **Full-Duplex 115200 UART RX -> Goldfish TTY DMA -> Stage-2 Commands**: Exercises `'i'` (hardware probe), `'m'` (64 MB SDRAM stride verify), and `'q'` (`CTRL_HALT` -> `/HALT=0`).
 5. **VirtIO-blk `ld0` DMA <-> Hirose microSD SPI Pins + MC68030 IPL2 `/AVEC` IACK**: Byte-exact `CMD24` write & `CMD17` readback at LBA 4096 plus real Goldfish PIC1 -> `/IPL` -> `/AVEC` interrupt acknowledge.
 6. **Dual-NIC 100BASE-TX MDIO + 50 MHz RMII + CRC-32 Loopback**: Both LAN8720A PHYs link up via shared MDIO; `vioif0` transmits a VirtIO-net frame over wire-level RMII to `vioif1` DMA byte-exact.
-7. **Real Linux 6.12.22-jes16 Kernel Boot**: Boots the actual MC68030 Linux 6.12.22 ELF kernel across physical MC68030 pins -> Verilated `jes16_ecp5_top.v` -> `W9825G6KH-6` SDRAM -> `115200` `ipc_uart_tx` banner.
+7. **Real Linux 6.12.22-jes68k Kernel Boot**: Boots the actual MC68030 Linux 6.12.22 ELF kernel across physical MC68030 pins -> Verilated `jes16_ecp5_top.v` -> `W9825G6KH-6` SDRAM -> `115200` `ipc_uart_tx` banner.
 
 ## 2. Real ARMv8-M Cortex-M33 Firmware Suite (`arm_m33_test/`)
 
