@@ -24,7 +24,7 @@ module jes16_m68030_virt68k_bridge #(
     input  wire        clk_50m,            // Bridge clock (50 MHz if BUS_2X_MODE=0, 100 MHz if BUS_2X_MODE=1)
     input  wire        clk_periph_tick,    // Always 1'b1 in 50 MHz mode; 50 MHz enable pulse in 100 MHz mode
     input  wire        rst_n,
-    input  wire        cpu_isolate,        // 1 = Genesis/TI mode (tri-state 68030 bus, assert /HALT & /BR)
+    input  wire        cpu_isolate,        // 1 = boot menu holds the CPU (tri-state 68030 bus, assert /HALT & /BR)
 
     // Translated MC68030RC bus signals (3.3V FPGA side of U_LS1..U_LS6)
     input  wire [31:0] fpga_a,

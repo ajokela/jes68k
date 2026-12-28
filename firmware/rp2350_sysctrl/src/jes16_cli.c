@@ -41,6 +41,7 @@ int jes16_cli_exec_ext(
             "JES-68K System Controller CLI:\r\n"
             "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
             "  mode netbsd|mac|genesis|ti   - Load ECP5 bitstream from microSD\r\n"
+            "  menu                         - Stop the running system and open the boot menu\r\n"
             "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"
             "  bt status|list|scan|pair|on|off|clear|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
         return 0;
@@ -49,7 +50,7 @@ int jes16_cli_exec_ext(
     if (strncmp(line, "status", 6u) == 0) {
         snprintf(resp, resp_cap,
             "mode=%s fpga_done=%u usb_pwr=%u usb_flt=%u bt=%s bt_conn=%u crc32=0x%08X\r\n",
-            jes16_mode_name(st->active_mode),
+            st->mode_unknown ? "unknown (as in the FPGA's flash)" : jes16_mode_name(st->active_mode),
             st->fpga_configured ? 1u : 0u,
             st->usb_power_enabled ? 1u : 0u,
             st->usb_fault_latched ? 1u : 0u,
@@ -131,6 +132,12 @@ int jes16_cli_exec_ext(
             snprintf(resp, resp_cap, "ERR load failed rc=%d\r\n", rc);
         }
         return rc;
+    }
+
+    if (strncmp(line, "menu", 4u) == 0 && (line[4] == '\0' || line[4] == ' ')) {
+        st->menu_requested = true; /* the main loop opens it */
+        snprintf(resp, resp_cap, "OK opening the boot menu\r\n");
+        return 0;
     }
 
     if (strncmp(line, "usb on", 6u) == 0) {

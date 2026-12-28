@@ -109,12 +109,20 @@ typedef struct {
     bool         usb_fault_latched;
     bool         sd_bus_owned_by_rp;
     uint32_t     last_bitstream_crc32;
+    bool         mode_unknown;      /* after power-on: the FPGA runs what its flash holds, and nobody has looked what that is */
+    bool         fpga_used;         /* a system has run since the FPGA was configured, so its logic is not fresh any more */
+    bool         menu_requested;    /* CLI command 'menu' */
+    /* Optional: called right before the FPGA is taken down for another bitstream, when nothing can stop that any more */
+    void       (*leaving)(void *ctx);
+    void        *leaving_ctx;
 } jes16_sys_state_t;
 
 uint32_t jes16_crc32(const uint8_t *data, uint32_t len);
 const char *jes16_mode_name(jes16_mode_t mode);
 void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
 int  jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *hal, jes16_mode_t mode);
+/* Configures the FPGA again from its flash: the clean start for the same system. 0 = OK, -6 = DONE stays low */
+int  jes16_sys_restart_fpga(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
 void jes16_sys_poll_usb_safety(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
 
 #endif /* JES16_HW_H */

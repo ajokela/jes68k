@@ -9,7 +9,7 @@ extern "C" {
 
 /* Dual-Role USB on RP2350B:
  *   RhPort 0 (Native USB PHY -> J_PWR USB-C) : Device Dual-CDC (Console + SysCtrl CLI)
- *   RhPort 1 (PIO-USB GPIO30/31 -> FE1.1s)   : Host (Hub + HID Boot Keyboard/Mouse)
+ *   RhPort 1 (PIO-USB GPIO30/31 -> FE1.1s)   : Host (Hub + HID Keyboard/Mouse/Gamepad + JES-DG64 dock)
  */
 #define CFG_TUD_ENABLED           1
 #define CFG_TUH_ENABLED           1
@@ -36,6 +36,13 @@ extern "C" {
 #define CFG_TUH_HID               4
 #define CFG_TUH_HID_EPIN_BUFSIZE  64
 #define CFG_TUH_HID_EPOUT_BUFSIZE 64
+
+/* JES-DG64 cartridge dock (CDC). It only answers when the host has set DTR (0x01) and RTS (0x02).
+ * RX and TX buffer must have the same size: TinyUSB 0.18 lays out the RX buffer with the TX size (cdc_host.c). */
+#define CFG_TUH_CDC               2
+#define CFG_TUH_CDC_RX_BUFSIZE    512
+#define CFG_TUH_CDC_TX_BUFSIZE    512
+#define CFG_TUH_CDC_LINE_CONTROL_ON_ENUM 0x03
 
 #ifdef __cplusplus
 }

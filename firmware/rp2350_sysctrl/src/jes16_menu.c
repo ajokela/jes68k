@@ -1,4 +1,5 @@
 #include "jes16_menu.h"
+#include "jes16_genesis_boot.h"
 #include "jes16_hid_kbd.h"
 
 #include <ctype.h>
@@ -359,6 +360,7 @@ static void scan_dir_for_roms(
         if (ents[i].is_dir) continue;
         if (!has_ext(ents[i].name, ".BIN") && !has_ext(ents[i].name, ".ROM") &&
             !has_ext(ents[i].name, ".MD")  && !has_ext(ents[i].name, ".ELF") &&
+            !has_ext(ents[i].name, ".GEN") && !has_ext(ents[i].name, ".SMD") &&
             !has_ext(ents[i].name, ".89U") && !has_ext(ents[i].name, ".92P")) {
             continue;
         }
@@ -387,7 +389,7 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
 
     jes16_fat32_file_t cfg_file;
     if (jes16_fat32_open(fs, "/JES16/MENU.CFG", &cfg_file) == 0 && cfg_file.size_bytes > 0u) {
-        char buf[2048];
+        static char buf[2048]; /* too large for the stack of the RP2350 */
         uint32_t want = (cfg_file.size_bytes < sizeof(buf) - 1u) ? cfg_file.size_bytes : (uint32_t)(sizeof(buf) - 1u);
         int32_t rd = jes16_fat32_read(fs, &cfg_file, (uint8_t *)buf, want);
         if (rd > 0) {
@@ -413,6 +415,23 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
     return 0;
 }
 
+void jes16_menu_set_dock_cart(jes16_menu_t *menu, const char *title) {
+    bool have = menu->count > 0u && menu->items[menu->count - 1u].from_dock;
+    if (title && !have) {
+        menu->count++;
+    } else if (!title && have) {
+        menu->count--;
+        if (menu->selected >= menu->count) menu->selected = (menu->default_idx < menu->count) ? menu->default_idx : 0u;
+    }
+    if (!title) return;
+    jes16_menu_item_t *it = &menu->items[menu->count - 1u];
+    memset(it, 0, sizeof(*it));
+    copy_str(it->title, sizeof(it->title), "Cartridge in dock");
+    copy_str(it->args, sizeof(it->args), title);
+    it->mode      = JES16_MODE_SEGA_GENESIS;
+    it->from_dock = true;
+}
+
 /* =========================================================================
  * 3. ANSI/VT100 On-Screen Boot Menu Renderer & Interactive Key FSM
  * ========================================================================= */
@@ -427,14 +446,14 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
     jes16_ipc_tty_puts(ipc, "   MODEL JES-68K    |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
     jes16_ipc_tty_puts(ipc, " =============================================================================\x1B[0m\r\n\r\n");
 
-    for (uint32_t i = 0u; i < menu->count && i < 16u; i++) {
+    for (uint32_t i = 0u; i < menu->count; i++) {
         const jes16_menu_item_t *it = &menu->items[i];
         bool sel = (i == menu->selected);
-        snprintf(line, sizeof(line), " %s [%u] %-40s  %-27s\x1B[0m\r\n",
+        snprintf(line, sizeof(line), " %s [%u] %-40s  %-27.27s\x1B[0m\r\n",
                  sel ? "\x1B[7m>" : " ",
                  (unsigned)(i + 1u),
                  it->title,
-                 it->payload[0] ? it->payload : "(Stage-1 Boot ROM)");
+                 it->from_dock ? it->args : it->payload[0] ? it->payload : "(Stage-1 Boot ROM)");
         jes16_ipc_tty_puts(ipc, line);
     }
 
@@ -452,7 +471,7 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
 }
 
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
-    if (!menu || menu->count == 0u) return JES16_MENU_ACT_NONE;
+    if (!menu) return JES16_MENU_ACT_NONE;
     menu->countdown_active = false;
 
     /* ANSI CSI Escape Sequence FSM (Up = ESC[A, Down = ESC[B) */
@@ -462,6 +481,7 @@ jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
     }
     if (menu->esc_state == 2u) {
         menu->esc_state = 0u;
+        if (menu->count == 0u) return JES16_MENU_ACT_NONE;
         if (ch == 'A') {
             menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
             return JES16_MENU_ACT_REDRAW;
@@ -476,6 +496,12 @@ jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
         menu->esc_state = 1u;
         return JES16_MENU_ACT_NONE;
     }
+
+    /* These work without an entry too: no card in the slot */
+    if (ch == 'r' || ch == 'R') return JES16_MENU_ACT_RESCAN;
+    if (ch == 'm' || ch == 'M') return JES16_MENU_ACT_MONITOR;
+    if (ch == 'b' || ch == 'B') return JES16_MENU_ACT_BT_PAIR;
+    if (menu->count == 0u) return JES16_MENU_ACT_NONE;
 
     if (ch == '\r' || ch == '\n') {
         return JES16_MENU_ACT_BOOT;
@@ -495,9 +521,6 @@ jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
             return JES16_MENU_ACT_BOOT;
         }
     }
-    if (ch == 'r' || ch == 'R') return JES16_MENU_ACT_RESCAN;
-    if (ch == 'm' || ch == 'M') return JES16_MENU_ACT_MONITOR;
-    if (ch == 'b' || ch == 'B') return JES16_MENU_ACT_BT_PAIR;
     return JES16_MENU_ACT_NONE;
 }
 
@@ -582,6 +605,141 @@ static int stream_fat_file_to_sdram(
     return 0;
 }
 
+/* ---- Sega Genesis ---- */
+
+bool jes16_genesis_ram_usable(const genesis_header_t *h) {
+    return h && h->has_ram && h->ram_first >= JES16_GEN_RAM_CART_BASE &&
+           h->ram_last < JES16_GEN_RAM_CART_BASE + JES16_GEN_RAM_SIZE;
+}
+
+void jes16_genesis_begin(const jes16_ipc_hal_t *ipc) {
+    uint8_t block[256];
+    memset(block, 0x00, sizeof(block));
+    jes16_ipc_set_addr(ipc, JES16_GEN_PARAM_ADDR);
+    jes16_ipc_write_stream(ipc, block, 4u * JES16_GEN_PARAM_WORDS);
+    memset(block, 0xFF, sizeof(block));
+    jes16_ipc_set_addr(ipc, JES16_GEN_RAM_ADDR);
+    for (uint32_t off = 0u; off < JES16_GEN_RAM_SIZE; off += (uint32_t)sizeof(block)) {
+        jes16_ipc_write_stream(ipc, block, (uint32_t)sizeof(block));
+    }
+}
+
+static int  (*g_ready)(void *ctx);
+static void  *g_ready_ctx;
+
+void jes16_genesis_on_ready(int (*ready)(void *ctx), void *ctx) {
+    g_ready     = ready;
+    g_ready_ctx = ctx;
+}
+
+int jes16_genesis_finish(const jes16_ipc_hal_t *ipc, const genesis_header_t *h, uint32_t rom_size) {
+    const bool ram = jes16_genesis_ram_usable(h);
+    uint32_t flags = ram ? JES16_GEN_FLAG_RAM : 0u;
+    if (h && h->regions == GENESIS_REGION_EUROPE) flags |= JES16_GEN_FLAG_PAL;
+    if (h && h->regions == GENESIS_REGION_JAPAN)  flags |= JES16_GEN_FLAG_JAPAN;
+    const uint32_t word[JES16_GEN_PARAM_WORDS] = {
+        JES16_GEN_PARAM_MAGIC, JES16_GEN_PARAM_VERSION, rom_size,
+        ram ? h->ram_first : 0u, ram ? h->ram_last : 0u, flags, 0u, 0u
+    };
+    uint8_t block[4u * JES16_GEN_PARAM_WORDS];
+    for (uint32_t i = 0u; i < sizeof(block); i++) block[i] = (uint8_t)(word[i / 4u] >> (24u - 8u * (i % 4u)));
+    jes16_ipc_set_addr(ipc, JES16_GEN_PARAM_ADDR);
+    jes16_ipc_write_stream(ipc, block, (uint32_t)sizeof(block));
+    for (uint32_t i = 0u; i < JES16_GEN_PARAM_WORDS; i++) {
+        uint32_t back = 0u;
+        if (jes16_ipc_read_word(ipc, JES16_GEN_PARAM_ADDR + 4u * i, &back) != 0 || back != word[i]) return -3;
+    }
+    return g_ready ? g_ready(g_ready_ctx) : 0;
+}
+
+/* .BIN .GEN .MD: the ROM as it is. .SMD (Super Magic Drive copier): 512 bytes in front, then blocks of 16 KB with all odd
+ * bytes first and all even bytes after them. */
+#define SMD_BLOCK 16384u
+
+static int load_genesis_file(
+    const jes16_fat32_t   *fs,
+    const jes16_ipc_hal_t *ipc,
+    const char            *path,
+    uint32_t              *out_bytes
+) {
+    static uint8_t in[SMD_BLOCK], out[1024]; /* too large for the stack of the RP2350 */
+    genesis_header_t   hdr;
+    jes16_fat32_file_t f;
+    bool     have_hdr = false;
+    uint32_t first_word = 0u, total = 0u;
+
+    if (jes16_fat32_open(fs, path, &f) != 0) return -1;
+    bool smd = false;
+    if (f.size_bytes % SMD_BLOCK == 512u) {
+        if (jes16_fat32_read(fs, &f, in, 512u) != 512) return -2;
+        smd = has_ext(path, ".SMD") || (in[8] == 0xAAu && in[9] == 0xBBu);
+        if (!smd && jes16_fat32_open(fs, path, &f) != 0) return -1;
+    }
+    const uint32_t size = f.size_bytes - (smd ? 512u : 0u);
+    if (size < GENESIS_HEADER_ADDR + GENESIS_HEADER_LEN || size > JES16_GEN_ROM_MAX) return -4;
+
+    jes16_genesis_begin(ipc);
+    jes16_ipc_set_addr(ipc, JES16_GEN_ROM_ADDR);
+    while (total < size) {
+        uint32_t want = (size - total < SMD_BLOCK) ? (size - total) : SMD_BLOCK;
+        if (jes16_fat32_read(fs, &f, in, want) != (int32_t)want) return -2;
+        for (uint32_t off = 0u; off < want; off += (uint32_t)sizeof(out)) {
+            uint32_t n = (want - off < sizeof(out)) ? (want - off) : (uint32_t)sizeof(out);
+            for (uint32_t i = 0u; i < n; i++) {
+                uint32_t k = off + i;
+                out[i] = smd ? in[(k & 1u) ? k / 2u : SMD_BLOCK / 2u + k / 2u] : in[k];
+            }
+            if (total + off == 0u) {
+                first_word = genesis_be32(out);
+                have_hdr   = genesis_parse_header(out + GENESIS_HEADER_ADDR, &hdr);
+            }
+            jes16_ipc_write_stream(ipc, out, n);
+        }
+        total += want;
+    }
+
+    uint32_t back = 0u;
+    if (jes16_ipc_read_word(ipc, JES16_GEN_ROM_ADDR, &back) != 0 || back != first_word) return -3;
+    if (out_bytes) *out_bytes = total;
+    return jes16_genesis_finish(ipc, have_hdr ? &hdr : NULL, total);
+}
+
+static int prepare_system(
+    jes16_sys_state_t     *sys,
+    const jes16_sys_hal_t *sys_hal,
+    const jes16_ipc_hal_t *ipc,
+    jes16_mode_t           mode,
+    bool                   take_unknown
+) {
+    if (!sys->fpga_configured || sys->active_mode != mode || (sys->mode_unknown && !take_unknown)) {
+        int brc = jes16_sys_load_mode_from_sd(sys, sys_hal, mode);
+        if (brc != 0) return -100 + brc;
+    } else if (sys->fpga_used) {
+        /* CPU_HOLD alone does not reset every block of a design (a network card would go on writing into SDRAM),
+         * so the same system also begins with a freshly configured FPGA */
+        int rrc = jes16_sys_restart_fpga(sys, sys_hal);
+        if (rrc != 0) return -100 + rrc;
+    } else if (sys_hal->delay_ms &&
+               (jes16_ipc_get_status(ipc) & JES16_IPC_STAT_MAGIC_MASK) != JES16_IPC_STAT_MAGIC) {
+        /* V4-CRIT-FW2: Ensure >= 5 ms post-FPGA_DONE por_cnt settle if FPGA just came out of config */
+        sys_hal->delay_ms(5u);
+    }
+
+    /* Hold MC68030 in /RESET+/HALT AND confirm JES16_IPC_STAT_HOLD_ACTIVE (ECP5 SD_* Hi-Z)
+     * BEFORE claiming RP2350B SPI0 on shared microSD pins (zero push-pull bus contention)!
+     * Every bitstream has the IPC slave, so no answer is always an error. */
+    return jes16_ipc_acquire_cpu_hold(ipc, sys_hal->delay_ms, 25u) ? 0 : -18;
+}
+
+int jes16_menu_prepare_system(
+    jes16_sys_state_t     *sys,
+    const jes16_sys_hal_t *sys_hal,
+    const jes16_ipc_hal_t *ipc,
+    jes16_mode_t           mode
+) {
+    return prepare_system(sys, sys_hal, ipc, mode, false);
+}
+
 int jes16_menu_boot_item(
     const jes16_menu_item_t *item,
     jes16_sys_state_t       *sys,
@@ -590,77 +748,60 @@ int jes16_menu_boot_item(
     const jes16_fat32_t     *fs,
     uint32_t                *out_loaded_bytes
 ) {
-    if (!item || !sys || !sys_hal || !ipc || !fs) return -1;
+    if (!item || !sys || !sys_hal || !ipc) return -1;
+    const bool has_file = item->payload[0] != '\0';
+    if (has_file && !fs) return -1;
     if (out_loaded_bytes) *out_loaded_bytes = 0u;
+    if (item->mode == JES16_MODE_SEGA_GENESIS && !has_file) return -25; /* a console without a game shows nothing */
 
-    /* Step 1: Switch ECP5 bitstream ONLY if mode differs or FPGA not yet configured */
-    if (!sys->fpga_configured || sys->active_mode != item->mode) {
-        int brc = jes16_sys_load_mode_from_sd(sys, sys_hal, item->mode);
-        if (brc != 0) return -10 + brc;
-    } else if (sys_hal->delay_ms &&
-               (jes16_ipc_get_status(ipc) & JES16_IPC_STAT_MAGIC_MASK) != JES16_IPC_STAT_MAGIC) {
-        /* V4-CRIT-FW2: Ensure >= 5 ms post-FPGA_DONE por_cnt settle if FPGA just came out of config */
-        sys_hal->delay_ms(5u);
-    }
-
-    /* Step 2: Hold MC68030 in /RESET+/HALT AND confirm JES16_IPC_STAT_HOLD_ACTIVE (ECP5 SD_* Hi-Z)
-     * BEFORE claiming RP2350B SPI0 on shared microSD pins (zero push-pull bus contention)! */
-    if (!jes16_ipc_acquire_cpu_hold(ipc, sys_hal->delay_ms, 25u)) {
-        return -18;
-    }
+    /* Steps 1 and 2: the right bitstream, then hold the CPU. The Stage-1 monitor alone needs no card: then the design in
+     * the flash is taken as it is. */
+    int prc = prepare_system(sys, sys_hal, ipc, item->mode, !has_file && !sys_hal->sd_card_present());
+    if (prc != 0) return prc;
     jes16_ipc_tty_puts(ipc, "\r\n\x1B[1;32m[JES-68K] Loading: ");
     jes16_ipc_tty_puts(ipc, item->title);
     jes16_ipc_tty_puts(ipc, "...\x1B[0m\r\n");
 
-    /* Step 3: Claim RP2350B SPI0 safely (ECP5 SD pins are Hi-Z while cpu_hold=1!) */
-    sys_hal->sd_spi_claim(true);
-    sys->sd_bus_owned_by_rp = true;
-
-    /* CRIT-9: Re-initialize SD card in SPI mode & ramp SPI0 to 12 MHz after ECP5 release */
-    if (sys_hal->sd_reinit && sys_hal->sd_reinit() != 0) {
-        sys_hal->sd_spi_claim(false);
-        sys->sd_bus_owned_by_rp = false;
-        return -19;
-    }
-
     uint32_t total_loaded = 0u;
-    int rc = 0;
+    if (has_file) {
+        /* Step 3: Claim RP2350B SPI0 safely (ECP5 SD pins are Hi-Z while cpu_hold=1!) */
+        sys_hal->sd_spi_claim(true);
+        sys->sd_bus_owned_by_rp = true;
 
-    if (item->payload[0] != '\0') {
+        /* CRIT-9: Re-initialize SD card in SPI mode & ramp SPI0 to 12 MHz after ECP5 release */
+        int rc = (sys_hal->sd_reinit && sys_hal->sd_reinit() != 0) ? -19 : 0;
         uint32_t bytes = 0u;
-        rc = stream_fat_file_to_sdram(fs, ipc, item->payload, item->load_addr, &bytes, NULL);
-        if (rc != 0) {
-            sys_hal->sd_spi_claim(false);
-            sys->sd_bus_owned_by_rp = false;
-            return -20 + rc;
+        if (rc == 0) {
+            rc = (item->mode == JES16_MODE_SEGA_GENESIS)
+                ? load_genesis_file(fs, ipc, item->payload, &bytes)
+                : stream_fat_file_to_sdram(fs, ipc, item->payload, item->load_addr, &bytes, NULL);
+            if (rc != 0) rc -= 20;
         }
         total_loaded += bytes;
-
-        if (item->bootinfo[0] != '\0') {
+        if (rc == 0 && item->bootinfo[0] != '\0') {
             uint32_t bi_addr = item->bootinfo_addr;
             if (bi_addr == 0u) {
                 bi_addr = (item->load_addr + bytes + 0xFFFu) & ~0xFFFu;
             }
             uint32_t bi_bytes = 0u;
             rc = stream_fat_file_to_sdram(fs, ipc, item->bootinfo, bi_addr, &bi_bytes, NULL);
-            if (rc != 0) {
-                sys_hal->sd_spi_claim(false);
-                sys->sd_bus_owned_by_rp = false;
-                return -30 + rc;
-            }
+            if (rc != 0) rc -= 30;
             total_loaded += bi_bytes;
         }
+
+        /* ALWAYS release SPI0 back to Hi-Z BEFORE releasing CPU_HOLD! */
+        sys_hal->sd_spi_claim(false);
+        sys->sd_bus_owned_by_rp = false;
+        if (rc != 0) return rc;
     }
 
     /* Step 4: Configure reset overlay & Boot ROM mapping before waking MC68030! */
     jes16_ipc_set_overlay(ipc, item->overlay_en, item->unmap_bootrom);
 
-    /* Step 5: ALWAYS release SPI0 back to Hi-Z BEFORE releasing CPU_HOLD! */
-    sys_hal->sd_spi_claim(false);
-    sys->sd_bus_owned_by_rp = false;
-
+    /* Step 5: Let the CPU go */
     jes16_ipc_tty_puts(ipc, "\x1B[1;32m[JES-68K] SDRAM verified. Releasing MC68030 /RESET!\x1B[0m\r\n");
     jes16_ipc_set_cpu_hold(ipc, false);
+    sys->fpga_used = true;
 
     if (out_loaded_bytes) *out_loaded_bytes = total_loaded;
     return 0;

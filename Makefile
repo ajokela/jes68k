@@ -11,7 +11,7 @@ VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
 ARM_GCC    := arm-none-eabi-gcc
 QEMU_ARM   := qemu-system-arm
 
-.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-cosim-win311 test-genesis-local clean
+.PHONY: genesis-board test-cosim-genesis-game test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream bitstream-genesis firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-cosim-win311 genesis-core genesis-sound test-genesis test-cosim-genesis test-genesis-local clean
 
 all: test
 
@@ -155,14 +155,54 @@ test-emu:
 # Needs Python Playwright and Google Chrome, so it is not part of "make test".
 # If your python3 has no Playwright: make test-page PAGE_PYTHON=/path/to/python3
 PAGE_PYTHON ?= python3
+# The Genesis: the same top level, with the console's chips between the 68030 and the picture
+GENESIS_RTL := \
+	rtl/genesis/jes16_genesis_core.v \
+	rtl/genesis/jes16_gen_bus.v \
+	rtl/genesis/jes16_gen_video.v \
+	rtl/genesis/jes16_gen_vdp.v \
+	rtl/genesis/jes16_gen_z80.v \
+	rtl/genesis/jes16_gen_ym2612.v \
+	rtl/genesis/jes16_gen_psg.v \
+	rtl/genesis/jes16_gen_sound.v
+
+GENESIS_TOP_RTL := \
+	rtl/jes16_sdram_ctrl.v \
+	rtl/jes16_sdram_arbiter.v \
+	rtl/jes16_hdmi_vt100.v \
+	rtl/jes16_hdmi_audio.v \
+	rtl/jes16_ipc_sdram_loader.v \
+	rtl/jes16_cpu_clk_out.v \
+	$(GENESIS_RTL) \
+	rtl/jes16_ecp5_top.v
+
+bitstream-genesis:
+	mkdir -p build
+	$(YOSYS) -l build/yosys_genesis.log -q -p "read_verilog -DJES16_GENESIS $(GENESIS_TOP_RTL); synth_ecp5 -top jes16_ecp5_top -json build/jes16_genesis_top.json"
+	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_genesis_top.json --textcfg build/jes16_genesis.config --report build/jes16_genesis_pnr_report.json
+	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_genesis.config build/jes16_genesis.bit
+	python3 -c 'import struct; d=open("build/jes16_genesis.bit","rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] Genesis bitstream: build/jes16_genesis.bit ({len(d)/1024:.1f} KB)")'
+
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311_own_programs.py
 
+# Cartridge dock and boot menu: the console's client runs against the dock's own command handler
+DOCK_AND_MENU_SRCS := \
+	firmware/rp2350_sysctrl/src/jes16_hotkey.c \
+	firmware/rp2350_sysctrl/src/jes16_dock.c \
+	firmware/rp2350_sysctrl/src/jes16_bootmenu.c \
+	firmware/rp2350_sysctrl/src/jes16_saves.c \
+	firmware/rp2350_sysctrl/src/jes16_fat32_write.c \
+	firmware/cart_dock_genesis/src/dg64_dock.c \
+	firmware/rp2350_sysctrl/tests/virtual_board.c \
+	firmware/rp2350_sysctrl/tests/test_dock_client.c \
+	firmware/rp2350_sysctrl/tests/test_boot_menu.c
+
 test-fw:
-	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID), Bootinfo & MC68030 ROM Tests ---"
-	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID/Dock/Boot Menu), Bootinfo & MC68030 ROM Tests ---"
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include \
 	  firmware/rp2350_sysctrl/src/jes16_boot.c \
 	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
 	  firmware/rp2350_sysctrl/src/jes16_w25q.c \
@@ -170,8 +210,20 @@ test-fw:
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  $(DOCK_AND_MENU_SRCS) \
+	  firmware/cart_dock_genesis/src/genesis_reader.c \
+	  firmware/cart_dock_genesis/src/jecd_protocol.c \
 	  firmware/rp2350_sysctrl/tests/test_sysctrl.c \
 	  -o /tmp/jes16_test_sysctrl && /tmp/jes16_test_sysctrl && rm -f /tmp/jes16_test_sysctrl
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
+	  firmware/rp2350_sysctrl/src/jes16_fat32_write.c \
+	  firmware/rp2350_sysctrl/tests/test_fat32_write.c \
+	  -o /tmp/jes16_test_fatw && /tmp/jes16_test_fatw && rm -f /tmp/jes16_test_fatw
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	  firmware/rp2350_sysctrl/src/jes16_sdspi.c \
+	  firmware/rp2350_sysctrl/tests/test_sdspi.c \
+	  -o /tmp/jes16_test_sdspi && /tmp/jes16_test_sdspi && rm -f /tmp/jes16_test_sdspi
 	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
 	  boot/m68k_bootrom/jes16_bootinfo.c \
 	  boot/m68k_bootrom/test_bootinfo.c \
@@ -182,6 +234,17 @@ test-fw:
 	  firmware/cart_dock_genesis/src/jecd_protocol.c \
 	  firmware/cart_dock_genesis/tests/test_genesis_dock.c \
 	  -o /tmp/jes16_test_dg64 && /tmp/jes16_test_dg64 && rm -f /tmp/jes16_test_dg64
+	$(CC) $(CFLAGS) -Ifirmware/cart_dock_genesis/include \
+	  firmware/cart_dock_genesis/src/dg64_bus.c \
+	  firmware/cart_dock_genesis/src/genesis_reader.c \
+	  firmware/cart_dock_genesis/tests/test_dock_bus.c \
+	  -o /tmp/jes16_test_dg64_bus && /tmp/jes16_test_dg64_bus && rm -f /tmp/jes16_test_dg64_bus
+	$(CC) $(CFLAGS) -Ifirmware/cart_dock_genesis/include \
+	  firmware/cart_dock_genesis/src/dg64_dock.c \
+	  firmware/cart_dock_genesis/src/genesis_reader.c \
+	  firmware/cart_dock_genesis/src/jecd_protocol.c \
+	  firmware/cart_dock_genesis/tests/test_dock_commands.c \
+	  -o /tmp/jes16_test_dg64_cmd && /tmp/jes16_test_dg64_cmd && rm -f /tmp/jes16_test_dg64_cmd
 	@echo "--- [3/5] Python Host Cart CLI & microSD Packager Self-Tests ---"
 	python3 tools/jes16_cart_tool.py --selftest
 	python3 tools/jes16_sd_builder.py --selftest
@@ -246,6 +309,7 @@ test-hw:
 
 COSIM_C_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_boot.c \
+	firmware/rp2350_sysctrl/src/jes16_sdspi.c \
 	firmware/rp2350_sysctrl/src/jes16_fat32.c \
 	firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
@@ -293,7 +357,9 @@ test-cosim:
 	/tmp/jes16_cosim_vdir/Vjes16_board_tb
 	@echo "--- [COSIM 2/2] Real ARMv8-M Cortex-M33 Firmware Verification (QEMU mps2-an505 + UF2 Audit) ---"
 	mkdir -p /tmp/jes16_m33
-	$(ARM_GCC) $(M33_CFLAGS) -Ifirmware/rp2350_sysctrl/include -c firmware/rp2350_sysctrl/tests/test_sysctrl.c -Dmain=test_sysctrl_main -o /tmp/jes16_m33/test_sysctrl.o
+	$(ARM_GCC) $(M33_CFLAGS) -Ifirmware/rp2350_sysctrl/include -c firmware/rp2350_sysctrl/tests/test_sysctrl.c -Dmain=test_sysctrl_main -DWITH_DOCK_TESTS -o /tmp/jes16_m33/test_sysctrl.o
+	$(ARM_GCC) $(M33_CFLAGS) -Ifirmware/cart_dock_genesis/include -c firmware/cart_dock_genesis/tests/test_dock_bus.c -Dmain=test_dock_bus_main -o /tmp/jes16_m33/test_dock_bus.o
+	$(ARM_GCC) $(M33_CFLAGS) -Ifirmware/cart_dock_genesis/include -c firmware/cart_dock_genesis/tests/test_dock_commands.c -Dmain=test_dock_commands_main -o /tmp/jes16_m33/test_dock_commands.o
 	$(ARM_GCC) $(M33_CFLAGS) -Iboot/m68k_bootrom -c boot/m68k_bootrom/test_bootinfo.c -Dmain=test_bootinfo_main -o /tmp/jes16_m33/test_bootinfo.o
 	$(ARM_GCC) $(M33_CFLAGS) \
 	  -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iboot/m68k_bootrom \
@@ -307,10 +373,13 @@ test-cosim:
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  $(DOCK_AND_MENU_SRCS) \
+	  firmware/cart_dock_genesis/src/dg64_bus.c \
 	  firmware/cart_dock_genesis/src/genesis_reader.c \
 	  firmware/cart_dock_genesis/src/jecd_protocol.c \
 	  boot/m68k_bootrom/jes16_bootinfo.c \
 	  /tmp/jes16_m33/test_sysctrl.o /tmp/jes16_m33/test_bootinfo.o \
+	  /tmp/jes16_m33/test_dock_bus.o /tmp/jes16_m33/test_dock_commands.o \
 	  -o /tmp/jes16_m33/jes16_m33_test.elf
 	$(QEMU_ARM) -M mps2-an505 -cpu cortex-m33 -nographic -monitor none \
 	  -semihosting-config enable=on,target=native \
@@ -329,6 +398,88 @@ test-cosim-win311:
 	python3 tools/jes16_sd_builder.py --image /tmp/jes16_cosim_win_vdir/card.img
 	/tmp/jes16_cosim_win_vdir/Vjes16_board_tb --win311 /tmp/jes16_cosim_win_vdir/card.img build/win311_on_board.ppm
 	rm -rf /tmp/jes16_cosim_win_obj /tmp/jes16_cosim_win_vdir
+
+# The Genesis chips one by one against our emulator, then the whole core with a 68030 model on its pins. The demo
+# cartridge and its pictures come out of the emulator, so no game file is needed. $(1) = C flags for jes16_soc.c, $(2) = folder
+GENESIS_TMP := /tmp/jes16_genesis
+GENESIS_C_SRCS := $(MUSASHI_SRCS) $(EMU_SRCS) firmware/rp2350_sysctrl/src/jes16_bt.c firmware/rp2350_sysctrl/src/jes16_hid_kbd.c
+GENESIS_C_INC := -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include -DMUSASHI_CNF=\"jes16_m68kconf.h\"
+GENESIS_CXXFLAGS := -O2 -std=c++17 -I$(CURDIR)/cosim -I$(CURDIR)/emulator/include -I$(CURDIR)/emulator/third_party/musashi -I$(CURDIR)/boot/m68k_bootrom -I$(CURDIR)/firmware/rp2350_sysctrl/include -DMUSASHI_CNF=\\\"jes16_m68kconf.h\\\"
+GENESIS_WARN := -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-UNUSEDPARAM -Wno-BLKSEQ -Wno-PINCONNECTEMPTY -Wno-SYNCASYNCNET -Wno-MULTIDRIVEN
+
+define genesis_c_objs
+	mkdir -p $(2)
+	@for f in $(GENESIS_C_SRCS); do \
+	  x=""; [ $$(basename $$f) = jes16_soc.c ] && x="$(1)"; \
+	  $(CC) -O2 -std=c11 -w $(GENESIS_C_INC) $$x -c $$f -o $(2)/$$(basename $$f .c).o || exit 1; \
+	done
+endef
+
+genesis-core:
+	$(call genesis_c_objs,$(foreach f,read8 read16 read32 write8 write16 write32,-Djes16_genesis_$(f)=pin_genesis_$(f)),$(GENESIS_TMP)/core_obj)
+	$(VERILATOR) --cc --exe --build -j 0 -O3 --x-assign fast $(GENESIS_WARN) --top-module jes16_genesis_core --Mdir $(GENESIS_TMP)/core \
+	  -CFLAGS "$(GENESIS_CXXFLAGS)" -LDFLAGS "$$(echo $(GENESIS_TMP)/core_obj/*.o) -lz -lm" $(GENESIS_RTL) $(CURDIR)/cosim/genesis/test_core.cpp >/dev/null
+
+# Sound: formulas from the chips' documents, a second model of the whole FM chip, and the emulator with its known
+# simplifications. The emulator's own sound writes are tapped, so it is compiled from a copy with two functions renamed.
+SND := $(GENESIS_TMP)/sound
+genesis-sound:
+	rm -rf $(SND) && mkdir -p $(SND)/obj
+	sed -e 's/^void jes16_ym2612_write(/void own_ym2612_write(/' -e 's/^void jes16_psg_write(/void own_psg_write(/' emulator/src/jes16_genesis.c > $(SND)/jes16_genesis.c
+	@for f in $(filter-out emulator/src/jes16_genesis.c,$(GENESIS_C_SRCS)) $(SND)/jes16_genesis.c; do \
+	  x=""; [ $$(basename $$f) = jes16_soc.c ] && x="-Djes16_ym2612_tick_us=tap_ym2612_tick_us"; \
+	  $(CC) -O2 -std=c11 -w $(GENESIS_C_INC) $$x -c $$f -o $(SND)/obj/$$(basename $$f .c).o || exit 1; \
+	done
+	@for t in ym2612 psg sound; do \
+	  $(VERILATOR) --cc --build -j 0 -O3 --x-assign fast $(GENESIS_WARN) --top-module jes16_gen_$$t --Mdir $(SND)/$$t -CFLAGS -O3 -MAKEFLAGS "CXX=/usr/bin/c++ LINK=/usr/bin/c++" \
+	    rtl/genesis/jes16_gen_ym2612.v rtl/genesis/jes16_gen_psg.v rtl/genesis/jes16_gen_sound.v >/dev/null || exit 1; \
+	done
+	V=$$($(VERILATOR) --getenv VERILATOR_ROOT); /usr/bin/c++ -O3 -std=c++17 -I$(SND)/ym2612 -I$(SND)/psg -I$(SND)/sound -I$$V/include -I$$V/include/vltstd $(GENESIS_C_INC) \
+	  cosim/genesis/test_sound.cpp $(SND)/ym2612/libVjes16_gen_ym2612.a $(SND)/psg/libVjes16_gen_psg.a $(SND)/sound/libVjes16_gen_sound.a $(SND)/sound/libverilated.a $(SND)/obj/*.o -lz -o $(SND)/test_sound
+
+test-genesis: genesis-core genesis-sound
+	@echo "--- Genesis chips for the FPGA against our emulator ---"
+	$(call genesis_c_objs,$(foreach f,read8 read16 read32 write8 write16 write32 render_scanline,-Djes16_genesis_$(f)=tap_genesis_$(f)),$(GENESIS_TMP)/vdp_obj)
+	$(VERILATOR) --cc --exe --build -j 0 -O3 $(GENESIS_WARN) --top-module jes16_gen_vdp --Mdir $(GENESIS_TMP)/vdp \
+	  -CFLAGS "$(GENESIS_CXXFLAGS)" -LDFLAGS "$$(echo $(GENESIS_TMP)/vdp_obj/*.o) -lz -lm" rtl/genesis/jes16_gen_vdp.v $(CURDIR)/cosim/genesis/test_vdp.cpp >/dev/null
+	$(GENESIS_TMP)/vdp/Vjes16_gen_vdp random 20
+	$(VERILATOR) --cc --exe --build -j 0 -O3 $(GENESIS_WARN) --public-flat-rw --top-module jes16_gen_z80 --Mdir $(GENESIS_TMP)/z80 \
+	  -CFLAGS "$(GENESIS_CXXFLAGS)" -LDFLAGS "$(GENESIS_TMP)/vdp_obj/jes16_z80.o" rtl/genesis/jes16_gen_z80.v $(CURDIR)/cosim/genesis/test_z80.cpp >/dev/null
+	$(GENESIS_TMP)/z80/Vjes16_gen_z80 400
+	$(GENESIS_TMP)/core/Vjes16_genesis_core map
+	$(GENESIS_TMP)/core/Vjes16_genesis_core demo 60
+	@set -e; p=""; for g in "reset pitch level envelope" "ssg algorithms lfo channel3 dac" "timers keys psg mix" paper; do $(SND)/test_sound $$g & p="$$p $$!"; done; for i in $$p; do wait $$i; done
+
+# The whole board with the Genesis bitstream's design: menu, SD card, 68030, joypad, saves, cartridge dock. The parts run side by side.
+GENESIS_BOARD_C_SRCS := $(COSIM_C_SRCS) \
+	firmware/rp2350_sysctrl/src/jes16_bootmenu.c \
+	firmware/rp2350_sysctrl/src/jes16_dock.c \
+	firmware/rp2350_sysctrl/src/jes16_hotkey.c \
+	firmware/rp2350_sysctrl/src/jes16_saves.c \
+	firmware/rp2350_sysctrl/src/jes16_fat32_write.c \
+	firmware/cart_dock_genesis/src/jecd_protocol.c \
+	firmware/cart_dock_genesis/src/genesis_reader.c \
+	firmware/cart_dock_genesis/src/dg64_bus.c \
+	firmware/cart_dock_genesis/src/dg64_dock.c
+
+genesis-board: genesis-core
+	mkdir -p $(GENESIS_TMP)/board_obj
+	@for f in $(MUSASHI_SRCS) $(GENESIS_BOARD_C_SRCS); do \
+	  $(CC) -O2 -std=c11 -w $(GENESIS_C_INC) -Ifirmware/cart_dock_genesis/include -c $$f -o $(GENESIS_TMP)/board_obj/$$(basename $$f .c).o || exit 1; \
+	done
+	$(VERILATOR) --cc --exe --build -j 0 -O3 -DJES16_GENESIS -Wno-lint -Wno-MULTIDRIVEN -Wno-fatal --top-module jes16_board_tb --Mdir $(GENESIS_TMP)/board \
+	  -CFLAGS "$(GENESIS_CXXFLAGS) -I$(CURDIR)/firmware/cart_dock_genesis/include -DJES16_GENESIS" -LDFLAGS "$$(echo $(GENESIS_TMP)/board_obj/*.o) -lz -lm" \
+	  $(COSIM_RTL_SRCS) $(GENESIS_RTL) cosim/jes16_board_tb.v cosim/jes16_full_cosim.cpp >/dev/null
+
+# Any cartridge file through the dock: make test-cosim-genesis-game GAME=/path/to/game.gen (stays out of the project)
+test-cosim-genesis-game: genesis-board
+	$(GENESIS_TMP)/core/Vjes16_genesis_core reference "$(GAME)" 300 $(GENESIS_TMP)/game.bin $(GENESIS_TMP)/game.txt
+	cd $(GENESIS_TMP) && board/Vjes16_board_tb game.bin game.txt game
+
+test-cosim-genesis: genesis-board
+	$(GENESIS_TMP)/core/Vjes16_genesis_core reference demo 300 $(GENESIS_TMP)/demo.bin $(GENESIS_TMP)/demo.txt
+	cd $(GENESIS_TMP) && { board/Vjes16_board_tb demo.bin demo.txt saves & s=$$!; board/Vjes16_board_tb demo.bin demo.txt dock & d=$$!; \
+	  board/Vjes16_board_tb demo.bin demo.txt; a=$$?; wait $$s; b=$$?; wait $$d; c=$$?; [ $$a$$b$$c = 000 ]; }
 
 test: test-fw test-emu test-rtl test-hw
 	@echo ""

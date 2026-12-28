@@ -18,7 +18,7 @@ module jes16_mac_ti_genesis_modes #(
     input  wire        rst_n,
     input  wire [1:0]  sys_mode,          // 01=Mac II, 10=Genesis Crossover, 11=TI-68k
 
-    // Generic 32-bit internal peripheral bus from MC68030 / FX68K bridge
+    // Generic 32-bit internal peripheral bus from the MC68030 bridge
     input  wire        bus_req,
     input  wire        bus_we,
     input  wire [31:0] bus_addr,

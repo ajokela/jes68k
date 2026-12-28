@@ -45,6 +45,10 @@ extern "C" {
 #define JES16_PAD_X            (1u << 10)
 #define JES16_PAD_MODE         (1u << 11)
 #endif
+/* Home/Guide/PS button: opens the boot menu (jes16_hotkey.h). Never part of pad_state, so no system sees it. */
+#ifndef JES16_PAD_HOME
+#define JES16_PAD_HOME         (1u << 12)
+#endif
 
 /* Mouse button bits */
 #define JES16_MOUSE_BTN_LEFT   (1u << 0)
@@ -94,6 +98,10 @@ typedef struct {
     void (*on_gamepad_state)(void *ctx, uint8_t player, uint16_t pad_mask);
     void (*on_led_update)(void *ctx, bool on);
     void *ctx;
+    /* Optional, for the boot menu's hot keys: every pad state with JES16_PAD_HOME in it, and every keyboard report
+     * before anything is made of it (in = from the keyboard, out = what counts) */
+    void (*on_gamepad_raw)(void *ctx, uint8_t player, uint16_t raw_mask);
+    void (*filter_kbd)(void *ctx, const uint8_t in[8], uint8_t out[8]);
 } jes16_bt_sink_t;
 
 typedef struct {
@@ -150,6 +158,7 @@ uint32_t jes16_bt_connected_gamepads(const jes16_bt_t *bt);
 
 /* Seamless HID input ingestion (works identically from BT Classic HID, BLE HOGP, or USB HID!) */
 size_t jes16_bt_ingest_kbd_report(jes16_bt_t *bt, const uint8_t report[8]);
+void   jes16_bt_release_keys(jes16_bt_t *bt); /* lets go of every key that was passed on as pressed */
 void   jes16_bt_ingest_mouse_report(jes16_bt_t *bt, const uint8_t *report, size_t len);
 uint16_t jes16_bt_decode_gamepad_report(
     jes16_pad_profile_t profile,

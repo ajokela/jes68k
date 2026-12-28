@@ -58,3 +58,46 @@ int jecd_decode_frame(const uint8_t *in, uint32_t in_len,
     *out_plen    = plen;
     return (int)expected;
 }
+
+void jecd_rx_reset(jecd_rx_t *rx) {
+    rx->len  = 0u;
+    rx->used = 0u;
+}
+
+static void rx_drop(jecd_rx_t *rx, uint32_t n) {
+    rx->len -= n;
+    if (rx->len > 0u) memmove(rx->buf, rx->buf + n, rx->len);
+}
+
+void jecd_rx_add(jecd_rx_t *rx, uint8_t byte) {
+    if (rx->used > 0u) {
+        rx_drop(rx, rx->used);
+        rx->used = 0u;
+    }
+    if (rx->len < sizeof(rx->buf)) rx->buf[rx->len++] = byte;
+}
+
+bool jecd_rx_take(jecd_rx_t *rx, uint8_t *out_cmd, uint8_t *out_status,
+                  const uint8_t **out_payload, uint16_t *out_plen) {
+    static const uint8_t magic[4] = { JECD_MAGIC_0, JECD_MAGIC_1, JECD_MAGIC_2, JECD_MAGIC_3 };
+    if (rx->used > 0u) {
+        rx_drop(rx, rx->used);
+        rx->used = 0u;
+    }
+    while (rx->len > 0u) {
+        if (memcmp(rx->buf, magic, rx->len < 4u ? rx->len : 4u) == 0) {
+            if (rx->len < JECD_HEADER_LEN + 2u) return false;
+            int n = jecd_decode_frame(rx->buf, rx->len, out_cmd, out_status, out_payload, out_plen);
+            if (n > 0) {
+                rx->used = (uint32_t)n;
+                return true;
+            }
+            if (n == -4) return false; /* the rest is still on its way */
+        }
+        /* Not a frame, or a damaged one: go on at the next byte that could start one */
+        uint32_t n = 1u;
+        while (n < rx->len && rx->buf[n] != JECD_MAGIC_0) n++;
+        rx_drop(rx, n);
+    }
+    return false;
+}

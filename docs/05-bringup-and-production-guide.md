@@ -125,9 +125,9 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
    ```bash
    python3 tools/jes16_cart_tool.py --port /dev/cu.usbmodem* ping
    ```
-   **This tool is still a stub that always reports success, so it proves nothing yet.** Section 6 of [`RED_TEAM_PRE_ORDER.md`](../RED_TEAM_PRE_ORDER.md) lists what to finish first, among it two fixes in the dock's firmware that protect battery saves. Using the dock through `J_ACC` needs motherboard firmware that does not exist yet.
+   `ping` answers with the firmware version and whether a cartridge is in the slot, without switching the slot on. Dock firmware, tool and the motherboard's side of `J_ACC` are tested only against simulated hardware so far.
 3. Unplug the dock, solder in `J_CART`, look for bridges, and repeat the measurements of step 1.
-4. Only when the fixes of section 6 are in and the tool works: with the dock unplugged, insert a Genesis cartridge with its label to the front edge. **Never insert it backwards: the dock would put `5 V` on the wrong contacts.** Start with a cheap cartridge without a battery and check `probe`, `dump` and the header checksum. Before you pull a cartridge out, switch the slot off with the tool (`POWER_OFF`), then unplug the dock.
+4. Only when the tool works: with the dock unplugged, insert a Genesis cartridge with its label to the front edge. **Never insert it backwards: the dock would put `5 V` on the wrong contacts.** Start with a cheap cartridge without a battery and check `probe`, `dump` and the header checksum. Before you pull a cartridge out, switch the slot off with the tool (`off`) or the ACTION button, then unplug the dock.
 
 ### Stage 5 — Install Physical `MC68030RC` (+ Optional `MC68881RC`/`MC68882RC` FPU) & Boot `NetBSD/virt68k`
 1. Only if the clock tests of stages 1 and 3 passed: power OFF and solder in the two sockets `U1` and `U_FPU`, with nothing in them. **Then test the empty sockets, before any chip goes in:**

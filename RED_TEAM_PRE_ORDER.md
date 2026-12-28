@@ -371,12 +371,12 @@ None of this holds up the boards. The first three rows matter before a CPU or a 
 | Where | Problem | Change |
 |---|---|---|
 | Bitstream on the flash and the microSD card | One built before 25 December holds the CPU clock still for up to 15 ms at every start (3.2) | `make bitstream`, then write the new one to both: the first time by JTAG with empty sockets, later with `mode netbsd` (3.2) |
-| Dock `main_pico.c:103-104` | Slot gets 5 V 15 ms before the control lines are driven; a battery save could be damaged | In `hw_power_set()`: strobes high, /VRES low, shifters on, **then** CART_PWR_EN |
-| Dock `main_pico.c:303-305` | Slot keeps its 5 V after a failed probe, and after the cartridge is pulled | Call `dg64_power_down()` in both cases; for the second, first poll `hw_is_cart_inserted()` in the main loop |
+| Dock, slot supply | The slot got 5 V 15 ms before the control lines were driven; a battery save could be damaged | `dg64_bus.c` drives strobes high and /VRES low first, and holds them until the slot is discharged. **Done 28 December**, not tried on real hardware. |
+| Dock, slot supply | The slot kept its 5 V after a failed probe, and after the cartridge was pulled | `dg64_dock.c` switches it off in both cases, and also when nobody has sent a command for a while. **Done 28 December**, not tried on real hardware. |
 | `rtl/jes16_virtio_net_mmio.v:136-137`, `rtl/jes16_virtio_blk_sd.v:156` | 2-bit counters wrap round, so a good board would seem faulty. Network reception stops: in simulation 1 of 40 frames arrived. The disk stalls when 4 or 8 requests wait: 1 of 4 finished, the rest only after another request | `reg [31:0]` in all three lines: 40 of 40 and 4 of 4 |
-| `tools/jes16_cart_tool.py` | A stub: it never opens the port and always reports success. The dock cannot be tested with it | Finish it before the dock arrives, with a command that switches the slot off (POWER_OFF) |
-| Dock `main_pico.c:150` | Writes $A030xx instead of $A130xx | `0x18u` to `0x98u` |
-| Dock `genesis_reader.c:90`, `main_pico.c:244` | Refuses headers that start with a space; the ACTION button does nothing | Accept ` SEGA`; make ACTION switch the slot off |
+| `tools/jes16_cart_tool.py` | Was a stub that always reported success | Now talks to the dock: `ping`, `probe`, `dump`, `dump-ram`, `off`. **Done 28 December**, not tried on real hardware. |
+| Dock, bank registers | Wrote $A030xx instead of $A130xx | `dg64_bus.c`. **Done 28 December**, not tried on real hardware. |
+| Dock, header and button | Refused headers that start with a space; the ACTION button did nothing | ` SEGA` is accepted, ACTION switches the slot off. **Done 28 December**, not tried on real hardware. |
 | `rtl/jes16_ecp5_top.v:637` | Audio output is constant silence, so a good board seems faulty | Add a test tone |
 | `rtl/jes16_eth_rmii_mac.v:19`, `rtl/jes16_virt68k_eth_soc.v:14` | Network chips may come out of reset too early | `PHY_RST_CYCLES = 1000000` |
 | `rtl/jes16_sdram_ctrl.v:171-178` | 2 refresh cycles at start instead of 8 | Send 8 |

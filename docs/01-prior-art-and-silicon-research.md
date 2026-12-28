@@ -1,5 +1,9 @@
 # 01 — Prior Art, Classic Mac Clones & Physical 68K Manufacturing Research
 
+> **Research from before the board was designed.** The JES-68K that came out of it uses the real `MC68030RC` and `MC68882RC` for every
+> system, Genesis and TI calculators included; its FPGA only plays the chips around them. FPGA copies of the 68000 mentioned here
+> are other people's projects or rejected options. See [`07-fpga-systems-plan.md`](07-fpga-systems-plan.md).
+
 This document summarizes what has already been built in the classic 68K Macintosh cloning world—both modern homebrew and 1980s–90s commercial history—plus practical PCBWay assembly findings for physical Motorola 68K silicon.
 
 ---

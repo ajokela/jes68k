@@ -5,7 +5,7 @@
 **Primary OS & Retro Modes (Bitstream-Selectable from microSD):**
 1. **`NetBSD/virt68k` (NetBSD 11 `M68030`):** Physical `MC68030RC` + real 68030 MMU running Goldfish PIC/TTY/RTC + VirtIO-MMIO (`virtio-blk` microSD, `virtio-net` 100 Mbit RMII Ethernet, `virtio-input` USB HID, HDMI framebuffer).
 2. **Classic Macintosh (`System 7.1–7.5.5` / `Mac OS 8.1` + `NetBSD/mac68k`):** Physical `MC68030RC` + real 68030 MMU running a Macintosh II / SE/30 memory map (VIA, SCC, SCSI-over-SD, 256-color `640×480` QuickDraw on HDMI, ASC audio on HDMI + 3.5 mm jack, NuBus/SONIC Ethernet on RJ45).
-3. **Sega Genesis / Mega Drive:** `MC68030RC` isolated via `SN74LVCH16T245` `/OE` + `/HALT` while ECP5 runs cycle-accurate `FX68K` + `T80` + `YM2612` + `SN76489` + VDP with the `J_ACC` USB-C `JES-DG64` 64-pin Genesis cart dock.
+3. **Sega Genesis / Mega Drive:** the real `MC68030RC` runs the game, slowed to about the pace of the original 7.67 MHz 68000 by wait states; the ECP5 is the rest of the console: VDP, Z80, `YM2612`, `SN76489` and joypad ports, with the `J_ACC` USB-C `JES-DG64` 64-pin Genesis cart dock.
 4. **TI-89 / TI-92 Plus / Voyage 200:** `68000` CAS calculator mode (`160×100` 4× or `240×128` 2× HDMI + temporal grayscale + virtual link-port `.89z`/`.92p`/`.9xz` loading + 1-bit PWM audio).
 
 ---
@@ -35,7 +35,7 @@ flowchart TB
   end
 
   subgraph REAR["Rear Panel I/O (Top Edge, y = BY0)"]
-    HDMI["HDMI Type-A\n(Video + Digital Audio\nULX3S LVCMOS33D Pairs)"]
+    HDMI["HDMI Type-A\n(Video, no sound yet:\nuse the 3.5 mm jack\nULX3S LVCMOS33D Pairs)"]
     AUDIO["3.5 mm Stereo Jack\nPCM5102A I2S DAC +\nTPA6132A2 Headphone Amp"]
     ETH["RJ45 100Mbit LAN\nLAN8720A RMII PHY +\nHR911105A MagJack"]
     USBA["Dual Stacked USB-A Host\n(Keyboard, Mouse, Storage)"]
@@ -164,7 +164,7 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 - **`J_SD`** — Hirose `DM3AT-SF-PEJM5` push-push microSD card slot (concealed inside the miniature 3.5" floppy slot recess): full **4-bit SDIO** directly to ECP5 Bank 3 (`SD_CLK`, `SD_CMD`, `SD_D[3:0]`, `SD_CD_N`) with **6× external `4.7 kΩ` pull-ups** (`CMD`, `D0–D3`, `CD_N`, sized cleanly above ECP5's `150 µA` pre-config pull-downs), plus a **parallel `RP2350B` hardware `SPI0` tap** (`GPIO32–36` → pins `40, 42, 43, 44, 45`) so `RP2350B` can load `.bit` FPGA bitstreams straight from microSD while holding `~PROGRAM` low (unbrickable recovery even with blank config flash).
 - **`U_BT`** — Raspberry Pi Radio Module 2 (`RM2`, `SC1169` / `RMC20452T`, `CYW43439` Bluetooth 5.2 Classic + BLE) mounted at the front edge with full 6-layer RF copper keepout around the PCB meander antenna and `470 Ω` / `4.7 kΩ` gSPI link to `RP2350B`.
 - **5× Front Light-Pipe LEDs (`0603`):** `D_PWR` (Green), `D_68K` (Orange), `D_Z80` (Blue, `+5V` `BSS138` driver), `D_ETH` (Green), `D_BT` (Royal Blue, `+5V` `BSS138` driver)
-- **2× Side-Push Tactile Switches (Panasonic `EVQ-P7A01P`):** `SW_RST` (System Reset) & `SW_MODE` (Mode / Bootloader Select)
+- **2× Side-Push Tactile Switches (Panasonic `EVQ-P7A01P`):** `SW_RST` (System Reset) & `SW_MODE` (back to the boot menu)
 - **Internal Debug Headers (Würth `6130xx11121`):** `J_JTAG` (`2×5`, pin order of the Altera USB-Blaster, not Lattice's: use single wires, see [`JTAG.md`](../JTAG.md)), `J_SWD` (`1×4` RP2350B SWD), `J_UART` (`1×4` TTL console), `J_BOOT` (`1×2` RP2350B BOOTSEL jumper)
 
 ---

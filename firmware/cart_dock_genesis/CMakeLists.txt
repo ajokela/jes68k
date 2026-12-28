@@ -23,6 +23,8 @@ pico_sdk_init()
 
 set(DG64_SRCS
     src/genesis_reader.c
+    src/dg64_bus.c
+    src/dg64_dock.c
     src/jecd_protocol.c
     src/usb_descriptors.c
     src/main_pico.c

@@ -147,7 +147,7 @@ Both the `MC68030RC` (128-pin PGA, Case `789C-01`) and `MC68881RC`/`MC68882RC` (
 | | 8. `J_HDMI` HDMI Type-A Video | `LVCMOS33D` (`SLEWRATE=FAST`) TMDS from ECP5 Bank 1; `AP2331SA-7` 200 mA `+5V_HDMI` switch; DDC/CEC/HPD wired to the RP2350B (`I2C0`), not used by the firmware yet |
 | **Front Panel** | `SW_RST` Reset Button | Captive plunger → RP2350B `GPIO22` (`BTN_RST_N`) |
 | | 5× Acrylic Light-Pipe LEDs | `D_PWR` (Power), `D_68K` (MC68030 Active), `D_Z80` (Audio/Genesis Mode), `D_ETH` (LAN Link/Act), `D_BT` (Royal Blue Bluetooth 5.2 on RP2350B `GPIO41`) |
-| | `SW_MODE` Mode / Pairing Button | Captive plunger → RP2350B `GPIO23` (`BTN_MODE_N`) |
+| | `SW_MODE` Boot Menu Button | Captive plunger → RP2350B `GPIO23` (`BTN_MODE_N`): stops the running system and opens the boot menu |
 | | `J_SD` Push-Push microSD Slot | Hirose `DM3AT-SF-PEJM5` recessed in a stylized 3.5" floppy thumb bay |
 
 ---
@@ -245,7 +245,8 @@ A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by a `
 | HDMI Video | [`rtl/jes16_hdmi_vt100.v`](rtl/jes16_hdmi_vt100.v) | `640×480@60` TMDS output, 80×30 ANSI/VT100 terminal with 4 KB EBR TX FIFO + backpressure |
 | I2S Audio | [`rtl/jes16_hdmi_audio.v`](rtl/jes16_hdmi_audio.v) | Stereo 48 kHz I2S transmitter for `PCM5102A` + hardware mute control |
 | IPC Loader & HID | [`rtl/jes16_ipc_sdram_loader.v`](rtl/jes16_ipc_sdram_loader.v) | 9-command SPI Mode-0 slave (SDRAM DMA, CPU reset/SD handoff, HDMI menu draw, unified BT/USB HID bridge) |
-| Multi-Mode Logic | [`rtl/jes16_mac_ti_genesis_modes.v`](rtl/jes16_mac_ti_genesis_modes.v) | Start of the glue for Classic Mac, Genesis, and TI-68k modes; not part of the FPGA design yet (section 8) |
+| Sega Genesis | [`rtl/genesis/`](rtl/genesis/) | Picture chip, Z80, YM2612, SN76489, joypads, cartridge banks and battery RAM around the real `MC68030`; takes the place of the `virt68k` devices in its own bitstream (`make bitstream-genesis`, [details](docs/07-fpga-systems-plan.md)) |
+| Multi-Mode Logic | [`rtl/jes16_mac_ti_genesis_modes.v`](rtl/jes16_mac_ti_genesis_modes.v) | Early sketch for Classic Mac and TI-68k; not part of any FPGA design yet (section 8) |
 
 ---
 
@@ -325,13 +326,13 @@ The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootin
 
 | Opcode | Command | Function |
 |---|---|---|
-| `0x01` | `CMD_STATUS` | Returns `{sdram_ready, cpu_hold, sd_hold, ipc_busy, 4'hA}` |
-| `0x02` | `CMD_CPU_CTRL` | Controls `cpu_hold` (asserts `/RESET` + `/HALT` + bus isolation), `sd_hold` (tri-states FPGA microSD pins for RP2350B FAT32 reads), reset-vector overlay, and Boot ROM unmap |
+| `0x01` | `CMD_STATUS` | Returns `{4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold}` |
+| `0x02` | `CMD_CPU_HOLD` | Holds the `68030` in reset and lets go of the microSD pins, so the RP2350B can use the card. In the Genesis design it also resets the whole console |
 | `0x03` | `CMD_SET_ADDR` | Sets 27-bit auto-incrementing SDRAM byte address (`[26:0]`) |
 | `0x04` | `CMD_WRITE_STREAM` | Streams 32-bit big-endian words directly into SDRAM via Priority Port 0 |
 | `0x05` | `CMD_READ_WORD` | Reads back 32-bit SDRAM word at current address for CRC/verify |
-| `0x06` | `CMD_VT100_WRITE` | Injects ANSI/VT100 bytes directly into the HDMI display engine (draws the interactive MicroSD Boot Menu before the `68030` even releases reset!) |
-| `0x07` | `CMD_UART_INJECT` | Injects bytes into the Goldfish TTY RX FIFO (routes USB/BT keyboard and wireless serial console straight to the guest OS) |
+| `0x06` | `CMD_SET_OVERLAY` | Boot ROM over the reset vectors, and Boot ROM unmap |
+| `0x07` | `CMD_TTY_WRITE` | Writes ANSI/VT100 text to the HDMI text screen and the serial port: this draws the boot menu while the `68030` is held |
 | `0x08` | `CMD_HID_INPUT` | Pushes atomic 5-byte unified wireless+wired HID snapshots (`pad1[11:0]`, `pad2[11:0]`, `mouse_dx`, `mouse_dy`, `mouse_btn`) directly into FPGA hardware registers |
 | `0x09` | `CMD_HID_EVENT` | Puts one 32-bit keyboard or mouse event into the queue that graphical systems read (section 5.3) |
 
@@ -370,7 +371,7 @@ flowchart LR
     BT_SPP --> CORE
     USB_HID --> CORE
 
-    CORE -->|"CMD_UART_INJECT (0x07)"| G_UNIX
+    CORE -->|"serial console input"| G_UNIX
     CORE -->|"CMD_HID_EVENT (0x09)"| G_WIN
     CORE -->|"CMD_HID_INPUT (0x08)"| G_MAC
     CORE -->|"CMD_HID_INPUT (0x08)"| G_AMIGA
@@ -393,17 +394,19 @@ sequenceDiagram
     User->>RP: Power-On (Q_DONE holds CPU /RESET low)
     RP->>FPGA: Boot default bitstream from W25Q128 (or reflash via SPI1 if recovery requested)
     FPGA-->>RP: FPGA_DONE = 1, SDRAM JEDEC Init Complete
-    RP->>FPGA: IPC CMD_CPU_CTRL (cpu_hold=1, sd_hold=1)
+    RP->>FPGA: IPC CMD_CPU_HOLD (1)
     Note over FPGA,SD: FPGA tri-states SD pins; MC68030 held in reset
     RP->>SD: Mount FAT32 & parse /JES16/MENU.CFG
-    RP->>FPGA: IPC CMD_VT100_WRITE (Render interactive Boot Menu on HDMI + RS-232 + BT SPP)
+    RP->>FPGA: IPC CMD_TTY_WRITE (Render interactive Boot Menu on HDMI + RS-232 + BT SPP)
     User->>RP: Select OS/ROM via USB/BT Keyboard, Gamepad, or Serial
     RP->>SD: Stream ELF kernel / ROM / initrd (or switch ECP5 mode bitstream)
     RP->>FPGA: IPC CMD_SET_ADDR + CMD_WRITE_STREAM (DMA image + Linux/NetBSD bootinfo to SDRAM)
-    RP->>FPGA: IPC CMD_CPU_CTRL (sd_hold=0, cpu_hold=0, overlay/bootrom per target)
+    RP->>FPGA: IPC CMD_SET_OVERLAY + CMD_CPU_HOLD (0)
     Note over FPGA,CPU: FPGA reclaims microSD for ld0 & releases MC68030 /RESET
     CPU->>FPGA: Fetch Reset SSP/PC & boot selected 68K OS natively
 ```
+
+**Back to the menu from a running system:** `Ctrl`+`Alt`+`Home` on a keyboard for one second, `Home` on a gamepad for two seconds, or the front `SW_MODE` button. The RP2350B handles all three itself, so they work whatever the running system does. It holds the `68030`, takes the microSD card back and shows the menu; a Genesis game's battery RAM goes to the card first. If the next system needs another bitstream, loading it takes about seven seconds.
 
 ---
 
@@ -416,7 +419,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 | **PCB** | `118.0 × 68.0 mm`, 4-layer FR-4, EDAC `345-064-520-201` 64-pin edge connector (`2.54 mm` pitch) |
 | **Controller** | `RP2350B` (QFN-80) speaking USB CDC/Vendor over rear USB-C to mainboard `J_ACC` |
 | **5 V / 3.3 V Translation** | `2× SN74LVCH16T245` (`U_LS_A`/`U_LS_D`) + `1× SN74LVC16T245` (`U_LS_AUX`, non-bus-hold, all `Ioff` protected) + `2× SN74AHCT574` address latches for full 24-bit word-addressed Genesis ROM (`A[23:1]`) + 16-bit data (`D[15:0]`) |
-| **SRAM-Safe Power Gating** | Software-switched `AP2171WG-7` 5 V cartridge rail is meant to prevent battery-backed SRAM corruption on hot insertion/removal; the dock's firmware needs the two fixes in section 6 of [`RED_TEAM_PRE_ORDER.md`](RED_TEAM_PRE_ORDER.md) first (`JECD_CMD_POWER_OFF` cuts power cleanly before eject) |
+| **SRAM-Safe Power Gating** | Software-switched `AP2171WG-7` 5 V cartridge rail is meant to prevent battery-backed SRAM corruption on hot insertion/removal; the dock's firmware drives all strobes before the 5 V come and until they are gone, and cuts them at once when a cartridge is pulled (`JECD_CMD_POWER_OFF` or the ACTION button before ejecting) |
 | **Framing Protocol (`JECD`)** | Shared across the JES family (`0x01=NES72`, `0x02=SMS50`, `0x03=GENESIS64`): `[0..3]="JECD"`, `[4]=cmd`, `[5]=status`, `[6..7]=len (LE <= 1024)`, `[8..N]=payload`, `[N+1..N+2]=CRC-16/CCITT-FALSE` |
 | **Supported Commands** | `0x01 PING`, `0x02 PROBE_CART` (parses `$0100` Sega header/checksum/SRAM range), `0x03 READ_ROM`, `0x04 READ_SRAM`, `0x05 WRITE_SRAM`, `0x06 POWER_OFF` |
 
@@ -424,7 +427,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 
 ## 8. Multi-System Target Matrix (9 68K Worlds)
 
-Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA design covers three of them so far:** Linux and Win311-030 start in the full-board simulation (`make test-cosim`, `make test-cosim-win311`), and NetBSD uses the same devices as Linux. The other six need chipset logic that has not been written for the FPGA yet, and no board has been built.
+Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA designs cover four of them so far:** Linux, Win311-030 and Genesis games start in the full-board simulation (`make test-cosim`, `make test-cosim-win311`, `make test-cosim-genesis`), and NetBSD uses the same devices as Linux. The other five need chipset logic that has not been written for the FPGA yet ([plan](docs/07-fpga-systems-plan.md)), and no board has been built. On the board the real `MC68030` + `MC68882` run the software of every system; the FPGA is the rest of the machine.
 
 | # | System / OS | CPU / MMU / FPU Mode | Video & Audio | Storage, Network & Input |
 |---|---|---|---|---|
@@ -434,9 +437,9 @@ Model JES-68K has nine distinct 68000/68030 computing environments. **All nine r
 | **4** | **SunOS 4.1.1 (`Sun-3/80`)** | `MC68030` + PMMU + `MC68882` (Sun-3x) | `bwtwo` Monochrome Framebuffer + `Z8530` (`zsc0/zsc1`) | `ESP` (`NCR53C90`) SCSI + `LANCE` Ethernet + Sun Type-4 Kbd/Mouse |
 | **5** | **Classic Mac IIci (System 7)** | `MC68030` + PMMU + `MC68882` | `640×480` NuBus/RBV Framebuffer + ASC Audio | `NCR5380` SCSI Disk + Native ADB Keyboard & Mouse (via BT/USB) |
 | **6** | **Commodore Amiga 3000 (ECS)** | `MC68030` + PMMU + `MC68882` | ECS Denise/Agnus `640×480` + Paula 4-Ch Audio | Kickstart/AROS ROM + Floppy/Hardfile + CIA Kbd + `JOY0`/`JOY1` Mouse/Gamepad |
-| **7** | **Sega Genesis / Mega Drive** | `68000` (7.67 MHz paced) + Z80 Co-CPU | VDP (`320×224`) + YM2612 FM + SN76489 PSG | Cartridge ROM (`JES-DG64` dock or microSD) + Dual 6-Button BT/USB Gamepads |
+| **7** | **Sega Genesis / Mega Drive** | `MC68030`, its bus slowed to the speed of the console's 7.67 MHz `68000` + Z80 in the FPGA (emulator: `68000`) | VDP (`320×224`) + YM2612 FM + SN76489 PSG | Cartridge ROM (`JES-DG64` dock or microSD) + Dual 6-Button BT/USB Gamepads |
 | **8** | **Win311-030** (our Windows 3.11 for the 68030) | `MC68030` + `MC68882` | `640×480` true-color graphics screen (`0xFF00_A000`) | `ld0` microSD (FAT16 partition), keyboard and mouse through the event queue |
-| **9** | **TI-89 / TI-92 Plus CAS** | `68000` (10–12 MHz) | `160×100` / `240×128` LCD Framebuffer | Flash ROM + Native TI-68k Key Matrix (Clickable Keypad + BT/USB Kbd) |
+| **9** | **TI-89 / TI-92 Plus CAS** | `MC68030` in place of the calculator's 10–12 MHz `68000` (emulator: `68000`) | `160×100` / `240×128` LCD Framebuffer | Flash ROM + Native TI-68k Key Matrix (Clickable Keypad + BT/USB Kbd) |
 
 ---
 
@@ -485,7 +488,7 @@ flowchart TD
    * Shared Hirose microSD SPI SDHC card IC model (`CMD0/8/55/41/58/17/24`)
    * `W25Q128JVSIQ` 16 MB QSPI Flash IC model
    * Dual `LAN8720A` 100BASE-TX RMII PHY + shared Clause-22 MDIO models
-   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — verified end-to-end by booting a real `Linux 6.12` kernel and Win311-030 (`make test-cosim-win311`) through the unmodified FPGA RTL. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
+   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — verified end-to-end by booting a real `Linux 6.12` kernel and Win311-030 (`make test-cosim-win311`) through the unmodified FPGA RTL. `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
 2. **Real ARMv8-M Cortex-M33 Firmware Verification (`QEMU mps2-an505`):** Cross-compiles the actual RP2350B & `JES-DG64` C11 firmware modules with `arm-none-eabi-gcc -mcpu=cortex-m33 -march=armv8-m.main+fp+dsp`, executes them inside QEMU Cortex-M33, and audits the flashable `build/jes16_sysctrl.uf2` & `build/jes_dg64_dock.uf2` binaries via `picotool`.
 
 ---

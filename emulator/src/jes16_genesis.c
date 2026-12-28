@@ -1629,6 +1629,11 @@ bool jes16_genesis_load_demo_rom(jes16_genesis_t *gen) {
     /* Setup Joypad 1 TH pin as output: move.b #$40, $00A10009 */
     a_w16(&a, 0x13FCu); a_w16(&a, 0x0040u); a_w32(&a, 0x00A10009u);
 
+    /* The YM2612 shares its reset with the Z80: stop the Z80 (BUSREQ), then release the reset, or the real chip
+     * ignores everything written to it. The Z80 stays stopped; this cartridge has no program for it. */
+    a_w16(&a, 0x33FCu); a_w16(&a, 0x0100u); a_w32(&a, 0x00A11100u); /* move.w #$0100, $00A11100 */
+    a_w16(&a, 0x33FCu); a_w16(&a, 0x0100u); a_w32(&a, 0x00A11200u); /* move.w #$0100, $00A11200 */
+
     /* Init YM2612 Channel 0 FM synth patch (bright electric brass/lead!) */
     static const uint8_t k_ym_patch[][2] = {
         { 0xB0, 0x34 }, /* Alg 4 (2-op + 2-op), FB=6 */

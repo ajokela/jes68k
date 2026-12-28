@@ -10,13 +10,19 @@
  *       CDC 0 = NetBSD/virt68k Goldfish TTY console (115200 8N1 bridged to ECP5)
  *       CDC 1 = JES-16 System Controller CLI (status, mode switching, USB power)
  *   - USB HID Boot Keyboard -> VT100/ANSI forwarding into Goldfish TTY RX
+ *   - Boot menu from any running system: Ctrl+Alt+Home, gamepad Home, SW_MODE, CLI 'menu'
+ *   - JES-DG64 cartridge dock on the USB host ports (CDC): cartridge -> SDRAM -> Genesis bitstream
  *   - Real-time AP2171 USB overcurrent fault latch & FE1.1s hub supervision
  */
 #include "jes16_hw.h"
+#include "jes16_bootmenu.h"
 #include "jes16_bt.h"
 #include "jes16_cli.h"
+#include "jes16_dock.h"
 #include "jes16_fat32.h"
 #include "jes16_hid_kbd.h"
+#include "jes16_hotkey.h"
+#include "jes16_sdspi.h"
 #include "jes16_menu.h"
 #include "jes16_w25q.h"
 
@@ -35,109 +41,26 @@
 #include <string.h>
 
 /* -------------------------------------------------------------------------
- * 1. Hardware SPI0 SDHC Block Reader (active ONLY while FPGA_PROG_N == LOW)
+ * 1. microSD card on hardware SPI0 (only while the FPGA leaves the card alone); the protocol is in jes16_sdspi.c
  * ------------------------------------------------------------------------- */
-typedef struct {
-    bool is_sdhc;
-} rp_sd_ctx_t;
+static void service_inputs(void);
 
-static uint8_t sd_spi_xfer(uint8_t b) {
+static uint8_t rp_sd_xfer(void *ctx, uint8_t b) {
+    (void)ctx;
     uint8_t rx = 0xFFu;
     spi_write_read_blocking(spi0, &b, &rx, 1u);
     return rx;
 }
+static void     rp_sd_select(void *ctx, bool on) { (void)ctx; gpio_put(JES16_PIN_SD_CS_N, on ? 0 : 1); }
+static void     rp_sd_fast(void *ctx)            { (void)ctx; spi_set_baudrate(spi0, 12 * 1000 * 1000); }
+static uint32_t rp_sd_ms(void *ctx)              { (void)ctx; return to_ms_since_boot(get_absolute_time()); }
+static void     rp_sd_serve(void *ctx)           { (void)ctx; service_inputs(); }
 
-static uint8_t sd_send_cmd(uint8_t cmd, uint32_t arg, uint8_t crc) {
-    sd_spi_xfer(0xFFu);
-    uint8_t pkt[6] = {
-        (uint8_t)(0x40u | cmd),
-        (uint8_t)(arg >> 24), (uint8_t)(arg >> 16),
-        (uint8_t)(arg >> 8),  (uint8_t)(arg),
-        crc
+/* serve: keyboard and gamepads stay alive while the card is slow, for the menu and for saves beside a running game */
+static jes16_sd_t rp_sd(bool serve) {
+    return (jes16_sd_t){
+        .xfer = rp_sd_xfer, .select = rp_sd_select, .fast = rp_sd_fast, .now_ms = rp_sd_ms, .idle = serve ? rp_sd_serve : NULL
     };
-    spi_write_blocking(spi0, pkt, 6u);
-    for (int i = 0; i < 16; i++) {
-        uint8_t r = sd_spi_xfer(0xFFu);
-        if ((r & 0x80u) == 0u) return r;
-    }
-    return 0xFFu;
-}
-
-static int rp_sd_init(rp_sd_ctx_t *sd) {
-    sd->is_sdhc = false;
-    gpio_put(JES16_PIN_SD_CS_N, 1);
-    for (int i = 0; i < 10; i++) sd_spi_xfer(0xFFu); /* >= 74 dummy clocks */
-
-    gpio_put(JES16_PIN_SD_CS_N, 0);
-    if (sd_send_cmd(0u, 0u, 0x95u) != 0x01u) {
-        gpio_put(JES16_PIN_SD_CS_N, 1);
-        return -1;
-    }
-
-    uint8_t r8 = sd_send_cmd(8u, 0x000001AAu, 0x87u);
-    if (r8 == 0x01u) {
-        for (int i = 0; i < 4; i++) (void)sd_spi_xfer(0xFFu);
-    }
-
-    bool ready = false;
-    for (int tries = 0; tries < 500; tries++) {
-        (void)sd_send_cmd(55u, 0u, 0x65u);
-        if (sd_send_cmd(41u, 0x40000000u, 0x77u) == 0x00u) {
-            ready = true;
-            break;
-        }
-        sleep_ms(2);
-    }
-    if (!ready) {
-        gpio_put(JES16_PIN_SD_CS_N, 1);
-        return -2;
-    }
-
-    if (sd_send_cmd(58u, 0u, 0xFDu) == 0x00u) {
-        uint8_t ocr0 = sd_spi_xfer(0xFFu);
-        (void)sd_spi_xfer(0xFFu); (void)sd_spi_xfer(0xFFu); (void)sd_spi_xfer(0xFFu);
-        sd->is_sdhc = (ocr0 & 0x40u) != 0u;
-    }
-    gpio_put(JES16_PIN_SD_CS_N, 1);
-    sd_spi_xfer(0xFFu);
-
-    /* Ramp SPI0 up to 12 MHz for fast multi-MB bitstream streaming */
-    spi_set_baudrate(spi0, 12 * 1000 * 1000);
-    return 0;
-}
-
-static int rp_sd_read_sector(void *ctx, uint32_t lba, uint8_t out_512[512]) {
-    const rp_sd_ctx_t *sd = (const rp_sd_ctx_t *)ctx;
-    uint32_t addr = sd->is_sdhc ? lba : (lba * 512u);
-
-    gpio_put(JES16_PIN_SD_CS_N, 0);
-    if (sd_send_cmd(17u, addr, 0x01u) != 0x00u) {
-        gpio_put(JES16_PIN_SD_CS_N, 1);
-        return -1;
-    }
-
-    /* Wait for 0xFE data token */
-    bool got_tok = false;
-    for (int i = 0; i < 50000; i++) {
-        if (sd_spi_xfer(0xFFu) == 0xFEu) {
-            got_tok = true;
-            break;
-        }
-    }
-    if (!got_tok) {
-        gpio_put(JES16_PIN_SD_CS_N, 1);
-        return -2;
-    }
-
-    uint8_t dummy = 0xFFu;
-    for (int i = 0; i < 512; i++) {
-        spi_write_read_blocking(spi0, &dummy, &out_512[i], 1u);
-    }
-    (void)sd_spi_xfer(0xFFu); /* CRC16 hi */
-    (void)sd_spi_xfer(0xFFu); /* CRC16 lo */
-    gpio_put(JES16_PIN_SD_CS_N, 1);
-    sd_spi_xfer(0xFFu);
-    return 0;
 }
 
 /* -------------------------------------------------------------------------
@@ -166,11 +89,11 @@ static int32_t fat32_stream_cb(void *ctx, uint8_t *buf, uint32_t max_len) {
 }
 
 static int hw_stream_sd_to_flash(jes16_mode_t mode, uint32_t *out_bytes, uint32_t *out_crc32) {
-    rp_sd_ctx_t sd;
-    if (rp_sd_init(&sd) != 0) return -11;
+    jes16_sd_t sd = rp_sd(false);
+    if (jes16_sd_start(&sd) != 0) return -11;
 
     jes16_fat32_t fs;
-    if (jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) != 0) return -12;
+    if (jes16_fat32_mount(&fs, jes16_sd_read, &sd) != 0) return -12;
 
     jes16_fat32_file_t file;
     if (jes16_fat32_open(&fs, jes16_mode_sd_path(mode), &file) != 0) return -13;
@@ -202,9 +125,10 @@ static int hw_stream_sd_to_flash(jes16_mode_t mode, uint32_t *out_bytes, uint32_
 }
 
 /* Shared SD context re-initialized by jes16_menu_boot_item() after FPGA releases SD bus */
-static rp_sd_ctx_t g_menu_sd;
+static jes16_sd_t g_menu_sd;
 static int hw_sd_reinit(void) {
-    return rp_sd_init(&g_menu_sd);
+    g_menu_sd = rp_sd(true);
+    return jes16_sd_start(&g_menu_sd);
 }
 
 /* CRIT-2 & V4-H7: Read USB-C J_PWR CC1/CC2 (GPIO42=ADC2, GPIO43=ADC3 on RP2350B) to verify >= 1.5A source.
@@ -330,17 +254,26 @@ static const jes16_ipc_hal_t g_ipc_hal = {
 };
 
 static jes16_menu_t      g_menu;
+static jes16_bootmenu_t  g_boot;        /* the menu session; g_boot.open = the menu is on the screen */
 static jes16_bt_t        g_bt;
-static jes16_sys_state_t *g_state_ptr = NULL;
-static bool              g_in_boot_menu = false;
+static jes16_hotkey_t    g_hotkey;
+static jes16_sys_state_t g_state;
 static bool              g_cyw43_ok = false;
-static uint16_t          g_prev_menu_pad = 0u;
+static bool              g_starting = false;    /* an entry is being loaded: keys typed now mean nothing */
+static uint16_t          g_prev_menu_pad[2];
 static queue_t           g_hid_queue;
+
+/* What the keys and buttons in the menu asked for. The main loop does it, because loading an entry takes long and the
+ * keys come in from callbacks of the Bluetooth stack. */
+static jes16_menu_action_t g_menu_act = JES16_MENU_ACT_NONE;
+
+static uint32_t now_ms(void) { return to_ms_since_boot(get_absolute_time()); }
 
 typedef enum {
     HID_MSG_KBD     = 0,
     HID_MSG_MOUSE   = 1,
-    HID_MSG_GAMEPAD = 2
+    HID_MSG_GAMEPAD = 2,
+    HID_MSG_PAD_GONE = 3
 } hid_msg_kind_t;
 
 typedef struct {
@@ -349,13 +282,6 @@ typedef struct {
     uint8_t len;
     uint8_t data[16];
 } hid_report_msg_t;
-
-/* Forward declarations for unified seamless HID sink */
-static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t act);
-static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len);
-static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons);
-static void bt_sink_on_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed);
-static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask);
 
 static void dbg_uart_puts(const char *s) {
     if (!s) return;
@@ -369,6 +295,8 @@ static void dbg_uart_puts(const char *s) {
  *    Runs USB SOF & HID polling exclusively on Core 1; forwards 8-byte boot
  *    keyboard reports safely to Core 0 via g_kbd_queue (zero SPI/UART races!).
  * ------------------------------------------------------------------------- */
+static void core1_dock_pump(void);
+
 static void core1_usb_host_main(void) {
     sleep_ms(50);
 
@@ -385,40 +313,96 @@ static void core1_usb_host_main(void) {
 
     while (true) {
         tuh_task();
+        core1_dock_pump();
+    }
+}
+
+/* JES-DG64 cartridge dock: a CDC device. Like the HID reports, its bytes go between the cores in queues; the client that
+ * asks the questions (jes16_dock.c) runs on Core 0, which owns the IPC bus to the SDRAM. */
+typedef struct {
+    uint8_t len;
+    uint8_t data[64];
+} dock_chunk_t;
+
+static queue_t       g_dock_rx, g_dock_tx;
+static volatile bool g_dock_connected = false;
+static uint8_t       g_dock_itf = TUSB_INDEX_INVALID_8; /* only Core 1 uses it */
+
+void tuh_cdc_mount_cb(uint8_t idx) {
+    tuh_itf_info_t info;
+    uint16_t vid = 0u, pid = 0u;
+    if (g_dock_itf != TUSB_INDEX_INVALID_8) return; /* one dock at a time */
+    if (!tuh_cdc_itf_get_info(idx, &info) || !tuh_vid_pid_get(info.daddr, &vid, &pid)) return;
+    if (vid != JES16_DOCK_USB_VID || pid != JES16_DOCK_USB_PID) return;
+    dock_chunk_t old; /* left over from the last time a dock was plugged in */
+    while (queue_try_remove(&g_dock_tx, &old)) { }
+    while (queue_try_remove(&g_dock_rx, &old)) { }
+    g_dock_itf = idx;
+    g_dock_connected = true;
+}
+
+void tuh_cdc_umount_cb(uint8_t idx) {
+    if (idx != g_dock_itf) return;
+    g_dock_itf = TUSB_INDEX_INVALID_8;
+    g_dock_connected = false;
+}
+
+static void core1_dock_pump(void) {
+    static dock_chunk_t out;
+    static bool have_out = false;
+    if (g_dock_itf == TUSB_INDEX_INVALID_8) {
+        have_out = false;
+        return;
+    }
+    /* Only as much as Core 0 has room for: the rest waits in the dock */
+    dock_chunk_t in;
+    while (!queue_is_full(&g_dock_rx)) {
+        in.len = (uint8_t)tuh_cdc_read(g_dock_itf, in.data, sizeof(in.data));
+        if (in.len == 0u) break;
+        (void)queue_try_add(&g_dock_rx, &in);
+    }
+    if (!have_out) have_out = queue_try_remove(&g_dock_tx, &out);
+    if (have_out && tuh_cdc_write_available(g_dock_itf) >= out.len) {
+        (void)tuh_cdc_write(g_dock_itf, out.data, out.len);
+        (void)tuh_cdc_write_flush(g_dock_itf);
+        have_out = false;
     }
 }
 
 /* V4-H7: Guarded Core 1 PIO-USB Host launcher (runs at boot on >=1.5A USB-C or dynamically on CLI 'usb on') */
 static bool core1_usb_started = false;
+/* A stack of its own in the main RAM. The default one, right below the 4 KB of Core 0, stays unused: if FAT32 and a
+ * Bluetooth interrupt together ever need more than 4 KB, they do not run into the stack of a running core. */
+static uint32_t g_core1_stack[2048];
 
 static void hw_start_usb_host_core(void) {
     if (!core1_usb_started) {
         core1_usb_started = true;
         multicore_reset_core1();
-        multicore_launch_core1(core1_usb_host_main);
+        multicore_launch_core1_with_stack(core1_usb_host_main, g_core1_stack, sizeof(g_core1_stack));
     }
 }
 
 /* V4-H8: Pre-flight SD FAT32 mount + target .BIT file & sync-word check BEFORE pulling FPGA_PROG_N=0
- * so pressing SW_MODE or running 'mode <x>' with a missing SD/file never wipes the running FPGA! */
+ * so starting an entry or running 'mode <x>' with a missing SD/file never wipes the running FPGA! */
 static int hw_validate_sd_bitstream(jes16_mode_t mode) {
     if (!hw_sd_card_present()) return -2;
     if (!hw_get_fpga_done()) {
         return 0; /* ECP5 is currently unconfigured; hw_stream_sd_to_flash will validate under PROG_N=0 */
     }
     if (!jes16_ipc_acquire_cpu_hold(&g_ipc_hal, hw_delay_ms, 25u)) {
-        return 0; /* Current FPGA design does not expose Bank 8 IPC slave; defer to PROG_N=0 loader */
+        return 0; /* A foreign FPGA design without the IPC slave: nothing to lose, the loader checks the file itself */
     }
 
     hw_sd_spi_claim(true);
-    rp_sd_ctx_t sd;
+    jes16_sd_t sd = rp_sd(false);
     jes16_fat32_t fs;
     jes16_fat32_file_t file;
     int rc = 0;
 
-    if (rp_sd_init(&sd) != 0) {
+    if (jes16_sd_start(&sd) != 0) {
         rc = -11;
-    } else if (jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) != 0) {
+    } else if (jes16_fat32_mount(&fs, jes16_sd_read, &sd) != 0) {
         rc = -12;
     } else if (jes16_fat32_open(&fs, jes16_mode_sd_path(mode), &file) != 0 || file.size_bytes < 64u) {
         rc = -13;
@@ -436,7 +420,7 @@ static int hw_validate_sd_bitstream(jes16_mode_t mode) {
     }
 
     hw_sd_spi_claim(false);
-    if (rc != 0 && !g_in_boot_menu) {
+    if (rc != 0 && !g_boot.open) {
         /* Resume running MC68030 + ECP5 session seamlessly without ever pulsing FPGA_PROG_N! */
         jes16_ipc_set_cpu_hold(&g_ipc_hal, false);
     }
@@ -459,9 +443,16 @@ void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
     }
 }
 
+/* Unplugged: nothing on it is pressed any more */
 void tuh_hid_umount_cb(uint8_t dev_addr, uint8_t instance) {
-    (void)dev_addr;
-    (void)instance;
+    uint8_t const itf_protocol = tuh_hid_interface_protocol(dev_addr, instance);
+    hid_report_msg_t msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.kind = (itf_protocol == HID_ITF_PROTOCOL_KEYBOARD) ? HID_MSG_KBD
+             : (itf_protocol == HID_ITF_PROTOCOL_MOUSE)    ? HID_MSG_MOUSE : HID_MSG_PAD_GONE;
+    msg.len = 8u;
+    msg.player_slot = (dev_addr > 1u) ? 1u : 0u;
+    (void)queue_try_add(&g_hid_queue, &msg);
 }
 
 void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
@@ -487,83 +478,19 @@ void tuh_hid_report_received_cb(uint8_t dev_addr, uint8_t instance,
     (void)tuh_hid_receive_report(dev_addr, instance);
 }
 
-static void enter_microsd_boot_menu(jes16_sys_state_t *st) {
-    g_in_boot_menu = false;
-    if (!hw_get_fpga_done() || !hw_sd_card_present()) return;
-    /* V4-CRIT-FW2: Wait >= 5 ms post-FPGA_DONE (clearing ECP5 1.34 ms por_cnt reset)
-     * and confirm JES16_IPC_STAT_HOLD_ACTIVE before claiming shared SPI0 microSD pins! */
-    sleep_ms(5);
-    if (!jes16_ipc_acquire_cpu_hold(&g_ipc_hal, hw_delay_ms, 25u)) return;
-    hw_sd_spi_claim(true);
-    rp_sd_ctx_t sd;
-    jes16_fat32_t fs;
-    if (rp_sd_init(&sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &sd) == 0) {
-        jes16_menu_load_from_fat32(&g_menu, &fs);
-    } else {
-        jes16_menu_init(&g_menu);
-    }
-    hw_sd_spi_claim(false);
-    g_in_boot_menu = true;
-    jes16_menu_render(&g_menu, &g_ipc_hal);
-    (void)st;
+/* -------------------------------------------------------------------------
+ * 6. Inputs (USB HID from Core 1, Bluetooth) -> running system or boot menu
+ * ------------------------------------------------------------------------- */
+static void post_menu_action(jes16_menu_action_t act) {
+    if (act == JES16_MENU_ACT_NONE || g_starting) return;
+    if (g_menu_act == JES16_MENU_ACT_NONE || g_menu_act == JES16_MENU_ACT_REDRAW) g_menu_act = act;
 }
 
-static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t act) {
-    if (act == JES16_MENU_ACT_REDRAW) {
-        jes16_menu_render(&g_menu, &g_ipc_hal);
-    } else if (act == JES16_MENU_ACT_RESCAN) {
-        enter_microsd_boot_menu(st);
-    } else if (act == JES16_MENU_ACT_MONITOR) {
-        jes16_ipc_set_overlay(&g_ipc_hal, true, false);
-        jes16_ipc_set_cpu_hold(&g_ipc_hal, false);
-        g_in_boot_menu = false;
-    } else if (act == JES16_MENU_ACT_BT_PAIR) {
-        jes16_bt_set_radio(&g_bt, true, true);
-        jes16_bt_set_scanning(&g_bt, true);
-        jes16_bt_set_discoverable(&g_bt, true);
-        jes16_bt_cyw43_start_pairing();
-        snprintf(g_menu.status_msg, sizeof(g_menu.status_msg),
-                 "BT 5.2 Pairing Active (Classic+BLE: '%s')", g_bt.local_name);
-        jes16_menu_render(&g_menu, &g_ipc_hal);
-    } else if (act == JES16_MENU_ACT_BOOT && g_menu.selected < g_menu.count) {
-        if (!jes16_ipc_acquire_cpu_hold(&g_ipc_hal, hw_delay_ms, 25u)) {
-            snprintf(g_menu.status_msg, sizeof(g_menu.status_msg), "IPC hold timeout (check FPGA DONE)");
-            jes16_menu_render(&g_menu, &g_ipc_hal);
-            return;
-        }
-        hw_sd_spi_claim(true);
-        jes16_fat32_t fs;
-        if (rp_sd_init(&g_menu_sd) == 0 && jes16_fat32_mount(&fs, rp_sd_read_sector, &g_menu_sd) == 0) {
-            hw_sd_spi_claim(false);
-            uint32_t loaded = 0u;
-            int rc = jes16_menu_boot_item(&g_menu.items[g_menu.selected], st, &g_hal, &g_ipc_hal, &fs, &loaded);
-            if (rc == 0 ||
-                (jes16_ipc_get_status(&g_ipc_hal) & JES16_IPC_STAT_MAGIC_MASK) != JES16_IPC_STAT_MAGIC) {
-                /* Exit Boot Menu cleanly both on normal IPC SDRAM boot (rc==0) and when switching
-                 * to a standalone non-IPC bitstream (e.g. Genesis/Mac/TI mode without Bank 8 IPC) */
-                g_in_boot_menu = false;
-            } else {
-                snprintf(g_menu.status_msg, sizeof(g_menu.status_msg), "Boot error %d (check microSD file)", rc);
-                jes16_menu_render(&g_menu, &g_ipc_hal);
-            }
-        } else {
-            hw_sd_spi_claim(false);
-        }
-    }
-}
-
-/*
- * Unified Seamless Bluetooth 5.2 (Classic+BLE) & USB HID Output Callbacks
- * Every OS & ROM receives native hardware events transparently via UART1 + Bank 8 IPC!
- */
 static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len) {
     (void)ctx;
     for (size_t i = 0u; i < len; i++) {
-        if (g_in_boot_menu && g_state_ptr) {
-            jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, data[i]);
-            if (act != JES16_MENU_ACT_NONE) {
-                handle_boot_menu_action(g_state_ptr, act);
-            }
+        if (g_boot.open) {
+            if (!g_starting) post_menu_action(jes16_menu_handle_byte(&g_menu, data[i]));
         } else if (uart_is_writable(uart1)) {
             uart_putc_raw(uart1, (char)data[i]);
         }
@@ -573,27 +500,168 @@ static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len) {
 static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons) {
     static uint8_t prev_buttons;
     (void)ctx;
-    jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], buttons, dx, dy);
-    if (!g_in_boot_menu) jes16_ipc_send_mouse(&g_ipc_hal, dx, dy, wheel, buttons, prev_buttons);
+    if (!g_boot.open) {
+        jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], buttons, dx, dy);
+        jes16_ipc_send_mouse(&g_ipc_hal, dx, dy, wheel, buttons, prev_buttons);
+    }
     prev_buttons = buttons;
 }
 
 static void bt_sink_on_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed) {
     (void)ctx;
     (void)modifiers;
-    if (!g_in_boot_menu) jes16_ipc_send_key(&g_ipc_hal, hid_code, pressed);
+    if (!g_boot.open) jes16_ipc_send_key(&g_ipc_hal, hid_code, pressed);
 }
 
 static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
     (void)ctx;
-    if (g_in_boot_menu && player == 0u && g_state_ptr) {
-        jes16_menu_action_t act = jes16_menu_handle_gamepad(&g_menu, pad_mask, g_prev_menu_pad);
-        g_prev_menu_pad = pad_mask;
-        if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(g_state_ptr, act);
+    const uint8_t p = player & 1u;
+    if (g_boot.open) {
+        if (!g_starting) post_menu_action(jes16_menu_handle_gamepad(&g_menu, pad_mask, g_prev_menu_pad[p]));
+    } else {
+        jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], g_bt.mouse_buttons, 0, 0);
+    }
+    g_prev_menu_pad[p] = pad_mask;
+}
+
+static void bt_sink_on_gamepad_raw(void *ctx, uint8_t player, uint16_t raw_mask) {
+    (void)ctx;
+    jes16_hotkey_pad(&g_hotkey, now_ms(), player, raw_mask);
+}
+
+static void bt_sink_filter_kbd(void *ctx, const uint8_t in[8], uint8_t out[8]) {
+    (void)ctx;
+    jes16_hotkey_filter_kbd(&g_hotkey, now_ms(), in, out);
+}
+
+/* Everything that must go on while Core 0 waits for the dock */
+static void service_inputs(void) {
+    tud_task();
+    if (g_cyw43_ok) jes16_bt_cyw43_poll();
+    jes16_sys_poll_usb_safety(&g_state, &g_hal);
+
+    /* Drain unified USB HID Keyboard, Mouse & Game Controller reports posted by Core 1 PIO-USB Host */
+    hid_report_msg_t hmsg;
+    while (queue_try_remove(&g_hid_queue, &hmsg)) {
+        if (hmsg.kind == HID_MSG_KBD) {
+            (void)jes16_bt_ingest_kbd_report(&g_bt, hmsg.data);
+        } else if (hmsg.kind == HID_MSG_MOUSE) {
+            jes16_bt_ingest_mouse_report(&g_bt, hmsg.data, hmsg.len);
+        } else if (hmsg.kind == HID_MSG_GAMEPAD) {
+            (void)jes16_bt_ingest_gamepad_report(&g_bt, hmsg.player_slot,
+                                                 JES16_PAD_PROFILE_GENERIC, hmsg.data, hmsg.len);
+        } else if (hmsg.kind == HID_MSG_PAD_GONE) {
+            jes16_bt_set_gamepad_mask(&g_bt, hmsg.player_slot, 0u);
+        }
+    }
+}
+
+/* -------------------------------------------------------------------------
+ * 7. Boot menu: what jes16_bootmenu.c needs from the board, and the ways to open it
+ * ------------------------------------------------------------------------- */
+static bool dock_io_send(void *ctx, const uint8_t *data, uint32_t len) {
+    (void)ctx;
+    const uint32_t t0 = now_ms();
+    if (!g_dock_connected) return false;
+    while (len > 0u) {
+        dock_chunk_t c;
+        c.len = (uint8_t)((len < sizeof(c.data)) ? len : sizeof(c.data));
+        memcpy(c.data, data, c.len);
+        while (!queue_try_add(&g_dock_tx, &c)) {
+            if (!g_dock_connected) return false;
+            if (now_ms() - t0 >= 100u) return true; /* the reply will not come, and the client tries again */
+            service_inputs();
+        }
+        data += c.len;
+        len  -= c.len;
+    }
+    return g_dock_connected;
+}
+
+static int dock_io_receive(void *ctx, uint8_t *buf, uint32_t max, uint32_t timeout_ms) {
+    (void)ctx;
+    const uint32_t t0 = now_ms();
+    dock_chunk_t c;
+    while (!queue_try_remove(&g_dock_rx, &c)) {
+        if (!g_dock_connected) return -1;
+        if (now_ms() - t0 >= timeout_ms) return 0;
+        service_inputs();
+    }
+    const uint32_t n = (c.len < max) ? c.len : max;
+    memcpy(buf, c.data, n);
+    return (int)n;
+}
+
+static const jes16_dock_io_t g_dock_io = { .send = dock_io_send, .receive = dock_io_receive, .ctx = NULL };
+
+static int boot_mount(void *ctx, jes16_fat32_t *fs) {
+    (void)ctx;
+    if (hw_sd_reinit() != 0) return -1;
+    return jes16_fat32_mount(fs, jes16_sd_read, &g_menu_sd);
+}
+
+static void boot_idle(void *ctx) {
+    (void)ctx;
+    service_inputs();
+}
+
+static void on_leaving_system(void *ctx) {
+    jes16_bootmenu_leave_game((jes16_bootmenu_t *)ctx, now_ms());
+}
+
+/* A cartridge takes over a minute to copy: SW_RST stops it, and the main loop then does the rest of SW_RST */
+static bool boot_busy(void *ctx) {
+    (void)ctx;
+    return gpio_get(JES16_PIN_BTN_RST_N);
+}
+
+static void forget_held_buttons(void) {
+    g_prev_menu_pad[0] = 0xFFFFu; /* what is down now does nothing in the menu before it was let go */
+    g_prev_menu_pad[1] = 0xFFFFu;
+    g_menu_act = JES16_MENU_ACT_NONE;
+}
+
+/* After power-on and SW_RST: menu with countdown. Without a card the Stage-1 monitor just goes on. */
+static void enter_microsd_boot_menu(void) {
+    if (!hw_get_fpga_done() || !hw_sd_card_present()) return;
+    /* V4-CRIT-FW2: Wait >= 5 ms post-FPGA_DONE (clearing ECP5 1.34 ms por_cnt reset)
+     * and confirm JES16_IPC_STAT_HOLD_ACTIVE before claiming shared SPI0 microSD pins! */
+    sleep_ms(5);
+    forget_held_buttons();
+    if (jes16_bootmenu_open(&g_boot, now_ms(), false) != 0) dbg_uart_puts("[JES-68K] No boot menu: the FPGA does not answer\r\n");
+}
+
+/* The user wants the menu while a system runs: keyboard, gamepad, SW_MODE and CLI all end up here */
+static void request_boot_menu(void) {
+    if (g_boot.open) {
+        g_menu.countdown_active = false;
+        jes16_bootmenu_action(&g_boot, now_ms(), JES16_MENU_ACT_REDRAW);
         return;
     }
-    g_prev_menu_pad = pad_mask;
-    jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], g_bt.mouse_buttons, 0, 0);
+    forget_held_buttons();
+    int rc = jes16_bootmenu_open(&g_boot, now_ms(), true);
+    if (rc != 0) {
+        char msg[96];
+        snprintf(msg, sizeof(msg), "ERR no boot menu (%d): the FPGA does not answer, and VIRT68K.BIT could not be loaded\r\n", rc);
+        dbg_uart_puts(msg);
+        tud_cdc_n_write_str(1, msg);
+        tud_cdc_n_write_flush(1);
+    }
+}
+
+static void handle_boot_menu_action(jes16_menu_action_t act) {
+    if (act == JES16_MENU_ACT_BT_PAIR) {
+        jes16_bt_set_radio(&g_bt, true, true);
+        jes16_bt_set_scanning(&g_bt, true);
+        jes16_bt_set_discoverable(&g_bt, true);
+        jes16_bt_cyw43_start_pairing();
+        snprintf(g_menu.status_msg, sizeof(g_menu.status_msg),
+                 "BT 5.2 Pairing Active (Classic+BLE: '%s')", g_bt.local_name);
+        act = JES16_MENU_ACT_REDRAW;
+    }
+    g_starting = (act == JES16_MENU_ACT_BOOT || act == JES16_MENU_ACT_MONITOR);
+    jes16_bootmenu_action(&g_boot, now_ms(), act);
+    g_starting = false;
 }
 
 int main(void) {
@@ -614,9 +682,14 @@ int main(void) {
         .on_gamepad_state = bt_sink_on_gamepad,
         .on_led_update    = NULL,
         .ctx              = NULL,
+        .on_gamepad_raw   = bt_sink_on_gamepad_raw,
+        .filter_kbd       = bt_sink_filter_kbd,
     };
+    jes16_hotkey_init(&g_hotkey);
     jes16_bt_init(&g_bt, &bt_sink);
     queue_init(&g_hid_queue, sizeof(hid_report_msg_t), 24u);
+    queue_init(&g_dock_rx, sizeof(dock_chunk_t), 32u); /* two whole replies */
+    queue_init(&g_dock_tx, sizeof(dock_chunk_t), 4u);
 
     /* Native USB-C J_PWR Device stack (RhPort 0: Dual CDC) */
     tud_init(0);
@@ -649,15 +722,25 @@ int main(void) {
     gpio_set_function(JES16_PIN_IPC_UART_TX, GPIO_FUNC_UART);
     gpio_set_function(JES16_PIN_IPC_UART_RX, GPIO_FUNC_UART);
 
-    jes16_sys_state_t state;
-    g_state_ptr = &state;
-    jes16_sys_init(&state, &g_hal);
+    jes16_sys_init(&g_state, &g_hal);
+    g_state.mode_unknown = true; /* the flash keeps the bitstream that was started last */
+    g_boot.menu             = &g_menu;
+    g_boot.sys              = &g_state;
+    g_boot.hal              = &g_hal;
+    g_boot.ipc              = &g_ipc_hal;
+    g_boot.dock             = &g_dock_io;
+    g_boot.mount            = boot_mount;
+    g_boot.busy             = boot_busy;
+    g_boot.write_sector     = jes16_sd_write;
+    g_boot.idle             = boot_idle;
+    g_state.leaving         = on_leaving_system;
+    g_state.leaving_ctx     = &g_boot;
 
     /* Bring up Built-In Raspberry Pi RM2 (CYW43439 BT 5.2 Classic + BLE) via BTstack on GPIO37..40 */
     g_cyw43_ok = jes16_bt_cyw43_init(&g_bt);
 
     /* Start Core 1 PIO-USB Host only when USB host power is enabled (>= 1.5A USB-C source) */
-    if (state.usb_power_enabled) {
+    if (g_state.usb_power_enabled) {
         hw_start_usb_host_core();
     } else {
         dbg_uart_puts("[JES-68K] 500mA USB-C debug source detected -> host ports kept OFF (use 'usb on' or >=1.5A brick)\r\n");
@@ -667,62 +750,54 @@ int main(void) {
     sleep_ms(120);
     if (!hw_get_fpga_done() && hw_sd_card_present()) {
         dbg_uart_puts("[JES-68K] Blank ECP5 flash detected -> auto-flashing /JES16/BIT/VIRT68K.BIT...\r\n");
-        (void)jes16_sys_load_mode_from_sd(&state, &g_hal, JES16_MODE_NETBSD_VIRT68K);
+        (void)jes16_sys_load_mode_from_sd(&g_state, &g_hal, JES16_MODE_NETBSD_VIRT68K);
         sleep_ms(120);
     }
-    if (hw_get_fpga_done() && hw_sd_card_present()) {
-        enter_microsd_boot_menu(&state);
-    }
+    enter_microsd_boot_menu();
 
-    uint32_t last_tick_ms = to_ms_since_boot(get_absolute_time());
-    bool prev_mode_btn = true;
     bool prev_rst_btn  = true;
     char cli_line[96];
     size_t cli_len = 0u;
 
     while (true) {
-        tud_task();
-        if (g_cyw43_ok) jes16_bt_cyw43_poll();
-        jes16_sys_poll_usb_safety(&state, &g_hal);
-        if (state.usb_power_enabled && !core1_usb_started) {
+        service_inputs();
+        if (g_state.usb_power_enabled && !core1_usb_started) {
             hw_start_usb_host_core();
         }
 
-        /* Drain unified USB HID Keyboard, Mouse & Game Controller reports posted by Core 1 PIO-USB Host */
-        hid_report_msg_t hmsg;
-        while (queue_try_remove(&g_hid_queue, &hmsg)) {
-            if (hmsg.kind == HID_MSG_KBD) {
-                (void)jes16_bt_ingest_kbd_report(&g_bt, hmsg.data);
-            } else if (hmsg.kind == HID_MSG_MOUSE) {
-                jes16_bt_ingest_mouse_report(&g_bt, hmsg.data, hmsg.len);
-            } else if (hmsg.kind == HID_MSG_GAMEPAD) {
-                (void)jes16_bt_ingest_gamepad_report(&g_bt, hmsg.player_slot,
-                                                     JES16_PAD_PROFILE_GENERIC, hmsg.data, hmsg.len);
-            }
-        }
-
         /* Drive front-panel Blue Bluetooth 5.2 LED (D_BT on GPIO41) */
-        uint32_t now_ms = to_ms_since_boot(get_absolute_time());
-        gpio_put(JES16_PIN_LED_BT, jes16_bt_led_state(&g_bt, now_ms) ? 1 : 0);
+        gpio_put(JES16_PIN_LED_BT, jes16_bt_led_state(&g_bt, now_ms()) ? 1 : 0);
 
-        /* 1-second auto-boot countdown tick while Boot Menu is displayed */
-        if (g_in_boot_menu && (now_ms - last_tick_ms) >= 1000u) {
-            last_tick_ms = now_ms;
-            jes16_menu_action_t act = jes16_menu_tick_1s(&g_menu);
-            if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(&state, act);
+        /* Boot menu from a running system: keyboard, gamepad and SW_MODE here, the CLI below */
+        if (jes16_hotkey_poll(&g_hotkey, now_ms(), !gpio_get(JES16_PIN_BTN_MODE_N))) {
+            jes16_bt_release_keys(&g_bt); /* while the system still runs, or Ctrl and Alt stay down in it */
+            g_state.menu_requested = true;
         }
+        if (g_state.menu_requested) {
+            g_state.menu_requested = false;
+            request_boot_menu();
+        }
+
+        /* The menu: what the keys asked for, then what it does by itself (countdown, card, cartridge in the dock) */
+        if (g_menu_act != JES16_MENU_ACT_NONE) {
+            jes16_menu_action_t act = g_menu_act;
+            g_menu_act = JES16_MENU_ACT_NONE;
+            handle_boot_menu_action(act);
+        }
+        jes16_bootmenu_poll(&g_boot, now_ms());
+        jes16_bootmenu_autosave(&g_boot, now_ms());
 
         /* Front SW_RST: clean hardware reboot of Lattice ECP5 + MC68030 */
         bool cur_rst_btn = gpio_get(JES16_PIN_BTN_RST_N);
         if (prev_rst_btn && !cur_rst_btn) {
-            g_in_boot_menu = false;
+            jes16_bootmenu_leave_game(&g_boot, now_ms());
+            g_boot.open = false;
             hw_set_fpga_prog_n(false);
             sleep_ms(10);
             hw_set_fpga_prog_n(true);
             sleep_ms(200);
-            if (hw_get_fpga_done()) {
-                enter_microsd_boot_menu(&state);
-            }
+            g_state.fpga_used = false;
+            enter_microsd_boot_menu();
         }
         prev_rst_btn = cur_rst_btn;
 
@@ -737,9 +812,8 @@ int main(void) {
         }
         while (tud_cdc_n_available(0)) {
             uint8_t ch = (uint8_t)tud_cdc_n_read_char(0);
-            if (g_in_boot_menu) {
-                jes16_menu_action_t act = jes16_menu_handle_byte(&g_menu, ch);
-                if (act != JES16_MENU_ACT_NONE) handle_boot_menu_action(&state, act);
+            if (g_boot.open) {
+                post_menu_action(jes16_menu_handle_byte(&g_menu, ch));
             } else if (uart_is_writable(uart1)) {
                 uart_putc_raw(uart1, (char)ch);
             }
@@ -751,12 +825,13 @@ int main(void) {
             if (c == '\r' || c == '\n') {
                 if (cli_len > 0u) {
                     cli_line[cli_len] = '\0';
-                    char resp[384];
-                    int cli_rc = jes16_cli_exec_ext(&state, &g_hal, &g_bt, cli_line, resp, sizeof(resp));
+                    static char resp[640];
+                    int cli_rc = jes16_cli_exec_ext(&g_state, &g_hal, &g_bt, cli_line, resp, sizeof(resp));
                     const char *trimmed = cli_line;
                     while (*trimmed == ' ' || *trimmed == '\t') trimmed++;
                     if (cli_rc == 0 && strncmp(trimmed, "mode ", 5u) == 0) {
-                        g_in_boot_menu = false;
+                        g_boot.open = false;
+                        g_state.fpga_used = true; /* its CPU runs already */
                     }
                     tud_cdc_n_write_str(1, resp);
                     tud_cdc_n_write_flush(1);
@@ -766,20 +841,6 @@ int main(void) {
                 cli_line[cli_len++] = c;
             }
         }
-
-        /* Cycle mode on front SW_MODE press (validates SD mount & target .BIT file BEFORE FPGA_PROG_N=0!) */
-        bool cur_mode_btn = gpio_get(JES16_PIN_BTN_MODE_N);
-        if (prev_mode_btn && !cur_mode_btn) {
-            jes16_mode_t next = (jes16_mode_t)((state.active_mode + 1) % JES16_MODE_COUNT);
-            if (jes16_sys_load_mode_from_sd(&state, &g_hal, next) == 0) {
-                g_in_boot_menu = false;
-                if (next == JES16_MODE_NETBSD_VIRT68K && hw_get_fpga_done()) {
-                    enter_microsd_boot_menu(&state);
-                }
-            }
-            sleep_ms(200);
-        }
-        prev_mode_btn = cur_mode_btn;
     }
     return 0;
 }

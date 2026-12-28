@@ -43,17 +43,30 @@ set(JES16_SYSCTRL_SRCS
     src/jes16_bt.c
     src/jes16_bt_cyw43.c
     src/jes16_menu.c
+    src/jes16_hotkey.c
+    src/jes16_dock.c
+    src/jes16_bootmenu.c
+    src/jes16_saves.c
+    src/jes16_sdspi.c
+    src/jes16_fat32_write.c
     src/usb_descriptors.c
     src/main_pico.c
 )
 
+# The framing of the dock's protocol is the dock's own source file, not a copy. Its include folder is for this file only:
+# it also has a tusb_config.h.
+set(JES_DG64_DIR ${CMAKE_CURRENT_LIST_DIR}/../cart_dock_genesis)
+set(JECD_SRC ${JES_DG64_DIR}/src/jecd_protocol.c)
+set_source_files_properties(${JECD_SRC} PROPERTIES INCLUDE_DIRECTORIES ${JES_DG64_DIR}/include)
+
 add_executable(jes16_sysctrl
     ${JES16_SYSCTRL_SRCS}
+    ${JECD_SRC}
     ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/dcd_pio_usb.c
     ${PICO_TINYUSB_PATH}/src/portable/raspberrypi/pio_usb/hcd_pio_usb.c
 )
 
-set_source_files_properties(${JES16_SYSCTRL_SRCS} PROPERTIES
+set_source_files_properties(${JES16_SYSCTRL_SRCS} ${JECD_SRC} PROPERTIES
     COMPILE_OPTIONS "-Wall;-Wextra;-Werror"
 )
 
@@ -62,6 +75,7 @@ target_compile_definitions(jes16_sysctrl PRIVATE
     CYW43_ENABLE_BLUETOOTH=1
     CYW43_LWIP=0
     CYW43_PIO_CLOCK_DIV_INT=4
+    PICO_STACK_SIZE=0x1000
 )
 
 target_include_directories(jes16_sysctrl PRIVATE

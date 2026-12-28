@@ -205,9 +205,12 @@ void jes16_bt_cyw43_poll(void) {
                                      "BT Classic HID", -52);
             }
             break;
-        case BT_EVT_HID_CLOSED:
+        case BT_EVT_HID_CLOSED: {
+            static const uint8_t no_keys[8] = { 0u };
             jes16_bt_set_gamepad_mask(s_bt, 0u, 0u);
+            (void)jes16_bt_ingest_kbd_report(s_bt, no_keys);
             break;
+        }
         case BT_EVT_HID_REPORT: {
             const uint8_t *rep = ev.data;
             uint16_t rlen = ev.len;

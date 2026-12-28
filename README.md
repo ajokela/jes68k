@@ -12,7 +12,7 @@ Just as **Model JES-01** united two rival 8-bit eras (`W65C02S` NES + `Z84C00` S
 
 One chassis boots true 32-bit UNIX workstations (**NetBSD 11**, **Linux 6.12 LTS**, **OpenBSD 5.5**, **SunOS 4.1.1**), **Classic Macintosh IIci / System 7**, **Commodore Amiga 3000 (ECS)**, **Sega Genesis / Mega Drive** (sharing JES-01's 9-bit `RGB333` 512-color palette depth + the matching `JES-DG64` 64-pin cart dock), and **TI-89 / TI-92 Plus / Voyage 200**, plus **Win311-030**, our own Windows 3.11 for the 68030.
 
-**What runs where today:** all of these systems run in the browser emulator. The FPGA design for the real board covers Linux, NetBSD and Win311-030 so far; the others still need their chipset logic there. No board has been built yet.
+**What runs where today:** all of these systems run in the browser emulator. The FPGA designs for the real board cover Linux, NetBSD, Win311-030 and Sega Genesis so far, tested in simulation; the others still need their chipset logic there ([plan](docs/07-fpga-systems-plan.md)). On the board the real `MC68030` and `MC68882` run every system; the table names the CPU of the original machine. No board has been built yet.
 
 | Target Mode | Core Architecture | Video | Audio | Media / I/O |
 |---|---|---|---|---|
@@ -35,6 +35,7 @@ One chassis boots true 32-bit UNIX workstations (**NetBSD 11**, **Linux 6.12 LTS
 8. [`rtl/`](rtl/) — Synthesizable Lattice ECP5-85F Verilog SoC ([`jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v), 205/205 LPF pin parity) & Icarus Verilog testbenches for `MC68030` ↔ `NetBSD/virt68k` (128 MB SDRAM, `640×480` graphics screen, keyboard and mouse event queue, `vioif(4)` Dual 10/100 RMII/MDIO Ethernet, `ld(4)` microSD block DMA, HDMI `LVCMOS33D` + `PCM5102A` I2S audio), Classic Mac II/SE/30, JES-16 Crossover, and TI-89 / TI-92 Plus.
 9. [`firmware/`](firmware/), [`boot/`](boot/) & [`tools/`](tools/) — Flashable Pico SDK + TinyUSB `RP2350B` firmware projects (`jes16_sysctrl` & `jes_dg64_dock`), `NetBSD/virt68k` Big-Endian `bootinfo` & `MC68030` Day-1 bring-up ROM builder ([`boot/m68k_bootrom/`](boot/m68k_bootrom/)), host CLI ([`jes16_cart_tool.py`](tools/jes16_cart_tool.py)), microSD packager ([`jes16_sd_builder.py`](tools/jes16_sd_builder.py)), and unified [`Makefile`](Makefile) (`make test`, `make pcb`, `make fab`, `make enclosures`, `make bitstream`).
 10. [`docs/05-bringup-and-production-guide.md`](docs/05-bringup-and-production-guide.md), [`JTAG.md`](JTAG.md), & [`PRE_ORDER_CHECKS.md`](PRE_ORDER_CHECKS.md) — PCBWay 6-layer/4-layer order specs, pre-order verification checklist, JTAG flying-lead guide, Snow White FDM 3D-printing settings, firmware/bitstream build commands, and 5-stage hardware bring-up checklist.
+11. [`docs/07-fpga-systems-plan.md`](docs/07-fpga-systems-plan.md) — Which systems the board's FPGA design covers today, what is missing for the others, and in which order they are built
 
 ---
 

@@ -13,6 +13,7 @@
 #include "jes16_hid_kbd.h"
 #include "jes16_menu.h"
 #include "jes16_w25q.h"
+#include "virtual_board.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -474,6 +475,16 @@ int main(void) {
     assert(memcmp(vfl.mem, big_bit, sizeof(big_bit)) == 0);
     printf("  [PASS] MBR+FAT32 -> 4KB streaming W25Q128 erase/program/verify (24KB, 6 sectors, CRC-32 match) verified\n");
 
+    /* The same bitstream once more wears nothing out; one changed byte costs one sector */
+    const uint32_t first_crc = prog_crc;
+    for (uint32_t changed = 0u; changed < 2u; changed++) {
+        if (changed) vfl.mem[9000] ^= 0x40u;
+        assert(jes16_fat32_open(&fs, "/JES16/BIT/VIRT68K.BIT", &f) == 0);
+        assert(jes16_w25q_stream_program_ecp5(&fhal, test_fat_stream, &ts, &prog_bytes, &prog_crc) == 0);
+        assert(vfl.erases == 6u + changed && vfl.page_progs == 96u + 16u * changed && prog_crc == first_crc);
+    }
+    printf("  [PASS] Flash sectors that are right already are left alone\n");
+
     /* Test 7: Corrupt bitstream in FAT32 rejected BEFORE erasing a single flash sector! */
     big_bit[16] = 0x00u; big_bit[17] = 0x00u;
     build_virtual_fat32(&vdisk, "BADBIT  BIT", big_bit, 4096u);
@@ -710,5 +721,11 @@ int main(void) {
     }
 
     printf("ALL JES-16 RP2350B SYSTEM CONTROLLER UNIT TESTS PASSED!\n");
-    return 0;
+#ifdef WITH_DOCK_TESTS /* the one image for the Cortex-M33 (test-cosim) also runs the dock's own tests */
+    extern int test_dock_bus_main(void);
+    extern int test_dock_commands_main(void);
+    if (test_dock_bus_main() != 0 || test_dock_commands_main() != 0) return 1;
+#endif
+    if (test_dock_client_main() != 0) return 1;
+    return test_boot_menu_main();
 }

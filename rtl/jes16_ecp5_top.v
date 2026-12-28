@@ -14,6 +14,8 @@
 //     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 128MB SDRAM!)
 //   - 4 KB DP16KD EBR FIFOs on BOTH HDMI VT100 & 115200 UART TX w/ live VT100 backpressure!
 //   - Dual 100M RMII Ethernet (vioif0/1) w/ RMII 1.2 odd-dibit EOF & 4-frame 8KB RX ring FIFOs!
+//   - One bitstream per system: JES16_GENESIS builds the Genesis chips instead of the virt68k machine. The CPU is always the
+//     real MC68030, and the controller link, the text screen and the boot menu are the same in every bitstream.
 //   - Hardened microSD SPI engine (CMD58 SDSC/SDHC, N_RC/N_WR gaps, 128ms timeout, scatter-gather!)
 // ============================================================================
 `timescale 1ns/1ps
@@ -363,6 +365,58 @@ module jes16_ecp5_top (
         .dma_be(ipc_be), .dma_wdata(ipc_wdata), .dma_rdata(sdram_rdata), .dma_ack(ipc_ack)
     );
 
+    wire [9:0]  hdmi_pix_x, hdmi_pix_y;
+    wire        tty_tx_valid;
+    wire [7:0]  tty_tx_data;
+    wire        vt100_fifo_full;
+    wire        tty_rx_valid;
+    wire [7:0]  tty_rx_data;
+    wire        sys_pic;                         // 1 = the system's own picture instead of the text screen
+    wire [7:0]  sys_r, sys_g, sys_b;
+    wire        pcm_req;
+    wire [15:0] pcm_left, pcm_right;
+
+`ifdef JES16_GENESIS
+    // ------------------------------------------------------------------------
+    // 5. Sega Genesis: picture chip, Z80, sound chips and joypads around the MC68030
+    // ------------------------------------------------------------------------
+    wire z80_runs;
+    jes16_genesis_core u_genesis (
+        .clk_sys(clk_sys_50m), .clk_bus(clk_bus_100m), .rst_n(sys_rst_n), .rst_bus_n(rst_100m_n), .hold(ipc_cpu_hold),
+        .cpu_a(fpga_a_bus), .cpu_d_out(fpga_d_in), .cpu_d_in(fpga_d_out), .fpga_d_oe(fpga_d_oe),
+        .cpu_rw(fpga_rw), .cpu_as_n(fpga_as_n), .cpu_ds_n(fpga_ds_n), .cpu_siz({fpga_siz1, fpga_siz0}),
+        .cpu_fc({fpga_fc2, fpga_fc1, fpga_fc0}), .cpu_rmc_n(fpga_rmc_n),
+        .cpu_data_dir(fpga_data_dir), .cpu_data_oe_n(fpga_data_oe_n), .cpu_dsack0_n(fpga_dsack0_n), .cpu_dsack1_n(fpga_dsack1_n),
+        .cpu_berr_n(fpga_berr_n), .cpu_ciin_n(fpga_ciin_n), .cpu_avec_n(fpga_avec_n), .ipl_n(fpga_ipl_n),
+        .cpu_req(cpu_req), .cpu_we(cpu_we), .cpu_word_addr(cpu_addr), .cpu_be(cpu_be), .cpu_wdata(cpu_wdata), .cpu_ack(cpu_ack),
+        .dma_req(net0_req), .dma_word_addr(net0_addr), .dma_ack(net0_ack),
+        .z80_req(net1_req), .z80_word_addr(net1_addr), .z80_ack(net1_ack), .sdram_rdata(sdram_rdata),
+        .pad1(ipc_pad1_state), .pad2(ipc_pad2_state),
+        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .vid_r(sys_r), .vid_g(sys_g), .vid_b(sys_b),
+        .pcm_req(pcm_req), .pcm_left(pcm_left), .pcm_right(pcm_right), .z80_runs(z80_runs)
+    );
+    assign sys_pic        = !ipc_cpu_hold;
+    assign fpga_br_n      = 1'b1;
+    assign cpu_halt_req_n = 1'b1;
+    assign cpu_sw_rst_n   = 1'b1;
+    assign tty_tx_valid   = ipc_tty_valid;       // only the boot menu writes text
+    assign tty_tx_data    = ipc_tty_data;
+
+    // Only reads on these two, nobody on the others
+    assign {net0_we, net0_be, net0_wdata} = {1'b0, 4'hF, 32'd0};
+    assign {net1_we, net1_be, net1_wdata} = {1'b0, 4'hF, 32'd0};
+    assign {blk_req, blk_we, blk_addr, blk_be, blk_wdata} = 63'd0;
+    assign {vid_req, vid_urgent, vid_addr} = 27'd0;
+
+    // The microSD card belongs to the RP2350B all the time; the network sleeps
+    assign {sd_clk, sd_cmd, sd_d3} = 3'bZZZ;
+    assign sd_ready  = 1'b0;
+    assign {eth_txd1, eth_txd0, eth_txen, eth1_txd1, eth1_txd0, eth1_txen, eth_mdc, eth_rst_n} = 8'd0;
+    assign eth_mdio  = 1'bZ;
+    assign ipc_irq_n = 1'b1;
+    assign led_z80   = z80_runs;
+    assign led_eth   = 1'b0;
+`else
     // ------------------------------------------------------------------------
     // 5. 100 MHz MC68030 Bridge + ld(4) microSD + Dual 100M Ethernet (vioif0/1)
     // ------------------------------------------------------------------------
@@ -385,9 +439,8 @@ module jes16_ecp5_top (
     wire [3:0]  vio2_be;
     wire [31:0] vio2_wdata, vio2_rdata;
 
-    wire        bridge_tty_tx_valid, tty_rx_valid, tty_irq;
-    wire [7:0]  bridge_tty_tx_data,  tty_rx_data;
-    wire        vt100_fifo_full;
+    wire        bridge_tty_tx_valid, tty_irq;
+    wire [7:0]  bridge_tty_tx_data;
 
     jes16_m68030_virt68k_bridge #(
         .CLK_NS(10),
@@ -424,8 +477,8 @@ module jes16_ecp5_top (
     );
 
     // Multiplex console TX: RP2350B Boot Menu (via IPC) OR MC68030 Goldfish TTY!
-    wire       tty_tx_valid = ipc_tty_valid || bridge_tty_tx_valid;
-    wire [7:0] tty_tx_data  = ipc_tty_valid ? ipc_tty_data : bridge_tty_tx_data;
+    assign     tty_tx_valid = ipc_tty_valid || bridge_tty_tx_valid;
+    assign     tty_tx_data  = ipc_tty_valid ? ipc_tty_data : bridge_tty_tx_data;
 
     // Clean MicroSD Bus Handoff: when RP2350B asserts ipc_cpu_hold=1 for Boot Menu FAT32 reads,
     // ECP5 holds u_vio_blk in reset and tri-states sd_clk / sd_cmd / sd_d3 (zero SPI contention!).
@@ -535,12 +588,27 @@ module jes16_ecp5_top (
         .tx_ok_cnt(), .rx_ok_cnt(), .rx_crc_err_cnt(), .rx_drop_cnt()
     );
 
+    jes16_video_input u_video_input (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n), .dev_rst(jdev_rst),
+        .reg_cs(jdev_cs), .reg_we(jdev_we), .reg_addr(jdev_addr), .reg_be(jdev_be),
+        .reg_wdata(jdev_wdata), .reg_rdata(jdev_rdata),
+        .evt_valid(evt_valid), .evt_data(evt_data),
+        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y),
+        .fb_active(sys_pic), .fb_r(sys_r), .fb_g(sys_g), .fb_b(sys_b),
+        .vid_req(vid_req), .vid_urgent(vid_urgent), .vid_word_addr(vid_addr),
+        .vid_rvalid(sdram_rvalid), .vid_ack(vid_ack), .vid_rdata(sdram_rdata)
+    );
+
+    assign {pcm_left, pcm_right} = 32'd0;
+    assign ipc_irq_n = ~(vio0_irq | vio1_irq | vio2_irq | tty_irq);
+    assign led_z80   = eth1_link_up;
+    assign led_eth   = eth0_link_up | sd_ready;
+`endif
+
     // ------------------------------------------------------------------------
     // 6. HDMI 640x480@60Hz Live 80x30 VT100 Console + PCM5102A Stereo I2S Audio
     // ------------------------------------------------------------------------
-    wire [9:0] hdmi_pix_x, hdmi_pix_y;
-    wire [7:0] vt_r, vt_g, vt_b, fb_r, fb_g, fb_b;
-    wire       fb_active;
+    wire [7:0] vt_r, vt_g, vt_b;
 
     jes16_hdmi_vt100 u_hdmi_vt100 (
         .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
@@ -550,29 +618,18 @@ module jes16_ecp5_top (
         .ready(), .cursor_col(), .cursor_row()
     );
 
-    jes16_video_input u_video_input (
-        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n), .dev_rst(jdev_rst),
-        .reg_cs(jdev_cs), .reg_we(jdev_we), .reg_addr(jdev_addr), .reg_be(jdev_be),
-        .reg_wdata(jdev_wdata), .reg_rdata(jdev_rdata),
-        .evt_valid(evt_valid), .evt_data(evt_data),
-        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y),
-        .fb_active(fb_active), .fb_r(fb_r), .fb_g(fb_g), .fb_b(fb_b),
-        .vid_req(vid_req), .vid_urgent(vid_urgent), .vid_word_addr(vid_addr),
-        .vid_rvalid(sdram_rvalid), .vid_ack(vid_ack), .vid_rdata(sdram_rdata)
-    );
-
     jes16_hdmi_audio u_hdmi_audio (
         .clk_50m(clk_sys_50m), .clk_pix_25m(clk_pix_25m), .clk_tmds_125m(clk_tmds_125m),
         .rst_n(sys_rst_n),
-        .test_pattern_en(1'b0), .ext_r(fb_active ? fb_r : vt_r), .ext_g(fb_active ? fb_g : vt_g), .ext_b(fb_active ? fb_b : vt_b),
+        .test_pattern_en(1'b0), .ext_r(sys_pic ? sys_r : vt_r), .ext_g(sys_pic ? sys_g : vt_g), .ext_b(sys_pic ? sys_b : vt_b),
         .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .pix_de(), .pix_hsync(), .pix_vsync(),
         .tmds_ch0(), .tmds_ch1(), .tmds_ch2(),
         .hdmi_d0_p(hdmi_d0_p_raw), .hdmi_d0_n(hdmi_d0_n_raw),
         .hdmi_d1_p(hdmi_d1_p_raw), .hdmi_d1_n(hdmi_d1_n_raw),
         .hdmi_d2_p(hdmi_d2_p_raw), .hdmi_d2_n(hdmi_d2_n_raw),
         .hdmi_clk_p(hdmi_clk_p_raw), .hdmi_clk_n(hdmi_clk_n_raw),
-        .audio_enable(sys_rst_n), .pcm_left(16'h0000), .pcm_right(16'h0000),
-        .pcm_req(), .i2s_bck(i2s_bck), .i2s_lrck(i2s_lrck), .i2s_data(i2s_data), .audio_mute_n(audio_mute_n)
+        .audio_enable(sys_rst_n), .pcm_left(pcm_left), .pcm_right(pcm_right),
+        .pcm_req(pcm_req), .i2s_bck(i2s_bck), .i2s_lrck(i2s_lrck), .i2s_data(i2s_data), .audio_mute_n(audio_mute_n)
     );
 
     // ------------------------------------------------------------------------
@@ -692,9 +749,6 @@ module jes16_ecp5_top (
     end
 
     assign ipc_uart_tx = uart_sh[0];
-    assign ipc_irq_n   = ~(vio0_irq | vio1_irq | vio2_irq | tty_irq);
     assign led_68k     = ~fpga_as_n;
-    assign led_z80     = eth1_link_up;
-    assign led_eth     = eth0_link_up | sd_ready;
 
 endmodule

@@ -47,8 +47,17 @@
 /* Full 16-Bit Bidirectional Genesis Data Bus (MCU_D0..MCU_D15) */
 #define DG64_PIN_D_BASE         32u  /* GPIO32..GPIO47 -> MCU_D0..MCU_D15 */
 
+/* A byte address goes to the slot in three parts: latch H (VA23..17 and /M3), latch M (VA16..9), GPIO0..7 (VA8..1) */
+#define DG64_TIME_BASE          0xA13000u  /* mapper registers of the cartridge, $A130F1..$A130FF */
+
+static inline uint8_t dg64_addr_low(uint32_t byte_addr) { return (uint8_t)((byte_addr >> 1) & 0xFFu); }
+static inline uint8_t dg64_addr_mid(uint32_t byte_addr) { return (uint8_t)((byte_addr >> 9) & 0xFFu); }
+static inline uint8_t dg64_addr_hi(uint32_t byte_addr) {
+    return (uint8_t)(((byte_addr >> 17) & 0x7Fu) | 0x80u); /* /M3 = 1: Genesis mode */
+}
+
 typedef struct {
-    bool     (*power_set)(bool enable);
+    bool     (*power_set)(bool enable); /* false when the slot could not be switched on (overload) */
     bool     (*is_powered)(void);
     bool     (*is_fault)(void);
     bool     (*is_cart_inserted)(void); /* True when /CART (B32) is pulled LOW */
@@ -92,8 +101,12 @@ int      dg64_power_up(dg64_reader_t *r);
 void     dg64_power_down(dg64_reader_t *r);
 uint16_t dg64_read_word(dg64_reader_t *r, uint32_t byte_addr);
 int      dg64_probe_header(dg64_reader_t *r, dg64_cart_info_t *info);
+int      dg64_read_rom_range(dg64_reader_t *r, const dg64_cart_info_t *info, uint32_t off, uint8_t *out, uint32_t len);
 int      dg64_read_rom(dg64_reader_t *r, const dg64_cart_info_t *info, uint8_t *out, uint32_t max_len);
 uint16_t dg64_compute_md_checksum(const uint8_t *rom, uint32_t rom_size);
+/* Offsets and lengths of battery RAM count its bytes: on an odd-byte RAM offset 1 is cartridge address first + 2 */
+int      dg64_read_sram_range(dg64_reader_t *r, const dg64_cart_info_t *info, uint32_t off, uint8_t *out, uint32_t len);
+int      dg64_write_sram_range(dg64_reader_t *r, const dg64_cart_info_t *info, uint32_t off, const uint8_t *in, uint32_t len);
 int      dg64_read_sram(dg64_reader_t *r, const dg64_cart_info_t *info, uint8_t *out, uint32_t max_len);
 int      dg64_write_sram(dg64_reader_t *r, const dg64_cart_info_t *info, const uint8_t *in, uint32_t len);
 

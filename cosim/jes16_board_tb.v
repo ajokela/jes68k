@@ -140,6 +140,9 @@ module jes16_board_tb (
     pullup (eth_mdio_net);
     pullup (sd_cmd_net);
     pullup (sd_d3_net);
+`ifdef JES16_GENESIS
+    pullup (sd_clk_net);   // only here, to see whether the FPGA drives it
+`endif
     pullup (ipc_d1_net);
 
     // External IC drivers onto shared tri-state nets
@@ -246,15 +249,26 @@ module jes16_board_tb (
     // Live electrical bus-contention monitors (3.3V Port A AND 5V Port B transceiver overlap — must stay 0!):
     assign conflict_cpu_d      = (cpu_d_oe && u_dut.fpga_d_oe) || (cpu_d_oe && !cpu_data_oe_n && cpu_data_dir);
     assign conflict_sdram_dq   = sdram_dq_drv_oe && u_dut.sdram_dq_oe;
+`ifdef JES16_GENESIS
+    // This design never drives the card, so the RP2350B may use it while the game runs. Its levels must arrive unchanged,
+    // and with nobody driving, the pull-ups must win.
+    assign conflict_sd_bus     = rp_sd_oe ? ({sd_clk_net, sd_cmd_net, sd_d3_net} != {rp_sd_clk, rp_sd_cmd, rp_sd_cs_n})
+                                          : !(sd_clk_net && sd_cmd_net && sd_d3_net);
+`else
     assign conflict_sd_bus     = rp_sd_oe && !u_dut.ipc_cpu_hold;
+`endif
 
     // Non-invasive diagnostic monitors
     assign mon_por_done        = u_dut.por_done;
     assign mon_sdram_init_done = u_dut.sdram_init_done;
     assign mon_ipc_cpu_hold    = u_dut.ipc_cpu_hold;
     assign mon_sd_ready        = u_dut.sd_ready;
+`ifdef JES16_GENESIS
+    assign {mon_eth0_link_up, mon_eth1_link_up} = 2'b00;
+`else
     assign mon_eth0_link_up    = u_dut.eth0_link_up;
     assign mon_eth1_link_up    = u_dut.eth1_link_up;
+`endif
     assign mon_hdmi_x          = u_dut.hdmi_pix_x;
     assign mon_hdmi_y          = u_dut.hdmi_pix_y;
     assign mon_vt_r            = u_dut.vt_r;

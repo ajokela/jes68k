@@ -506,6 +506,8 @@ static void test_sega_genesis_core(void) {
     assert(emu.gen.vdp.reg[12] == 0x81u); /* H40 320x224 */
     assert((emu.gen.vdp.reg[1] & 0x60u) == 0x60u); /* Display ON + VInt ON */
     assert(emu.irqs_taken >= 3u);
+    /* The real FM chip shares its reset with the Z80 and ignores everything until that is released */
+    assert(emu.gen.z80_reset_n && emu.gen.z80_busreq);
     /* Verify initial sprite coords in WRAM ($FF0010=152, $FF0012=104) */
     uint16_t sx0 = jes16_genesis_read16(&emu.gen, 0xFF0010u);
     uint16_t sy0 = jes16_genesis_read16(&emu.gen, 0xFF0012u);

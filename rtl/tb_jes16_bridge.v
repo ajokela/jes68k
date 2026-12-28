@@ -8,7 +8,7 @@
 //   5. NetBSD/virt68k Goldfish TTY character TX stream
 //   6. VirtIO-MMIO Slot 0 (virtio-blk) & Slot 1 (virtio-net) discovery registers
 //   7. Unmapped address Bus Error (/BERR) generation
-//   8. Sega Genesis / TI-68k CPU isolation (/HALT=0, /BR=0, DATA_OE_N=1)
+//   8. Boot menu holds the CPU (/HALT=0, /BR=0, DATA_OE_N=1)
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -457,13 +457,13 @@ module tb_jes16_bridge;
         //    Verified via continuous 1ns contention monitor on u_dut100!
         run_100m_stress();
 
-        // 7. Sega Genesis / TI-68k Isolation Mode
+        // 7. Boot menu holds the CPU
         cpu_isolate = 1'b1;
         repeat (2) @(posedge clk_50m);
         if (fpga_data_oe_n !== 1'b1 || fpga_cpu_halt_n !== 1'b0 || fpga_br_n !== 1'b0 || fpga_d_oe !== 1'b0) begin
-            $display("FAIL CPU isolation mode!"); $fatal(1);
+            $display("FAIL the held CPU must leave the bus!"); $fatal(1);
         end
-        $display("  [PASS] Sega Genesis / TI-68k mode cleanly isolates MC68030 (/HALT=0, /BR=0, DATA_OE_N=1)");
+        $display("  [PASS] Boot menu holds the MC68030 off the bus (/HALT=0, /BR=0, DATA_OE_N=1)");
 
         $display("ALL JES-16 VERILOG MC68030 <-> ECP5 BRIDGE UNIT TESTS PASSED!");
         $finish;

@@ -17,6 +17,7 @@
 // ============================================================================
 #include "Vjes16_board_tb.h"
 #include "verilated.h"
+#include "m68030_pins.h"
 
 extern "C" {
 #include "m68k.h"
@@ -26,6 +27,7 @@ extern "C" {
 #include "jes16_hid_kbd.h"
 #include "jes16_bt.h"
 #include "jes16_hw.h"
+#include "jes16_sdspi.h"
 #include "jes16_menu.h"
 #include "jes16_w25q.h"
 }
@@ -33,6 +35,7 @@ extern "C" {
 #include <zlib.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cstdint>
@@ -40,7 +43,12 @@ extern "C" {
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
+#include <memory>
+#include <new>
+#include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 static inline uint16_t be16_r(const uint8_t *p) {
@@ -96,7 +104,7 @@ struct SdramModel {
     bool     rd_pipe2_valid = false;
     uint32_t rd_pipe2_data  = 0;
 
-    SdramModel() : mem(NUM_WORDS, 0u) {}
+    explicit SdramModel(size_t words = NUM_WORDS) : mem(words, 0u) {}
 
     void on_posedge_sdram_clk(Vjes16_board_tb *dut) {
         // Drive DQ valid on the 2nd sdram_clk rising edge after CMD_READ (true CL=2!)
@@ -317,6 +325,9 @@ struct SdCardSpiModel {
                 enqueue_tx(0xAAu); enqueue_tx(0x55u); // Dummy CRC16
                 break;
             }
+            case 13u: // SEND_STATUS: two bytes, no error
+                enqueue_tx(0x00u); enqueue_tx(0x00u);
+                break;
             case 24u: // WRITE_BLOCK
                 wr_lba      = arg;
                 wr_wait_tok = true;
@@ -610,6 +621,8 @@ struct Uart115200Model {
 // 6. Full Virtual Motherboard Rig (All ICs + Musashi MC68030 + RP2350B HAL)
 // ============================================================================
 struct Jes16VirtualBoard {
+    struct Tick { Jes16VirtualBoard *b; void operator()() const { b->tick_50m(); } };
+
     Vjes16_board_tb   dut;
     SdramModel    sdram;
     SdCardSpiModel    sdcard;
@@ -625,9 +638,31 @@ struct Jes16VirtualBoard {
     uint64_t hdmi_lit_px   = 0;
     std::vector<uint32_t> screen = std::vector<uint32_t>(640u * 480u, 0u); // the last picture sent to the HDMI encoder
     bool     rp_sd_claimed = false;
+    int      loudest[2] = { 0, 0 };          // left, right: largest sample at the sound chip's pins
+    uint32_t i2s_word = 0;
+    uint8_t  i2s_was = 0, i2s_side = 0;
     bool     cpu_halted    = false;
+    std::unique_ptr<M68030Pins<Vjes16_board_tb, Tick>> sized;  // systems with 16-bit ports: the CPU model with dynamic bus sizing
 
-    Jes16VirtualBoard() : sdcard(16384u) {
+    Jes16VirtualBoard() : sdcard(16384u) { idle_pins(); }
+
+    // What the FPGA and the memory chips go through when the RP2350B pulls PROGRAMN: nothing of either is left
+    void restart_fpga() {
+        dut.~Vjes16_board_tb();
+        new (&dut) Vjes16_board_tb;
+        idle_pins();
+        std::vector<uint32_t> mem = std::move(sdram.mem);
+        sdram = SdramModel(0u);
+        sdram.mem = std::move(mem);
+        scramble_memory();
+    }
+    // A real memory chip holds anything after power-on
+    void scramble_memory() {
+        uint32_t x = 0x68030882u;
+        for (auto &w : sdram.mem) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; w = x; }
+    }
+
+    void idle_pins() {
         dut.clk_50m         = 0;
         dut.cpu_a           = 0;
         dut.cpu_d_out       = 0;
@@ -660,7 +695,42 @@ struct Jes16VirtualBoard {
         dut.eval();
     }
 
+    // The firmware on a thread of its own, so that it uses link and card while the 68030 works. Only one of the two
+    // threads ever runs: whenever the firmware lets time pass, the board does that many clocks and then calls it again.
+    struct Beside {
+        std::thread       th;
+        std::atomic<bool> its_turn{false}, done{false};
+        uint64_t          wait = 0;
+    };
+    std::unique_ptr<Beside> beside;
+    static bool &on_beside() { static thread_local bool b = false; return b; }
+
+    void start_beside(std::function<void()> job) {
+        beside.reset(new Beside);
+        Beside *s = beside.get();
+        s->th = std::thread([s, job]() {
+            on_beside() = true;
+            while (!s->its_turn.load(std::memory_order_acquire)) std::this_thread::yield();
+            job();
+            s->done = true;
+            s->its_turn.store(false, std::memory_order_release);
+        });
+    }
+    void beside_waits(uint64_t n) {
+        beside->wait = n;
+        beside->its_turn.store(false, std::memory_order_release);
+        while (!beside->its_turn.load(std::memory_order_acquire)) { }
+    }
+    void step_beside() {
+        if (beside->done || (beside->wait > 0 && --beside->wait > 0)) return;
+        beside->its_turn.store(true, std::memory_order_release);
+        while (beside->its_turn.load(std::memory_order_acquire)) { }
+    }
+    bool beside_busy() { return beside && !beside->done; }
+    void end_beside() { while (beside_busy()) tick_50m(); if (beside) { beside->th.join(); beside.reset(); } }
+
     void tick_50m() {
+        if (beside && on_beside()) { beside_waits(1); return; }
         // Rising edge of clk_50m (ECP5 registers update)
         dut.clk_50m = 1;
         dut.eval();
@@ -697,11 +767,22 @@ struct Jes16VirtualBoard {
                 hdmi_lit_px++;
             }
         }
+        // What the PCM5102A gets: 16 bits a side, the last bit of a word one clock after LRCK has changed sides
+        if (dut.i2s_bck && !i2s_was) {
+            i2s_word = i2s_word << 1 | dut.i2s_data;
+            if (dut.i2s_lrck != i2s_side) {
+                if (dut.audio_mute_n) loudest[i2s_side] = std::max(loudest[i2s_side], std::abs((int)(int16_t)i2s_word));
+                i2s_side = dut.i2s_lrck;
+            }
+        }
+        i2s_was = dut.i2s_bck;
         if (dut.mon_hdmi_px_valid) screen[dut.mon_hdmi_px_y * 640u + dut.mon_hdmi_px_x] = dut.mon_hdmi_px_rgb;
         ticks_50m++;
+        if (beside) step_beside();
     }
 
     void run_ticks(uint64_t n) {
+        if (beside && on_beside()) { if (n) beside_waits(n); return; }
         for (uint64_t i = 0; i < n; i++) tick_50m();
     }
 
@@ -759,52 +840,17 @@ struct Jes16VirtualBoard {
         return in_b;
     }
 
-    uint8_t rp_sd_send_cmd(uint8_t cmd, uint32_t arg, uint8_t crc) {
-        rp_sd_spi_xfer(0xFFu);
-        rp_sd_spi_xfer((uint8_t)(0x40u | cmd));
-        rp_sd_spi_xfer((uint8_t)(arg >> 24));
-        rp_sd_spi_xfer((uint8_t)(arg >> 16));
-        rp_sd_spi_xfer((uint8_t)(arg >> 8));
-        rp_sd_spi_xfer((uint8_t)arg);
-        rp_sd_spi_xfer(crc);
-        for (int i = 0; i < 16; i++) {
-            uint8_t r = rp_sd_spi_xfer(0xFFu);
-            if ((r & 0x80u) == 0u) return r;
-        }
-        return 0xFFu;
-    }
-
-    int rp_sd_init() {
-        dut.rp_sd_cs_n = 1;
-        for (int i = 0; i < 10; i++) rp_sd_spi_xfer(0xFFu);
-        dut.rp_sd_cs_n = 0;
-        if (rp_sd_send_cmd(0u, 0u, 0x95u) != 0x01u) { dut.rp_sd_cs_n = 1; return -1; }
-        (void)rp_sd_send_cmd(8u, 0x000001AAu, 0x87u);
-        for (int i = 0; i < 4; i++) rp_sd_spi_xfer(0xFFu);
-        (void)rp_sd_send_cmd(55u, 0u, 0x65u);
-        if (rp_sd_send_cmd(41u, 0x40000000u, 0x77u) != 0x00u) { dut.rp_sd_cs_n = 1; return -2; }
-        if (rp_sd_send_cmd(58u, 0u, 0xFDu) == 0x00u) {
-            for (int i = 0; i < 4; i++) rp_sd_spi_xfer(0xFFu);
-        }
-        dut.rp_sd_cs_n = 1;
-        rp_sd_spi_xfer(0xFFu);
-        return 0;
-    }
-
-    int rp_sd_read_sector(uint32_t lba, uint8_t out_512[512]) {
-        dut.rp_sd_cs_n = 0;
-        if (rp_sd_send_cmd(17u, lba, 0x01u) != 0x00u) { dut.rp_sd_cs_n = 1; return -1; }
-        bool got = false;
-        for (int i = 0; i < 128; i++) {
-            if (rp_sd_spi_xfer(0xFFu) == 0xFEu) { got = true; break; }
-        }
-        if (!got) { dut.rp_sd_cs_n = 1; return -2; }
-        for (int i = 0; i < 512; i++) out_512[i] = rp_sd_spi_xfer(0xFFu);
-        rp_sd_spi_xfer(0xFFu); rp_sd_spi_xfer(0xFFu);
-        dut.rp_sd_cs_n = 1;
-        rp_sd_spi_xfer(0xFFu);
-        return 0;
-    }
+    // The card driver is the firmware's own
+    jes16_sd_t rp_sd = {
+        [](void *b, uint8_t out) { return ((Jes16VirtualBoard *)b)->rp_sd_spi_xfer(out); },
+        [](void *b, bool on)     { ((Jes16VirtualBoard *)b)->dut.rp_sd_cs_n = on ? 0 : 1; },
+        NULL,
+        [](void *b)              { return (uint32_t)(((Jes16VirtualBoard *)b)->ticks_50m / 50000u); },
+        NULL, this, false
+    };
+    int rp_sd_init() { return jes16_sd_start(&rp_sd); }
+    int rp_sd_read_sector(uint32_t lba, uint8_t out_512[512])        { return jes16_sd_read(&rp_sd, lba, out_512); }
+    int rp_sd_write_sector(uint32_t lba, const uint8_t in_512[512])  { return jes16_sd_write(&rp_sd, lba, in_512); }
 
     // ------------------------------------------------------------------------
     // Physical MC68030RC Asynchronous Bus Cycle Transactor (32-Bit Big-Endian)
@@ -933,6 +979,11 @@ struct Jes16VirtualBoard {
     }
 
     int cpu_iack_cycle(int level) {
+        if (sized) {
+            if (!sized->iack(level)) { std::fprintf(stderr, "[FATAL] interrupt %d got no /AVEC\n", level); std::abort(); }
+            iack_cycles++;
+            return M68K_INT_ACK_AUTOVECTOR;
+        }
         uint32_t addr = 0xFFFF0000u | ((uint32_t)(level & 7) << 1);
         dut.cpu_a    = addr;
         dut.cpu_siz  = 1;
@@ -960,11 +1011,13 @@ struct Jes16VirtualBoard {
     }
 
     uint8_t cpu_read8(uint32_t addr) {
+        if (sized) return (uint8_t)sized->transfer(addr, 1, false);
         uint32_t w = cpu_bus_cycle(addr, 1, false, 0);
         return (uint8_t)((w >> ((3u - (addr & 3u)) * 8u)) & 0xFFu);
     }
 
     uint16_t cpu_read16(uint32_t addr) {
+        if (sized) return (uint16_t)sized->transfer(addr, 2, false);
         uint32_t lane = addr & 3u;
         if (lane == 3u) {
             return (uint16_t)(((uint16_t)cpu_read8(addr) << 8) | cpu_read8(addr + 1u));
@@ -976,6 +1029,7 @@ struct Jes16VirtualBoard {
     }
 
     uint32_t cpu_read32(uint32_t addr) {
+        if (sized) return sized->transfer(addr, 4, false);
         if ((addr & 3u) == 0u) return cpu_bus_cycle(addr, 0, false, 0);
         if ((addr & 1u) == 0u) {
             uint32_t hi = cpu_read16(addr);
@@ -987,11 +1041,13 @@ struct Jes16VirtualBoard {
     }
 
     void cpu_write8(uint32_t addr, uint8_t val) {
+        if (sized) { sized->transfer(addr, 1, true, val); return; }
         uint32_t sh = (3u - (addr & 3u)) * 8u;
         cpu_bus_cycle(addr, 1, true, (uint32_t)val << sh);
     }
 
     void cpu_write16(uint32_t addr, uint16_t val) {
+        if (sized) { sized->transfer(addr, 2, true, val); return; }
         uint32_t lane = addr & 3u;
         if (lane == 3u) {
             cpu_write8(addr, (uint8_t)(val >> 8));
@@ -1003,6 +1059,7 @@ struct Jes16VirtualBoard {
     }
 
     void cpu_write32(uint32_t addr, uint32_t val) {
+        if (sized) { sized->transfer(addr, 4, true, val); return; }
         if ((addr & 3u) == 0u) { cpu_bus_cycle(addr, 0, true, val); return; }
         if ((addr & 1u) == 0u) {
             cpu_write16(addr, (uint16_t)(val >> 16));
@@ -1081,8 +1138,10 @@ static void hal_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len
 static void hal_w25q_cs(void *ctx, bool active) { ((W25q128Model *)ctx)->set_cs(active); }
 static void hal_w25q_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) { ((W25q128Model *)ctx)->txrx(tx, rx, len); }
 static int  hal_sd_read_sector(void *ctx, uint32_t lba, uint8_t out_512[512]) { return ((Jes16VirtualBoard *)ctx)->rp_sd_read_sector(lba, out_512); }
+[[maybe_unused]] static int hal_sd_write_sector(void *ctx, uint32_t lba, const uint8_t in_512[512]) { return ((Jes16VirtualBoard *)ctx)->rp_sd_write_sector(lba, in_512); }
 
-static void hal_sys_set_prog_n(bool high)   { (void)high; }
+static bool g_prog_restarts = false;                                                   // the Genesis run models what PROGRAMN does
+static void hal_sys_set_prog_n(bool high);
 static bool hal_sys_get_init_n(void)        { return true; }
 static bool hal_sys_get_done(void)          { return true; }
 static bool hal_sys_sd_present(void)        { return g_board->dut.sd_cd_n == 0; }
@@ -1154,6 +1213,7 @@ static void build_microsd_fat32(SdCardSpiModel &sd, const std::vector<Fat32FileE
     v[13] = (uint8_t)spc;
     put_le16(&v[14], (uint16_t)rsv);
     v[16] = (uint8_t)nfats;
+    put_le32(&v[32], sd.total_sectors - part_lba); // without its size nobody may write to it
     put_le32(&v[36], fatsz);
     put_le32(&v[44], 2u); // root cluster = 2
     v[510] = 0x55u; v[511] = 0xAAu;
@@ -1265,6 +1325,12 @@ static void power_on(Jes16VirtualBoard &board) {
     assert(board.dut.cpu_rst_n_pin == 1 && board.dut.cpu_halt_n_pin == 1);
 }
 
+static void hal_sys_set_prog_n(bool high) {
+    if (!g_prog_restarts || !high) return;
+    g_board->restart_fpga();
+    power_on(*g_board);
+}
+
 static void start_cpu_model() {
     m68k_init();
     m68k_set_cpu_type(M68K_CPU_TYPE_68030);
@@ -1306,9 +1372,7 @@ static int run_win311(const char *card, const char *picture) {
     start_cpu_model();
     if (!read_file_bytes(card, board.sdcard.img)) { std::fprintf(stderr, "cannot read %s\n", card); return 1; }
     board.sdcard.total_sectors = (uint32_t)(board.sdcard.img.size() / 512u);
-    // A real memory chip holds anything after power-on
-    uint32_t x = 0x68030882u;
-    for (auto &w : board.sdram.mem) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; w = x; }
+    board.scramble_memory();
     power_on(board);
 
     const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
@@ -1453,8 +1517,15 @@ static int run_win311(const char *card, const char *picture) {
 // ============================================================================
 // 10. Main Full-Board 7-Phase Co-Simulation Test Suite
 // ============================================================================
+#ifdef JES16_GENESIS
+#include "genesis/board_genesis.h"
+#endif
+
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
+#ifdef JES16_GENESIS
+    return argc >= 3 ? run_genesis(argv[1], argv[2], argc > 3 ? argv[3] : nullptr) : 2;
+#endif
     if (argc >= 3 && std::strcmp(argv[1], "--win311") == 0) return run_win311(argv[2], argc > 3 ? argv[3] : nullptr);
     auto t_start = std::chrono::steady_clock::now();
 

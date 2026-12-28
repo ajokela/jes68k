@@ -45,12 +45,8 @@ void jes16_bt_set_radio(jes16_bt_t *bt, bool enable_classic, bool enable_ble) {
                 bt->devices[i].connected = false;
             }
         }
-        bt->pad_state[0] = 0u;
-        bt->pad_state[1] = 0u;
-        if (bt->sink.on_gamepad_state) {
-            bt->sink.on_gamepad_state(bt->sink.ctx, 0u, 0u);
-            bt->sink.on_gamepad_state(bt->sink.ctx, 1u, 0u);
-        }
+        jes16_bt_set_gamepad_mask(bt, 0u, 0u);
+        jes16_bt_set_gamepad_mask(bt, 1u, 0u);
     }
 }
 
@@ -130,9 +126,7 @@ int jes16_bt_set_connected(jes16_bt_t *bt, const uint8_t addr[6], bool connected
         if (bt->devices[i].in_use && addr_eq(bt->devices[i].addr, addr)) {
             bt->devices[i].connected = connected && (bt->radio_enabled || bt->devices[i].transport == JES16_BT_TRANS_USB);
             if (!bt->devices[i].connected && bt->devices[i].dev_class == JES16_BT_DEV_GAMEPAD) {
-                uint8_t slot = bt->devices[i].player_slot & 1u;
-                bt->pad_state[slot] = 0u;
-                if (bt->sink.on_gamepad_state) bt->sink.on_gamepad_state(bt->sink.ctx, slot, 0u);
+                jes16_bt_set_gamepad_mask(bt, bt->devices[i].player_slot, 0u);
             }
             return i;
         }
@@ -145,9 +139,7 @@ int jes16_bt_unpair_device(jes16_bt_t *bt, const uint8_t addr[6]) {
     for (int i = 0; i < (int)JES16_BT_MAX_DEVICES; i++) {
         if (bt->devices[i].in_use && addr_eq(bt->devices[i].addr, addr)) {
             if (bt->devices[i].dev_class == JES16_BT_DEV_GAMEPAD) {
-                uint8_t slot = bt->devices[i].player_slot & 1u;
-                bt->pad_state[slot] = 0u;
-                if (bt->sink.on_gamepad_state) bt->sink.on_gamepad_state(bt->sink.ctx, slot, 0u);
+                jes16_bt_set_gamepad_mask(bt, bt->devices[i].player_slot, 0u);
             }
             memset(&bt->devices[i], 0, sizeof(bt->devices[i]));
             if (bt->device_count > 0u) bt->device_count--;
@@ -161,12 +153,8 @@ void jes16_bt_unpair_all(jes16_bt_t *bt) {
     if (!bt) return;
     memset(bt->devices, 0, sizeof(bt->devices));
     bt->device_count = 0u;
-    bt->pad_state[0] = 0u;
-    bt->pad_state[1] = 0u;
-    if (bt->sink.on_gamepad_state) {
-        bt->sink.on_gamepad_state(bt->sink.ctx, 0u, 0u);
-        bt->sink.on_gamepad_state(bt->sink.ctx, 1u, 0u);
-    }
+    jes16_bt_set_gamepad_mask(bt, 0u, 0u);
+    jes16_bt_set_gamepad_mask(bt, 1u, 0u);
 }
 
 uint32_t jes16_bt_connected_count(const jes16_bt_t *bt) {
@@ -201,10 +189,7 @@ static bool key_in_list(uint8_t k, const uint8_t list[6]) {
     return false;
 }
 
-size_t jes16_bt_ingest_kbd_report(jes16_bt_t *bt, const uint8_t report[8]) {
-    if (!bt || !report) return 0u;
-    bt->rx_kbd_reports++;
-
+static size_t apply_kbd_report(jes16_bt_t *bt, const uint8_t report[8]) {
     /* 1. Emit raw HID key-up/key-down edges for native Mac ADB / Amiga CIA / Sun Type-4 / TI-68k */
     if (bt->sink.on_hid_key) {
         uint8_t mods = report[0];
@@ -235,6 +220,20 @@ size_t jes16_bt_ingest_kbd_report(jes16_bt_t *bt, const uint8_t report[8]) {
         bt->sink.on_tty_bytes(bt->sink.ctx, vt_buf, n);
     }
     return n;
+}
+
+size_t jes16_bt_ingest_kbd_report(jes16_bt_t *bt, const uint8_t report[8]) {
+    if (!bt || !report) return 0u;
+    bt->rx_kbd_reports++;
+    if (!bt->sink.filter_kbd) return apply_kbd_report(bt, report);
+    uint8_t out[8];
+    bt->sink.filter_kbd(bt->sink.ctx, report, out);
+    return apply_kbd_report(bt, out);
+}
+
+void jes16_bt_release_keys(jes16_bt_t *bt) {
+    static const uint8_t none[8] = { 0u };
+    if (bt) (void)apply_kbd_report(bt, none);
 }
 
 /* ----------------------------------------------------------------------------
@@ -315,6 +314,7 @@ uint16_t jes16_bt_decode_gamepad_report(
         if (b0 & 0x80u) mask |= JES16_PAD_Z;     /* RB */
         if (b1 & 0x08u) mask |= JES16_PAD_START; /* Menu */
         if (b1 & 0x04u) mask |= JES16_PAD_MODE;  /* View */
+        if (b1 & 0x10u) mask |= JES16_PAD_HOME;  /* Guide */
         return mask;
     }
 
@@ -331,6 +331,7 @@ uint16_t jes16_bt_decode_gamepad_report(
         if (r[5] & 0x02u) mask |= JES16_PAD_Z;     /* R1 */
         if (r[5] & 0x20u) mask |= JES16_PAD_START; /* Options */
         if (r[5] & 0x10u) mask |= JES16_PAD_MODE;  /* Share */
+        if (r[6] & 0x01u) mask |= JES16_PAD_HOME;  /* PS */
         return mask;
     }
 
@@ -352,6 +353,7 @@ uint16_t jes16_bt_decode_gamepad_report(
     if (b_lo & 0x80u) mask |= JES16_PAD_START; /* Start */
     if (b_hi & 0x01u) mask |= JES16_PAD_MODE;
     if (b_hi & 0x02u) mask |= JES16_PAD_START;
+    if (len >= 5u && (b_hi & 0x10u)) mask |= JES16_PAD_HOME; /* button 13, after the two stick buttons */
     return mask;
 }
 
@@ -366,13 +368,14 @@ uint16_t jes16_bt_ingest_gamepad_report(
     bt->rx_gamepad_reports++;
     uint16_t mask = jes16_bt_decode_gamepad_report(profile, report, len);
     jes16_bt_set_gamepad_mask(bt, player_slot, mask);
-    return mask;
+    return mask & 0x0FFFu;
 }
 
 void jes16_bt_set_gamepad_mask(jes16_bt_t *bt, uint8_t player_slot, uint16_t pad_mask) {
     if (!bt) return;
     uint8_t slot = player_slot & 1u;
     bt->pad_state[slot] = pad_mask & 0x0FFFu;
+    if (bt->sink.on_gamepad_raw) bt->sink.on_gamepad_raw(bt->sink.ctx, slot, pad_mask);
     if (bt->sink.on_gamepad_state) {
         bt->sink.on_gamepad_state(bt->sink.ctx, slot, bt->pad_state[slot]);
     }

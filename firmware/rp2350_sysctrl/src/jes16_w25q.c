@@ -103,8 +103,7 @@ int jes16_w25q_stream_program_ecp5(
 ) {
     if (!hal || !stream_fn) return -1;
 
-    uint8_t wbuf[4096];
-    uint8_t vbuf[4096];
+    static uint8_t wbuf[4096], vbuf[4096]; /* too large for the stack of the RP2350 */
     uint32_t total = 0u;
     uint32_t crc   = 0xFFFFFFFFu;
     uint32_t addr  = 0u;
@@ -142,20 +141,25 @@ int jes16_w25q_stream_program_ecp5(
         }
     }
 
-    /* Step 3: Stream 4 KB sectors: Erase -> Program 16x 256B pages -> Readback Verify */
+    /* Step 3: Stream 4 KB sectors: Compare -> Erase -> Program 16x 256B pages -> Readback Verify */
     while (n > 0) {
         uint32_t ulen = (uint32_t)n;
         if (addr + ulen > (16u * 1024u * 1024u)) return -5;
 
-        if (jes16_w25q_erase_sector_4k(hal, addr) != 0) return -6;
-
-        for (uint32_t off = 0u; off < ulen; off += 256u) {
-            uint32_t plen = ((ulen - off) > 256u) ? 256u : (ulen - off);
-            if (jes16_w25q_program_page_256(hal, addr + off, wbuf + off, plen) != 0) return -7;
-        }
-
+        /* A sector that is right already is not worn out for nothing: after power-on the menu often loads
+         * the bitstream that is in the flash anyway */
         if (jes16_w25q_read(hal, addr, vbuf, ulen) != 0) return -8;
-        if (memcmp(wbuf, vbuf, ulen) != 0) return -9; /* Verify mismatch! */
+        if (memcmp(wbuf, vbuf, ulen) != 0) {
+            if (jes16_w25q_erase_sector_4k(hal, addr) != 0) return -6;
+
+            for (uint32_t off = 0u; off < ulen; off += 256u) {
+                uint32_t plen = ((ulen - off) > 256u) ? 256u : (ulen - off);
+                if (jes16_w25q_program_page_256(hal, addr + off, wbuf + off, plen) != 0) return -7;
+            }
+
+            if (jes16_w25q_read(hal, addr, vbuf, ulen) != 0) return -8;
+            if (memcmp(wbuf, vbuf, ulen) != 0) return -9; /* Verify mismatch! */
+        }
 
         crc    = crc32_update(crc, wbuf, ulen);
         total += ulen;

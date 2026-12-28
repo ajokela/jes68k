@@ -31,6 +31,11 @@ void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
     st->usb_fault_latched = false;
     st->sd_bus_owned_by_rp = false;
     st->last_bitstream_crc32 = 0u;
+    st->mode_unknown = false;
+    st->fpga_used = false;
+    st->menu_requested = false;
+    st->leaving = NULL;
+    st->leaving_ctx = NULL;
 
     /* Safe power-on defaults: release SD bus, keep hub reset until power OK */
     hal->sd_spi_claim(false);
@@ -50,6 +55,32 @@ void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
         st->usb_power_enabled = true;
         hal->set_hub_reset_n(true);
     }
+}
+
+/* Releases FPGA_PROGRAM_N and polls INIT_N & DONE (ECP5-85F Master SPI takes ~20-50 ms) */
+static bool release_and_wait_done(const jes16_sys_hal_t *hal) {
+    hal->set_fpga_prog_n(true);
+    uint32_t max_polls = hal->delay_ms ? 250u : 8u;
+    for (uint32_t p = 0; p < max_polls; p++) {
+        if (hal->get_fpga_init_n() && hal->get_fpga_done()) {
+            /* V4-CRIT-FW2: Wait >= 5 ms after FPGA_DONE rises so ECP5 clears its 1.34 ms por_cnt
+             * internal reset (65536 cycles @ 50 MHz) + 200 us SDRAM init before any IPC / SD handoff! */
+            if (hal->delay_ms) hal->delay_ms(5u);
+            return true;
+        }
+        if (hal->delay_ms) hal->delay_ms(1u);
+    }
+    return false;
+}
+
+int jes16_sys_restart_fpga(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
+    st->fpga_configured = false;
+    hal->set_fpga_prog_n(false);
+    if (hal->delay_ms) hal->delay_ms(10u);
+    if (!release_and_wait_done(hal)) return -6;
+    st->fpga_configured = true;
+    st->fpga_used = false;
+    return 0;
 }
 
 /*
@@ -75,6 +106,8 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         }
     }
 
+    if (st->leaving) st->leaving(st->leaving_ctx); /* the last moment to save what the running system has in SDRAM */
+
     /* Step 1: Hold ECP5 in reset (tri-states SDIO & Config Flash pins!) */
     st->fpga_configured = false;
     hal->set_fpga_prog_n(false);
@@ -97,7 +130,7 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
             return rc;
         }
     } else {
-        uint8_t buf[4096];
+        static uint8_t buf[4096]; /* too large for the stack of the RP2350 */
         uint32_t blen = 0;
         rc = hal->sd_read_bitstream(mode, buf, (uint32_t)sizeof(buf), &blen);
         if (rc != 0 || blen < 16u) {
@@ -135,29 +168,13 @@ int jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *ha
         crc32 = jes16_crc32(buf, blen);
     }
 
-    /* Step 5: Release FPGA_PROGRAM_N and poll INIT_N & DONE (ECP5-85F Master SPI takes ~20-50 ms) */
-    hal->set_fpga_prog_n(true);
-    bool boot_ok = false;
-    uint32_t max_polls = hal->delay_ms ? 250u : 8u;
-    for (uint32_t p = 0; p < max_polls; p++) {
-        if (hal->get_fpga_init_n() && hal->get_fpga_done()) {
-            boot_ok = true;
-            break;
-        }
-        if (hal->delay_ms) hal->delay_ms(1u);
-    }
-    if (!boot_ok) {
-        return -6;
-    }
-
-    /* V4-CRIT-FW2: Wait >= 5 ms after FPGA_DONE rises so ECP5 clears its 1.34 ms por_cnt
-     * internal reset (65536 cycles @ 50 MHz) + 200 us SDRAM init before any IPC / SD handoff! */
-    if (hal->delay_ms) {
-        hal->delay_ms(5u);
-    }
+    /* Step 5: Let the FPGA load it */
+    if (!release_and_wait_done(hal)) return -6;
 
     st->active_mode = mode;
     st->fpga_configured = true;
+    st->mode_unknown = false;
+    st->fpga_used = false;
     st->last_bitstream_crc32 = crc32;
     return 0;
 }

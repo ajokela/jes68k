@@ -410,6 +410,17 @@ def read_card_files(img: bytes) -> dict:
     return walk(root, "")
 
 
+def built_bitstreams(build_dir: str) -> dict:
+    """The FPGA designs that exist so far, by their path on the card: `make bitstream` and `make bitstream-genesis`."""
+    found = {}
+    for name, target in (("jes16_virt68k.bit", "VIRT68K.BIT"), ("jes16_genesis.bit", "GENESIS.BIT")):
+        path = os.path.join(build_dir, name)
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                found["JES16/BIT/" + target] = f.read()
+    return found
+
+
 def card_with_windows(cmdline: str = "root=ld0a console=tty0") -> bytes:
     """The whole card: the usual files, our FPGA design and Win311-030 (needs `make bitstream` and `make win311`)."""
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -422,8 +433,9 @@ def card_with_windows(cmdline: str = "root=ld0a console=tty0") -> bytes:
                 path = os.path.join(folder, name)
                 with open(path, "rb") as f:
                     files[os.path.relpath(path, td).replace(os.sep, "/")] = f.read()
-    with open(os.path.join(here, "build", "jes16_virt68k.bit"), "rb") as f:
-        files["JES16/BIT/VIRT68K.BIT"] = f.read()
+    files.update(built_bitstreams(os.path.join(here, "build")))
+    if "JES16/BIT/VIRT68K.BIT" not in files:
+        raise SystemExit("build/jes16_virt68k.bit is missing: run `make bitstream` first")
     files["JES16/MENU.CFG"] = menu_cfg(cmdline, win311=True).encode()
     files["WIN311/WIN311.BIN"] = flat_kernel(unpack("win311.elf.gz"))
     return build_card_image(files, unpack("win311-disk.img.gz"))
@@ -453,6 +465,14 @@ def run_selftest():
         assert os.path.exists(os.path.join(td, "JES16", "MENU.CFG"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BOOTINFO.BIN"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BRINGUP.BIN"))
+
+    with tempfile.TemporaryDirectory() as td:
+        for name, data in (("jes16_virt68k.bit", b"linux"), ("jes16_genesis.bit", b"genesis")):
+            with open(os.path.join(td, name), "wb") as f:
+                f.write(data)
+        assert built_bitstreams(td) == {"JES16/BIT/VIRT68K.BIT": b"linux", "JES16/BIT/GENESIS.BIT": b"genesis"}
+        os.remove(os.path.join(td, "jes16_genesis.bit"))
+        assert built_bitstreams(td) == {"JES16/BIT/VIRT68K.BIT": b"linux"}  # a system that is not built is left out
 
     fat_img = build_fat32_test_image({"VIRT68K.BIT": b"\xFF\x00\xBD\xB3" + bytes(range(256)) * 40})
     assert len(fat_img) == 4096 * 512 and fat_img[510:512] == b"\x55\xAA"

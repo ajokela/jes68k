@@ -2,6 +2,7 @@
 #define JES16_MENU_H
 
 #include "jes16_fat32.h"
+#include "jes16_genesis_header.h"
 #include "jes16_hw.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -41,7 +42,7 @@
 #define JES16_IPC_STAT_PLL_LOCKED   0x02u
 #define JES16_IPC_STAT_HOLD_ACTIVE  0x01u
 
-#define JES16_MENU_MAX_ITEMS        16u
+#define JES16_MENU_MAX_ITEMS        16u  /* from the card; one more place is kept for the cartridge in the dock */
 #define JES16_MENU_TITLE_MAX        40u
 #define JES16_MENU_PATH_MAX         48u
 #define JES16_MENU_ARGS_MAX         64u
@@ -64,6 +65,7 @@ typedef struct {
     bool         overlay_en;
     bool         unmap_bootrom;
     bool         auto_discovered;
+    bool         from_dock;       /* cartridge in the JES-DG64; args = its title */
 } jes16_menu_item_t;
 
 typedef enum {
@@ -76,7 +78,7 @@ typedef enum {
 } jes16_menu_action_t;
 
 typedef struct {
-    jes16_menu_item_t items[JES16_MENU_MAX_ITEMS];
+    jes16_menu_item_t items[JES16_MENU_MAX_ITEMS + 1u];
     uint32_t          count;
     uint32_t          selected;
     uint32_t          default_idx;
@@ -123,6 +125,7 @@ void    jes16_ipc_send_mouse(
 void jes16_menu_init(jes16_menu_t *menu);
 int  jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len);
 int  jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs);
+void jes16_menu_set_dock_cart(jes16_menu_t *menu, const char *title); /* last entry of the list; NULL takes it away */
 
 /* On-screen ANSI/VT100 rendering & interactive key / Bluetooth gamepad handling */
 void                jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc);
@@ -130,7 +133,21 @@ jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch);
 jes16_menu_action_t jes16_menu_handle_gamepad(jes16_menu_t *menu, uint16_t pad_mask, uint16_t prev_mask);
 jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu);
 
+/* Sega Genesis: the memory layout of jes16_genesis_boot.h, for files here and for the dock in jes16_dock.c.
+ * begin: takes away the old parameter block, clears the battery RAM image. finish: writes the block and checks it. */
+bool jes16_genesis_ram_usable(const genesis_header_t *h);
+void jes16_genesis_begin(const jes16_ipc_hal_t *ipc);
+int  jes16_genesis_finish(const jes16_ipc_hal_t *ipc, const genesis_header_t *h, uint32_t rom_size);
+/* Called at the end of finish(), with the game complete and the CPU still held; -6 = its save can't be read, don't start it */
+void jes16_genesis_on_ready(int (*ready)(void *ctx), void *ctx);
+
+/* A fresh FPGA in the right mode, with the CPU held: loads the bitstream from the card, or restarts the FPGA from its
+ * flash when a system has run in this mode already. 0 = OK; -18 = no answer over IPC; -100 + n = jes16_sys_load_mode_from_sd() */
+int  jes16_menu_prepare_system(jes16_sys_state_t *sys, const jes16_sys_hal_t *sys_hal, const jes16_ipc_hal_t *ipc, jes16_mode_t mode);
+
 /* Full hardware boot sequence: hold CPU -> stream bitstream/payload/bootinfo -> verify -> release! */
+/* 0 = started. -18, -100 + n: as above. -19 = card does not answer, -20 + n = ROM/kernel, -30 + n = bootinfo
+ * (n: -1 not found, -2 read error, -3 SDRAM read back wrong, -4 size not possible, -5 no file in the menu entry) */
 int jes16_menu_boot_item(
     const jes16_menu_item_t *item,
     jes16_sys_state_t       *sys,

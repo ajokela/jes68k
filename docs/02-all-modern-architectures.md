@@ -1,5 +1,9 @@
 # 02 — All-Modern Turnkey Architectures for Mac + Sega Genesis + TI-68k
 
+> **Research from before the board was designed.** The JES-68K that came out of it uses the real `MC68030RC` and `MC68882RC` for every
+> system, Genesis and TI calculators included; its FPGA only plays the chips around them. FPGA copies of the 68000 mentioned here
+> are other people's projects or rejected options. See [`07-fpga-systems-plan.md`](07-fpga-systems-plan.md).
+
 With **all-modern, in-stock, 100% PCBWay pick-and-placeable silicon**, three clean architectures can unite **Classic Macintosh**, **Sega Genesis / Mega Drive**, and the **TI-89 / TI-92 Plus / Voyage 200** 68K graphing calculators on a single compact motherboard.
 
 ---
@@ -35,7 +39,7 @@ All three families are anchored on the **Motorola 68000**, while the Sega Genesi
   - **Path B1 (`RP2350B`):** Exact QFN-80 `RP2350B` + `ESP32-WROOM-32E` + `HSTX HDMI` + `microSD` + `USB-C Host` stack already built for JES-01, upgraded to **16 MB QSPI PSRAM** (dual `APS6404L` or HyperRAM).
   - **Path B2 (`ESP32-P4` or NXP `i.MX RT1170`):** Higher-clock modern QFN/LQFP MCU (`400 MHz` dual RISC-V or `1 GHz` Cortex-M7) for effortless headroom on `YM2612` FM synthesis + 68030 color graphics without overclocking.
 - **Strengths:**
-  - **256-Color Macintosh II (`640×480`, System 7.1 / 7.5.5 / Mac OS 8.1)** with Apple Sound Chip HDMI audio, microSD SCSI drives, and **AppleTalk / TCP-IP bridged over the ESP32's Wi-Fi**.
+  - **256-Color Macintosh II (`640×480`, System 7.1 / 7.5.5 / Mac OS 8.1)** with Apple Sound Chip audio (3.5 mm jack), microSD SCSI drives, and **AppleTalk / TCP-IP bridged over the ESP32's Wi-Fi**.
   - **Full-speed 60 fps Sega Genesis** (`68000` + `Z80` + `YM2612` FM + `SN76489` + `JES-DG64` 64-pin USB-C cartridge dock).
   - **Effortless TI-89 / TI-92 Plus / Voyage 200 mode:** Reuses the existing bare-metal C/C++ `68000` core with a compact `$600000`/`$700000` I/O layer (TiEmu reference), full HW1–HW4 Flash persistence to microSD, and direct `.89z`/`.92p`/`.9xz` loading—even fitting the full 256 KB calculator RAM inside `RP2350B` on-chip SRAM.
   - **Zero BGAs**, 4-layer board, ~$30–$40 BOM, 100% DigiKey/LCSC in-stock, instant cold boot straight to the Happy Mac chime with zero Linux OS layer.
