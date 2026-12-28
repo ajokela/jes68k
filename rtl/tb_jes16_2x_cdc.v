@@ -77,7 +77,7 @@ module tb_jes16_2x_cdc;
 
     // 50 MHz behavioral SDRAM + arbiter
     wire        cpu_req, cpu_we;
-    wire [23:0] cpu_addr;
+    wire [24:0] cpu_addr;
     wire [3:0]  cpu_be;
     wire [31:0] cpu_wdata;
     reg  [31:0] sdram_rdata = 32'h0;
@@ -160,7 +160,8 @@ module tb_jes16_2x_cdc;
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b1), .vio1_cs(vio1_cs), .vio1_we(vio1_we), .vio1_addr(vio1_addr),
         .vio1_be(vio1_be), .vio1_wdata(vio1_wdata), .vio1_rdata(vio1_rdata),
-        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
+        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0),
+        .jdev_cs(), .jdev_we(), .jdev_addr(), .jdev_be(), .jdev_wdata(), .jdev_rdata(32'h0), .jdev_rst()
     );
 
     jes16_virtio_net_mmio #(

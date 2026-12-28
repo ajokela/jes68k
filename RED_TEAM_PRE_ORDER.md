@@ -1,11 +1,14 @@
 # Pre-order red-team of both boards
 
-23 December 2026, checked at commit `adb336c`; updated on 24 and 25 December. Stock figures are from 23 December.
+23 December 2026, checked at commit `adb336c`; updated on 24, 25 and 28 December. Stock figures are from 23 December.
 
 > **25 December 2026: both boards are changed and their order files are new.** The dock was done on 24 December, the motherboard on
 > 25 December: sections 1.2, 1.3, 2 and 3, among them a CPU clock that never stops and a protection of the FPGA at power-on. `make test-hw`:
 > 113 PASSED, 0 FAILED. Pin check: PASS, no order code left to replace. What is left is yours: see "Order of work". **A dock fit-check
 > sheet that was downloaded or printed before 24 December is wrong: throw it away.**
+>
+> **28 December 2026: the motherboard has 128 MB of memory instead of 64 MB** (section 1.6). Two order codes, one line of print and the
+> order files changed, the copper did not. `make test-hw`: 114 PASSED, 0 FAILED. Pin check: PASS. **A BOM that names W9825G6KH-6 is the old one.**
 
 "Motherboard" is JES-68K / JES-16, "dock" is JES-DG64. Nothing was measured on hardware. Line numbers are those of 25 December, except
 in 1.1, which describes the dock as it was at commit `adb336c`.
@@ -28,8 +31,7 @@ in 1.1, which describes the dock as it was at commit `adb336c`.
    connectors. For the dock also do the cartridge test in 1.1.
 3. **Order** with the ZIP, the `_bom.csv` and the `_cpl.csv` from `hardware/fab/pcbway/` and from `hardware/cart_dock_genesis/fab/pcbway/`,
    and with the settings and texts of section 4. Two things in PCBWay's viewer show that you uploaded the new ZIPs: the print at the
-   dock's slot reads `B1 LEFT -> B32 RIGHT`, and on the motherboard a small white frame with three pads (Q_LSOE) sits at half height in the
-   gap between the two columns of long chips, 53 mm from the left edge. (The dock's drawing still says 2026-12-23. That is all right, the print
+   dock's slot reads `B1 LEFT -> B32 RIGHT`, and on the motherboard the print above the two memory chips reads `128MB 32-BIT SDRAM`. (The dock's drawing still says 2026-12-23. That is all right, the print
    at the slot is what counts.) When PCBWay sends the placement drawing, compare it with section 2 of `PRE_ORDER_CHECKS.md` before you say yes.
 4. **When the motherboards are here,** do stages 1 to 3 of `docs/05` while both socket places are still empty, stages 1 and 2 within 5 working
    days: that is PCBWay's limit for complaints. **If a value is wrong, change nothing.** Send PCBWay the value and photos. You need a
@@ -44,7 +46,7 @@ in 1.1, which describes the dock as it was at commit `adb336c`.
 new KiCad. `make pcb` rebuilds **both** boards and writes both BOMs and placement files, so never edit those by hand. It can take half an
 hour: the motherboard alone took up to 19 minutes on a busy computer. The copper changes of 3.2 are in the script and in `jes16_rev01.ses`,
 so they survive. A new order code must also go into the list `VERIFIED_MPN_FOOTPRINT` in `verify_all_ics.py`. Order only if `make test-hw`
-says `113 PASSED, 0 FAILED` and `python3 hardware/pin_audit/check_pins.py` says `PASS`. After a change of the FPGA code in `rtl/` also run
+says `114 PASSED, 0 FAILED` and `python3 hardware/pin_audit/check_pins.py` says `PASS`. After a change of the FPGA code in `rtl/` also run
 `make test-rtl`: `make test-hw` only reads the lines of the CPU clock pin, `make test-rtl` simulates the whole FPGA with them.
 
 ## 1. Must be settled before ordering
@@ -106,8 +108,8 @@ AP63300WU-7 has no stock. **AP63203WU-7** has the same package and pins and 204,
 fixed 3.3 V type. Behind this board's divider it would push the 3.3 V rail to nearly 5 V; the FPGA's limit is 3.63 V.
 
 **AP63200WU-7** fits: same pins, same 0.8 V feedback, 2 A. U_BUCK11 uses it already. From datasheet values I estimate at most
-about 1.3 A for the rail; nobody has measured it, so measure it on the first board. The BOM now names it as the approved alternate and
-forbids AP63203 and AP63205, for U_BUCK11 too.
+about 1.5 A for the rail with the 128 MB memory (section 1.6); nobody has measured it, so measure it on the first board.
+The BOM now names it as the approved alternate and forbids AP63203 and AP63205, for U_BUCK11 too.
 
 To order AP63200WU-7 directly, change only `mpn=` of U_BUCK33 in `build_jes16_pcb.py` and keep `val=`, which `verify_all_ics.py` demands.
 
@@ -124,6 +126,40 @@ authorization. Up to five home-built devices for your own use, not for sale, nee
 
 Neither the files nor the documents tell PCBWay about via plugging, rails, the HDMI connector's legs or the placement drawing.
 Settings and ready-to-paste texts are in section 4.
+
+### 1.6 Motherboard BOM: 128 MB of memory (done on 28 December)
+
+U_SDRAM0 and U_SDRAM1 are now **AS4C32M16SB-7TCN** (Alliance Memory, 64 MB each) instead of W9825G6KH-6 (32 MB each). Same 54 pins,
+same case, same solder pads. I compared all 108 pads with the [maker's datasheet](https://www.alliancememory.com/AS4C32M16SB/) (rev. 1.4,
+June 2024): no difference. The extra memory is reached through address line A9, which was already connected. No track, via or part moved.
+
+- **Alternates:** AS4C32M16SB-7TIN and -6TIN, the same chip for a wider temperature range. **Refuse** every 32 MB type (`16Mx16`): it fits
+  the pads, but half the memory is missing. Refuse -7BIN too, a BGA. ISSI's IS42S16320F-7TL has the same size and case, but I could not read
+  its datasheet, so it is not approved.
+- **Stock:** in production; several distributors list it at about 12 to 31 dollars each.
+- **Power:** a chip may draw 120 mA in bursts, 150 mA for the moment of a refresh (old: 80 and 75) and 80 mA at rest. Worst case for
+  the 3.3 V rail, everything at once:
+
+  | Load on 3.3 V | mA | From |
+  |---|---:|---|
+  | Both memory chips, bursts without a pause | 240 | datasheet maximum |
+  | Bluetooth module, transmitting | 271 | maker's figure for Wi-Fi, Bluetooth needs less |
+  | microSD card | 200 | SD high-speed limit |
+  | Controller RP2350B with its pins | 185 | 100 mA pin limit, 85 mA for the core |
+  | Both network chips with their sockets | 180 | `ARCHITECTURE.md` |
+  | FPGA pins and its 2.5 V supply | 200 | estimate |
+  | Level shifters | 50 | estimate |
+  | Both flash chips | 50 | estimate |
+  | Clock chips and oscillators | 80 | datasheet maximum |
+  | Lights, serial port | 25 | estimate |
+  | **Sum** | **1481** | |
+
+  That is 49 % of the 3 A regulator and 74 % of its 2 A alternate. While both chips refresh it is 60 mA more for 63 ns, which their
+  capacitors supply: about 25 mV on the 100 nF ones alone. The rail may move by about 300 mV.
+- **First power-on:** the datasheet allows each chip 80 mA even at rest, so the empty board may draw up to about 310 mA from 5 V instead of
+  the 120 to 180 mA expected until now. That is no fault, and the 500 mA limit of `docs/05` still fits. Sheet 1 of the bench schematic says so.
+- **Heat:** at most 0.43 W per chip; it may have 1 W.
+- **FPGA code:** the datasheet (page 23) wants CKE low until the clock has run for 200 us. `rtl/jes16_sdram_ctrl.v` has to do that; the board itself holds CKE low until the FPGA is loaded.
 
 ## 2. BOM and print: what changed, and what you still have to buy
 

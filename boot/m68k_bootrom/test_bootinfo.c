@@ -24,7 +24,7 @@ int main(void) {
     assert(jes16_validate_virt68k_bootinfo(bi, n, &mach, &cpu, &mem, &vio));
     assert(mach == MACH_VIRT);
     assert(cpu  == CPU_68030);
-    assert(mem  == 64u * 1024u * 1024u);
+    assert(mem  == 128u * 1024u * 1024u);
     assert(vio  == 0xFF010000u);
 
     /* Corrupt alignment check must fail validation */
@@ -36,7 +36,7 @@ int main(void) {
     uint8_t rom[128];
     size_t rlen = jes16_build_68030_bringup_rom(rom, sizeof(rom));
     assert(rlen == 128u);
-    assert(rd_be32(rom + 0x00) == 0x03FFFFF0u);
+    assert(rd_be32(rom + 0x00) == 0x07FFFFF0u);
     assert(rd_be32(rom + 0x04) == 0x00000040u);
     assert(rd_be32(rom + 0x46) == 0xFF008000u); /* Goldfish TTY TX address inside movea.l */
     assert(strcmp((const char *)(rom + 0x60), "JES-68K M68030 OK\r\n") == 0);

@@ -511,8 +511,8 @@
       (place J_HDMI 156800 -47030 front 90 (PN HDMI_TypeA))
     )
     (component "TSOP-II-54_22.2x10.16mm_P0.8mm"
-      (place U_SDRAM1 157000 -96000 front 0 (PN "W9825G6KH-6"))
-      (place U_SDRAM0 137000 -96000 front 0 (PN "W9825G6KH-6"))
+      (place U_SDRAM1 157000 -96000 front 0 (PN "AS4C32M16SB-7TCN"))
+      (place U_SDRAM0 137000 -96000 front 0 (PN "AS4C32M16SB-7TCN"))
     )
     (component PinHeader_2x05_P2.54mm_Vertical
       (place J_JTAG 80500 -129000 front 90 (PN JTAG_2x5))

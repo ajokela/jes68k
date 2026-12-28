@@ -267,6 +267,8 @@ typedef struct {
     int8_t   hid_mouse_dx;
     int8_t   hid_mouse_dy;
     uint32_t hid_packets;
+    uint32_t evt[32];
+    uint32_t evt_n;
 } vipc_t;
 
 static void vipc_cs(void *ctx, bool act) {
@@ -293,7 +295,7 @@ static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
             g_m.ipc_cpu_hold = nh;
         } else if (s->cmd == JES16_IPC_CMD_SET_ADDR) {
             s->w_acc = (s->w_acc << 8) | b;
-            if (s->phase == 4u) s->cur_addr = s->w_acc & 0x03FFFFFCu;
+            if (s->phase == 4u) s->cur_addr = s->w_acc & 0x07FFFFFCu;
         } else if (s->cmd == JES16_IPC_CMD_WRITE_STREAM) {
             if (s->cur_addr < sizeof(s->sdram)) s->sdram[s->cur_addr] = b;
             s->cur_addr++;
@@ -324,6 +326,10 @@ static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
             else if (s->phase == 5u) s->hid_mouse_btn = b & 0x07u;
             else if (s->phase == 6u) s->hid_mouse_dx = (int8_t)b;
             else if (s->phase == 7u) { s->hid_mouse_dy = (int8_t)b; s->hid_packets++; }
+        }
+        else if (s->cmd == JES16_IPC_CMD_HID_EVENT) {
+            s->w_acc = (s->w_acc << 8) | b;
+            if ((s->phase & 3u) == 0u && s->evt_n < 32u) s->evt[s->evt_n++] = s->w_acc;
         }
         if (rx) rx[i] = r;
         s->phase++;
@@ -624,7 +630,13 @@ int main(void) {
         /* Verify BT Keyboard, Mouse & Console RX ingestion + LED patterns */
         const uint8_t bt_kbd_a[8] = { 0x02, 0x00, 0x04, 0, 0, 0, 0, 0 }; /* Shift+A -> 'A' */
         assert(jes16_bt_ingest_kbd_report(&bt, bt_kbd_a) == 1u && bt.rx_kbd_reports == 1u);
-        assert(cap.hid_events == 1u && cap.last_hid_code == 0x04u && cap.last_hid_pressed);
+        assert(cap.hid_events == 2u && cap.last_hid_code == 0x04u && cap.last_hid_pressed); /* Shift first, then A */
+        const uint8_t bt_kbd_ctrl[8] = { 0x01, 0x00, 0, 0, 0, 0, 0, 0 }; /* A and Shift up, Ctrl alone down */
+        assert(jes16_bt_ingest_kbd_report(&bt, bt_kbd_ctrl) == 0u);
+        assert(cap.hid_events == 5u && cap.last_hid_code == 0xE1u && !cap.last_hid_pressed); /* A up, Ctrl down, Shift up */
+        const uint8_t bt_kbd_none[8] = { 0 };
+        assert(jes16_bt_ingest_kbd_report(&bt, bt_kbd_none) == 0u);
+        assert(cap.hid_events == 6u && cap.last_hid_code == 0xE0u && !cap.last_hid_pressed);
         const uint8_t bt_mse[4] = { JES16_MOUSE_BTN_LEFT, (uint8_t)(int8_t)-14, (uint8_t)(int8_t)22, 0 };
         jes16_bt_ingest_mouse_report(&bt, bt_mse, sizeof(bt_mse));
         assert(bt.rx_mouse_reports == 1u && cap.mouse_events == 1u && cap.mouse_btn == JES16_MOUSE_BTN_LEFT && cap.mouse_dx == -14 && cap.mouse_dy == 22);
@@ -656,6 +668,31 @@ int main(void) {
         jes16_ipc_send_hid_input(&ipc_bt, dm, xm, JES16_MOUSE_BTN_LEFT, -14, 22);
         assert(vipc_bt.hid_packets == 1u && vipc_bt.hid_pad1 == dm && vipc_bt.hid_pad2 == xm);
         assert(vipc_bt.hid_mouse_btn == JES16_MOUSE_BTN_LEFT && vipc_bt.hid_mouse_dx == -14 && vipc_bt.hid_mouse_dy == 22);
+
+        /* Keyboard and mouse for graphical systems: one word per event, numbered as Linux does it */
+        assert(jes16_hid_to_evdev(0x04u) == 30u && jes16_hid_to_evdev(0x1Du) == 44u);   /* A, Z */
+        assert(jes16_hid_to_evdev(0x1Eu) == 2u  && jes16_hid_to_evdev(0x27u) == 11u);   /* 1, 0 */
+        assert(jes16_hid_to_evdev(0x28u) == 28u && jes16_hid_to_evdev(0x29u) == 1u);    /* Return, Escape */
+        assert(jes16_hid_to_evdev(0x3Au) == 59u && jes16_hid_to_evdev(0x45u) == 88u);   /* F1, F12 */
+        assert(jes16_hid_to_evdev(0x4Fu) == 106u && jes16_hid_to_evdev(0x52u) == 103u); /* Right, Up */
+        assert(jes16_hid_to_evdev(0xE1u) == 42u && jes16_hid_to_evdev(0xE6u) == 100u);  /* left Shift, right Alt */
+        assert(jes16_hid_to_evdev(0x00u) == 0u && jes16_hid_to_evdev(0xFFu) == 0u);
+        jes16_ipc_send_key(&ipc_bt, 0x04u, true);
+        jes16_ipc_send_key(&ipc_bt, 0xFFu, true);                                        /* unknown: nothing */
+        assert(vipc_bt.evt_n == 2u && vipc_bt.evt[0] == 0x101E0001u && vipc_bt.evt[1] == 0u);
+        vipc_bt.evt_n = 0u;
+        jes16_ipc_send_mouse(&ipc_bt, -5, 7, 0, JES16_MOUSE_BTN_LEFT, 0u);               /* moved and pressed */
+        assert(vipc_bt.evt_n == 4u && vipc_bt.evt[0] == 0x2000FFFBu && vipc_bt.evt[1] == 0x20010007u);
+        assert(vipc_bt.evt[2] == 0x11100001u && vipc_bt.evt[3] == 0u);
+        vipc_bt.evt_n = 0u;
+        jes16_ipc_send_mouse(&ipc_bt, 0, 0, -1, JES16_MOUSE_BTN_RIGHT, JES16_MOUSE_BTN_LEFT); /* wheel, left up, right down */
+        assert(vipc_bt.evt_n == 4u && vipc_bt.evt[0] == 0x2008FFFFu && vipc_bt.evt[1] == 0x11100000u);
+        assert(vipc_bt.evt[2] == 0x11110001u && vipc_bt.evt[3] == 0u);
+        vipc_bt.evt_n = 0u;
+        jes16_ipc_send_mouse(&ipc_bt, 0, 0, 0, 0u, 0u);                                  /* nothing changed */
+        assert(vipc_bt.evt_n == 0u);
+        jes16_ipc_set_addr(&ipc_bt, 0x07FFFFFCu);
+        assert(vipc_bt.cur_addr == 0x07FFFFFCu);
 
         /* Verify CLI Bluetooth commands (jes16_cli_exec_ext) */
         reset_mock();

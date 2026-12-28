@@ -5319,12 +5319,12 @@
   "notes": "Pins run counter-clockwise from pin 1, as on every top view of this package.",
   "confidence": "high"
  },
- "W9825G6KH-6": {
+ "AS4C32M16SB-7TCN": {
   "refs": [
    "MB:U_SDRAM0",
    "MB:U_SDRAM1"
   ],
-  "source": "Winbond W9825G6KH rev A04 (Mar. 20, 2017), section 4 (page 4) and package outline (page 41)",
+  "source": "Alliance Memory AS4C32M16SB rev 1.4 (June 2024), Figure 1 (page 3) and package outline, Figure 43 (page 55)",
   "drawing_view": "top",
   "converted": "None needed.",
   "pads": {

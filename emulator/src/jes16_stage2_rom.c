@@ -1,7 +1,7 @@
 /*
  * JES-16 (jes68k) — Native MC68030 Stage-2 Interactive Hardware Monitor
  * Staged at 0x0000_1000 (starting with "JES1" magic 0x4A455331) so the real
- * Stage-1 Boot ROM (jes16_bootrom.v @ 0xFF00_4040) runs the 64 MB SDRAM test,
+ * Stage-1 Boot ROM (jes16_bootrom.v @ 0xFF00_4040) runs the 128 MB SDRAM test,
  * clears the reset overlay, and jumps directly to 0x0000_1004 on the MC68030!
  *
  * Every prompt, command parser, hardware probe (CTRL/RTC/VirtIO-blk/vioif0/vioif1),
@@ -76,7 +76,7 @@ size_t jes16_build_stage2_monitor(uint8_t *dst, size_t cap) {
     uint32_t s_banner = emit_str(&str,
         "\x1B[1;36m============================================================\r\n"
         "  JES-68K MC68030RC Native Interactive Monitor\r\n"
-        "  ECP5-85F | 64MB SDRAM | Dual 100M LAN | VirtIO-MMIO v2\r\n"
+        "  ECP5-85F | 128MB SDRAM | Dual 100M LAN | VirtIO-MMIO v2\r\n"
         "============================================================\x1B[0m\r\n"
         "Type \x1B[1;33mh\x1B[0m (help), \x1B[1;33mi\x1B[0m (probe hw), \x1B[1;33mr\x1B[0m (RTC), "
         "\x1B[1;33mm\x1B[0m (mem), \x1B[1;33mc\x1B[0m (cls), \x1B[1;33mq\x1B[0m (halt)\r\n"
@@ -87,7 +87,7 @@ size_t jes16_build_stage2_monitor(uint8_t *dst, size_t cap) {
         "  \x1B[33mh\x1B[0m  Show this command list\r\n"
         "  \x1B[33mi\x1B[0m  Live hardware probe (CTRL, VirtIO-blk ld0, vioif0, vioif1)\r\n"
         "  \x1B[33mr\x1B[0m  Read live 64-bit Goldfish RTC nanosecond counter\r\n"
-        "  \x1B[33mm\x1B[0m  Run 64 MB SDRAM stride pattern write/verify test\r\n"
+        "  \x1B[33mm\x1B[0m  Run 128 MB SDRAM stride pattern write/verify test\r\n"
         "  \x1B[33mc\x1B[0m  Clear 80x30 HDMI VT100 console\r\n"
         "  \x1B[33mq\x1B[0m  Halt MC68030 via BI_VIRT_CTRL_BASE (0xFF009000)\r\n");
     uint32_t s_ctrl   = emit_str(&str, "\r\n  BI_VIRT_CTRL (0xFF009000): 0x");
@@ -95,7 +95,7 @@ size_t jes16_build_stage2_monitor(uint8_t *dst, size_t cap) {
     uint32_t s_vnet0  = emit_str(&str, "\r\n  VirtIO-net vioif0 MAC[0..3]: 0x");
     uint32_t s_vnet1  = emit_str(&str, "\r\n  VirtIO-net vioif1 MAC[0..3]: 0x");
     uint32_t s_rtc    = emit_str(&str, "\r\n  Goldfish RTC (ns): 0x");
-    uint32_t s_memok  = emit_str(&str, "\r\n  SDRAM 0x00100000..0x03F00000 pattern verify: \x1B[1;32mPASS\x1B[0m\r\n");
+    uint32_t s_memok  = emit_str(&str, "\r\n  SDRAM 0x00100000..0x07F00000 pattern verify: \x1B[1;32mPASS\x1B[0m\r\n");
     uint32_t s_memerr = emit_str(&str, "\r\n  SDRAM pattern verify: \x1B[1;31mFAIL\x1B[0m\r\n");
     uint32_t s_cls    = emit_str(&str, "\x1B[2J\x1B[H");
     uint32_t s_halt   = emit_str(&str, "\r\n\x1B[1;33mSystem halted cleanly via CTRL_HALT (0xFF009000 <- 3).\x1B[0m\r\n");
@@ -241,10 +241,10 @@ size_t jes16_build_stage2_monitor(uint8_t *dst, size_t cap) {
     op_movea_l_imm(&a, 0u, s_crlf);   op_jsr_abs(&a, fn_puts);
     op_jmp_abs(&a, cmd_loop);
 
-    /* 'm': 64 MB SDRAM stride write/readback verify (0x00100000..0x03F00000, 1 MB steps) */
+    /* 'm': 128 MB SDRAM stride write/readback verify (0x00100000..0x07F00000, 1 MB steps) */
     patch16(&a, br_m, (int16_t)((int32_t)cur_pc(&a) - (int32_t)(a.base + br_m)));
     op_movea_l_imm(&a, 2u, 0x00100000u); /* a2 = ptr */
-    emit16(&a, 0x763Eu);                 /* moveq #62, d3 (63 x 1 MB blocks) */
+    emit16(&a, 0x767Eu);                 /* moveq #126, d3 (127 x 1 MB blocks) */
     uint32_t mem_loop = cur_pc(&a);
     emit16(&a, 0x240Au);                 /* move.l a2, d2 */
     emit16(&a, 0x0A82u); emit32(&a, 0x5A5A1680u); /* eori.l #0x5A5A1680, d2 */

@@ -1,4 +1,5 @@
 #include "jes16_menu.h"
+#include "jes16_hid_kbd.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -135,6 +136,52 @@ void jes16_ipc_send_hid_input(
     ipc->cs_set(ipc->ctx, true);
     ipc->spi_txrx(ipc->ctx, pkt, NULL, (uint32_t)sizeof(pkt));
     ipc->cs_set(ipc->ctx, false);
+}
+
+/* One event: {type[31:28], code[27:16], value[15:0]}; type 1 = key/button, 2 = relative movement, 0 = end of report */
+#define EVT(type, code, value) (((uint32_t)(type) << 28) | ((uint32_t)(code) << 16) | (uint16_t)(value))
+#define EVT_SYN   EVT(0u, 0u, 0u)
+#define REL_WHEEL 8u
+#define BTN_LEFT  0x110u /* right and middle follow */
+
+static void ipc_send_events(const jes16_ipc_hal_t *ipc, const uint32_t *ev, uint32_t n) {
+    uint8_t pkt[1u + 4u * 8u];
+    pkt[0] = JES16_IPC_CMD_HID_EVENT;
+    for (uint32_t i = 0u; i < n; i++) {
+        for (uint32_t b = 0u; b < 4u; b++) pkt[1u + 4u * i + b] = (uint8_t)(ev[i] >> (24u - 8u * b));
+    }
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, pkt, NULL, 1u + 4u * n);
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_send_key(const jes16_ipc_hal_t *ipc, uint8_t hid_usage, bool pressed) {
+    uint16_t code = jes16_hid_to_evdev(hid_usage);
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || code == 0u) return;
+    const uint32_t ev[2] = { EVT(1u, code, pressed ? 1u : 0u), EVT_SYN };
+    ipc_send_events(ipc, ev, 2u);
+}
+
+void jes16_ipc_send_mouse(
+    const jes16_ipc_hal_t *ipc,
+    int8_t                 dx,
+    int8_t                 dy,
+    int8_t                 wheel,
+    uint8_t                buttons,
+    uint8_t                prev_buttons
+) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint32_t ev[8];
+    uint32_t n = 0u;
+    if (dx)    ev[n++] = EVT(2u, 0u, dx);
+    if (dy)    ev[n++] = EVT(2u, 1u, dy);
+    if (wheel) ev[n++] = EVT(2u, REL_WHEEL, wheel);
+    for (uint32_t b = 0u; b < 3u; b++) {
+        if (((buttons ^ prev_buttons) >> b) & 1u) ev[n++] = EVT(1u, BTN_LEFT + b, (buttons >> b) & 1u);
+    }
+    if (n == 0u) return;
+    ev[n++] = EVT_SYN;
+    ipc_send_events(ipc, ev, n);
 }
 
 /* =========================================================================
@@ -400,7 +447,7 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
     }
     jes16_ipc_tty_puts(ipc, line);
     jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down or BT D-Pad = Select | Enter/A = Boot | B = BT Pair\r\n");
-    jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 64MB SDRAM | Dual 100M | BT 5.2\r\n");
+    jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 128MB SDRAM | Dual 100M | BT 5.2\r\n");
     jes16_ipc_tty_puts(ipc, "  Wireless : Built-In RM2 BT Classic+BLE (Keyboards, Mice & Game Controllers)\x1B[0m\r\n");
 }
 

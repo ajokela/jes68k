@@ -1,7 +1,7 @@
 # 04 — Model JES-68K (`jes68k`) Rev 0.1 Hardware Architecture, Pinout & Turnkey BOM
 
 **Target Form Factor:** Form Factor A — Mini **Macintosh IIci** horizontal desktop (`150.0 × 128.0 mm` 6-layer PCB inside `~160 × 138 × 38 mm` Frog Design Snow White shell)  
-**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Motorola `MC68881RC` / `MC68882RC` FPU (PGA-68)** + **Lattice ECP5 `LFE5U-85F-8BG381I`** (`caBGA-381`, 0.8 mm pitch, drop-in compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`) + **64 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor + **Raspberry Pi RM2 (`CYW43439`) Bluetooth 5.2**  
+**Target Compute Architecture:** **Path 1** — Physical socketed **Motorola `MC68030RC` (PGA-128)** + **Motorola `MC68881RC` / `MC68882RC` FPU (PGA-68)** + **Lattice ECP5 `LFE5U-85F-8BG381I`** (`caBGA-381`, 0.8 mm pitch, drop-in compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`) + **128 MB 32-bit SDRAM** + **`RP2350B`** System/USB Host Coprocessor + **Raspberry Pi RM2 (`CYW43439`) Bluetooth 5.2**  
 **Primary OS & Retro Modes (Bitstream-Selectable from microSD):**
 1. **`NetBSD/virt68k` (NetBSD 11 `M68030`):** Physical `MC68030RC` + real 68030 MMU running Goldfish PIC/TTY/RTC + VirtIO-MMIO (`virtio-blk` microSD, `virtio-net` 100 Mbit RMII Ethernet, `virtio-input` USB HID, HDMI framebuffer).
 2. **Classic Macintosh (`System 7.1–7.5.5` / `Mac OS 8.1` + `NetBSD/mac68k`):** Physical `MC68030RC` + real 68030 MMU running a Macintosh II / SE/30 memory map (VIA, SCC, SCSI-over-SD, 256-color `640×480` QuickDraw on HDMI, ASC audio on HDMI + 3.5 mm jack, NuBus/SONIC Ethernet on RJ45).
@@ -24,7 +24,7 @@ flowchart TB
 
   subgraph CORE["3.3V Gate-Level Core (Center + Right)"]
     FPGA["Lattice LFE5U-85F-8BG381I\n(caBGA-381, 0.8mm, 205 User I/Os)"]
-    SDRAM["2x W9825G6KH-6 (TSOP-54)\n64 MB 32-Bit SDRAM @ 100–133 MHz"]
+    SDRAM["2x AS4C32M16SB-7TCN (TSOP-54)\n128 MB 32-Bit SDRAM, 143 MHz grade"]
     OSC["ASE-50.000MHZ + 553MLFT\n1:4 50 MHz Master / RMII Clock"]
     KEEP["ASE-50.000MHZ + SN74LVC1G80\nCPU clock while the FPGA is silent"]
     FLASH["W25Q128JVSIQ\n16 MB QSPI Config Flash"]
@@ -91,7 +91,7 @@ Power enters through `J_PWR` (Rear USB-C, `5.1 kΩ` CC1/CC2 pull-downs routed to
 | Rail | Regulator | Package | Target Load | Notes |
 |---|---|---|---|---|
 | **`+5V`** | Direct USB-C VBUS (`1812L350SLPR` `3.5 A` fused, 1 oz `B.Cu` pour) | — | `MC68030RC` (~1.3 W), `MC68882RC` FPU (~0.75 W), `U_LS6` `VCCB`, FPU 74AHCT glue, `AP2171` (`J_ACC`) + 2× `AP2151` (`500 mA` USB-A), `AP2331SA-7` (`HDMI_5V`) | Continuous 1 oz `B.Cu` pour from `J_PWR` → `F1` → bucks → `U1`/`U_FPU` |
-| **`+3V3`** | `AP63300WU-7` (3.0 A Adj. Buck, `31.6 kΩ / 10 kΩ = 3.328 V`, `47 pF` `Cff`) | `TSOT-23-6` | ECP5 `VCCIO0..8`, 2× SDRAM, `RP2350B` (`SC1510-A4`), `RM2` BT 5.2, `LAN8720A` digital, `W25Q128`, microSD, `VCCA` of `U_LS1`–`U_LS6` and `VCCB` of `U_LS1`–`U_LS5` | `3.3 µH` Bourns `SRP5030T-3R3M` (`8 A` $I_{\text{sat}}$, 0 vias on `SW_3V3`) |
+| **`+3V3`** | `AP63300WU-7` (3.0 A Adj. Buck, `31.6 kΩ / 10 kΩ = 3.328 V`, `47 pF` `Cff`) | `TSOT-23-6` | ECP5 `VCCIO0..8`, 2× `AS4C32M16SB-7TCN` SDRAM (240 mA max in bursts, 300 mA max while refreshing), `RP2350B` (`SC1510-A4`), `RM2` BT 5.2, `LAN8720A` digital, `W25Q128`, microSD, `VCCA` of `U_LS1`–`U_LS6` and `VCCB` of `U_LS1`–`U_LS5` | `3.3 µH` Bourns `SRP5030T-3R3M` (`8 A` $I_{\text{sat}}$, 0 vias on `SW_3V3`) |
 | **`+1V1`** | `AP63200WU-7` (Adj. 1.10 V / 2 A Buck, `+3V3`-sequenced `EN`, `68 pF` `Cff`) | `TSOT-23-6` | ECP5 `VCC` core (20 balls, `1.045–1.155 V`) | `R_FB_TOP = 3.74 kΩ`, `R_FB_BOT = 10.0 kΩ` → `1.0992 V` (`V_FB = 0.800 V`), `3.3 µH` `SRN4018-3R3M`, `B.Cu` `1 oz` flood |
 | **`+2V5`** | `AP2112K-2.5TRG1` (2.5 V / 600 mA LDO) | `SOT-23-5` | ECP5 `VCCAUX` (4 balls, PLLs & config) | Fed from `+3V3` with `1 µF` input/output caps |
 | **`+3V3_ETH`** | `FB_ETH` (`BLM18PG121SN1D`, `120 Ω / 2 A`) | `0603` | Dual `LAN8720A` (`VDD1A`/`VDD2A`) + dual `HR911105A` (`TCT`/`RCT` + green LEDs) | Ferrite-filtered from `+3V3` (`10 µF` `C_ETH_BULK`); tracks `VDDIO` ramp for `nINTSEL` and keeps `U_LDO33A` cool |
@@ -141,8 +141,8 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 | **Bank 6 (`PL`)** | Left-Mid (`F..P, 1..5`) | `+3V3` | 33 / 33 | **`G2` (`CLK_50M` PCLK)** + `MC68030` **`D[31:0]`** (via `U_LS1`/`U_LS2`) |
 | **Bank 0 (`PT`)** | Top-Left (`A..E, 6..11`) | `+3V3` | 27 / 27 | `MC68030` CPU→FPGA ctrl (14) + FPGA→CPU ctrl (12) + `DATA_DIR` (1) |
 | **Bank 1 (`PT`)** | Top-Right (`A..E, 11..20`) | `+3V3` | 33 / 33 | **HDMI TMDS** (`LVCMOS33D`, ULX3S-verified `A16/B16`, `A14/C14`, `A12/A13`, `A17/B18` = 8) + **Dual 100 Mbit Ethernet RMII** (`U_ETH` `PHYAD=0` + shared MDIO/RST = 10; `U_ETH1` `PHYAD=1` RMII = 6) + **Audio I2S** (`PCM5102A`/`TPA6132A2` = 4) + `DATA_OE_N`, `CPU_CLK_OUT`, `CPU_RST_N`, `CPU_HALT_N` (4) + `IPC_UART_RX` (1) |
-| **Bank 2 (`PR`)** | Right-Top (`C..K, 16..20`) | `+3V3` | 34 / 34 | **64 MB SDRAM** (`SDRAM_A[12:0]`, `BA[1:0]`, `CLK`, `CKE`, `CS_N`, `RAS_N`, `CAS_N`, `WE_N`, `DQM[3:0]`, `DQ[8:0]`) |
-| **Bank 3 (`PR`)** | Right-Bottom (`L..U, 16..20`) | `+3V3` | 33 / 33 | **64 MB SDRAM** (`SDRAM_DQ[31:9]` = 23) + **microSD 4-bit SDIO** (`SD_CLK`, `SD_CMD`, `SD_D[3:0]`, `SD_CD_N` = 7) + **3× Front Status LEDs** (`LED_68K`, `LED_Z80`, `LED_ETH` = 3) |
+| **Bank 2 (`PR`)** | Right-Top (`C..K, 16..20`) | `+3V3` | 34 / 34 | **128 MB SDRAM** (`SDRAM_A[12:0]`, `BA[1:0]`, `CLK`, `CKE`, `CS_N`, `RAS_N`, `CAS_N`, `WE_N`, `DQM[3:0]`, `DQ[8:0]`) |
+| **Bank 3 (`PR`)** | Right-Bottom (`L..U, 16..20`) | `+3V3` | 33 / 33 | **128 MB SDRAM** (`SDRAM_DQ[31:9]` = 23) + **microSD 4-bit SDIO** (`SD_CLK`, `SD_CMD`, `SD_D[3:0]`, `SD_CD_N` = 7) + **3× Front Status LEDs** (`LED_68K`, `LED_Z80`, `LED_ETH` = 3) |
 | **Bank 8 (`PB`)** | Bottom-Left (`R..Y, 1..3`) | `+3V3` | 13 / 13 | **SPI Config Flash `W25Q128`** (`R2` CSSPIN, `W2` MOSI, `V2` MISO, `Y2` WPn, `W1` HOLDn = 5) + **`RP2350B` Fast QSPI IPC** (`IPC_CLK`, `IPC_CS_N`, `IPC_D[3:0]`, `IPC_IRQ_N`, `UART_TX` = 8) |
 | **Dedicated** | Bottom-Left (`R4..Y3`) | `+3V3`/`+2V5` | — | `CCLK` (`U3`), `~PROGRAM` (`W3`), `~INIT` (`V3`), `DONE` (`Y3`), `CFG[2:0]` (`R4/T4/U4` = Master SPI `010`), JTAG (`T5/R5/V4/U5`) |
 

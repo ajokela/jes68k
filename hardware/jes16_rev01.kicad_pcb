@@ -8,7 +8,7 @@
 	)
 	(paper "A4")
 	(title_block
-		(title "Model JES-68K (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 64MB SDRAM")
+		(title "Model JES-68K (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 128MB SDRAM")
 		(date "2026-12-25")
 		(rev "0.1")
 		(company "Joki Entertainment Systems")
@@ -29921,7 +29921,7 @@
 				)
 			)
 		)
-		(property "Value" "W9825G6KH-6"
+		(property "Value" "AS4C32M16SB-7TCN"
 			(at 0 12.5 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -75133,7 +75133,7 @@
 				)
 			)
 		)
-		(property "Value" "W9825G6KH-6"
+		(property "Value" "AS4C32M16SB-7TCN"
 			(at 0 12.5 0)
 			(layer "F.Fab")
 			(hide yes)
@@ -78199,7 +78199,7 @@
 			)
 		)
 	)
-	(gr_text "64MB 32-BIT SDRAM"
+	(gr_text "128MB 32-BIT SDRAM"
 		(at 147 81.4 0)
 		(layer "F.SilkS")
 		(uuid "76653ce8-aa12-4530-aa35-cc6d72dceef0")

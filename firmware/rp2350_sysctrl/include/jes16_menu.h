@@ -14,11 +14,13 @@
  * byte-for-byte:
  *   0x01 CMD_STATUS       -> {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold}
  *   0x02 CMD_CPU_HOLD     -> holds MC68030 /RESET + /HALT & tri-states ECP5 SD pins
- *   0x03 CMD_SET_ADDR     -> sets 26-bit SDRAM byte address (big-endian)
- *   0x04 CMD_WRITE_STREAM -> streams N*4B BE words directly into 64 MB SDRAM
+ *   0x03 CMD_SET_ADDR     -> sets 27-bit SDRAM byte address (big-endian)
+ *   0x04 CMD_WRITE_STREAM -> streams N*4B BE words directly into 128 MB SDRAM
  *   0x05 CMD_READ_WORD    -> reads back 32-bit BE word from SDRAM (verify)
  *   0x06 CMD_SET_OVERLAY  -> controls rom_overlay & bootrom_unmap (gfpic4 exposure)
  *   0x07 CMD_TTY_WRITE    -> injects ANSI/VT100 menu straight onto HDMI + UART!
+ *   0x08 CMD_HID_INPUT    -> state of two gamepads and a mouse
+ *   0x09 CMD_HID_EVENT    -> N*4B keyboard/mouse events for the queue at 0xFF00_A028
  */
 
 #define JES16_IPC_CMD_STATUS        0x01u
@@ -29,6 +31,7 @@
 #define JES16_IPC_CMD_SET_OVERLAY   0x06u
 #define JES16_IPC_CMD_TTY_WRITE     0x07u
 #define JES16_IPC_CMD_HID_INPUT     0x08u
+#define JES16_IPC_CMD_HID_EVENT     0x09u
 
 /* Status byte bits returned by JES16_IPC_CMD_STATUS: {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold} */
 #define JES16_IPC_STAT_MAGIC_MASK   0xF0u
@@ -104,6 +107,16 @@ void    jes16_ipc_send_hid_input(
     uint8_t                mouse_btn,
     int8_t                 mouse_dx,
     int8_t                 mouse_dy
+);
+/* Events for graphical systems (jes16_video_input.v). key: HID usage, 0xE0..0xE7 = modifiers; unknown keys send nothing */
+void    jes16_ipc_send_key(const jes16_ipc_hal_t *ipc, uint8_t hid_usage, bool pressed);
+void    jes16_ipc_send_mouse(
+    const jes16_ipc_hal_t *ipc,
+    int8_t                 dx,
+    int8_t                 dy,
+    int8_t                 wheel,
+    uint8_t                buttons,
+    uint8_t                prev_buttons
 );
 
 /* Menu configuration parsing & microSD auto-discovery */

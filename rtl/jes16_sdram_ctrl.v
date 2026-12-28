@@ -1,6 +1,6 @@
 // ============================================================================
-// JES-16 (jes68k) — 64 MB 32-Bit SDRAM Controller (2x Winbond W9825G6KH-6)
-// Geometry: 16M x 32-bit = 4 Banks x 8192 Rows (A[12:0]) x 512 Cols (A[8:0])
+// JES-68K — 128 MB 32-Bit SDRAM Controller (2x Alliance AS4C32M16SB-7TCN)
+// Geometry: 32M x 32-bit = 4 Banks x 8192 Rows (A[12:0]) x 1024 Cols (A[9:0])
 // Big-Endian Byte Lanes:
 //   be[3] -> D[31:24] -> DQM3 (U_SDRAM1 upper byte, addr+0)
 //   be[2] -> D[23:16] -> DQM2 (U_SDRAM1 lower byte, addr+1)
@@ -8,10 +8,12 @@
 //   be[0] -> D[7:0]   -> DQM0 (U_SDRAM0 lower byte, addr+3)
 //
 // Features:
-//   - JEDEC 200 us power-on init -> Precharge All -> 2x Auto-Refresh -> MRS
+//   - JEDEC 200 us power-on init (CKE low, DQM high) -> CKE high -> Precharge All -> 2x Auto-Refresh -> MRS
 //   - Mode Register: BL=1, Sequential, CAS Latency = 2, Single-location write
 //   - Automatic 7.8 us periodic refresh (8192 rows / 64 ms)
 //   - Auto-precharge (A10=1) single-word read/write for deterministic timing
+//   - Burst read for the screen: 32 consecutive words from one open row, one per
+//     clock, 39 clocks in all (word_addr[4:0] must be 0 when burst = 1)
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -30,11 +32,13 @@ module jes16_sdram_ctrl #(
     // 32-bit Big-Endian Request Port (from 3-Port SoC Arbiter)
     input  wire        req,
     input  wire        we,
-    input  wire [23:0] word_addr,    // [23:22]=Bank, [21:9]=Row, [8:0]=Col
+    input  wire        burst,        // 1 = read 32 words; each one is marked by rvalid, the last also by ack
+    input  wire [24:0] word_addr,    // [24:23]=Bank, [22:10]=Row, [9:0]=Col
     input  wire [3:0]  be,           // Active-high Big-Endian byte enables
     input  wire [31:0] wdata,
     output reg  [31:0] rdata,
     output reg         ack,
+    output reg         rvalid,
 
     // Physical SDRAM Pins (ECP5 Banks 2 & 3 -> U_SDRAM0 + U_SDRAM1)
     output reg         sdram_cke,
@@ -79,7 +83,9 @@ module jes16_sdram_ctrl #(
         ST_READ_WAIT = 4'd9,
         ST_WRITE_CMD = 4'd10,
         ST_WRITE_REC = 4'd11,
-        ST_ACK       = 4'd12;
+        ST_ACK       = 4'd12,
+        ST_BURST     = 4'd13,
+        ST_BURST_END = 4'd14;
 
     reg [3:0]  state;
     reg [15:0] timer;
@@ -90,9 +96,15 @@ module jes16_sdram_ctrl #(
     reg        lat_we;
     reg [1:0]  lat_bank;
     reg [12:0] lat_row;
-    reg [8:0]  lat_col;
+    reg [9:0]  lat_col;
     reg [3:0]  lat_be;
     reg [31:0] lat_wdata;
+
+    // Burst read: words still to ask for, and the way of each READ through CAS latency + sampling
+    reg        lat_burst;
+    reg [4:0]  burst_left;
+    reg [2:0]  burst_pipe;
+    reg [2:0]  burst_last;
 
     task issue_cmd;
         input [3:0] cmd;
@@ -110,7 +122,7 @@ module jes16_sdram_ctrl #(
             init_done   <= 1'b0;
             rdata       <= 32'h0;
             ack         <= 1'b0;
-            sdram_cke   <= 1'b1;
+            sdram_cke   <= 1'b0;        // low until the clock has been steady for INIT_WAIT_CYCLES
             sdram_cs_n  <= 1'b0;
             sdram_ras_n <= 1'b1;
             sdram_cas_n <= 1'b1;
@@ -123,15 +135,23 @@ module jes16_sdram_ctrl #(
             lat_we      <= 1'b0;
             lat_bank    <= 2'b00;
             lat_row     <= 13'd0;
-            lat_col     <= 9'd0;
+            lat_col     <= 10'd0;
             lat_be      <= 4'h0;
             lat_wdata   <= 32'h0;
+            lat_burst   <= 1'b0;
+            burst_left  <= 5'd0;
+            burst_pipe  <= 3'b000;
+            burst_last  <= 3'b000;
+            rvalid      <= 1'b0;
             refresh_cnt <= 16'd0;
         end else begin
             // Default NOP every cycle
             issue_cmd(CMD_NOP);
             ack         <= 1'b0;
+            rvalid      <= 1'b0;
             sdram_dq_oe <= 1'b0;
+            burst_pipe  <= {burst_pipe[1:0], 1'b0};
+            burst_last  <= {burst_last[1:0], 1'b0};
 
             // Periodic 7.8 us refresh request generator (active once initialized)
             if (init_done) begin
@@ -145,9 +165,9 @@ module jes16_sdram_ctrl #(
 
             case (state)
                 ST_INIT_WAIT: begin
-                    sdram_cke <= 1'b1;
+                    sdram_cke <= (timer >= INIT_WAIT_CYCLES[15:0]);
                     sdram_dqm <= 4'b1111;
-                    if (timer >= INIT_WAIT_CYCLES[15:0]) begin
+                    if (timer >= INIT_WAIT_CYCLES[15:0] + 16'd8) begin
                         // Precharge All Banks (A10 = 1)
                         issue_cmd(CMD_PRE);
                         sdram_a <= 13'b0_0100_0000_0000;
@@ -211,14 +231,15 @@ module jes16_sdram_ctrl #(
                     end else if (req) begin
                         // Latch request and issue ACTIVE command
                         lat_we    <= we;
-                        lat_bank  <= word_addr[23:22];
-                        lat_row   <= word_addr[21:9];
-                        lat_col   <= word_addr[8:0];
+                        lat_burst <= burst && !we;
+                        lat_bank  <= word_addr[24:23];
+                        lat_row   <= word_addr[22:10];
+                        lat_col   <= word_addr[9:0];
                         lat_be    <= be;
                         lat_wdata <= wdata;
                         issue_cmd(CMD_ACT);
-                        sdram_ba  <= word_addr[23:22];
-                        sdram_a   <= word_addr[21:9];
+                        sdram_ba  <= word_addr[24:23];
+                        sdram_a   <= word_addr[22:10];
                         timer     <= (TRCD_CYCLES > 0) ? (TRCD_CYCLES[15:0] - 16'd1) : 16'd0;
                         state     <= ST_ACTIVATE;
                     end
@@ -233,7 +254,8 @@ module jes16_sdram_ctrl #(
 
                 ST_ACTIVATE: begin
                     if (timer == 16'd0) begin
-                        state <= lat_we ? ST_WRITE_CMD : ST_READ_CMD;
+                        burst_left <= 5'd31;
+                        state      <= lat_we ? ST_WRITE_CMD : lat_burst ? ST_BURST : ST_READ_CMD;
                     end else begin
                         timer <= timer - 16'd1;
                     end
@@ -247,12 +269,12 @@ module jes16_sdram_ctrl #(
                     //   T=20ns (posedge clk #1): timer 2 -> 1
                     //   T=30ns (posedge sdram_clk #1): 1st SDRAM clk after READ (DQ still Hi-Z)
                     //   T=40ns (posedge clk #2): timer 1 -> 0
-                    //   T=50ns (posedge sdram_clk #2): 2nd SDRAM clk after READ -> DQ valid by T=55.4ns (tAC2=5.4ns),
-                    //                                  held through T=73.0ns (T=70ns + tOH=3.0ns)
-                    //   T=60ns (posedge clk #3): timer==0 -> FPGA samples DQ dead-center (+4.6ns setup / +13.0ns hold)!
+                    //   T=50ns (posedge sdram_clk #2): 2nd SDRAM clk after READ -> DQ valid by T=56.0ns (tAC2=6.0ns),
+                    //                                  held through T=72.5ns (T=70ns + tOH=2.5ns)
+                    //   T=60ns (posedge clk #3): timer==0 -> FPGA samples DQ dead-center (+4.0ns setup / +12.5ns hold)!
                     issue_cmd(CMD_READ);
                     sdram_ba  <= lat_bank;
-                    sdram_a   <= {4'b0010, lat_col};
+                    sdram_a   <= {3'b001, lat_col};
                     sdram_dqm <= 4'b0000;
                     timer     <= CAS_LATENCY[15:0];
                     state     <= ST_READ_WAIT;
@@ -268,11 +290,27 @@ module jes16_sdram_ctrl #(
                     end
                 end
 
+                ST_BURST: begin
+                    // One READ per clock from the open row; the last one closes it (A10 = 1)
+                    issue_cmd(CMD_READ);
+                    sdram_ba      <= lat_bank;
+                    sdram_a       <= {2'b00, burst_left == 5'd0, lat_col};
+                    sdram_dqm     <= 4'b0000;
+                    lat_col[4:0]  <= lat_col[4:0] + 5'd1;
+                    burst_left    <= burst_left - 5'd1;
+                    burst_pipe[0] <= 1'b1;
+                    burst_last[0] <= (burst_left == 5'd0);
+                    if (burst_left == 5'd0)
+                        state <= ST_BURST_END;
+                end
+
+                ST_BURST_END: if (burst_last[2]) state <= ST_ACK;
+
                 ST_WRITE_CMD: begin
                     // WRITE with Auto-Precharge (A10 = 1) + active-high DQM = ~be
                     issue_cmd(CMD_WRITE);
                     sdram_ba    <= lat_bank;
-                    sdram_a     <= {4'b0010, lat_col};
+                    sdram_a     <= {3'b001, lat_col};
                     sdram_dqm   <= ~lat_be;
                     sdram_dq_o  <= lat_wdata;
                     sdram_dq_oe <= 1'b1;
@@ -297,6 +335,13 @@ module jes16_sdram_ctrl #(
 
                 default: state <= ST_IDLE;
             endcase
+
+            // Same sampling point as the single read: 3 clocks after its READ was launched
+            if (burst_pipe[2]) begin
+                rdata  <= sdram_dq_i;
+                rvalid <= 1'b1;
+                ack    <= burst_last[2];
+            end
         end
     end
 

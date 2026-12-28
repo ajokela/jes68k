@@ -43,7 +43,8 @@ module tb_jes16_bridge;
 
     wire        mem_req;
     wire        mem_we;
-    wire [23:0] mem_word_addr;
+    wire [24:0] mem_word_addr;
+    reg  [24:0] last_mem = 25'd0;
     wire [3:0]  mem_be;
     wire [31:0] mem_wdata;
     reg  [31:0] mem_rdata = 32'h0;
@@ -54,6 +55,19 @@ module tb_jes16_bridge;
     wire [7:0]  tty_tx_data;
 
     always #10 clk_50m = ~clk_50m; // 50 MHz
+
+    // The graphics screen and keyboard/mouse queue at 0xFF00_A000 (jes16_video_input)
+    wire        jdev_cs, jdev_we, jdev_rst;
+    wire [8:0]  jdev_addr;
+    wire [3:0]  jdev_be;
+    wire [31:0] jdev_wdata;
+    reg  [31:0] jdev_reg [0:15];
+    wire [31:0] jdev_rdata = jdev_reg[jdev_addr[5:2]];
+    integer     jdev_strobes = 0;
+    always @(posedge clk_50m) if (jdev_cs) begin
+        jdev_strobes = jdev_strobes + 1;
+        if (jdev_we && jdev_be == 4'hF) jdev_reg[jdev_addr[5:2]] <= jdev_wdata;
+    end
 
     jes16_m68030_virt68k_bridge dut (
         .clk_50m         (clk_50m),
@@ -119,7 +133,8 @@ module tb_jes16_bridge;
         .vio2_addr       (),
         .vio2_be         (),
         .vio2_wdata      (),
-        .vio2_rdata      (32'h0)
+        .vio2_rdata      (32'h0),
+        .jdev_cs(jdev_cs), .jdev_we(jdev_we), .jdev_addr(jdev_addr), .jdev_be(jdev_be), .jdev_wdata(jdev_wdata), .jdev_rdata(jdev_rdata), .jdev_rst(jdev_rst)
     );
 
     // Behavioral 1024-word 32-bit SDRAM model
@@ -127,6 +142,7 @@ module tb_jes16_bridge;
     always @(posedge clk_50m) begin
         mem_ack <= 1'b0;
         if (mem_req && !mem_ack) begin
+            last_mem <= mem_word_addr;
             if (mem_we) begin
                 if (mem_be[3]) sdram_sim[mem_word_addr[9:0]][31:24] <= mem_wdata[31:24];
                 if (mem_be[2]) sdram_sim[mem_word_addr[9:0]][23:16] <= mem_wdata[23:16];
@@ -321,6 +337,27 @@ module tb_jes16_bridge;
         if (v1 !== 32'hDE42_1234) begin $display("FAIL Big-Endian sizing: got %h", v1); $fatal(1); end
         $display("  [PASS] MC68030 SDRAM 32-bit longword + big-endian byte/word dynamic sizing verified");
 
+        // 1b. 128 MB: the upper half answers at its own addresses, the byte after it is a bus error
+        cpu_write(32'h0400_0200, 32'h0BAD_CAFE, 2'b00, berr);
+        if (berr || last_mem !== 25'h100_0080) begin $display("FAIL write at 64 MB: berr=%b word=%h", berr, last_mem); $fatal(1); end
+        cpu_read(32'h07FF_FFFC, 2'b00, v1, berr);
+        if (berr || last_mem !== 25'h1FF_FFFF) begin $display("FAIL read at the top of 128 MB: berr=%b word=%h", berr, last_mem); $fatal(1); end
+        cpu_read(32'h0800_0000, 2'b00, v1, berr);
+        if (!berr) begin $display("FAIL no bus error above 128 MB"); $fatal(1); end
+        $display("  [PASS] 128 MB SDRAM decode (0x00000000..0x07FFFFFF) and /BERR above it verified");
+
+        // 1c. Graphics screen and event queue: exactly one strobe per access, uncached, reset with the CPU
+        jdev_strobes = 0; jdev_reg[10] = 32'h101E_0001;
+        cpu_write(32'hFF00_A008, 32'h0040_0000, 2'b00, berr);
+        cpu_read(32'hFF00_A008, 2'b00, v1, berr);
+        if (berr || v1 !== 32'h0040_0000) begin $display("FAIL graphics register: berr=%b %h", berr, v1); $fatal(1); end
+        cpu_read(32'hFF00_A028, 2'b00, v1, berr);
+        if (berr || v1 !== 32'h101E_0001 || jdev_strobes !== 3) begin $display("FAIL event register: %h, %0d strobes", v1, jdev_strobes); $fatal(1); end
+        if (jdev_rst !== 1'b0) begin $display("FAIL graphics held in reset while the CPU runs"); $fatal(1); end
+        cpu_isolate = 1'b1; #100; if (jdev_rst !== 1'b1) begin $display("FAIL graphics must reset with the CPU"); $fatal(1); end
+        cpu_isolate = 1'b0; #200;
+        $display("  [PASS] graphics and input registers at 0xFF00A000: one strobe per access, reset with the CPU");
+
         // 2. NetBSD/virt68k 128-Slot VirtIO-MMIO Discovery (Slots 0..2 active, Slot 3..127 == LE "virt"+v2+ID=0)
         cpu_read(32'hFF01_0000, 2'b00, v1, berr);
         cpu_read(32'hFF01_0008, 2'b00, v2, berr);
@@ -447,7 +484,7 @@ module tb_jes16_bridge;
     wire [31:0] s100_dout;
     wire        s100_doe, s100_dir, s100_oen, s100_ds0, s100_ds1, s100_berr;
     wire        s100_mreq, s100_mwe;
-    wire [23:0] s100_maddr;
+    wire [24:0] s100_maddr;
     wire [3:0]  s100_mbe;
     wire [31:0] s100_mwdata;
     reg  [31:0] s100_mrdata = 32'h0;
@@ -482,7 +519,8 @@ module tb_jes16_bridge;
         .tty_rx_valid(1'b0), .tty_rx_data(8'h0), .tty_irq(),
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
-        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
+        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0),
+        .jdev_cs(), .jdev_we(), .jdev_addr(), .jdev_be(), .jdev_wdata(), .jdev_rdata(32'h0), .jdev_rst()
     );
 
     // Hard continuous contention assertion on 100 MHz silicon bridge (3.3V Port A + 5V Port B):

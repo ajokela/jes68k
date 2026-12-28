@@ -22,7 +22,7 @@ const outPtr = Mod._malloc(4096);
 const n1 = Mod._jes16_wasm_drain_tty(outPtr, 4095);
 const bootTxt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n1));
 assert.ok(bootTxt.includes("JES-68K MC68030 Boot ROM v1.0"), "Missing Stage-1 banner");
-assert.ok(bootTxt.includes("64MB SDRAM:"), "Missing SDRAM probe");
+assert.ok(bootTxt.includes("128MB SDRAM:"), "Missing SDRAM probe");
 assert.ok(bootTxt.includes("jes68k>"), "Missing Stage-2 prompt");
 
 // Verify 640x480 RGBA framebuffer has rendered ANSI bright-green 'J' at row 0 col 0
@@ -45,7 +45,7 @@ const cmdTxt = new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + n2)
 assert.ok(cmdTxt.includes("0x4A160101"), "CTRL probe missing");
 assert.ok(cmdTxt.includes("0x76697274"), "VirtIO-blk magic missing");
 assert.ok(cmdTxt.includes("0x024A4553"), "vioif0 MAC missing");
-assert.ok(cmdTxt.includes("PASS"), "64MB SDRAM stride test did not PASS");
+assert.ok(cmdTxt.includes("PASS"), "128MB SDRAM stride test did not PASS");
 assert.equal(Mod._jes16_wasm_is_halted(), 1, "CTRL_HALT did not halt CPU");
 
 // Verify live JSON telemetry + 68030 disassembler
@@ -523,9 +523,11 @@ if (fs.existsSync(winElf) && fs.existsSync(winImg)) {
   const put = (b) => { const p = Mod._malloc(b.length); Mod.HEAPU8.set(b, p); return p; };
   const k = zlib.gunzipSync(fs.readFileSync(winElf)), d = zlib.gunzipSync(fs.readFileSync(winImg));
   const kp = put(k), dp = put(d);
-  assert.equal(Mod._jes16_wasm_load_disk(dp, d.length), 1, "Win311 disk rejected");
-  assert.equal(Mod._jes16_wasm_load_win311(kp, k.length, Date.UTC(1992, 3, 6, 12, 0, 0)), 1, "Win311 kernel rejected");
-  Mod._free(kp); Mod._free(dp);
+  const start = (disk, len) => {
+    log = "";
+    assert.equal(Mod._jes16_wasm_load_disk(disk, len), 1, "Win311 disk rejected");
+    assert.equal(Mod._jes16_wasm_load_win311(kp, k.length, Date.UTC(1992, 3, 6, 12, 0, 0)), 1, "Win311 kernel rejected");
+  };
   let log = "";
   const frames = (n) => {
     for (let f = 0; f < n; f++) Mod._jes16_wasm_step_frame();
@@ -536,6 +538,17 @@ if (fs.existsSync(winElf) && fs.existsSync(winImg)) {
   const click = (x, y) => { for (const b of [0, 1, 0]) { Mod._jes16_wasm_win311_mouse(x, y, b); frames(4); } frames(40); };
   const key = (code) => { Mod._jes16_wasm_win311_key(code, 1); frames(3); Mod._jes16_wasm_win311_key(code, 0); frames(3); };
   const telem = () => JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  // The board's SD card: the files for the boot menu first, Windows' disk in a partition behind them
+  const gap = 2048 * 512, card = new Uint8Array(gap + d.length), mbr = new DataView(card.buffer);
+  card.set(d, gap); card[446 + 4] = 0x0C; mbr.setUint32(446 + 8, 32, true); mbr.setUint32(446 + 12, 2016, true);
+  card[462 + 4] = 0x06; mbr.setUint32(462 + 8, 2048, true); mbr.setUint32(462 + 12, d.length / 512, true); card.set([0x55, 0xAA], 510);
+  const cp = put(card);
+  start(cp, card.length);
+  until("DESKTOP_READY", 600);
+  assert.ok(log.includes("Mounted C:") && log.includes("SYSTEM.INI"), "Win311 does not find its partition on the board's SD card");
+  Mod._free(cp);
+  start(dp, d.length);
+  Mod._free(kp); Mod._free(dp);
   const wT0 = performance.now();
   until("DESKTOP_READY", 600);
   frames(30);

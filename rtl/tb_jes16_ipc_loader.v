@@ -3,7 +3,7 @@
 // Verifies every command used by the MicroSD On-Screen Boot Menu:
 //   0x01 CMD_STATUS       (returns {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold})
 //   0x02 CMD_CPU_HOLD     (asserts/releases cpu_hold_req -> holds 68030 & tri-states SD!)
-//   0x03 CMD_SET_ADDR     (sets 26-bit SDRAM byte address)
+//   0x03 CMD_SET_ADDR     (sets 27-bit SDRAM byte address, 128 MB)
 //   0x04 CMD_WRITE_STREAM (streams N*4B BE words directly into 64 MB SDRAM!)
 //   0x05 CMD_READ_WORD    (reads back 32-bit BE word from SDRAM with auto-inc!)
 //   0x06 CMD_SET_OVERLAY  (controls rom_overlay & bootrom_unmap for direct OS boot!)
@@ -31,11 +31,17 @@ module tb_jes16_ipc_loader;
     wire        ipc_mouse_valid;
 
     wire        dma_req, dma_we;
-    wire [23:0] dma_word_addr;
+    wire [24:0] dma_word_addr;
     wire [3:0]  dma_be;
     wire [31:0] dma_wdata;
     reg  [31:0] dma_rdata = 32'h0;
     reg         dma_ack   = 1'b0;
+
+    wire        evt_valid;
+    wire [31:0] evt_data;
+    reg  [31:0] evt_cap [0:7];
+    integer     evt_n = 0;
+    always @(posedge clk_50m) if (evt_valid) begin evt_cap[evt_n[2:0]] <= evt_data; evt_n <= evt_n + 1; end
 
     jes16_ipc_sdram_loader dut (
         .clk_50m(clk_50m), .rst_n(rst_n),
@@ -48,7 +54,8 @@ module tb_jes16_ipc_loader;
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
         .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
         .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
-        .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid),
+        .ipc_mouse_dy(ipc_mouse_dy), .evt_valid(evt_valid), .evt_data(evt_data),
+        .ipc_mouse_valid(ipc_mouse_valid),
         .dma_req(dma_req), .dma_we(dma_we), .dma_word_addr(dma_word_addr),
         .dma_be(dma_be), .dma_wdata(dma_wdata), .dma_rdata(dma_rdata), .dma_ack(dma_ack)
     );
@@ -57,11 +64,13 @@ module tb_jes16_ipc_loader;
     reg [31:0] sdram [0:255];
     reg [7:0]  tty_cap [0:15];
     integer    tty_n = 0;
+    reg [24:0] last_dma = 25'd0;
     reg        ov_latched = 1'b1, unmap_latched = 1'b0;
 
     always @(posedge clk_50m) begin
         dma_ack <= 1'b0;
         if (dma_req && !dma_ack) begin
+            last_dma <= dma_word_addr;
             if (dma_we) sdram[dma_word_addr[7:0]] <= dma_wdata;
             else        dma_rdata <= sdram[dma_word_addr[7:0]];
             dma_ack <= 1'b1;
@@ -158,6 +167,19 @@ module tb_jes16_ipc_loader;
         end else
             $display("  [PASS] IPC CMD_READ_WORD SDRAM verify (0xDEADBEEF) verified");
 
+        // 3b. The last word of 128 MB (0x07FF_FFFC) must not wrap into the lower half
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h03, r0);
+        spi_xfer(8'h07, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFC, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h04, r0);
+        spi_xfer(8'h12, r0); spi_xfer(8'h34, r0); spi_xfer(8'h56, r0); spi_xfer(8'h78, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        if (last_dma !== 25'h1FF_FFFF) begin
+            $display("  [FAIL] IPC write to 0x07FFFFFC went to word %h", last_dma); errors = errors + 1;
+        end else $display("  [PASS] IPC reaches the last word of 128 MB");
+
         // 4. CMD_SET_OVERLAY (clear overlay=0, unmap bootrom=1, apply=1 -> 0x82) + CMD_TTY_WRITE ("JES16")
         ipc_cs_n = 1'b0; #100;
         spi_xfer(8'h06, r0);
@@ -192,6 +214,22 @@ module tb_jes16_ipc_loader;
             errors = errors + 1;
         end else
             $display("  [PASS] IPC CMD_HID_INPUT (BT 5.2 Gamepad P1/P2 + Mouse Bridge) verified");
+
+        // 6. CMD_HID_EVENT (0x09): any number of 32-bit keyboard/mouse events; a torn one is dropped
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h09, r0);
+        spi_xfer(8'h10, r0); spi_xfer(8'h1E, r0); spi_xfer(8'h00, r0); spi_xfer(8'h01, r0); // key A down
+        spi_xfer(8'h20, r0); spi_xfer(8'h00, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFB, r0); // mouse x -5
+        spi_xfer(8'h10, r0); spi_xfer(8'h1E, r0);                                           // torn
+        #100; ipc_cs_n = 1'b1; #200;
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h09, r0);
+        spi_xfer(8'h10, r0); spi_xfer(8'h1E, r0); spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); // key A up
+        #100; ipc_cs_n = 1'b1; #200;
+        if (evt_n !== 3 || evt_cap[0] !== 32'h101E_0001 || evt_cap[1] !== 32'h2000_FFFB || evt_cap[2] !== 32'h101E_0000) begin
+            $display("  [FAIL] CMD_HID_EVENT: %0d events, %h %h %h", evt_n, evt_cap[0], evt_cap[1], evt_cap[2]);
+            errors = errors + 1;
+        end else $display("  [PASS] IPC CMD_HID_EVENT queues whole events in order and drops a torn one");
 
         if (errors == 0) begin
             $display("ALL JES-16 RP2350B <-> ECP5 IPC SDRAM LOADER TESTS PASSED!");

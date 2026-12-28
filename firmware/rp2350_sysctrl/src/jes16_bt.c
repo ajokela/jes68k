@@ -214,6 +214,10 @@ size_t jes16_bt_ingest_kbd_report(jes16_bt_t *bt, const uint8_t report[8]) {
                 bt->sink.on_hid_key(bt->sink.ctx, oldk, mods, false);
             }
         }
+        uint8_t changed = (uint8_t)(mods ^ bt->prev_kbd_mods);
+        for (uint8_t b = 0u; b < 8u; b++) { /* after releases, before new keys: Ctrl, Shift, Alt, GUI are keys of their own: usages 0xE0..0xE7 */
+            if ((changed >> b) & 1u) bt->sink.on_hid_key(bt->sink.ctx, (uint8_t)(0xE0u + b), mods, ((mods >> b) & 1u) != 0u);
+        }
         for (int i = 0; i < 6; i++) {
             uint8_t newk = report[2 + i];
             if (newk >= 4u && !key_in_list(newk, bt->prev_kbd_keys)) {

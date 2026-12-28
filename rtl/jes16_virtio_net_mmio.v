@@ -30,10 +30,10 @@ module jes16_virtio_net_mmio #(
     output reg  [31:0] reg_rdata,
     output wire        irq_out,      // Active-high IRQ to Goldfish PIC
 
-    // 32-bit Big-Endian SDRAM Master DMA Port (64 MB = 16M x 32-bit words)
+    // 32-bit Big-Endian SDRAM Master DMA Port (128 MB = 32M x 32-bit words)
     output reg         dma_req,
     output reg         dma_we,
-    output reg  [23:0] dma_word_addr,
+    output reg  [24:0] dma_word_addr,
     output reg  [3:0]  dma_be,       // Big-endian byte enables (bit3=byte0, bit0=byte3)
     output reg  [31:0] dma_wdata,
     input  wire [31:0] dma_rdata,
@@ -265,7 +265,7 @@ module jes16_virtio_net_mmio #(
             dma_state        <= DMA_IDLE;
             dma_req          <= 1'b0;
             dma_we           <= 1'b0;
-            dma_word_addr    <= 24'd0;
+            dma_word_addr    <= 25'd0;
             dma_be           <= 4'h0;
             dma_wdata        <= 32'h0;
             cur_q            <= 1'b0;
@@ -354,7 +354,7 @@ module jes16_virtio_net_mmio #(
                             rx_target_total <= VNET_HDR_LEN + {5'd0, mac_rx_frame_len};
                             dma_req         <= 1'b1;
                             dma_we          <= 1'b0;
-                            dma_word_addr   <= rx_avail_idx_a[25:2];
+                            dma_word_addr   <= rx_avail_idx_a[26:2];
                             dma_be          <= 4'b1111;
                             pending_half    <= rx_avail_idx_a[1:0];
                             dma_state       <= DMA_AVAIL_IDX;
@@ -363,7 +363,7 @@ module jes16_virtio_net_mmio #(
                             tx_poll_gen     <= tx_kick_gen;
                             dma_req         <= 1'b1;
                             dma_we          <= 1'b0;
-                            dma_word_addr   <= tx_avail_idx_a[25:2];
+                            dma_word_addr   <= tx_avail_idx_a[26:2];
                             dma_be          <= 4'b1111;
                             pending_half    <= tx_avail_idx_a[1:0];
                             dma_state       <= DMA_AVAIL_IDX;
@@ -377,7 +377,7 @@ module jes16_virtio_net_mmio #(
                                 // Driver has posted at least one available descriptor!
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= cur_avail_ent_a[25:2];
+                                dma_word_addr <= cur_avail_ent_a[26:2];
                                 dma_be        <= 4'b1111;
                                 pending_half  <= cur_avail_ent_a[1:0];
                                 dma_state     <= DMA_AVAIL_RING;
@@ -403,7 +403,7 @@ module jes16_virtio_net_mmio #(
                             // Fetch word 0 (addr_lo) of head descriptor
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= q_desc_lo[cur_q][25:2] + {6'd0, le16_from_be_word(dma_rdata, pending_half[1]), 2'b00};
+                            dma_word_addr <= q_desc_lo[cur_q][26:2] + {7'd0, le16_from_be_word(dma_rdata, pending_half[1]), 2'b00};
                             dma_be        <= 4'b1111;
                             dma_state     <= DMA_DESC_ADDR;
                         end
@@ -415,7 +415,7 @@ module jes16_virtio_net_mmio #(
                             // Fetch word 2 (len) at +8
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= cur_desc_len_a[25:2];
+                            dma_word_addr <= cur_desc_len_a[26:2];
                             dma_be        <= 4'b1111;
                             dma_state     <= DMA_DESC_LEN;
                         end
@@ -427,7 +427,7 @@ module jes16_virtio_net_mmio #(
                             // Fetch word 3 (flags[15:0] | next[15:0]) at +12
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= cur_desc_flg_a[25:2];
+                            dma_word_addr <= cur_desc_flg_a[26:2];
                             dma_be        <= 4'b1111;
                             dma_state     <= DMA_DESC_FLAGS;
                         end
@@ -445,14 +445,14 @@ module jes16_virtio_net_mmio #(
                                     cur_desc_idx  <= le16_from_be_word(dma_rdata, 1'b1);
                                     dma_req       <= 1'b1;
                                     dma_we        <= 1'b0;
-                                    dma_word_addr <= q_desc_lo[cur_q][25:2] + {6'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
+                                    dma_word_addr <= q_desc_lo[cur_q][26:2] + {7'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
                                     dma_be        <= 4'b1111;
                                     dma_state     <= DMA_DESC_ADDR;
                                 end else begin
                                     // Finish transfer -> write used ring
                                     dma_req       <= 1'b1;
                                     dma_we        <= 1'b1;
-                                    dma_word_addr <= cur_used_ent_a[25:2];
+                                    dma_word_addr <= cur_used_ent_a[26:2];
                                     dma_be        <= 4'b1111;
                                     dma_wdata     <= bswap32({16'd0, cur_head_idx});
                                     dma_state     <= DMA_USED_ID;
@@ -461,7 +461,7 @@ module jes16_virtio_net_mmio #(
                                 // TX: start reading first byte of descriptor from SDRAM
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= cur_buf_addr[25:2];
+                                dma_word_addr <= cur_buf_addr[26:2];
                                 dma_be        <= 4'b1111;
                                 dma_state     <= DMA_TX_READ_BYTE;
                             end else begin
@@ -489,14 +489,14 @@ module jes16_virtio_net_mmio #(
                                 cur_buf_rem   <= cur_buf_rem - 32'd1;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_buf_addr[25:2];
+                                dma_word_addr <= next_buf_addr[26:2];
                                 dma_be        <= 4'b1111;
                             end else if (cur_desc_flags[0]) begin
                                 // Follow VRING_DESC_F_NEXT to next descriptor in scatter-gather chain!
                                 cur_desc_idx  <= cur_desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_base[25:2];
+                                dma_word_addr <= next_desc_base[26:2];
                                 dma_be        <= 4'b1111;
                                 dma_state     <= DMA_DESC_ADDR;
                             end else begin
@@ -506,7 +506,7 @@ module jes16_virtio_net_mmio #(
                                                  (tx_payload_len[10:0] + 11'd1) : tx_payload_len[10:0];
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b1;
-                                dma_word_addr <= cur_used_ent_a[25:2];
+                                dma_word_addr <= cur_used_ent_a[26:2];
                                 dma_be        <= 4'b1111;
                                 dma_wdata     <= bswap32({16'd0, cur_head_idx});
                                 dma_state     <= DMA_USED_ID;
@@ -522,7 +522,7 @@ module jes16_virtio_net_mmio #(
                             // Issue single-byte write into Big-Endian SDRAM at cur_buf_addr
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= cur_buf_addr[25:2];
+                            dma_word_addr <= cur_buf_addr[26:2];
                             case (cur_buf_addr[1:0])
                                 2'd0: begin
                                     dma_be    <= 4'b1000;
@@ -554,7 +554,7 @@ module jes16_virtio_net_mmio #(
                                 mac_rx_consume <= 1'b1;
                                 dma_req        <= 1'b1;
                                 dma_we         <= 1'b1;
-                                dma_word_addr  <= cur_used_ent_a[25:2];
+                                dma_word_addr  <= cur_used_ent_a[26:2];
                                 dma_be         <= 4'b1111;
                                 dma_wdata      <= bswap32({16'd0, cur_head_idx});
                                 dma_state      <= DMA_USED_ID;
@@ -572,7 +572,7 @@ module jes16_virtio_net_mmio #(
                                 cur_desc_idx  <= cur_desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_base[25:2];
+                                dma_word_addr <= next_desc_base[26:2];
                                 dma_be        <= 4'b1111;
                                 dma_state     <= DMA_DESC_ADDR;
                             end else begin
@@ -581,7 +581,7 @@ module jes16_virtio_net_mmio #(
                                 mac_rx_consume <= 1'b1;
                                 dma_req        <= 1'b1;
                                 dma_we         <= 1'b1;
-                                dma_word_addr  <= cur_used_ent_a[25:2];
+                                dma_word_addr  <= cur_used_ent_a[26:2];
                                 dma_be         <= 4'b1111;
                                 dma_wdata      <= bswap32({16'd0, cur_head_idx});
                                 dma_state      <= DMA_USED_ID;
@@ -594,7 +594,7 @@ module jes16_virtio_net_mmio #(
                             // Write used.ring[slot].len (0 for TX, total written bytes for RX)
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= cur_used_len_a[25:2];
+                            dma_word_addr <= cur_used_len_a[26:2];
                             dma_be        <= 4'b1111;
                             dma_wdata     <= bswap32(cur_q ? 32'd0 : {16'd0, xfer_total});
                             dma_state     <= DMA_USED_LEN;
@@ -607,7 +607,7 @@ module jes16_virtio_net_mmio #(
                             q_used_idx[cur_q] <= next_used_idx;
                             dma_req           <= 1'b1;
                             dma_we            <= 1'b1;
-                            dma_word_addr     <= cur_used_idx_a[25:2];
+                            dma_word_addr     <= cur_used_idx_a[26:2];
                             if (cur_used_idx_a[1] == 1'b0) begin
                                 dma_be    <= 4'b1100;
                                 dma_wdata <= {next_used_idx[7:0], next_used_idx[15:8], 16'h0000};

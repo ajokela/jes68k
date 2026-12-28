@@ -8943,7 +8943,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "10": {
    "datasheet_name": "DQ5",
@@ -8973,7 +8973,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "15": {
    "datasheet_name": "LDQM",
@@ -9012,13 +9012,13 @@
    "why": "Group rule: chip DQ0 must carry bus bit D0, at the ball the pin file gives; it goes to FPGA ball J17 only."
   },
   "20": {
-   "datasheet_name": "BS0",
+   "datasheet_name": "BA0",
    "net": "SDRAM_BA0",
    "verdict": "ok",
    "why": "Bank bit 0 from FPGA ball F18, the same on both chips."
   },
   "21": {
-   "datasheet_name": "BS1",
+   "datasheet_name": "BA1",
    "net": "SDRAM_BA1",
    "verdict": "ok",
    "why": "Bank bit 1 from FPGA ball F19, the same on both chips."
@@ -9027,7 +9027,7 @@
    "datasheet_name": "A10/AP",
    "net": "SDRAM_A10",
    "verdict": "ok",
-   "why": "A10 / auto-precharge from FPGA ball E20, which the RTL uses as auto-precharge."
+   "why": "A10 from FPGA ball E20: row bit 10, auto precharge in read and write commands, all banks in a precharge command (AS4C32M16SB p6). The RTL uses it that way."
   },
   "23": {
    "datasheet_name": "A0",
@@ -9057,7 +9057,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "28": {
    "datasheet_name": "VSS",
@@ -9075,7 +9075,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "30": {
    "datasheet_name": "A5",
@@ -9105,25 +9105,25 @@
    "datasheet_name": "A9",
    "net": "SDRAM_A9",
    "verdict": "ok",
-   "why": "Judged by hand: address A9 from FPGA ball E19, the same bit on both chips and the ball the pin file gives."
+   "why": "A9 from FPGA ball E19, the same on both chips and the ball the pin file gives. The 512 Mbit chip needs it for the row and as column bit 9 (p6); the 256 Mbit chip had no column bit 9."
   },
   "35": {
    "datasheet_name": "A11",
    "net": "SDRAM_A11",
    "verdict": "ok",
-   "why": "Judged by hand: address A11 from FPGA ball F16, the same bit on both chips and the ball the pin file gives."
+   "why": "A11 from FPGA ball F16, the same on both chips and the ball the pin file gives. Row bit only (AS4C32M16SB p6)."
   },
   "36": {
    "datasheet_name": "A12",
    "net": "SDRAM_A12",
    "verdict": "ok",
-   "why": "Judged by hand: address A12 from FPGA ball F17, the same bit on both chips and the ball the pin file gives."
+   "why": "A12 from FPGA ball F17, the same on both chips and the ball the pin file gives. Row bit only (AS4C32M16SB p6)."
   },
   "37": {
    "datasheet_name": "CKE",
    "net": "SDRAM_CKE",
    "verdict": "ok",
-   "why": "Clock enable from FPGA ball G16; low by the weak pull-down before configuration, then the RTL holds it high from the start of the 200 us pause."
+   "why": "Clock enable from FPGA ball G16. Low by the weak pull-down before configuration, as AS4C32M16SB p23 asks while the supply rises. The same page asks for low until the clock has run for 200 us; that part is up to the RTL."
   },
   "38": {
    "datasheet_name": "CLK",
@@ -9147,7 +9147,7 @@
    "datasheet_name": "NC",
    "net": "",
    "verdict": "ok",
-   "why": "No-connect pin is left open."
+   "why": "No-connect pin is left open, as AS4C32M16SB p7 asks."
   },
   "41": {
    "datasheet_name": "VSS",
@@ -9165,7 +9165,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "44": {
    "datasheet_name": "DQ9",
@@ -9201,7 +9201,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "5": {
    "datasheet_name": "DQ2",
@@ -9261,7 +9261,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   }
  },
  "U_SDRAM1": {
@@ -9269,7 +9269,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "10": {
    "datasheet_name": "DQ5",
@@ -9299,7 +9299,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "15": {
    "datasheet_name": "LDQM",
@@ -9338,13 +9338,13 @@
    "why": "Group rule: chip DQ0 must carry bus bit D16, at the ball the pin file gives; it goes to FPGA ball M19 only."
   },
   "20": {
-   "datasheet_name": "BS0",
+   "datasheet_name": "BA0",
    "net": "SDRAM_BA0",
    "verdict": "ok",
    "why": "Bank bit 0 from FPGA ball F18, the same on both chips."
   },
   "21": {
-   "datasheet_name": "BS1",
+   "datasheet_name": "BA1",
    "net": "SDRAM_BA1",
    "verdict": "ok",
    "why": "Bank bit 1 from FPGA ball F19, the same on both chips."
@@ -9353,7 +9353,7 @@
    "datasheet_name": "A10/AP",
    "net": "SDRAM_A10",
    "verdict": "ok",
-   "why": "A10 / auto-precharge from FPGA ball E20, which the RTL uses as auto-precharge."
+   "why": "A10 from FPGA ball E20: row bit 10, auto precharge in read and write commands, all banks in a precharge command (AS4C32M16SB p6). The RTL uses it that way."
   },
   "23": {
    "datasheet_name": "A0",
@@ -9383,7 +9383,7 @@
    "datasheet_name": "VDD",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "28": {
    "datasheet_name": "VSS",
@@ -9401,7 +9401,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "30": {
    "datasheet_name": "A5",
@@ -9431,25 +9431,25 @@
    "datasheet_name": "A9",
    "net": "SDRAM_A9",
    "verdict": "ok",
-   "why": "Judged by hand: address A9 from FPGA ball E19, the same bit on both chips and the ball the pin file gives."
+   "why": "A9 from FPGA ball E19, the same on both chips and the ball the pin file gives. The 512 Mbit chip needs it for the row and as column bit 9 (p6); the 256 Mbit chip had no column bit 9."
   },
   "35": {
    "datasheet_name": "A11",
    "net": "SDRAM_A11",
    "verdict": "ok",
-   "why": "Judged by hand: address A11 from FPGA ball F16, the same bit on both chips and the ball the pin file gives."
+   "why": "A11 from FPGA ball F16, the same on both chips and the ball the pin file gives. Row bit only (AS4C32M16SB p6)."
   },
   "36": {
    "datasheet_name": "A12",
    "net": "SDRAM_A12",
    "verdict": "ok",
-   "why": "Judged by hand: address A12 from FPGA ball F17, the same bit on both chips and the ball the pin file gives."
+   "why": "A12 from FPGA ball F17, the same on both chips and the ball the pin file gives. Row bit only (AS4C32M16SB p6)."
   },
   "37": {
    "datasheet_name": "CKE",
    "net": "SDRAM_CKE",
    "verdict": "ok",
-   "why": "Clock enable from FPGA ball G16; low by the weak pull-down before configuration, then the RTL holds it high from the start of the 200 us pause."
+   "why": "Clock enable from FPGA ball G16. Low by the weak pull-down before configuration, as AS4C32M16SB p23 asks while the supply rises. The same page asks for low until the clock has run for 200 us; that part is up to the RTL."
   },
   "38": {
    "datasheet_name": "CLK",
@@ -9473,7 +9473,7 @@
    "datasheet_name": "NC",
    "net": "",
    "verdict": "ok",
-   "why": "No-connect pin is left open."
+   "why": "No-connect pin is left open, as AS4C32M16SB p7 asks."
   },
   "41": {
    "datasheet_name": "VSS",
@@ -9491,7 +9491,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "44": {
    "datasheet_name": "DQ9",
@@ -9527,7 +9527,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   },
   "5": {
    "datasheet_name": "DQ2",
@@ -9587,7 +9587,7 @@
    "datasheet_name": "VDDQ",
    "net": "+3V3",
    "verdict": "ok",
-   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V); it is."
+   "why": "Group rule: every VDD and VDDQ pin must be on +3V3 (3.0 to 3.6 V, AS4C32M16SB p20); it is."
   }
  },
  "U_SW_ACC": {

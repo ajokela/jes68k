@@ -77,7 +77,7 @@ LS16T245_CH_PINS = [
 VERIFIED_MPN_FOOTPRINT = {
     "NO SOURCE — USER HAND-SOLDER": ("Motorola_PGA-128_13x13_P2.54mm_Socket", "Motorola_PGA-68_10x10_P2.54mm_Socket"),
     "LFE5U-85F-8BG381I": "Lattice_caBGA-381_17x17mm_Layout20x20_P0.8mm",
-    "W9825G6KH-6": "TSOP-II-54_22.2x10.16mm_P0.8mm",
+    "AS4C32M16SB-7TCN": "TSOP-II-54_22.2x10.16mm_P0.8mm",
     "SN74LVCH16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74LVC16T245DGGR": "TSSOP-48_6.1x12.5mm_P0.5mm",
     "SN74AHCT1G125DBVR": "SOT-23-5",
@@ -923,7 +923,27 @@ def main():
     # 1D. SDRAM, Ethernet, Audio, Power & Firmware-GPIO Parity (jes16_hw.h <-> U_RP!)
     u2_nets = set(u2.values())
     check(all(f"SDRAM_DQ{i}" in u2_nets for i in range(32)) and all(f"SDRAM_A{i}" in u2_nets for i in range(13)),
-          "64 MB 32-bit SDRAM full A[12:0] & DQ[31:0] reach ECP5")
+          "128 MB 32-bit SDRAM full A[12:0] & DQ[31:0] reach ECP5")
+    # The 64 MB chips need column bit A9 as well, so every pin of both chips is compared with the data sheet's pin file.
+    sd_doc = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "pin_audit/datasheet_pins/AS4C32M16SB-7TCN.json")))
+    sd_shared = {"WE#": "SDRAM_WE_N", "CAS#": "SDRAM_CAS_N", "RAS#": "SDRAM_RAS_N", "CS#": "SDRAM_CS_N", "BA0": "SDRAM_BA0", "BA1": "SDRAM_BA1",
+                 "A10/AP": "SDRAM_A10", "CKE": "SDRAM_CKE", "CLK": "SDRAM_CLK", "VDD": "+3V3", "VDDQ": "+3V3", "VSS": "GND", "VSSQ": "GND"}
+    sd_wrong, sd_nets = [], set()
+    for chip, ref in enumerate(("U_SDRAM0", "U_SDRAM1")):
+        have = pad_net_map(board, ref)
+        for pin in sd_doc["pins"]:
+            name = pin["name"]
+            want = (sd_shared.get(name) or (f"SDRAM_DQ{int(name[2:]) + 16 * chip}" if name.startswith("DQ") else
+                    f"SDRAM_DQM{2 * chip + (name == 'UDQM')}" if name.endswith("DQM") else "NC" if name == "NC" else f"SDRAM_{name}"))
+            if have.get(pin["num"]) != want:
+                sd_wrong.append(f"{ref}.{pin['num']} {name}: {have.get(pin['num'])}")
+            if want.startswith("SDRAM_"):
+                sd_nets.add(want)
+        fp = board.FindFootprintByReference(ref)
+        if fp.GetValue() != "AS4C32M16SB-7TCN":
+            sd_wrong.append(f"{ref} is a {fp.GetValue()}")
+    check(not sd_wrong and len(sd_nets) == 32 + 13 + 2 + 4 + 6 and sd_nets <= u2_nets,
+          f"SDRAM: all 54 pins of both AS4C32M16SB-7TCN match the data sheet, {len(sd_nets)} signals reach ECP5 (faults={sd_wrong[:4]})")
 
     eth = pad_net_map(board, "U_ETH")
     rj = pad_net_map(board, "J_ETH")

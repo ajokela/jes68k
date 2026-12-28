@@ -122,3 +122,18 @@ size_t jes16_hid_kbd_process_report(
     memcpy(kbd->prev_keys, &report[2], 6u);
     return n;
 }
+
+uint16_t jes16_hid_to_evdev(uint8_t hid_usage) {
+    static const uint8_t keys[0x65] = {
+        /* 00 */   0,   0,   0,   0,  30,  48,  46,  32,  18,  33,  34,  35,  23,  36,  37,  38, /* A..L */
+        /* 10 */  50,  49,  24,  25,  16,  19,  31,  20,  22,  47,  17,  45,  21,  44,   2,   3, /* M..Z 1 2 */
+        /* 20 */   4,   5,   6,   7,   8,   9,  10,  11,  28,   1,  14,  15,  57,  12,  13,  26, /* 3..0 Enter Esc BkSp Tab Space - = [ */
+        /* 30 */  27,  43,  43,  39,  40,  41,  51,  52,  53,  58,  59,  60,  61,  62,  63,  64, /* ] backslash # ; ' ` , . / Caps F1..F6 */
+        /* 40 */  65,  66,  67,  68,  87,  88,  99,  70, 119, 110, 102, 104, 111, 107, 109, 106, /* F7..F12 Print Scroll Pause Ins Home PgUp Del End PgDn Right */
+        /* 50 */ 105, 108, 103,  69,  98,  55,  74,  78,  96,  79,  80,  81,  75,  76,  77,  71, /* Left Down Up, keypad */
+        /* 60 */  72,  73,  82,  83,  86                                                         /* keypad, key next to left Shift */
+    };
+    static const uint8_t mods[8] = { 29, 42, 56, 125, 97, 54, 100, 126 }; /* left, then right: Ctrl Shift Alt GUI */
+    if (hid_usage >= 0xE0u && hid_usage <= 0xE7u) return mods[hid_usage - 0xE0u];
+    return (hid_usage < sizeof(keys)) ? keys[hid_usage] : 0u;
+}

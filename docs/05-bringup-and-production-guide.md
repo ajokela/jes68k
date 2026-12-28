@@ -8,7 +8,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 
 ### A. Model JES-68K Rev 0.1 Motherboard (6-Layer Standard FR4)
 - **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
-- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`350` BOM parts / `340` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `113/113` hardware audit & `0` DRC errors/warnings)
+- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`350` BOM parts / `340` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `114/114` hardware audit & `0` DRC errors/warnings)
 - **1:1 Printable Fit-Check PDF:** `hardware/fab/jes16_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
 - **PCB Settings:**
   - Dimensions: `150.0 × 128.0 mm`
@@ -71,6 +71,13 @@ Use a card of 32 GB or less, formatted as FAT32 with an MBR partition table.
 ```bash
 python3 tools/jes16_sd_builder.py --out /Volumes/JES16_SD --cmdline "root=ld0a console=tty0"
 cp build/jes16_virt68k.bit /Volumes/JES16_SD/JES16/BIT/VIRT68K.BIT
+```
+
+**With Win311-030:** Windows needs a partition of its own on the card, so write the whole card instead. It holds the boot menu, the FPGA design and Windows, and **everything that was on the card is lost.**
+```bash
+make bitstream win311
+python3 tools/jes16_sd_builder.py --image build/jes68k_card.img
+# Then write build/jes68k_card.img to the card with Raspberry Pi Imager ("Use custom") or balenaEtcher
 ```
 
 ---

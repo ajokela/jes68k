@@ -4,7 +4,7 @@
 //
 // Verifies:
 //   1. On power-on reset, reads to 0x0000_0000/0x0000_0004 return MC68030
-//      Boot ROM vectors (SSP=0x03FFFFF0, PC=0xFF004040)
+//      Boot ROM vectors (SSP=0x07FFFFF0, PC=0xFF004040)
 //   2. Permanent Boot ROM reads at 0xFF00_4040..0xFF00_4170 return exact
 //      stage-1 MC68030 opcodes & ANSI boot banner strings
 //   3. Writes to 0x0000_0000..0x0000_0007 pass straight through to SDRAM even
@@ -29,7 +29,7 @@ module tb_jes16_bootrom;
     wire        fpga_dsack0_n, fpga_dsack1_n, fpga_berr_n, fpga_cpu_halt_n, cpu_sw_rst_n;
 
     wire        mem_req, mem_we;
-    wire [23:0] mem_word_addr;
+    wire [24:0] mem_word_addr;
     wire [3:0]  mem_be;
     wire [31:0] mem_wdata;
     reg  [31:0] mem_rdata = 32'h0;
@@ -67,7 +67,8 @@ module tb_jes16_bootrom;
         .tty_tx_valid(), .tty_tx_data(), .tty_tx_busy(1'b0), .tty_rx_valid(1'b0), .tty_rx_data(8'h0), .tty_irq(),
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
-        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
+        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0),
+        .jdev_cs(), .jdev_we(), .jdev_addr(), .jdev_be(), .jdev_wdata(), .jdev_rdata(32'h0), .jdev_rst()
     );
 
     task cpu_read32;
@@ -110,11 +111,11 @@ module tb_jes16_bootrom;
         // 1. Reset vector overlay check
         cpu_read32(32'h0000_0000, v0);
         cpu_read32(32'h0000_0004, v1);
-        if (v0 !== 32'h03FF_FFF0 || v1 !== 32'hFF00_4040) begin
+        if (v0 !== 32'h07FF_FFF0 || v1 !== 32'hFF00_4040) begin
             $display("  [FAIL] Reset vector overlay mismatch: SSP=%h PC=%h", v0, v1);
             errors = errors + 1;
         end else
-            $display("  [PASS] Power-on MC68030 reset vectors overlaid at 0x00000000 (SSP=0x03FFFFF0, PC=0xFF004040)");
+            $display("  [PASS] Power-on MC68030 reset vectors overlaid at 0x00000000 (SSP=0x07FFFFF0, PC=0xFF004040)");
 
         // 2. Permanent Boot ROM code & string check at 0xFF00_4040
         cpu_read32(32'hFF00_4040, v0);
@@ -125,11 +126,21 @@ module tb_jes16_bootrom;
         end else
             $display("  [PASS] Permanent 4KB Boot ROM @ 0xFF004000 opcodes & ANSI banner verified");
 
+        // 2b. The memory test covers the top of 128 MB and the banner says so
+        cpu_read32(32'hFF00_4068, v0);
+        cpu_read32(32'hFF00_4128, v1);
+        cpu_read32(32'hFF00_412C, v2);
+        if (v0 !== 32'h247C_07FF || {v1[15:0], v2} !== "128MB ") begin
+            $display("  [FAIL] Boot ROM still tests or announces another memory size: %h %h %h", v0, v1, v2);
+            errors = errors + 1;
+        end else
+            $display("  [PASS] Boot ROM tests 0x07FF0000 and announces 128MB");
+
         // 3. Write NetBSD vectors to 0x0000_0000 while overlay active, then clear overlay!
         cpu_write32(32'h0000_0000, 32'h0100_0000);
         cpu_write32(32'h0000_0004, 32'h0000_2000);
         cpu_read32(32'h0000_0000, v0); // Still reads Boot ROM until overlay cleared!
-        if (v0 !== 32'h03FF_FFF0) begin $display("  [FAIL] Overlay cleared prematurely"); errors = errors + 1; end
+        if (v0 !== 32'h07FF_FFF0) begin $display("  [FAIL] Overlay cleared prematurely"); errors = errors + 1; end
 
         cpu_read32(32'hFF00_9000, v2); // Status: bit 2 = rom_overlay = 1
         if (v2[31:8] !== 24'h4A16_01 || v2[2] !== 1'b1) begin
@@ -155,7 +166,7 @@ module tb_jes16_bootrom;
         #1;
         if (cpu_sw_rst_n !== 1'b1) begin $display("  [FAIL] CTRL_RESET cpu_sw_rst_n did not release HIGH after 2400 clocks"); errors = errors + 1; end
         cpu_read32(32'h0000_0000, v0);
-        if (v0 !== 32'h03FF_FFF0) begin $display("  [FAIL] CTRL_RESET did not re-arm overlay"); errors = errors + 1; end
+        if (v0 !== 32'h07FF_FFF0) begin $display("  [FAIL] CTRL_RESET did not re-arm overlay"); errors = errors + 1; end
         cpu_write32(32'hFF00_9000, 32'd3); // CTRL_HALT
         @(posedge clk_50m); #1;
         if (fpga_cpu_halt_n !== 1'b0) begin $display("  [FAIL] CTRL_HALT did not assert /HALT"); errors = errors + 1; end

@@ -11,7 +11,7 @@
 //   - Dedicated ODDRX1F for SDRAM_CLK (~clk_50m) + CL=2 dead-center 60ns sampling!
 //   - Fair 5-Port SDRAM Arbiter: RP2350B QSPI IPC Loader <-> CPU <-> vioif0 <-> vioif1 <-> ld0 SD
 //   - RP2350B MicroSD On-Screen Boot Menu Bridge (holds 68030 in reset + releases SD_* pins
-//     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 64MB SDRAM!)
+//     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 128MB SDRAM!)
 //   - 4 KB DP16KD EBR FIFOs on BOTH HDMI VT100 & 115200 UART TX w/ live VT100 backpressure!
 //   - Dual 100M RMII Ethernet (vioif0/1) w/ RMII 1.2 odd-dibit EOF & 4-frame 8KB RX ring FIFOs!
 //   - Hardened microSD SPI engine (CMD58 SDSC/SDHC, N_RC/N_WR gaps, 128ms timeout, scatter-gather!)
@@ -58,7 +58,7 @@ module jes16_ecp5_top (
     inout  wire fpga_cpu_rst_n, fpga_cpu_halt_n,
     input  wire ipc_uart_rx,
 
-    // Banks 2 & 3: 64 MB 32-bit SDRAM (2x W9825G6KH-6)
+    // Banks 2 & 3: 128 MB 32-bit SDRAM (2x AS4C32M16SB-7TCN)
     output wire sdram_a0, sdram_a1, sdram_a2, sdram_a3, sdram_a4, sdram_a5, sdram_a6,
     output wire sdram_a7, sdram_a8, sdram_a9, sdram_a10, sdram_a11, sdram_a12,
     output wire sdram_ba0, sdram_ba1,
@@ -138,7 +138,9 @@ module jes16_ecp5_top (
     assign clk_sys_50m   = clk_50m;
     assign clk_bus_100m  = clk_50m;
     assign clk_tmds_125m = clk_50m;
-    assign clk_pix_25m   = clk_50m;
+    reg clk_div2 = 1'b0;                     // pixels and the CPU run at half the system clock here too
+    always @(posedge clk_50m) clk_div2 <= ~clk_div2;
+    assign clk_pix_25m   = clk_div2;
     assign pll_locked    = 1'b1;
 `endif
 
@@ -190,14 +192,12 @@ module jes16_ecp5_top (
 
     // Clean dedicated ECP5 IOLOGIC ODDRX1F clock forwarding for MC68030 CLK (25 MHz) & SDRAM CLK (~50 MHz).
     // The CPU clock pin stays Hi-Z until the PLL is locked: until then the board's own 25 MHz clock (Y4, U_KEEPCLK) drives the line.
-`ifdef SYNTHESIS
     wire clk_cpu_25m = clk_pix_25m;
+`ifdef SYNTHESIS
     ODDRX1F u_oddr_sdram_clk (
         .D0(1'b0), .D1(1'b1), .SCLK(clk_sys_50m), .RST(1'b0), .Q(sdram_clk)
     );
 `else
-    reg clk_cpu_25m = 1'b0;
-    always @(posedge clk_sys_50m) clk_cpu_25m <= ~clk_cpu_25m;
     assign sdram_clk = ~clk_sys_50m;
 `endif
     jes16_cpu_clk_out u_cpu_clk_out (.clk_25m(clk_cpu_25m), .pll_locked(pll_locked), .pin(fpga_cpu_clk), .on(cpu_clk_on));
@@ -244,138 +244,55 @@ module jes16_ecp5_top (
     assign fpga_cpu_halt_n = (cpu_hold_reset || !cpu_halt_req_n) ? 1'b0 : 1'bZ;
 
     // ------------------------------------------------------------------------
-    // 3. Fair 5-Port SDRAM Arbiter (RP2350B IPC <-> CPU <-> vioif0 <-> vioif1 <-> ld0)
+    // 3. SDRAM Arbiter (RP2350B IPC, CPU, vioif0, vioif1, ld0 in turn + graphics screen)
     // ------------------------------------------------------------------------
     wire        ipc_req,  ipc_we,  ipc_ack;
-    wire [23:0] ipc_addr;
+    wire [24:0] ipc_addr;
     wire [3:0]  ipc_be;
     wire [31:0] ipc_wdata;
 
     wire        cpu_req,  cpu_we,  cpu_ack;
-    wire [23:0] cpu_addr;
+    wire [24:0] cpu_addr;
     wire [3:0]  cpu_be;
     wire [31:0] cpu_wdata;
 
     wire        net0_req, net0_we, net0_ack;
-    wire [23:0] net0_addr;
+    wire [24:0] net0_addr;
     wire [3:0]  net0_be;
     wire [31:0] net0_wdata;
 
     wire        net1_req, net1_we, net1_ack;
-    wire [23:0] net1_addr;
+    wire [24:0] net1_addr;
     wire [3:0]  net1_be;
     wire [31:0] net1_wdata;
 
     wire        blk_req,  blk_we,  blk_ack;
-    wire [23:0] blk_addr;
+    wire [24:0] blk_addr;
     wire [3:0]  blk_be;
     wire [31:0] blk_wdata;
 
     wire        sdram_req, sdram_we, sdram_ack;
-    wire [23:0] sdram_word_addr;
+    wire [24:0] sdram_word_addr;
     wire [3:0]  sdram_be;
     wire [31:0] sdram_wdata, sdram_rdata;
 
-    localparam [2:0] G_IDLE = 3'd0, G_CPU = 3'd1, G_NET0 = 3'd2, G_NET1 = 3'd3, G_BLK = 3'd4, G_IPC = 3'd5;
-    reg [2:0] arb_grant;
-    reg [1:0] arb_rr;
-    reg [1:0] rmc_50m_sync;
-    reg       rmc_lock_active;
-    reg [7:0] rmc_lock_tmo;
+    wire        vid_req, vid_urgent, vid_ack, sdram_burst, sdram_rvalid;
+    wire [24:0] vid_addr;
 
-    always @(posedge clk_sys_50m or negedge sys_rst_n) begin
-        if (!sys_rst_n) begin
-            arb_grant       <= G_IDLE;
-            arb_rr          <= 2'd0;
-            rmc_50m_sync    <= 2'b11;
-            rmc_lock_active <= 1'b0;
-            rmc_lock_tmo    <= 8'd0;
-        end else begin
-            rmc_50m_sync <= {rmc_50m_sync[0], fpga_rmc_n};
-            if (rmc_50m_sync[1] || rmc_lock_tmo == 8'hFF) begin
-                rmc_lock_active <= 1'b0;
-                rmc_lock_tmo    <= 8'd0;
-            end else if (rmc_lock_active) begin
-                rmc_lock_tmo <= rmc_lock_tmo + 8'd1;
-            end else if (arb_grant == G_CPU && !rmc_50m_sync[1]) begin
-                rmc_lock_active <= 1'b1;
-                rmc_lock_tmo    <= 8'd0;
-            end
-
-            case (arb_grant)
-                G_IDLE: begin
-                    // Preserve atomic SDRAM Read-Modify-Write while MC68030 holds /RMC LOW
-                    if (rmc_lock_active) begin
-                        if (cpu_req) arb_grant <= G_CPU;
-                    // RP2350B IPC SDRAM Loader gets immediate priority (mostly runs while CPU is held!)
-                    end else if (ipc_req) begin
-                        arb_grant <= G_IPC;
-                    end else case (arb_rr)
-                        2'd0: begin
-                            if (cpu_req)       begin arb_grant <= G_CPU;  arb_rr <= 2'd1; end
-                            else if (net0_req) begin arb_grant <= G_NET0; arb_rr <= 2'd2; end
-                            else if (net1_req) begin arb_grant <= G_NET1; arb_rr <= 2'd3; end
-                            else if (blk_req)  begin arb_grant <= G_BLK;  arb_rr <= 2'd0; end
-                        end
-                        2'd1: begin
-                            if (net0_req)      begin arb_grant <= G_NET0; arb_rr <= 2'd2; end
-                            else if (net1_req) begin arb_grant <= G_NET1; arb_rr <= 2'd3; end
-                            else if (blk_req)  begin arb_grant <= G_BLK;  arb_rr <= 2'd0; end
-                            else if (cpu_req)  begin arb_grant <= G_CPU;  arb_rr <= 2'd1; end
-                        end
-                        2'd2: begin
-                            if (net1_req)      begin arb_grant <= G_NET1; arb_rr <= 2'd3; end
-                            else if (blk_req)  begin arb_grant <= G_BLK;  arb_rr <= 2'd0; end
-                            else if (cpu_req)  begin arb_grant <= G_CPU;  arb_rr <= 2'd1; end
-                            else if (net0_req) begin arb_grant <= G_NET0; arb_rr <= 2'd2; end
-                        end
-                        default: begin
-                            if (blk_req)       begin arb_grant <= G_BLK;  arb_rr <= 2'd0; end
-                            else if (cpu_req)  begin arb_grant <= G_CPU;  arb_rr <= 2'd1; end
-                            else if (net0_req) begin arb_grant <= G_NET0; arb_rr <= 2'd2; end
-                            else if (net1_req) begin arb_grant <= G_NET1; arb_rr <= 2'd3; end
-                        end
-                    endcase
-                end
-                G_IPC:  if (sdram_ack || !ipc_req)  arb_grant <= G_IDLE;
-                G_CPU:  if (sdram_ack || !cpu_req)  arb_grant <= G_IDLE;
-                G_NET0: if (sdram_ack || !net0_req) arb_grant <= G_IDLE;
-                G_NET1: if (sdram_ack || !net1_req) arb_grant <= G_IDLE;
-                G_BLK:  if (sdram_ack || !blk_req)  arb_grant <= G_IDLE;
-                default: arb_grant <= G_IDLE;
-            endcase
-        end
-    end
-
-    assign sdram_req       = (arb_grant == G_IPC)  ? ipc_req   :
-                             (arb_grant == G_CPU)  ? cpu_req   :
-                             (arb_grant == G_NET0) ? net0_req  :
-                             (arb_grant == G_NET1) ? net1_req  :
-                             (arb_grant == G_BLK)  ? blk_req   : 1'b0;
-    assign sdram_we        = (arb_grant == G_IPC)  ? ipc_we    :
-                             (arb_grant == G_CPU)  ? cpu_we    :
-                             (arb_grant == G_NET0) ? net0_we   :
-                             (arb_grant == G_NET1) ? net1_we   : blk_we;
-    assign sdram_word_addr = (arb_grant == G_IPC)  ? ipc_addr  :
-                             (arb_grant == G_CPU)  ? cpu_addr  :
-                             (arb_grant == G_NET0) ? net0_addr :
-                             (arb_grant == G_NET1) ? net1_addr : blk_addr;
-    assign sdram_be        = (arb_grant == G_IPC)  ? ipc_be    :
-                             (arb_grant == G_CPU)  ? cpu_be    :
-                             (arb_grant == G_NET0) ? net0_be   :
-                             (arb_grant == G_NET1) ? net1_be   : blk_be;
-    assign sdram_wdata     = (arb_grant == G_IPC)  ? ipc_wdata :
-                             (arb_grant == G_CPU)  ? cpu_wdata :
-                             (arb_grant == G_NET0) ? net0_wdata:
-                             (arb_grant == G_NET1) ? net1_wdata: blk_wdata;
-    assign ipc_ack         = (arb_grant == G_IPC)  && sdram_ack;
-    assign cpu_ack         = (arb_grant == G_CPU)  && sdram_ack;
-    assign net0_ack        = (arb_grant == G_NET0) && sdram_ack;
-    assign net1_ack        = (arb_grant == G_NET1) && sdram_ack;
-    assign blk_ack         = (arb_grant == G_BLK)  && sdram_ack;
+    jes16_sdram_arbiter u_arbiter (
+        .clk(clk_sys_50m), .rst_n(sys_rst_n), .cpu_rmc_n(fpga_rmc_n),
+        .ipc_req(ipc_req), .ipc_we(ipc_we), .ipc_addr(ipc_addr), .ipc_be(ipc_be), .ipc_wdata(ipc_wdata), .ipc_ack(ipc_ack),
+        .cpu_req(cpu_req), .cpu_we(cpu_we), .cpu_addr(cpu_addr), .cpu_be(cpu_be), .cpu_wdata(cpu_wdata), .cpu_ack(cpu_ack),
+        .net0_req(net0_req), .net0_we(net0_we), .net0_addr(net0_addr), .net0_be(net0_be), .net0_wdata(net0_wdata), .net0_ack(net0_ack),
+        .net1_req(net1_req), .net1_we(net1_we), .net1_addr(net1_addr), .net1_be(net1_be), .net1_wdata(net1_wdata), .net1_ack(net1_ack),
+        .blk_req(blk_req), .blk_we(blk_we), .blk_addr(blk_addr), .blk_be(blk_be), .blk_wdata(blk_wdata), .blk_ack(blk_ack),
+        .vid_req(vid_req), .vid_urgent(vid_urgent), .vid_addr(vid_addr), .vid_ack(vid_ack),
+        .sdram_req(sdram_req), .sdram_we(sdram_we), .sdram_burst(sdram_burst), .sdram_word_addr(sdram_word_addr),
+        .sdram_be(sdram_be), .sdram_wdata(sdram_wdata), .sdram_ack(sdram_ack)
+    );
 
     // ------------------------------------------------------------------------
-    // 4. 64 MB 32-Bit SDRAM Controller (2x W9825G6KH-6, CL=2 60ns Sample!)
+    // 4. 128 MB 32-Bit SDRAM Controller (2x AS4C32M16SB-7TCN, CL=2 60ns Sample!)
     // ------------------------------------------------------------------------
     wire [1:0]  sdram_ba_bus;
     wire [12:0] sdram_a_bus;
@@ -404,8 +321,8 @@ module jes16_ecp5_top (
 
     jes16_sdram_ctrl u_sdram (
         .clk(clk_sys_50m), .rst_n(sys_rst_n), .init_done(sdram_init_done),
-        .req(sdram_req), .we(sdram_we), .word_addr(sdram_word_addr), .be(sdram_be),
-        .wdata(sdram_wdata), .rdata(sdram_rdata), .ack(sdram_ack),
+        .req(sdram_req), .we(sdram_we), .burst(sdram_burst), .word_addr(sdram_word_addr), .be(sdram_be),
+        .wdata(sdram_wdata), .rdata(sdram_rdata), .ack(sdram_ack), .rvalid(sdram_rvalid),
         .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
         .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_ba(sdram_ba_bus),
         .sdram_a(sdram_a_bus), .sdram_dqm(sdram_dqm_bus),
@@ -424,6 +341,8 @@ module jes16_ecp5_top (
     wire [2:0]  ipc_mouse_btn;
     wire [7:0]  ipc_mouse_dx, ipc_mouse_dy;
     wire        ipc_mouse_valid;
+    wire        evt_valid;                       // keyboard and mouse events for the CPU
+    wire [31:0] evt_data;
     wire       sd_ready;
 
     assign ipc_d1 = ipc_miso_oe ? ipc_miso_o : 1'bZ;
@@ -439,7 +358,7 @@ module jes16_ecp5_top (
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
         .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
         .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
-        .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid),
+        .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid), .evt_valid(evt_valid), .evt_data(evt_data),
         .dma_req(ipc_req), .dma_we(ipc_we), .dma_word_addr(ipc_addr),
         .dma_be(ipc_be), .dma_wdata(ipc_wdata), .dma_rdata(sdram_rdata), .dma_ack(ipc_ack)
     );
@@ -457,6 +376,10 @@ module jes16_ecp5_top (
     wire [3:0]  vio1_be;
     wire [31:0] vio1_wdata, vio1_rdata;
 
+    wire        jdev_cs, jdev_we, jdev_rst;
+    wire [8:0]  jdev_addr;
+    wire [3:0]  jdev_be;
+    wire [31:0] jdev_wdata, jdev_rdata;
     wire        vio2_cs, vio2_we, vio2_irq;
     wire [8:0]  vio2_addr;
     wire [3:0]  vio2_be;
@@ -495,7 +418,9 @@ module jes16_ecp5_top (
         .vio1_ext_en(1'b1), .vio1_cs(vio1_cs), .vio1_we(vio1_we), .vio1_addr(vio1_addr),
         .vio1_be(vio1_be), .vio1_wdata(vio1_wdata), .vio1_rdata(vio1_rdata),
         .vio2_ext_en(1'b1), .vio2_cs(vio2_cs), .vio2_we(vio2_we), .vio2_addr(vio2_addr),
-        .vio2_be(vio2_be), .vio2_wdata(vio2_wdata), .vio2_rdata(vio2_rdata)
+        .vio2_be(vio2_be), .vio2_wdata(vio2_wdata), .vio2_rdata(vio2_rdata),
+        .jdev_cs(jdev_cs), .jdev_we(jdev_we), .jdev_addr(jdev_addr), .jdev_be(jdev_be),
+        .jdev_wdata(jdev_wdata), .jdev_rdata(jdev_rdata), .jdev_rst(jdev_rst)
     );
 
     // Multiplex console TX: RP2350B Boot Menu (via IPC) OR MC68030 Goldfish TTY!
@@ -614,7 +539,8 @@ module jes16_ecp5_top (
     // 6. HDMI 640x480@60Hz Live 80x30 VT100 Console + PCM5102A Stereo I2S Audio
     // ------------------------------------------------------------------------
     wire [9:0] hdmi_pix_x, hdmi_pix_y;
-    wire [7:0] vt_r, vt_g, vt_b;
+    wire [7:0] vt_r, vt_g, vt_b, fb_r, fb_g, fb_b;
+    wire       fb_active;
 
     jes16_hdmi_vt100 u_hdmi_vt100 (
         .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
@@ -624,10 +550,21 @@ module jes16_ecp5_top (
         .ready(), .cursor_col(), .cursor_row()
     );
 
+    jes16_video_input u_video_input (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n), .dev_rst(jdev_rst),
+        .reg_cs(jdev_cs), .reg_we(jdev_we), .reg_addr(jdev_addr), .reg_be(jdev_be),
+        .reg_wdata(jdev_wdata), .reg_rdata(jdev_rdata),
+        .evt_valid(evt_valid), .evt_data(evt_data),
+        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y),
+        .fb_active(fb_active), .fb_r(fb_r), .fb_g(fb_g), .fb_b(fb_b),
+        .vid_req(vid_req), .vid_urgent(vid_urgent), .vid_word_addr(vid_addr),
+        .vid_rvalid(sdram_rvalid), .vid_ack(vid_ack), .vid_rdata(sdram_rdata)
+    );
+
     jes16_hdmi_audio u_hdmi_audio (
         .clk_50m(clk_sys_50m), .clk_pix_25m(clk_pix_25m), .clk_tmds_125m(clk_tmds_125m),
         .rst_n(sys_rst_n),
-        .test_pattern_en(1'b0), .ext_r(vt_r), .ext_g(vt_g), .ext_b(vt_b),
+        .test_pattern_en(1'b0), .ext_r(fb_active ? fb_r : vt_r), .ext_g(fb_active ? fb_g : vt_g), .ext_b(fb_active ? fb_b : vt_b),
         .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .pix_de(), .pix_hsync(), .pix_vsync(),
         .tmds_ch0(), .tmds_ch1(), .tmds_ch2(),
         .hdmi_d0_p(hdmi_d0_p_raw), .hdmi_d0_n(hdmi_d0_n_raw),

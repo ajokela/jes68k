@@ -333,7 +333,7 @@ EOF
 cat > /mnt/etc/motd << 'EOF'
 
   ========================================================================
-   MODEL JES-68K    |  Motorola MC68030 + PMMU + MC68882 FPU  |  64MB RAM
+   MODEL JES-68K    |  Motorola MC68030 + PMMU + MC68882 FPU  |  128MB RAM
    NetBSD/virt68k 11.1_STABLE  |  512MB VirtIO ld0  |  Dual 100M vioif0/1
   ========================================================================
 

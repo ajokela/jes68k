@@ -86,6 +86,7 @@ PART_ALIAS = {
     "LFE5U-85F-8BG381I": "LFE5U-85F-6BG381I", "LFE5U-85F-8BG381C": "LFE5U-85F-6BG381I", "LFE5U-85F-6BG381C": "LFE5U-85F-6BG381I",
     "553MLF": "553MLFT", "553MILF": "553MLFT", "553MILFT": "553MLFT",
     "MAX3232ECSE+": "MAX3232ECSE_T", "SJ-3523-SMT-TR": "SJ-3523-SMT",
+    "AS4C32M16SB-7TIN": "AS4C32M16SB-7TCN", "AS4C32M16SB-6TIN": "AS4C32M16SB-7TCN",     # industrial grades, same data sheet and package
     "74LVCH16T245DGGRE4": "SN74LVCH16T245DGGR",     # same data sheet, listed in its ordering table
     "CLVCH16T245MDGGREP": "SN74LVCH16T245DGGR",     # own data sheet SCES726A: pin drawing on page 1 is the same
 }

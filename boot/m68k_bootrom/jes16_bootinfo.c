@@ -73,7 +73,7 @@ size_t jes16_build_virt68k_bootinfo(uint8_t *dst, size_t cap, const jes16_boot_p
     if (!append_u32x2(dst, cap, &pos, BI_VIRT_VIRTIO_BASE, JES16_VIRTIO_BASE, 40u)) return 0u; /* PIC #2..5 */
     if (!append_u32x2(dst, cap, &pos, BI_VIRT_CTRL_BASE, JES16_CTRL_BASE, 8u)) return 0u;      /* PIC #1, IRQ 1 */
 
-    /* Optional BI_RAMDISK (inst-ramdisk.fs at top of 64 MB SDRAM) */
+    /* Optional BI_RAMDISK (inst-ramdisk.fs at top of 128 MB SDRAM) */
     if (params->ramdisk_size > 0u) {
         if (!append_u32x2(dst, cap, &pos, BI_RAMDISK, params->ramdisk_addr, params->ramdisk_size)) return 0u;
     }
@@ -136,7 +136,7 @@ bool jes16_validate_virt68k_bootinfo(const uint8_t *buf, size_t len,
 size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap) {
     /*
      * Hand-assembled Motorola MC68030 Day-1 bring-up ROM (128 bytes):
-     *   0x0000: Initial SSP = 0x03FFFFF0 (top of 64 MB SDRAM)
+     *   0x0000: Initial SSP = 0x07FFFFF0 (top of 128 MB SDRAM)
      *   0x0004: Initial PC  = 0x00000040
      *   0x0040: lea.l  (msg,pc), a0    -> 0x41FA 0x001E  (0x0042 + 0x001E = 0x0060)
      *   0x0044: movea.l #0xFF008000, a1-> 0x227C 0xFF00 0x8000 (Goldfish TTY TX)
@@ -168,7 +168,7 @@ size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap) {
     memset(dst, 0, 128u);
 
     /* MC68030 Exception Vector 0 (SSP) & Vector 1 (Reset PC) */
-    put_be32(dst + 0x00, 0x03FFFFF0u);
+    put_be32(dst + 0x00, 0x07FFFFF0u);
     put_be32(dst + 0x04, 0x00000040u);
 
     for (size_t i = 0; i < sizeof(code_words) / sizeof(code_words[0]); i++) {

@@ -882,7 +882,7 @@
         <span class="lbl">Monitor TTY:</span>
         <button class="tactile" data-key="h">h (Help)</button>
         <button class="tactile" data-key="i">i (Probe HW)</button>
-        <button class="tactile" data-key="m">m (64MB SDRAM)</button>
+        <button class="tactile" data-key="m">m (128MB SDRAM)</button>
         <button class="tactile" data-key="r">r (RTC)</button>
         <button class="tactile" data-key="c">c (Clear)</button>
         <button class="tactile" data-key="q">q (Halt)</button>
@@ -1011,6 +1011,22 @@
       </div>
       <div class="amiga-guide" id="win311Guide" style="display:none;">
         <div>Win311-030 is our own rewrite for the 68030. It contains no Microsoft code and is not affiliated with or approved by Microsoft. Windows is a trademark of Microsoft.</div>
+        <div>Runs in our emulator. The real board is designed, but not built yet.</div>
+        <div class="amiga-guide-hdr" style="margin-top:10px;">
+          <span>Windows 3.x programs: bring your own copy</span>
+          <span class="pill">Stays in Your Browser &middot; Never Uploaded</span>
+        </div>
+        <div>Do you own old Windows 3.x programs, such as Borland C++ or Turbo Pascal for Windows? They are <strong>not included</strong> on this site, but you can add your copy to the Windows above:</div>
+        <ol>
+          <li><button class="tactile" id="btnWinAddFiles">Add files</button> or <button class="tactile" id="btnWinAddFolder">Add a folder</button>, or drop them here. A <code>.zip</code> works too. Everything goes into <code>C:\WINDOWS</code>, and Windows starts again.</li>
+          <li>A single program starts by itself. Otherwise click its button here, or in Program Manager choose <strong>Run &gt; Run Program&hellip;</strong>, type its name and press Enter. Big programs run better with the <strong>Turbo</strong> button on (50 MHz).</li>
+        </ol>
+        <div id="winOwn" aria-live="polite"></div>
+        <div class="amiga-guide-note">
+          This Windows is young, so many programs won't work yet. DOS programs and programs for Windows 95 or later can't run here. What you save inside Windows is gone when it starts again or you leave this page.
+        </div>
+        <input type="file" id="winFilesInput" multiple hidden />
+        <input type="file" id="winFolderInput" webkitdirectory hidden />
       </div>
       <div class="amiga-guide" id="macGuide" style="display:none;">
         <div class="amiga-guide-hdr">
@@ -1180,7 +1196,7 @@
 
 <div class="footer-note">
   Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-68K memory map
-  (<code>0x00000000</code> 64MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
+  (<code>0x00000000</code> 128MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
   <code>0xFF010000</code> VirtIO-blk <code>ld0</code> · <code>0xFF010200/0400</code> Dual 100M <code>vioif0/1</code>) ·
   <a href="https://jes.quest/jes68k/" style="color:#9ecbff; text-decoration:none; font-weight:600;">&larr; JES-68K Hardware, 6-Layer PCB &amp; Schematics on jes.quest</a>
 </div>
@@ -1205,7 +1221,7 @@
 
   const Mod = await JES16Module();
   if (!Mod._jes16_wasm_init()) {
-    dasmBox.textContent = "ERROR: Failed to initialize 64MB WASM heap.";
+    dasmBox.textContent = "ERROR: Failed to initialize 128MB WASM heap.";
     return;
   }
 
@@ -2032,9 +2048,10 @@
     }
   });
 
-  // Fetch & gunzip small blob using native Chrome DecompressionStream
+  // Fetch & gunzip small blob using native Chrome DecompressionStream. The browser keeps these files for a day but asks each
+  // time whether there is a newer one, so that an updated emulator never meets an older system.
   async function fetchGunzip(url) {
-    const resp = await fetch(url);
+    const resp = await fetch(url, { cache: "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
     return gunzip(resp.body);
   }
@@ -2191,7 +2208,7 @@
   btnLinux.addEventListener("click", startLinux);
 
   // 2b2. Win311-030: clean-room Windows 3.11 for the 68030 (virtio graphics, keyboard and tablet of the emulator)
-  async function startWin311() {
+  async function startWin311(run = "") {
     const btn = document.getElementById("btnWin311");
     btn.disabled = true;
     statusOverride = "Fetching Win311-030...";
@@ -2199,7 +2216,8 @@
     setMenuStatus("Loading Win311-030...");
     focusHint.textContent = "Loading Win311-030...";
     try {
-      const [kernel, disk] = await Promise.all([fetchGunzip("os/win311.elf.gz"), fetchGunzip("os/win311-disk.img.gz")]);
+      const [kernel, ours] = await Promise.all([fetchGunzip("os/win311.elf.gz"), fetchGunzip("os/win311-disk.img.gz")]);
+      const disk = winOwn.size ? winDiskWithOwn(ours, winOwn, run) : ours;
       const kPtr = Mod._malloc(kernel.length);
       const dPtr = Mod._malloc(disk.length);
       Mod.HEAPU8.set(kernel, kPtr);
@@ -2224,7 +2242,235 @@
       btn.disabled = false;
     }
   }
-  document.getElementById("btnWin311").addEventListener("click", startWin311);
+  document.getElementById("btnWin311").addEventListener("click", () => startWin311());
+
+  // 2b3. A visitor's own Windows programs. The page writes them into the disk image here in the browser.
+  const WIN_DISK_MAX = 110e6; /* bytes of own files; the largest disk that Win311-030 reads has 128 MB */
+  let winOwn = new Map();     /* "BCW.EXE" -> { from: "bcw.exe", data: Uint8Array, kind: "windows" | "dos" | "win95" | "os2" | "" } */
+  const winOwnBox = document.getElementById("winOwn");
+  const joinBytes = (parts) => {
+    const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    parts.reduce((at, p) => (all.set(p, at), at + p.length), 0);
+    return all;
+  };
+  const latin1 = (bytes) => Array.from(bytes, (c) => String.fromCharCode(c)).join("");
+
+  /* FAT16 image -> [{ entry: its 32 bytes in the folder, data } or { entry, kids }] */
+  function readFat16(img) {
+    const u16 = (o) => img[o] | (img[o + 1] << 8);
+    const cluster = img[13] * 512, fat = u16(14) * 512, root = fat + img[16] * u16(22) * 512, start = root + u16(17) * 32;
+    const chain = (c) => {
+      const parts = [];
+      for (; c >= 2 && c < 0xFFF0; c = u16(fat + 2 * c)) parts.push(img.subarray(start + (c - 2) * cluster, start + (c - 1) * cluster));
+      return joinBytes(parts);
+    };
+    const folder = (dir) => {
+      const nodes = [];
+      for (let o = 0; o < dir.length && dir[o]; o += 32) {
+        if (dir[o] === 0xE5 || dir[o] === 0x2E) continue; /* deleted, "." and ".." */
+        const entry = dir.slice(o, o + 32), body = chain(entry[26] | (entry[27] << 8));
+        const size = new DataView(entry.buffer).getUint32(28, true);
+        nodes.push(entry[11] & 16 ? { entry, kids: folder(body) } : { entry, data: body.subarray(0, size) });
+      }
+      return nodes;
+    };
+    return folder(img.subarray(root, start));
+  }
+
+  /* The other way round. Win311-030 keeps 4,096 FAT entries, so a bigger disk has bigger clusters. */
+  function writeFat16(boot, nodes) {
+    const COUNT = 4094, FREE = 500, RESERVED = 1, FAT = 16, ROOT = 32; /* clusters, clusters, sectors ... */
+    const bytes = (n) => (n.kids ? 32 * (n.kids.length + 66) : n.data.length); /* room for 64 new files in a folder */
+    const clusters = (list, size) => list.reduce((s, n) => s + Math.ceil(bytes(n) / size) + (n.kids ? clusters(n.kids, size) : 0), 0);
+    const per = [8, 16, 32, 64].find((s) => clusters(nodes, s * 512) <= COUNT - FREE);
+    if (!per) throw new Error("that is too much for the disk");
+    const start = RESERVED + 2 * FAT + ROOT, total = start + COUNT * per, img = new Uint8Array(total * 512), v = new DataView(img.buffer);
+    img.set(boot.subarray(0, 512));
+    img[13] = per; img[16] = 2;
+    v.setUint16(14, RESERVED, true); v.setUint16(17, ROOT * 16, true); v.setUint16(22, FAT, true);
+    v.setUint16(19, total < 65536 ? total : 0, true); v.setUint32(32, total < 65536 ? 0 : total, true);
+    const fat = RESERVED * 512;
+    v.setUint16(fat, 0xFF00 | img[21], true); v.setUint16(fat + 2, 0xFFFF, true);
+    let next = 2;
+    const alloc = (len) => {
+      const n = Math.ceil(len / (per * 512)), first = next;
+      for (let i = 0; i < n; i++, next++) v.setUint16(fat + 2 * next, i + 1 < n ? next + 1 : 0xFFFF, true);
+      return n ? first : 0;
+    };
+    const at = (c) => (start + (c - 2) * per) * 512;
+    const put = (list, o, self, parent) => {
+      const line = (entry, first, size) => { img.set(entry, o); v.setUint16(o + 26, first, true); v.setUint32(o + 28, size, true); o += 32; };
+      if (self) [[".", self], ["..", parent]].forEach(([name, c]) => line(winDirEntry(name, "", 16), c, 0));
+      for (const n of list) {
+        const first = alloc(bytes(n));
+        line(n.entry, first, n.kids ? 0 : n.data.length);
+        if (n.kids) put(n.kids, at(first), first, self);
+        else if (first) img.set(n.data, at(first));
+      }
+    };
+    put(nodes, (RESERVED + 2 * FAT) * 512, 0, 0);
+    img.copyWithin(fat + FAT * 512, fat, fat + FAT * 512);
+    return img;
+  }
+
+  function winDirEntry(base, ext, attr) {
+    const e = new Uint8Array(32).fill(32, 0, 11), d = new Date();
+    [...base].forEach((c, i) => { e[i] = c.charCodeAt(0); });
+    [...ext].forEach((c, i) => { e[8 + i] = c.charCodeAt(0); });
+    e[11] = attr;
+    new DataView(e.buffer).setUint16(24, ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate(), true);
+    return e;
+  }
+  const winEntryName = (e) => (latin1(e.subarray(0, 8)).trim() + "." + latin1(e.subarray(8, 11)).trim()).replace(/\.$/, "");
+  const winFolder = (nodes) => nodes.find((n) => n.kids && winEntryName(n.entry) === "WINDOWS").kids;
+
+  /* Our disk with the visitor's files; run = a program that Windows starts by itself */
+  function winDiskWithOwn(ours, own, run) {
+    const nodes = readFat16(ours), windows = winFolder(nodes);
+    for (const [name, f] of own) {
+      const [base, ext = ""] = name.split(".");
+      windows.push({ entry: winDirEntry(base, ext, 32), data: f.data });
+    }
+    const ini = windows.find((n) => winEntryName(n.entry) === "WIN.INI");
+    ini.data = Uint8Array.from(latin1(ini.data).replace(/^run=.*$/m, "run=" + run), (c) => c.charCodeAt(0));
+    return writeFat16(ours, nodes);
+  }
+
+  function winShortName(leaf, taken) {
+    const clean = (s) => s.replace(/[^A-Z0-9!#$%&'()@^_`{}~-]/g, ""), up = leaf.toUpperCase(), dot = up.lastIndexOf(".");
+    const base = dot > 0 ? up.slice(0, dot) : up, ext = dot > 0 ? up.slice(dot + 1) : "";
+    const join = (b) => b + (clean(ext) ? "." + clean(ext).slice(0, 3) : "");
+    if (base === clean(base) && base.length <= 8 && ext === clean(ext) && ext.length <= 3) return join(base);
+    for (let i = 1; ; i++) {
+      const tail = "~" + i, name = join(clean(base).slice(0, 8 - tail.length) + tail);
+      if (!taken.has(name)) return name;
+    }
+  }
+
+  function winProgramKind(name, d) {
+    if (/\.COM$/.test(name)) return "dos";
+    if (!/\.EXE$/.test(name) || d.length < 64) return "";
+    const at = new DataView(d.buffer, d.byteOffset).getUint32(60, true), sign = latin1(d.subarray(at, at + 2));
+    if (sign === "NE") return d[at + 54] === 1 ? "os2" : "windows";
+    return sign === "PE" ? "win95" : "dos";
+  }
+
+  async function unzip(b) {
+    const v = new DataView(b.buffer, b.byteOffset, b.length), u16 = (o) => v.getUint16(o, true), u32 = (o) => v.getUint32(o, true);
+    let end = b.length - 22;
+    while (end >= 0 && u32(end) !== 0x06054b50) end--;
+    if (end < 0) throw new Error("it is not a complete .zip file");
+    const files = [];
+    let unpacked = 0;
+    for (let i = u16(end + 10), o = u32(end + 16); i > 0; i--) {
+      const method = u16(o + 10), name = latin1(b.subarray(o + 46, o + 46 + u16(o + 28))), local = u32(o + 42);
+      const at = local + 30 + u16(local + 26) + u16(local + 28), body = b.subarray(at, at + u32(o + 20));
+      if (!name.endsWith("/")) {
+        if (u16(o + 8) & 1) throw new Error("it has a password");
+        if (method !== 0 && method !== 8) throw new Error("it uses an old way of packing; please unpack it first");
+        if ((unpacked += u32(o + 24)) > WIN_DISK_MAX) throw new Error("that is too much for the disk");
+        files.push({ path: name, data: method ? new Uint8Array(await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer()) : body });
+      }
+      o += 46 + u16(o + 28) + u16(o + 30) + u16(o + 32);
+    }
+    return files;
+  }
+
+  async function addWinPrograms(picked) { /* [{ path, file }] */
+    if (!picked.length) return;
+    const notes = [], fresh = [];
+    try {
+      let list = [];
+      if (picked.reduce((n, f) => n + f.file.size, 0) > WIN_DISK_MAX) throw new Error("That is too much for the disk.");
+      for (const { path, file } of picked) {
+        const data = new Uint8Array(await file.arrayBuffer());
+        if (!/\.zip$/i.test(path)) list.push({ path, data });
+        else list = list.concat(await unzip(data).catch((err) => { throw new Error(`Couldn't open ${file.name}: ${err.message}.`); }));
+      }
+      const base = await fetchGunzip("os/win311-disk.img.gz");
+      const ours = new Set([...winFolder(readFat16(base)).map((n) => winEntryName(n.entry)), "PROGMAN.EXE"]);
+      const own = new Map(winOwn), seen = new Set(), kept = [], twice = [];
+      for (const { path, data } of list) {
+        const leaf = path.split(/[\\/]/).pop();
+        if (!leaf || leaf.startsWith(".") || path.startsWith("__MACOSX")) continue;
+        const before = [...own].find(([, f]) => f.from === leaf.toLowerCase());
+        const name = before ? before[0] : winShortName(leaf, new Set([...ours, ...own.keys()]));
+        if (ours.has(name)) { kept.push(name); continue; }
+        if (seen.has(name)) { twice.push(name); continue; }
+        seen.add(name);
+        const kind = winProgramKind(name, data);
+        own.set(name, { from: leaf.toLowerCase(), data, kind });
+        fresh.push([name, kind]);
+      }
+      const some = (names) => names.slice(0, 6).join(", ") + (names.length > 6 ? ` and ${names.length - 6} more` : "");
+      const of = (kind) => fresh.filter(([, k]) => k === kind).map(([n]) => n);
+      if (of("dos").length) notes.push(`Can't run here, because this is for DOS: ${some(of("dos"))}.`);
+      if (of("win95").length) notes.push(`Can't run here, because this is for Windows 95 or later: ${some(of("win95"))}.`);
+      if (of("os2").length) notes.push(`Can't run here, because this is for OS/2: ${some(of("os2"))}.`);
+      if (kept.length) notes.push(`Left out, because this Windows has its own: ${some(kept)}.`);
+      if (twice.length) notes.push(`Left out, because another file has the same name: ${some(twice)}.`);
+      if (!fresh.length) { showWinOwn(notes.length ? notes : ["There was nothing to add."]); return; }
+      try { winDiskWithOwn(base, own, ""); } catch (err) { throw new Error("That is too much for the disk."); }
+      winOwn = own;
+      showWinOwn(notes);
+      const programs = of("windows");
+      await startWin311(programs.length === 1 ? programs[0] : "");
+    } catch (err) {
+      showWinOwn([err.message]);
+    }
+  }
+
+  function showWinOwn(notes) {
+    const line = (text) => { const d = document.createElement("div"); d.textContent = text; return d; };
+    const button = (text, id, action) => {
+      const b = document.createElement("button");
+      b.className = "tactile";
+      b.textContent = text;
+      if (id) b.id = id;
+      b.addEventListener("click", action);
+      return b;
+    };
+    winOwnBox.replaceChildren();
+    if (winOwn.size) {
+      const size = [...winOwn.values()].reduce((n, f) => n + f.data.length, 0), programs = [...winOwn].filter(([, f]) => f.kind === "windows");
+      winOwnBox.append(line(`Your files on drive C: ${winOwn.size} ${winOwn.size === 1 ? "file" : "files"}, ${size < 1e6 ? Math.ceil(size / 1024) + " KB" : (size / 1048576).toFixed(1) + " MB"}`));
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; flex-wrap:wrap; gap:6px; margin:6px 0;";
+      programs.forEach(([name]) => row.append(button("Start " + name, "", () => startWin311(name))));
+      row.append(button("Remove my files", "btnWinRemoveOwn", () => { winOwn = new Map(); showWinOwn([]); startWin311(); }));
+      winOwnBox.append(row);
+    }
+    notes.forEach((n) => winOwnBox.append(line(n)));
+  }
+
+  ["winFilesInput", "winFolderInput"].forEach((id, i) => {
+    const input = document.getElementById(id);
+    document.getElementById(i ? "btnWinAddFolder" : "btnWinAddFiles").addEventListener("click", () => input.click());
+    input.addEventListener("change", async () => {
+      const picked = [...input.files].map((file) => ({ path: file.webkitRelativePath || file.name, file }));
+      input.value = "";
+      await addWinPrograms(picked);
+    });
+  });
+
+  async function droppedFiles(e) { /* folders too */
+    const picked = [], read = (entry, path) => new Promise((done, fail) => {
+      if (entry.isFile) return entry.file((file) => { picked.push({ path: path + entry.name, file }); done(); }, fail);
+      const reader = entry.createReader();
+      const more = () => reader.readEntries(async (list) => {
+        if (!list.length) return done();
+        for (const k of list) await read(k, path + entry.name + "/");
+        more();
+      }, fail);
+      more();
+    });
+    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    if (!entries.length) return [...e.dataTransfer.files].map((file) => ({ path: file.name, file }));
+    for (const entry of entries) await read(entry, "");
+    return picked;
+  }
+  win311Guide.addEventListener("dragover", (e) => e.preventDefault());
+  win311Guide.addEventListener("drop", async (e) => { e.preventDefault(); addWinPrograms(await droppedFiles(e)); });
 
   // 2c. One-click Boot Real SunOS 4.1.1 (sun3x) on Sun-3/80 "Hydra" (MC68030 + MC68882 + ESP100 + LANCE le0!)
   async function startSunOS411() {
@@ -2818,7 +3064,7 @@
   connectNetBridge();
 
   // Buttons
-  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); });
+  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); screenWrap.focus(); });
   document.getElementById("btnReset").addEventListener("click", enterBootMenu);
   document.getElementById("btnBootMenu").addEventListener("click", enterBootMenu);
   document.getElementById("btnMenuUp").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x41]); screenWrap.focus(); });
@@ -3069,7 +3315,8 @@
   dropZone.addEventListener("drop", (e) => {
     e.preventDefault();
     dropZone.classList.remove("drag");
-    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    if (bootKind === "win311") droppedFiles(e).then(addWinPrograms);
+    else if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
   });
 
   // Exact 60 Hz fixed-timestep animation loop (1.0x speed on 60/120 ProMotion/144/240 Hz displays!) + 6 Hz telemetry

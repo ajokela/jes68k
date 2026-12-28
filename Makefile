@@ -11,7 +11,7 @@ VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
 ARM_GCC    := arm-none-eabi-gcc
 QEMU_ARM   := qemu-system-arm
 
-.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
+.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-cosim-win311 test-genesis-local clean
 
 all: test
 
@@ -43,7 +43,7 @@ jev-judge:
 
 bitstream:
 	mkdir -p build
-	$(YOSYS) -l build/yosys.log -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
+	$(YOSYS) -l build/yosys.log -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_sdram_arbiter.v rtl/jes16_video_input.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json build/jes16_ecp5_top.json"
 	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_ecp5_top.json --textcfg build/jes16_virt68k.config --report build/jes16_pnr_report.json
 	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_virt68k.config build/jes16_virt68k.bit
 	python3 -c 'import struct; d=open("build/jes16_virt68k.bit","rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] Flashable LFE5U-85F QSPI 62MHz bitstream: build/jes16_virt68k.bit ({len(d)/1024:.1f} KB, IDCODE=0x{idc:08X})")'
@@ -67,7 +67,7 @@ MUSASHI_SRCS := \
 EMU_SRCS := \
 	emulator/src/jes16_vt100.c \
 	emulator/src/jes16_virtio.c \
-	emulator/src/jes16_virtio_gfx.c \
+	emulator/src/jes16_video_input.c \
 	emulator/src/jes16_net.c \
 	emulator/src/jes16_z80.c \
 	emulator/src/jes16_genesis.c \
@@ -96,7 +96,7 @@ wasm:
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
 	  /tmp/jes16_wasm_obj/*.o \
 	  -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=JES16Module \
-	  -sINITIAL_MEMORY=134217728 -sALLOW_MEMORY_GROWTH=1 \
+	  -sINITIAL_MEMORY=201326592 -sALLOW_MEMORY_GROWTH=1 \
 	  -sEXPORTED_FUNCTIONS='["_malloc","_free"]' \
 	  -sEXPORTED_RUNTIME_METHODS='["UTF8ToString","stringToUTF8","lengthBytesUTF8","HEAPU8","HEAPF32"]' \
 	  -o emulator/web/jes16.js
@@ -158,6 +158,7 @@ PAGE_PYTHON ?= python3
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
+	$(PAGE_PYTHON) emulator/tests/test_page_win311_own_programs.py
 
 test-fw:
 	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID), Bootinfo & MC68030 ROM Tests ---"
@@ -208,6 +209,12 @@ test-rtl:
 	  rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v \
 	  rtl/tb_jes16_sdram_blk.v \
 	  && $(VVP) /tmp/jes16_tb_sdram_blk && rm -f /tmp/jes16_tb_sdram_blk
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_sdram_128m \
+	  rtl/jes16_sdram_ctrl.v rtl/tb_jes16_sdram_128m.v \
+	  && $(VVP) /tmp/jes16_tb_sdram_128m && rm -f /tmp/jes16_tb_sdram_128m
+	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_video_input \
+	  rtl/jes16_sdram_ctrl.v rtl/jes16_sdram_arbiter.v rtl/jes16_video_input.v rtl/tb_jes16_video_input.v \
+	  && $(VVP) /tmp/jes16_tb_video_input && rm -f /tmp/jes16_tb_video_input
 	$(IVERILOG) -g2012 -Wall -o /tmp/jes16_tb_hdmi \
 	  rtl/jes16_hdmi_audio.v rtl/tb_jes16_hdmi_audio.v \
 	  && $(VVP) /tmp/jes16_tb_hdmi && rm -f /tmp/jes16_tb_hdmi
@@ -224,11 +231,11 @@ test-rtl:
 	  rtl/jes16_cpu_clk_out.v rtl/tb_jes16_cpu_clk_out.v \
 	  && $(VVP) /tmp/jes16_tb_cpu_clk && rm -f /tmp/jes16_tb_cpu_clk
 	$(IVERILOG) -g2012 -Wall -DSYNTHESIS -s tb_jes16_ecp5_top_clock -o /tmp/jes16_tb_top_clk \
-	  rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v \
+	  rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_sdram_arbiter.v rtl/jes16_video_input.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v \
 	  rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v \
 	  rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v rtl/tb_jes16_ecp5_top_clock.v \
 	  && $(VVP) /tmp/jes16_tb_top_clk && rm -f /tmp/jes16_tb_top_clk
-	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
+	$(YOSYS) -q -p "read_verilog rtl/jes16_bootrom.v rtl/jes16_sdram_ctrl.v rtl/jes16_sdram_arbiter.v rtl/jes16_video_input.v rtl/jes16_virtio_blk_sd.v rtl/jes16_eth_rmii_mac.v rtl/jes16_virtio_net_mmio.v rtl/jes16_hdmi_vt100.v rtl/jes16_hdmi_audio.v rtl/jes16_ipc_sdram_loader.v rtl/jes16_m68030_virt68k_bridge.v rtl/jes16_cpu_clk_out.v rtl/jes16_ecp5_top.v; synth_ecp5 -top jes16_ecp5_top -json /tmp/jes16_ecp5_top.json"
 	python3 -c 'import json, re; lpf=set(re.findall(r"LOCATE COMP \"([^\"]+)\"", open("hardware/jes16_rev01.lpf").read())); rtl=set(json.load(open("/tmp/jes16_ecp5_top.json"))["modules"]["jes16_ecp5_top"]["ports"].keys()); assert lpf==rtl, f"LPF mismatch: {lpf^rtl}"; print(f"  [PASS] 100% 1:1 LPF <-> jes16_ecp5_top.v synthesized netlist parity ({len(lpf)}/205 pins)")'
 	rm -f /tmp/jes16_ecp5_top.json
 	$(YOSYS) -q -p "read_verilog rtl/jes16_mac_ti_genesis_modes.v; synth_ecp5 -top jes16_mac_ti_genesis_modes"
@@ -250,6 +257,8 @@ COSIM_C_SRCS := \
 COSIM_RTL_SRCS := \
 	rtl/jes16_bootrom.v \
 	rtl/jes16_sdram_ctrl.v \
+	rtl/jes16_sdram_arbiter.v \
+	rtl/jes16_video_input.v \
 	rtl/jes16_virtio_blk_sd.v \
 	rtl/jes16_eth_rmii_mac.v \
 	rtl/jes16_virtio_net_mmio.v \
@@ -262,20 +271,25 @@ COSIM_RTL_SRCS := \
 
 M33_CFLAGS := -mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp -mfloat-abi=softfp -O2 -std=c11 -Wall -Wextra -Werror -ffunction-sections -fdata-sections
 
-test-cosim:
-	@echo "--- [COSIM 1/2] Full-Board 205-Pin Verilator Co-Simulation (Unmodified jes16_ecp5_top.v + External ICs + Linux 6.12) ---"
-	mkdir -p /tmp/jes16_cosim_obj /tmp/jes16_cosim_vdir
+# The whole board in Verilator; $(1) = where to build it
+define build_cosim
+	mkdir -p $(1)_obj $(1)_vdir
 	@for f in $(MUSASHI_SRCS); do \
-	  $(CC) -O3 -std=c11 -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_cosim_obj/$$(basename $$f .c).o; \
+	  $(CC) -O3 -std=c11 -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o $(1)_obj/$$(basename $$f .c).o; \
 	done
 	@for f in $(COSIM_C_SRCS); do \
-	  $(CC) -O3 -std=c11 -Wall -Wextra -Werror -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o /tmp/jes16_cosim_obj/$$(basename $$f .c).o; \
+	  $(CC) -O3 -std=c11 -Wall -Wextra -Werror -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o $(1)_obj/$$(basename $$f .c).o; \
 	done
 	$(VERILATOR) --cc --exe --build -j 0 -O3 -Wno-lint -Wno-MULTIDRIVEN -Wno-fatal \
-	  --top-module jes16_board_tb --Mdir /tmp/jes16_cosim_vdir \
+	  --top-module jes16_board_tb --Mdir $(1)_vdir \
 	  -CFLAGS "-O3 -std=c++17 -I$(CURDIR)/emulator/include -I$(CURDIR)/emulator/third_party/musashi -I$(CURDIR)/boot/m68k_bootrom -I$(CURDIR)/firmware/rp2350_sysctrl/include -DMUSASHI_CNF=\\\"jes16_m68kconf.h\\\"" \
-	  -LDFLAGS "$$(echo /tmp/jes16_cosim_obj/*.o) -lz -lm" \
+	  -LDFLAGS "$$(echo $(1)_obj/*.o) -lz -lm" \
 	  $(COSIM_RTL_SRCS) cosim/jes16_board_tb.v cosim/jes16_full_cosim.cpp >/dev/null
+endef
+
+test-cosim:
+	@echo "--- [COSIM 1/2] Full-Board 205-Pin Verilator Co-Simulation (Unmodified jes16_ecp5_top.v + External ICs + Linux 6.12) ---"
+	$(call build_cosim,/tmp/jes16_cosim)
 	/tmp/jes16_cosim_vdir/Vjes16_board_tb
 	@echo "--- [COSIM 2/2] Real ARMv8-M Cortex-M33 Firmware Verification (QEMU mps2-an505 + UF2 Audit) ---"
 	mkdir -p /tmp/jes16_m33
@@ -307,6 +321,14 @@ test-cosim:
 	  echo "  [PASS] Verified flashable RP2350B UF2 images (build/jes16_sysctrl.uf2 & build/jes_dg64_dock.uf2) via picotool"; \
 	fi
 	rm -rf /tmp/jes16_cosim_obj /tmp/jes16_cosim_vdir /tmp/jes16_m33
+
+# Win311-030 from a whole SD card on the same simulated board. Takes ten minutes or more, so it is not part of test-cosim.
+# Needs `make bitstream win311`. COSIM_VERBOSE=1 shows how far it is.
+test-cosim-win311:
+	$(call build_cosim,/tmp/jes16_cosim_win)
+	python3 tools/jes16_sd_builder.py --image /tmp/jes16_cosim_win_vdir/card.img
+	/tmp/jes16_cosim_win_vdir/Vjes16_board_tb --win311 /tmp/jes16_cosim_win_vdir/card.img build/win311_on_board.ppm
+	rm -rf /tmp/jes16_cosim_win_obj /tmp/jes16_cosim_win_vdir
 
 test: test-fw test-emu test-rtl test-hw
 	@echo ""

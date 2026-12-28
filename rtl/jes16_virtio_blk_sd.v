@@ -38,7 +38,7 @@ module jes16_virtio_blk_sd #(
     // 32-bit Big-Endian SDRAM Master DMA Port
     output reg         dma_req,
     output reg         dma_we,
-    output reg  [23:0] dma_word_addr,
+    output reg  [24:0] dma_word_addr,
     output reg  [3:0]  dma_be,
     output reg  [31:0] dma_wdata,
     input  wire [31:0] dma_rdata,
@@ -844,7 +844,7 @@ module jes16_virtio_blk_sd #(
             sec_loaded       <= 1'b0;
             dma_req          <= 1'b0;
             dma_we           <= 1'b0;
-            dma_word_addr    <= 24'd0;
+            dma_word_addr    <= 25'd0;
             dma_be           <= 4'h0;
             dma_wdata        <= 32'h0;
             head_idx         <= 16'd0;
@@ -911,7 +911,7 @@ module jes16_virtio_blk_sd #(
                             q_poll_gen    <= q_kick_gen;
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= avail_idx_a[25:2];
+                            dma_word_addr <= avail_idx_a[26:2];
                             dma_be        <= 4'b1111;
                             pending_half  <= avail_idx_a[1:0];
                             bdma_state    <= BDMA_AVAIL_IDX;
@@ -924,7 +924,7 @@ module jes16_virtio_blk_sd #(
                             if (le16_from_be_word(dma_rdata, pending_half[1]) != q_last_avail) begin
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= avail_ent_a[25:2];
+                                dma_word_addr <= avail_ent_a[26:2];
                                 dma_be        <= 4'b1111;
                                 pending_half  <= avail_ent_a[1:0];
                                 bdma_state    <= BDMA_AVAIL_RING;
@@ -947,7 +947,7 @@ module jes16_virtio_blk_sd #(
                             used_written_len <= 32'd0;
                             dma_req          <= 1'b1;
                             dma_we           <= 1'b0;
-                            dma_word_addr    <= q_desc_lo[25:2] + {6'd0, le16_from_be_word(dma_rdata, pending_half[1]), 2'b00};
+                            dma_word_addr    <= q_desc_lo[26:2] + {7'd0, le16_from_be_word(dma_rdata, pending_half[1]), 2'b00};
                             dma_be           <= 4'b1111;
                             bdma_state       <= BDMA_DESC_ADDR;
                         end
@@ -958,7 +958,7 @@ module jes16_virtio_blk_sd #(
                             buf_addr      <= bswap32(dma_rdata);
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= desc_len_a[25:2];
+                            dma_word_addr <= desc_len_a[26:2];
                             dma_be        <= 4'b1111;
                             bdma_state    <= BDMA_DESC_LEN;
                         end
@@ -969,7 +969,7 @@ module jes16_virtio_blk_sd #(
                             buf_rem       <= bswap32(dma_rdata);
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= desc_flg_a[25:2];
+                            dma_word_addr <= desc_flg_a[26:2];
                             dma_be        <= 4'b1111;
                             bdma_state    <= BDMA_DESC_FLAGS;
                         end
@@ -985,14 +985,14 @@ module jes16_virtio_blk_sd #(
                                 // Fetch request type (+0) from header descriptor
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= buf_addr[25:2];
+                                dma_word_addr <= buf_addr[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_HDR_TYPE;
                             end else if (!dma_rdata[24]) begin
                                 // Final descriptor (NEXT=0) is ALWAYS the 1-byte status byte!
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b1;
-                                dma_word_addr <= buf_addr[25:2];
+                                dma_word_addr <= buf_addr[26:2];
                                 case (buf_addr[1:0])
                                     2'd0: begin dma_be <= 4'b1000; dma_wdata <= {req_status, 24'h0}; end
                                     2'd1: begin dma_be <= 4'b0100; dma_wdata <= {8'h0, req_status, 16'h0}; end
@@ -1006,7 +1006,7 @@ module jes16_virtio_blk_sd #(
                                 desc_idx      <= le16_from_be_word(dma_rdata, 1'b1);
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= q_desc_lo[25:2] + {6'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
+                                dma_word_addr <= q_desc_lo[26:2] + {7'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
@@ -1026,7 +1026,7 @@ module jes16_virtio_blk_sd #(
                                 end else if (req_type == VBLK_T_OUT) begin
                                     dma_req       <= 1'b1;
                                     dma_we        <= 1'b0;
-                                    dma_word_addr <= buf_addr[25:2];
+                                    dma_word_addr <= buf_addr[26:2];
                                     dma_be        <= 4'b1111;
                                     bdma_state    <= BDMA_WR_READ_B;
                                 end else if (req_type == VBLK_T_GET_ID) begin
@@ -1040,7 +1040,7 @@ module jes16_virtio_blk_sd #(
                                     chain_phase   <= PHASE_STATUS;
                                     dma_req       <= 1'b1;
                                     dma_we        <= 1'b0;
-                                    dma_word_addr <= q_desc_lo[25:2] + {6'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
+                                    dma_word_addr <= q_desc_lo[26:2] + {7'd0, le16_from_be_word(dma_rdata, 1'b1), 2'b00};
                                     dma_be        <= 4'b1111;
                                     bdma_state    <= BDMA_DESC_ADDR;
                                 end
@@ -1053,7 +1053,7 @@ module jes16_virtio_blk_sd #(
                             req_type      <= bswap32(dma_rdata);
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b0;
-                            dma_word_addr <= hdr_sec_lo_a[25:2];
+                            dma_word_addr <= hdr_sec_lo_a[26:2];
                             dma_be        <= 4'b1111;
                             bdma_state    <= BDMA_HDR_SEC_LO;
                         end
@@ -1068,14 +1068,14 @@ module jes16_virtio_blk_sd #(
                                 chain_phase   <= (req_type == VBLK_T_FLUSH) ? PHASE_STATUS : PHASE_DATA;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
                                 // Malformed single-descriptor request
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b1;
-                                dma_word_addr <= used_ent_a[25:2];
+                                dma_word_addr <= used_ent_a[26:2];
                                 dma_be        <= 4'b1111;
                                 dma_wdata     <= bswap32({16'd0, head_idx});
                                 bdma_state    <= BDMA_USED_ID;
@@ -1092,7 +1092,7 @@ module jes16_virtio_blk_sd #(
                                 chain_phase   <= PHASE_STATUS;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
@@ -1111,7 +1111,7 @@ module jes16_virtio_blk_sd #(
                         end else begin
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= buf_addr[25:2];
+                            dma_word_addr <= buf_addr[26:2];
                             case (buf_addr[1:0])
                                 2'd0: begin dma_be <= 4'b1000; dma_wdata <= {sec_rdata, 24'h0}; end
                                 2'd1: begin dma_be <= 4'b0100; dma_wdata <= {8'h0, sec_rdata, 16'h0}; end
@@ -1138,7 +1138,7 @@ module jes16_virtio_blk_sd #(
                                 desc_idx      <= desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else if (sec_off == 10'd511) begin
@@ -1182,7 +1182,7 @@ module jes16_virtio_blk_sd #(
                                 desc_idx      <= desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
@@ -1191,7 +1191,7 @@ module jes16_virtio_blk_sd #(
                                 sec_off       <= sec_off + 10'd1;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_buf_a[25:2];
+                                dma_word_addr <= next_buf_a[26:2];
                                 dma_be        <= 4'b1111;
                             end
                         end
@@ -1206,7 +1206,7 @@ module jes16_virtio_blk_sd #(
                                 chain_phase   <= PHASE_STATUS;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else if (buf_rem > 32'd1) begin
@@ -1216,7 +1216,7 @@ module jes16_virtio_blk_sd #(
                                 req_lba       <= req_lba + 32'd1;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_buf_a[25:2];
+                                dma_word_addr <= next_buf_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_WR_READ_B;
                             end else begin
@@ -1225,7 +1225,7 @@ module jes16_virtio_blk_sd #(
                                 desc_idx      <= desc_next;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end
@@ -1237,7 +1237,7 @@ module jes16_virtio_blk_sd #(
                         if (!dma_req) begin
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= buf_addr[25:2];
+                            dma_word_addr <= buf_addr[26:2];
                             case (buf_addr[1:0])
                                 2'd0: begin dma_be <= 4'b1000; dma_wdata <= {id_byte, 24'h0}; end
                                 2'd1: begin dma_be <= 4'b0100; dma_wdata <= {8'h0, id_byte, 16'h0}; end
@@ -1252,7 +1252,7 @@ module jes16_virtio_blk_sd #(
                                 chain_phase   <= PHASE_STATUS;
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= next_desc_a[25:2];
+                                dma_word_addr <= next_desc_a[26:2];
                                 dma_be        <= 4'b1111;
                                 bdma_state    <= BDMA_DESC_ADDR;
                             end else begin
@@ -1267,7 +1267,7 @@ module jes16_virtio_blk_sd #(
                         if (dma_ack) begin
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= used_ent_a[25:2];
+                            dma_word_addr <= used_ent_a[26:2];
                             dma_be        <= 4'b1111;
                             dma_wdata     <= bswap32({16'd0, head_idx});
                             bdma_state    <= BDMA_USED_ID;
@@ -1278,7 +1278,7 @@ module jes16_virtio_blk_sd #(
                         if (dma_ack) begin
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= used_len_a[25:2];
+                            dma_word_addr <= used_len_a[26:2];
                             dma_be        <= 4'b1111;
                             dma_wdata     <= bswap32(used_written_len);
                             bdma_state    <= BDMA_USED_LEN;
@@ -1290,7 +1290,7 @@ module jes16_virtio_blk_sd #(
                             q_used_idx    <= next_used_idx;
                             dma_req       <= 1'b1;
                             dma_we        <= 1'b1;
-                            dma_word_addr <= used_idx_a[25:2];
+                            dma_word_addr <= used_idx_a[26:2];
                             if (used_idx_a[1] == 1'b0) begin
                                 dma_be    <= 4'b1100;
                                 dma_wdata <= {next_used_idx[7:0], next_used_idx[15:8], 16'h0000};

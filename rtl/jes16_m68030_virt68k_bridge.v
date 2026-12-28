@@ -59,10 +59,10 @@ module jes16_m68030_virt68k_bridge #(
     input  wire        ipc_overlay_val,
     input  wire        ipc_bootrom_unmap,
 
-    // Simple 32-bit SDRAM backend port (64 MB = 16M x 32-bit words)
+    // Simple 32-bit SDRAM backend port (128 MB = 32M x 32-bit words)
     output reg         mem_req,
     output reg         mem_we,
-    output reg  [23:0] mem_word_addr,
+    output reg  [24:0] mem_word_addr,
     output reg  [3:0]  mem_be,             // Big-endian byte enables: bit3=D[31:24], bit0=D[7:0]
     output reg  [31:0] mem_wdata,
     input  wire [31:0] mem_rdata,
@@ -104,7 +104,16 @@ module jes16_m68030_virt68k_bridge #(
     output wire [8:0]  vio2_addr,
     output wire [3:0]  vio2_be,
     output wire [31:0] vio2_wdata,
-    input  wire [31:0] vio2_rdata
+    input  wire [31:0] vio2_rdata,
+
+    // Graphics screen + keyboard/mouse queue (0xFF00_A000..0xFF00_AFFF, jes16_video_input); same handshake
+    output wire        jdev_cs,
+    output wire        jdev_we,
+    output wire [8:0]  jdev_addr,
+    output wire [3:0]  jdev_be,
+    output wire [31:0] jdev_wdata,
+    input  wire [31:0] jdev_rdata,
+    output reg         jdev_rst            // CPU held or reset: back to the text console
 );
 
     // ------------------------------------------------------------------------
@@ -194,12 +203,13 @@ module jes16_m68030_virt68k_bridge #(
     wire is_iack       = is_cpu_space && (fpga_a[19:16] == 4'b1111);        // CPU Space Type 0xF: Autovector IACK
     wire is_fpu_cycle  = is_cpu_space && (fpga_a[19:16] == 4'b0010) && (fpga_a[15:13] == 3'b001); // CpID 1: Physical FPU
     wire is_vec_low    = (!is_cpu_space) && (fpga_a[31:3]  == 29'd0);       // 0x0000_0000..0x0000_0007
-    wire is_sdram      = (!is_cpu_space) && (fpga_a[31:26] == 6'b000000);   // 0x0000_0000..0x03FF_FFFF (64 MB)
+    wire is_sdram      = (!is_cpu_space) && (fpga_a[31:27] == 5'b00000);    // 0x0000_0000..0x07FF_FFFF (128 MB)
     wire is_bootrom    = (!is_cpu_space) && bootrom_mapped && (fpga_a[31:12] == 20'hFF004);
     wire is_gf_pic     = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF00) && (fpga_a[15:12] <= 4'd5) && !is_bootrom;
     wire is_gf_rtc     = (!is_cpu_space) && ((fpga_a[31:12] == 20'hFF006) || (fpga_a[31:12] == 20'hFF007));
     wire is_gf_tty     = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF008);   // 0xFF00_8000 Goldfish TTY v1
     wire is_sys_ctrl   = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF009);   // 0xFF00_9000 JES-16 / virtctrl0
+    wire is_jdev       = (!is_cpu_space) && (fpga_a[31:12] == 20'hFF00A);   // 0xFF00_A000 graphics + input
     wire is_vio_region = (!is_cpu_space) && (fpga_a[31:16] == 16'hFF01);    // 0xFF01_0000..0xFF01_FFFF (128 slots)
 
     // Registered bus-cycle address/region latches (decouples raw fpga_a pads from 100 MHz datapath!)
@@ -214,15 +224,16 @@ module jes16_m68030_virt68k_bridge #(
         REG_BOOTROM = 3'd7;
 
     reg [2:0]  bus_region;
-    reg [25:0] bus_addr;
+    reg [26:0] bus_addr;
     reg [3:0]  bus_be;
+    reg        bus_is_jdev;     // REG_VIO cycle that goes to 0xFF00_A000 instead of a VirtIO slot
     reg        bus_reg_aligned; // 1 when fpga_a[7:6]==2'b00 && fpga_a[1:0]==2'b00 (1-LUT decode!)
 
     wire [2:0] pic_sel       = bus_addr[14:12]; // 0..5 (IPL 1..6)
     wire       rtc_sel       = bus_addr[12];    // 0 = gfrtc0 (timer), 1 = gfrtc1 (TODR)
-    wire       bus_is_vio0   = (bus_addr[15:9] == 7'd0); // Slot 0: ld0
-    wire       bus_is_vio1   = (bus_addr[15:9] == 7'd1); // Slot 1: vioif0
-    wire       bus_is_vio2   = (bus_addr[15:9] == 7'd2); // Slot 2: vioif1
+    wire       bus_is_vio0   = !bus_is_jdev && (bus_addr[15:9] == 7'd0); // Slot 0: ld0
+    wire       bus_is_vio1   = !bus_is_jdev && (bus_addr[15:9] == 7'd1); // Slot 1: vioif0
+    wire       bus_is_vio2   = !bus_is_jdev && (bus_addr[15:9] == 7'd2); // Slot 2: vioif1
 
     // RTL-H6: Assert MC68030 /CIIN LOW on ALL non-SDRAM / non-BootROM MMIO accesses!
     assign fpga_ciin_n = (!cpu_isolate && !fpga_as_n && !is_cpu_space && !is_sdram && !is_bootrom) ? 1'b0 : 1'b1;
@@ -379,7 +390,7 @@ module jes16_m68030_virt68k_bridge #(
 
     // Registered VirtIO-MMIO outputs: launched on clk_sys_50m-aligned edge and held a full
     // 50 MHz cycle so 100MHz -> 50MHz STA closes < 6ns and writes fire EXACTLY ONCE!
-    reg        vio0_cs_r, vio1_cs_r, vio2_cs_r;
+    reg        vio0_cs_r, vio1_cs_r, vio2_cs_r, jdev_cs_r, vio_jdev_r;
     reg        vio_we_r;
     reg [8:0]  vio_addr_r;
     reg [3:0]  vio_be_r;
@@ -399,6 +410,12 @@ module jes16_m68030_virt68k_bridge #(
     assign vio1_be    = vio_be_r;
     assign vio1_wdata = vio_wdata_r;
 
+    assign jdev_cs    = jdev_cs_r;
+    assign jdev_we    = vio_we_r;
+    assign jdev_addr  = vio_addr_r;
+    assign jdev_be    = vio_be_r;
+    assign jdev_wdata = vio_wdata_r;
+
     assign vio2_cs    = vio2_cs_r;
     assign vio2_we    = vio_we_r;
     assign vio2_addr  = vio_addr_r;
@@ -417,7 +434,7 @@ module jes16_m68030_virt68k_bridge #(
             fpga_berr_n_r      <= 1'b1;
             mem_req          <= 1'b0;
             mem_we           <= 1'b0;
-            mem_word_addr    <= 24'h0;
+            mem_word_addr    <= 25'h0;
             mem_be           <= 4'h0;
             mem_wdata        <= 32'h0;
             pic_en0          <= 32'h0;
@@ -461,6 +478,10 @@ module jes16_m68030_virt68k_bridge #(
             vio0_cs_r        <= 1'b0;
             vio1_cs_r        <= 1'b0;
             vio2_cs_r        <= 1'b0;
+            jdev_cs_r        <= 1'b0;
+            vio_jdev_r       <= 1'b0;
+            bus_is_jdev      <= 1'b0;
+            jdev_rst         <= 1'b1;
             vio_we_r         <= 1'b0;
             vio_addr_r       <= 9'd0;
             vio_be_r         <= 4'h0;
@@ -468,7 +489,7 @@ module jes16_m68030_virt68k_bridge #(
             vio_slot_r       <= 2'd3;
             vio_ext_hit_r    <= 1'b0;
             bus_region       <= REG_NONE;
-            bus_addr         <= 26'd0;
+            bus_addr         <= 27'd0;
             bus_be           <= 4'h0;
             bus_reg_aligned  <= 1'b0;
             local_rd_q       <= 32'h0;
@@ -519,6 +540,8 @@ module jes16_m68030_virt68k_bridge #(
             end
             tty_rx_pop <= 1'b0;
 
+            jdev_rst <= cpu_isolate || ext_cpu_reset_instr || !cpu_sw_rst_n;
+
             if (cpu_isolate) begin
                 state          <= ST_IDLE;
                 fpga_d_oe_r      <= 1'b0;
@@ -531,6 +554,7 @@ module jes16_m68030_virt68k_bridge #(
                 vio0_cs_r      <= 1'b0;
                 vio1_cs_r      <= 1'b0;
                 vio2_cs_r      <= 1'b0;
+                jdev_cs_r      <= 1'b0;
             end else begin
                 case (state)
                     ST_IDLE: begin
@@ -542,7 +566,7 @@ module jes16_m68030_virt68k_bridge #(
                         mem_req        <= 1'b0;
 
                         if (!as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle) begin
-                            bus_addr        <= fpga_a[25:0];
+                            bus_addr        <= fpga_a[26:0];
                             bus_be          <= byte_lanes;
                             bus_reg_aligned <= (fpga_a[7:6] == 2'b00) && (fpga_a[1:0] == 2'b00);
                             bus_region      <= (rw_s && (is_bootrom || (is_vec_low && rom_overlay))) ? REG_BOOTROM :
@@ -551,7 +575,8 @@ module jes16_m68030_virt68k_bridge #(
                                                is_gf_pic     ? REG_GFPIC   :
                                                is_gf_rtc     ? REG_GFRTC   :
                                                is_gf_tty     ? REG_GFTTY   :
-                                               is_vio_region ? REG_VIO     : REG_NONE;
+                                               (is_vio_region || is_jdev) ? REG_VIO : REG_NONE;
+                            bus_is_jdev     <= is_jdev;
 
                             if (is_cpu_space) begin
                                 // Non-FPU, non-IACK CPU space cycle (e.g., CpID 2..7) -> clean /BERR!
@@ -569,10 +594,10 @@ module jes16_m68030_virt68k_bridge #(
                                 fpga_data_dir  <= 1'b1;
                                 mem_req        <= 1'b1;
                                 mem_we         <= 1'b0;
-                                mem_word_addr  <= fpga_a[25:2];
+                                mem_word_addr  <= fpga_a[26:2];
                                 mem_be         <= byte_lanes;
                                 state          <= ST_MEM;
-                            end else if (is_sys_ctrl || is_gf_pic || is_gf_rtc || is_gf_tty || is_vio_region) begin
+                            end else if (is_sys_ctrl || is_gf_pic || is_gf_rtc || is_gf_tty || is_vio_region || is_jdev) begin
                                 fpga_data_dir <= 1'b1;
                                 state         <= ST_WR_SETTLE;
                             end else begin
@@ -605,7 +630,7 @@ module jes16_m68030_virt68k_bridge #(
                             REG_SDRAM: begin
                                 mem_req       <= 1'b1;
                                 mem_we        <= !rw_s;
-                                mem_word_addr <= bus_addr[25:2];
+                                mem_word_addr <= bus_addr[26:2];
                                 mem_be        <= bus_be;
                                 mem_wdata     <= fpga_d_in;
                                 state         <= ST_MEM;
@@ -869,6 +894,8 @@ module jes16_m68030_virt68k_bridge #(
                                     vio0_cs_r     <= bus_is_vio0 && vio0_ext_en;
                                     vio1_cs_r     <= bus_is_vio1 && vio1_ext_en;
                                     vio2_cs_r     <= bus_is_vio2 && vio2_ext_en;
+                                    jdev_cs_r     <= bus_is_jdev;
+                                    vio_jdev_r    <= bus_is_jdev;
                                     vio_we_r      <= !rw_s;
                                     vio_addr_r    <= bus_addr[8:0];
                                     vio_be_r      <= bus_be;
@@ -892,8 +919,11 @@ module jes16_m68030_virt68k_bridge #(
                             vio0_cs_r <= 1'b0;
                             vio1_cs_r <= 1'b0;
                             vio2_cs_r <= 1'b0;
+                            jdev_cs_r <= 1'b0;
                             if (!vio_we_r) begin
-                                if (vio_ext_hit_r) begin
+                                if (vio_jdev_r) begin
+                                    vio_rd_q <= jdev_rdata;
+                                end else if (vio_ext_hit_r) begin
                                     case (vio_slot_r)
                                         2'd0:    vio_rd_q <= vio0_rdata;
                                         2'd1:    vio_rd_q <= vio1_rdata;
@@ -982,7 +1012,7 @@ module jes16_m68030_virt68k_bridge #(
                         if (!tty_tx_busy && !tty_tx_valid) begin
                             mem_req       <= 1'b1;
                             mem_we        <= 1'b0;
-                            mem_word_addr <= tty_dma_ptr[25:2];
+                            mem_word_addr <= tty_dma_ptr[26:2];
                             mem_be        <= 4'b1111;
                             state         <= ST_TTY_WR_WAIT;
                         end
@@ -1014,7 +1044,7 @@ module jes16_m68030_virt68k_bridge #(
                     ST_TTY_RD_REQ: begin
                         mem_req       <= 1'b1;
                         mem_we        <= 1'b1;
-                        mem_word_addr <= tty_dma_ptr[25:2];
+                        mem_word_addr <= tty_dma_ptr[26:2];
                         mem_be        <= (4'b1000 >> tty_dma_ptr[1:0]);
                         mem_wdata     <= {4{tty_rx_head}};
                         tty_rx_pop    <= 1'b1;

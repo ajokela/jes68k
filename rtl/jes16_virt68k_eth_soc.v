@@ -40,10 +40,10 @@ module jes16_virt68k_eth_soc #(
     output wire        fpga_cpu_halt_n,
     output wire        fpga_avec_n,
 
-    // Shared 64 MB 32-bit Big-Endian SDRAM backend port
+    // Shared 128 MB 32-bit Big-Endian SDRAM backend port
     output wire        sdram_req,
     output wire        sdram_we,
-    output wire [23:0] sdram_word_addr,
+    output wire [24:0] sdram_word_addr,
     output wire [3:0]  sdram_be,
     output wire [31:0] sdram_wdata,
     input  wire [31:0] sdram_rdata,
@@ -79,12 +79,12 @@ module jes16_virt68k_eth_soc #(
     // Internal interconnects
     // ------------------------------------------------------------------------
     wire        cpu_mem_req, cpu_mem_we, cpu_mem_ack;
-    wire [23:0] cpu_mem_addr;
+    wire [24:0] cpu_mem_addr;
     wire [3:0]  cpu_mem_be;
     wire [31:0] cpu_mem_wdata, cpu_mem_rdata;
 
     wire        dma_mem_req, dma_mem_we, dma_mem_ack;
-    wire [23:0] dma_mem_addr;
+    wire [24:0] dma_mem_addr;
     wire [3:0]  dma_mem_be;
     wire [31:0] dma_mem_wdata, dma_mem_rdata;
 
@@ -230,7 +230,8 @@ module jes16_virt68k_eth_soc #(
         .vio2_addr(),
         .vio2_be(),
         .vio2_wdata(),
-        .vio2_rdata(32'h0)
+        .vio2_rdata(32'h0),
+        .jdev_cs(), .jdev_we(), .jdev_addr(), .jdev_be(), .jdev_wdata(), .jdev_rdata(32'h0), .jdev_rst()
     );
 
     // ------------------------------------------------------------------------

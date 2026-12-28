@@ -5,10 +5,10 @@
 // until cleared by writing 0x0000_0001 to JES16_CTRL_BASE (0xFF00_9000).
 //
 // Verified Motorola MC68030 Machine Code:
-//   0x0000: Initial SSP = 0x03FFFFF0 (top of 64 MB SDRAM)
+//   0x0000: Initial SSP = 0x07FFFFF0 (top of 128 MB SDRAM)
 //   0x0004: Initial PC  = 0xFF004040 (high Boot ROM address)
 //   0x0040: Print ANSI green banner to Goldfish TTY (0xFF008000 -> HDMI + UART)
-//   0x0054: 64 MB SDRAM write/readback test @ 0x00010000 & 0x03FF0000
+//   0x0054: 128 MB SDRAM write/readback test @ 0x00010000 & 0x07FF0000
 //   0x007C: Clear reset vector overlay (0xFF009000 <- 1) & print "OK" / "FAIL"
 //   0x009E: If magic "JES1" (0x4A455331) is staged @ 0x00001000 -> jmp 0x00001004
 //   0x00B2: Otherwise stop #0x2700 cleanly
@@ -22,7 +22,7 @@ module jes16_bootrom (
     always @(*) begin
         case (word_addr)
             // Reset Exception Vectors (overlaid at 0x0000_0000..0x0000_0007 on reset)
-            10'h000: rdata = 32'h03FF_FFF0; // Initial SSP (top of 64 MB SDRAM)
+            10'h000: rdata = 32'h07FF_FFF0; // Initial SSP (top of 128 MB SDRAM)
             10'h001: rdata = 32'hFF00_4040; // Initial PC  (0xFF00_4040)
 
             // Stage-1 MC68030 Boot & SDRAM Self-Test Code (0x0040..0x00B7)
@@ -51,13 +51,13 @@ module jes16_bootrom (
             10'h018: rdata = 32'h2480_2212; // 0x0060
             10'h019: rdata = 32'hB280_662C; // 0x0064
 
-            // 0x0068: movea.l #0x03FF0000, a2  ; 247C 03FF 0000
+            // 0x0068: movea.l #0x07FF0000, a2  ; 247C 07FF 0000
             // 0x006E: move.l #0xCAFEBABE, d0   ; 203C CAFE BABE
             // 0x0074: move.l d0, (a2)          ; 2480
             // 0x0076: move.l (a2), d1          ; 2212
             // 0x0078: cmp.l d0, d1             ; B280
             // 0x007A: bne.s +0x18 (0x0094)     ; 6618
-            10'h01A: rdata = 32'h247C_03FF; // 0x0068
+            10'h01A: rdata = 32'h247C_07FF; // 0x0068
             10'h01B: rdata = 32'h0000_203C; // 0x006C
             10'h01C: rdata = 32'hCAFE_BABE; // 0x0070
             10'h01D: rdata = 32'h2480_2212; // 0x0074
@@ -99,21 +99,21 @@ module jes16_bootrom (
             10'h02C: rdata = 32'h1004_4E72; // 0x00B0
             10'h02D: rdata = 32'h2700_60FA; // 0x00B4
 
-            // 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0"
+            // 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m128MB SDRAM: \0"
             10'h040: rdata = 32'h1B5B_313B; // ESC [ 1 ;
             10'h041: rdata = 32'h3332_6D4A; // 3 2 m J
             10'h042: rdata = 32'h4553_2D36; // E S - 6
             10'h043: rdata = 32'h384B_204D; // 8 K   M
             10'h044: rdata = 32'h4336_3830; // C 6 8 0
             10'h045: rdata = 32'h3330_2042; // 3 0   B
-            10'h046: rdata = 32'h6F6F_7420; // o o t  
-            10'h047: rdata = 32'h524F_4D20; // R O M  
+            10'h046: rdata = 32'h6F6F_7420; // o o t
+            10'h047: rdata = 32'h524F_4D20; // R O M
             10'h048: rdata = 32'h7631_2E30; // v 1 . 0
             10'h049: rdata = 32'h0D0A_1B5B; // \r \n ESC [
-            10'h04A: rdata = 32'h306D_3634; // 0 m 6 4
-            10'h04B: rdata = 32'h4D42_2053; // M B   S
-            10'h04C: rdata = 32'h4452_414D; // D R A M
-            10'h04D: rdata = 32'h3A20_0000; // :   \0 \0
+            10'h04A: rdata = 32'h306D_3132; // 0 m 1 2
+            10'h04B: rdata = 32'h384D_4220; // 8 M B
+            10'h04C: rdata = 32'h5344_5241; // S D R A
+            10'h04D: rdata = 32'h4D3A_2000; // M :   \0
             10'h04E: rdata = 32'h0000_0000; // \0 \0 \0 \0
             10'h04F: rdata = 32'h0000_0000; // \0 \0 \0 \0
 

@@ -38,7 +38,7 @@ module tb_jes16_hdmi_vt100;
 
     // Behavioral 4 KB Big-Endian SDRAM backing Goldfish TTY DMA tests
     wire        mem_req, mem_we;
-    wire [23:0] mem_word_addr;
+    wire [24:0] mem_word_addr;
     wire [3:0]  mem_be;
     wire [31:0] mem_wdata;
     reg  [31:0] mem_rdata = 32'h0;
@@ -83,7 +83,8 @@ module tb_jes16_hdmi_vt100;
         .tty_rx_valid(tty_rx_valid), .tty_rx_data(tty_rx_data), .tty_irq(tty_irq),
         .vio0_ext_en(1'b0), .vio0_cs(), .vio0_we(), .vio0_addr(), .vio0_be(), .vio0_wdata(), .vio0_rdata(32'h0),
         .vio1_ext_en(1'b0), .vio1_cs(), .vio1_we(), .vio1_addr(), .vio1_be(), .vio1_wdata(), .vio1_rdata(32'h0),
-        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0)
+        .vio2_ext_en(1'b0), .vio2_cs(), .vio2_we(), .vio2_addr(), .vio2_be(), .vio2_wdata(), .vio2_rdata(32'h0),
+        .jdev_cs(), .jdev_we(), .jdev_addr(), .jdev_be(), .jdev_wdata(), .jdev_rdata(32'h0), .jdev_rst()
     );
 
     // 80x30 Hardware VT100 Renderer -> HDMI TMDS Encoder

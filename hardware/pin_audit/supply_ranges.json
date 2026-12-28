@@ -35,5 +35,5 @@
  "TPA6132A2RTER":     {"VDD": [2.3, 5.5, "p.4"]},
  "W25Q128JVSIQ":      {"VCC": [2.7, 3.6, "operating ranges"]},
  "W25Q32JVSSIQ":      {"VCC": [2.7, 3.6, "operating ranges"]},
- "W9825G6KH-6":       {"VDD": [3.0, 3.6, "p.13"], "VDDQ": [3.0, 3.6, "p.13"]}
+ "AS4C32M16SB-7TCN":  {"VDD": [3.0, 3.6, "p.20"], "VDDQ": [3.0, 3.6, "p.20"]}
 }

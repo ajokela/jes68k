@@ -38,7 +38,7 @@ JES-16 can be compiled into a full browser WebAssembly emulator in two complemen
 - **CPU & Firmware:** Pair the Verilated FPGA fabric with **Musashi** (`MC68030` + `PMMU` in C) and our existing C11 firmware (`boot/m68k_bootrom/`, `firmware/rp2350_sysctrl/src/jes16_hid_kbd.c`, `firmware/cart_dock_genesis/`).
 - **Performance Optimization for Browser:**
   - Bypass the `250 MHz` TMDS bit-shifter (read `jes16_hdmi_vt100` VRAM / RGB888 directly into an HTML5 `<canvas>` `ImageData`).
-  - Back `64 MB` SDRAM with a flat `uint32_t sdram[16 * 1024 * 1024]` array instead of simulating every `50 MHz` SDRAM refresh tick.
+  - Back `128 MB` SDRAM with a flat `uint32_t sdram[32 * 1024 * 1024]` array instead of simulating every `50 MHz` SDRAM refresh tick.
   - Expected speed: **`~1–5 MHz`** effective — ideal for interactive Day-1 ROM debugging, ANSI/VT100 inspection, and VirtIO/Ethernet RTL validation directly in the browser.
 
 ---
@@ -46,10 +46,11 @@ JES-16 can be compiled into a full browser WebAssembly emulator in two complemen
 ## Mode 2 — Full-Speed 60 fps Behavioral C11 WASM (`Musashi 68030` + C11 JES-16 SoC)
 
 - **Core:** **Musashi** (`MC68030` + full 68030 `PMMU` in C) + a fast C11 behavioral model of the exact JES-16 address map:
-  - `0x0000_0000 – 0x03FF_FFFF`: 64 MB Big-Endian RAM + reset Boot ROM overlay
+  - `0x0000_0000 – 0x07FF_FFFF`: 128 MB Big-Endian RAM + reset Boot ROM overlay
   - `0xFF00_0000`: Goldfish PIC (`gfpic`) → MC68030 `/IPL[2:0]`
   - `0xFF00_6000`: Goldfish RTC (`gfrtc`)
   - `0xFF00_8000`: Goldfish TTY (`gftty` v1 + DMA `WRITE_BUFFER`/`READ_BUFFER`) → 80×30 VT100 `<canvas>` + browser keyboard (`jes16_hid_kbd.c`)
+  - `0xFF00_A000`: `640×480` graphics screen + keyboard and mouse event queue
   - `0xFF01_0000`: VirtIO-MMIO v2 `virtio-blk` (`ld0`) backed by drag-and-drop browser disk image (`ArrayBuffer` / IndexedDB)
   - `0xFF01_0200` & `0xFF01_0400`: Dual VirtIO-MMIO v2 `vioif0` / `vioif1` (optional WebSocket/SLiRP networking bridge)
   - Audio: `PCM5102A` PCM ring buffer → WebAudio `AudioWorklet`

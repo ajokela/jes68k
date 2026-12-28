@@ -34,7 +34,7 @@
 
 /* JES-16 Rev 0.1 Physical Memory & MMIO Map (matches jes16_m68030_virt68k_bridge.v) */
 #define JES16_SDRAM_BASE      0x00000000u
-#define JES16_SDRAM_SIZE      0x04000000u /* 64 MB (2x W9825G6KH-6) */
+#define JES16_SDRAM_SIZE      0x08000000u /* 128 MB (2x AS4C32M16SB-7TCN) */
 #define JES16_GFPIC_BASE      0xFF000000u
 #define JES16_GFRTC_BASE      0xFF006000u
 #define JES16_GFTTY_BASE      0xFF008000u
@@ -62,7 +62,7 @@ bool jes16_validate_virt68k_bootinfo(const uint8_t *buf, size_t len,
 
 /*
  * Emit a standalone MC68030 Day-1 hardware bring-up ROM image (vector table + 68030 opcodes):
- *   - Initial SSP = 0x03FFFFF0, Initial PC = 0x00000040
+ *   - Initial SSP = 0x07FFFFF0, Initial PC = 0x00000040
  *   - Writes "JES-68K M68030 OK\r\n" to Goldfish TTY (0xFF008000) then idles cleanly
  */
 size_t jes16_build_68030_bringup_rom(uint8_t *dst, size_t cap);

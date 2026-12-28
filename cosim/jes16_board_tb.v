@@ -4,7 +4,7 @@
 // with explicit board pull-ups, external IC tri-state bus drivers, and live
 // electrical contention detectors for:
 //   - MC68030RC Data Bus D[31:0] (via SN74LVC16T245 U_LS1/U_LS2)
-//   - 2x W9825G6KH-6 32-bit SDRAM DQ[31:0]
+//   - 2x AS4C32M16SB-7TCN 32-bit SDRAM DQ[31:0]
 //   - Shared Hirose microSD SPI Bus (ECP5 Bank 3 <-> RP2350B SPI0)
 //   - Shared Dual-LAN8720A Clause-22 MDIO Bus
 //   - Open-drain MC68030 /RESET & /HALT lines
@@ -39,7 +39,7 @@ module jes16_board_tb (
     output wire        cpu_rst_n_pin,
     output wire        cpu_halt_n_pin,
 
-    // 2x W9825G6KH-6 Physical SDRAM Pins
+    // 2x AS4C32M16SB-7TCN Physical SDRAM Pins
     output wire        sdram_clk,
     output wire        sdram_cke,
     output wire        sdram_cs_n,
@@ -112,6 +112,10 @@ module jes16_board_tb (
     output wire [7:0]  mon_vt_r,
     output wire [7:0]  mon_vt_g,
     output wire [7:0]  mon_vt_b,
+    output reg         mon_hdmi_px_valid,   // the pixel that the HDMI encoder has just taken
+    output reg  [9:0]  mon_hdmi_px_x,
+    output reg  [9:0]  mon_hdmi_px_y,
+    output reg  [23:0] mon_hdmi_px_rgb,
     output wire [11:0] mon_ipc_pad1,
     output wire [11:0] mon_ipc_pad2,
     output wire [2:0]  mon_ipc_mouse_btn,
@@ -208,7 +212,7 @@ module jes16_board_tb (
         .fpga_cpu_rst_n(rst_n_net), .fpga_cpu_halt_n(halt_n_net),
         .ipc_uart_rx(ipc_uart_rx),
 
-        // Banks 2 & 3: 64 MB 32-bit SDRAM
+        // Banks 2 & 3: 128 MB 32-bit SDRAM
         .sdram_a0(sdram_a[0]),   .sdram_a1(sdram_a[1]),   .sdram_a2(sdram_a[2]),   .sdram_a3(sdram_a[3]),
         .sdram_a4(sdram_a[4]),   .sdram_a5(sdram_a[5]),   .sdram_a6(sdram_a[6]),   .sdram_a7(sdram_a[7]),
         .sdram_a8(sdram_a[8]),   .sdram_a9(sdram_a[9]),   .sdram_a10(sdram_a[10]), .sdram_a11(sdram_a[11]),
@@ -256,6 +260,12 @@ module jes16_board_tb (
     assign mon_vt_r            = u_dut.vt_r;
     assign mon_vt_g            = u_dut.vt_g;
     assign mon_vt_b            = u_dut.vt_b;
+    always @(posedge u_dut.clk_pix_25m) begin
+        mon_hdmi_px_valid <= u_dut.u_hdmi_audio.pix_de;
+        mon_hdmi_px_x     <= u_dut.hdmi_pix_x;
+        mon_hdmi_px_y     <= u_dut.hdmi_pix_y;
+        mon_hdmi_px_rgb   <= {u_dut.u_hdmi_audio.vid_r, u_dut.u_hdmi_audio.vid_g, u_dut.u_hdmi_audio.vid_b};
+    end
     assign mon_ipc_pad1        = u_dut.ipc_pad1_state;
     assign mon_ipc_pad2        = u_dut.ipc_pad2_state;
     assign mon_ipc_mouse_btn   = u_dut.ipc_mouse_btn;

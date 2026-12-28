@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Programmatic KiCad 10 6-Layer PCB Generator + Specctra DSN/SES Pipeline + ECP5 LPF Export
-for JES-16 (jes68k) Rev 0.1 — Physical MC68030RC + Lattice ECP5-85F + 64 MB SDRAM Motherboard.
+for JES-16 (jes68k) Rev 0.1 — Physical MC68030RC + Lattice ECP5-85F + 128 MB SDRAM Motherboard.
 
 Target Form Factor: Form Factor A — Mini Macintosh IIci Horizontal Desktop (150 x 128 mm)
 Target OS / Modes:
@@ -310,7 +310,7 @@ class JES16BoardBuilder:
             ds.m_NetSettings.SetNetclassPatternAssignment(aud_net, "AudioOut")
 
         tb = b.GetTitleBlock()
-        tb.SetTitle("Model JES-68K (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 64MB SDRAM")
+        tb.SetTitle("Model JES-68K (jes68k) Rev 0.1 — MC68030RC + MC68882RC + ECP5-85F + 128MB SDRAM")
         tb.SetRevision("0.1")
         tb.SetDate("2026-12-25")
         tb.SetCompany("Joki Entertainment Systems")
@@ -838,7 +838,7 @@ class JES16BoardBuilder:
             ("MC68030RC + MC68882RC + ECP5-85F", 46.5, 155.5, 0.85),
             ("NetBSD | Linux | MacOS | Amiga | Genesis", 46.0, 157.5, 0.80),
             ("https://tinycomputers.io/", 46.5, 159.5, 0.90),
-            ("64MB 32-BIT SDRAM", 147.0, 81.4, 0.95),
+            ("128MB 32-BIT SDRAM", 147.0, 81.4, 0.95),
             ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
             ("BT", 95.0, BY1 - 1.3, 0.80),
         ]
@@ -1259,7 +1259,7 @@ class JES16BoardBuilder:
             "IPC_UART_RX",
         ])
 
-        # Bank 2 (34 IOs, Right-Top): 64 MB SDRAM Shared Addr/Ctrl + DQ[8:0]
+        # Bank 2 (34 IOs, Right-Top): 128 MB SDRAM Shared Addr/Ctrl + DQ[8:0]
         assign_bank("VCCIO2", {}, [
             "SDRAM_A0", "SDRAM_A1", "SDRAM_A2", "SDRAM_A3", "SDRAM_A4",
             "SDRAM_A5", "SDRAM_A6", "SDRAM_A7", "SDRAM_A8", "SDRAM_A9",
@@ -1271,7 +1271,7 @@ class JES16BoardBuilder:
             "SDRAM_DQ5", "SDRAM_DQ6", "SDRAM_DQ7", "SDRAM_DQ8",
         ])
 
-        # Bank 3 (33 IOs, Right-Bottom): 64 MB SDRAM DQ[31:9] (23) + microSD 4-bit SDIO (7) + 3 Front LEDs
+        # Bank 3 (33 IOs, Right-Bottom): 128 MB SDRAM DQ[31:9] (23) + microSD 4-bit SDIO (7) + 3 Front LEDs
         assign_bank("VCCIO3", {}, (
             [f"SDRAM_DQ{i}" for i in range(9, 32)]
             + ["SD_CLK", "SD_CMD", "SD_D0", "SD_D1", "SD_D2", "SD_D3", "SD_CD_N"]
@@ -1377,7 +1377,7 @@ class JES16BoardBuilder:
         self.add_res("R_TCK_PD", "4.7K", 83.5, 133.5, "JTAG_TCK", "GND")
 
         # ---------------------------------------------------------------------
-        # 4. 64 MB 32-BIT SDRAM (2x W9825G6KH-6 / MT48LC16M16A2TG, TSOP-II-54)
+        # 4. 128 MB 32-BIT SDRAM (2x AS4C32M16SB-7TCN, TSOP-II-54; column address A0..A9)
         # ---------------------------------------------------------------------
         sdram_common = {
             "1": "+3V3", "3": "+3V3", "6": "GND", "9": "+3V3", "12": "GND", "14": "+3V3",
@@ -1398,7 +1398,7 @@ class JES16BoardBuilder:
         ], 1):
             self.add_fp(
                 ref, "Package_SO.pretty", "TSOP-II-54_22.2x10.16mm_P0.8mm", sx, sy, 0.0,
-                val="W9825G6KH-6", mpn="W9825G6KH-6", desc=f"32MB 16Mx16 SDRAM (Bits {bit_off}..{bit_off+15})",
+                val="AS4C32M16SB-7TCN", mpn="AS4C32M16SB-7TCN", desc=f"64MB 32Mx16 SDRAM (Bits {bit_off}..{bit_off+15}). Approved alternates AS4C32M16SB-7TIN, AS4C32M16SB-6TIN. NO-SUB: never a 256 Mbit (16Mx16) part, never -7BIN (BGA)",
             )
             smap = dict(sdram_common)
             smap["15"] = dqml

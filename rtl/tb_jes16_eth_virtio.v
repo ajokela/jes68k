@@ -46,7 +46,7 @@ module tb_jes16_eth_virtio;
     // Shared 32-bit Big-Endian SDRAM Model (64 KB = 16384 words)
     wire        sdram_req;
     wire        sdram_we;
-    wire [23:0] sdram_word_addr;
+    wire [24:0] sdram_word_addr;
     wire [3:0]  sdram_be;
     wire [31:0] sdram_wdata;
     reg  [31:0] sdram_rdata = 32'h0;
@@ -160,6 +160,8 @@ module tb_jes16_eth_virtio;
     always @(posedge clk_50m) begin
         sdram_ack <= 1'b0;
         if (sdram_req && !sdram_ack) begin
+            if (sdram_word_addr[24:14] !== 11'h600 && !(sdram_word_addr >= 25'h0000C00 && sdram_word_addr < 25'h0000C10))
+                fail("network DMA left the buffers above 64 MB");
             if (sdram_we) begin
                 if (sdram_be[3]) sdram[sdram_word_addr[13:0]][31:24] <= sdram_wdata[31:24];
                 if (sdram_be[2]) sdram[sdram_word_addr[13:0]][23:16] <= sdram_wdata[23:16];
@@ -389,18 +391,18 @@ module tb_jes16_eth_virtio;
     endtask
 
     // Memory map for RXQ (Q0) and TXQ (Q1) inside 64 KB test SDRAM
-    localparam [31:0] RX_DESC  = 32'h0000_0100;
-    localparam [31:0] RX_AVAIL = 32'h0000_0200;
-    localparam [31:0] RX_USED  = 32'h0000_0300;
-    localparam [31:0] TX_DESC  = 32'h0000_0400;
-    localparam [31:0] TX_AVAIL = 32'h0000_0500;
-    localparam [31:0] TX_USED  = 32'h0000_0600;
+    localparam [31:0] RX_DESC  = 32'h0600_0100;
+    localparam [31:0] RX_AVAIL = 32'h0600_0200;
+    localparam [31:0] RX_USED  = 32'h0600_0300;
+    localparam [31:0] TX_DESC  = 32'h0600_0400;
+    localparam [31:0] TX_AVAIL = 32'h0600_0500;
+    localparam [31:0] TX_USED  = 32'h0600_0600;
 
-    localparam [31:0] TX_HDR_BUF  = 32'h0000_1000;
-    localparam [31:0] TX_ETH_HDR  = 32'h0000_1040;
-    localparam [31:0] TX_PAYLOAD  = 32'h0000_1080;
-    localparam [31:0] RX_HDR_BUF  = 32'h0000_2000;
-    localparam [31:0] RX_DATA_BUF = 32'h0000_2042; // Deliberately 2-byte unaligned (NetBSD ETHER_ALIGN=2!)
+    localparam [31:0] TX_HDR_BUF  = 32'h0600_1000;
+    localparam [31:0] TX_ETH_HDR  = 32'h0600_1040;
+    localparam [31:0] TX_PAYLOAD  = 32'h0600_1080;
+    localparam [31:0] RX_HDR_BUF  = 32'h0600_2000;
+    localparam [31:0] RX_DATA_BUF = 32'h0600_2042; // Deliberately 2-byte unaligned (NetBSD ETHER_ALIGN=2!)
 
     reg [7:0] expected_frame [0:255];
     reg [31:0] rv, rv2, cfg0, cfg1;

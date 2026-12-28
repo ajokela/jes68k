@@ -16,7 +16,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from page_run import finish, playwright
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 OS = WEB / "os"
@@ -95,7 +95,7 @@ def main():
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     need = {"notice": [], "sun": BLOCKED[2:], "mac": BLOCKED[:2]}
-    with sync_playwright() as p:
+    with playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         for n in names:
             if not all((OS / f).exists() for f in need[n]):
@@ -105,8 +105,7 @@ def main():
             globals()[n](page, f"http://127.0.0.1:{srv.server_port}", lambda name: shots and page.screenshot(path=str(shots / f"{name}.png")))
             page.close()
             print(f"  [PASS] own copies: {n}")
-        browser.close()
 
 
 if __name__ == "__main__":
-    main()
+    finish(main)

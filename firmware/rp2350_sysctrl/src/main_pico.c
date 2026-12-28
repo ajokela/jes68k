@@ -354,6 +354,7 @@ typedef struct {
 static void handle_boot_menu_action(jes16_sys_state_t *st, jes16_menu_action_t act);
 static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len);
 static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons);
+static void bt_sink_on_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed);
 static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask);
 
 static void dbg_uart_puts(const char *s) {
@@ -570,9 +571,17 @@ static void bt_sink_on_tty(void *ctx, const uint8_t *data, size_t len) {
 }
 
 static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint8_t buttons) {
+    static uint8_t prev_buttons;
     (void)ctx;
-    (void)wheel;
     jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], buttons, dx, dy);
+    if (!g_in_boot_menu) jes16_ipc_send_mouse(&g_ipc_hal, dx, dy, wheel, buttons, prev_buttons);
+    prev_buttons = buttons;
+}
+
+static void bt_sink_on_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed) {
+    (void)ctx;
+    (void)modifiers;
+    if (!g_in_boot_menu) jes16_ipc_send_key(&g_ipc_hal, hid_code, pressed);
 }
 
 static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
@@ -600,7 +609,7 @@ int main(void) {
     jes16_hid_kbd_init(&g_hid_kbd);
     const jes16_bt_sink_t bt_sink = {
         .on_tty_bytes     = bt_sink_on_tty,
-        .on_hid_key       = NULL,
+        .on_hid_key       = bt_sink_on_key,
         .on_mouse_event   = bt_sink_on_mouse,
         .on_gamepad_state = bt_sink_on_gamepad,
         .on_led_update    = NULL,

@@ -35,4 +35,7 @@ size_t jes16_hid_kbd_process_report(
     size_t           out_cap
 );
 
+/* USB HID keyboard usage -> Linux key code (input-event-codes.h), 0 if unknown */
+uint16_t jes16_hid_to_evdev(uint8_t hid_usage);
+
 #endif /* JES16_HID_KBD_H */

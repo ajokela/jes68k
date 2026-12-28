@@ -213,7 +213,7 @@ WASM_EXPORT void jes16_wasm_render_vt100(void) {
         jes16_sun3x_render_bwtwo(&g_wasm_emu.sun3x, g_wasm_emu.vt.fb_rgba);
         return;
     }
-    if (jes16_virtio_gpu_render(&g_wasm_emu, g_wasm_emu.vt.fb_rgba)) return;
+    if (jes16_jdev_render(&g_wasm_emu, g_wasm_emu.vt.fb_rgba)) return;
     bool cursor_on = ((g_wasm_emu.vt.frame_cnt / 22u) & 1u) == 0u;
     jes16_vt100_render_rgba(&g_wasm_emu.vt, cursor_on);
 }
@@ -313,16 +313,16 @@ WASM_EXPORT int jes16_wasm_load_win311(const uint8_t *elf, uint32_t len, double 
     return jes16_emu_load_win311(&g_wasm_emu, elf, len, (uint64_t)unix_ms * 1000000ull) ? 1 : 0;
 }
 
-/* evdev: Linux key code, as virtio keyboards send it */
+/* evdev: Linux key code, as in the event queue */
 WASM_EXPORT void jes16_wasm_win311_key(int evdev, int down) {
     if (!g_wasm_ready || evdev <= 0 || evdev > 255) return;
-    jes16_virtio_key(&g_wasm_emu, (uint16_t)evdev, down != 0);
+    jes16_input_key(&g_wasm_emu, (uint16_t)evdev, down != 0);
 }
 
 /* x, y in the 640x480 picture; buttons: 1 = left, 2 = right */
 WASM_EXPORT void jes16_wasm_win311_mouse(int x, int y, int buttons) {
     if (!g_wasm_ready) return;
-    jes16_virtio_tablet(&g_wasm_emu, x, y, (uint32_t)buttons & 3u);
+    jes16_input_pointer(&g_wasm_emu, x, y, (uint32_t)buttons & 3u);
 }
 
 /* 50 MHz instead of the board's 25 MHz; the clock keeps its pace */

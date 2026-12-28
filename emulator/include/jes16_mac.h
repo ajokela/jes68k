@@ -215,7 +215,7 @@ void     jes16_mac_adb_key(jes16_mac_t *mac, uint8_t mac_keycode, bool down);
 void     jes16_mac_adb_mouse(jes16_mac_t *mac, int dx, int dy, int btn_state); /* btn_state: -1=unchanged, 0=up, 1=down */
 void     jes16_mac_set_mouse_abs(struct jes16_emu *emu, int x, int y, int btn_state);
 
-/* 32-Bit MC68030 Bus Read / Write (takes parent emu for shared 64 MB RAM & 512 MB sparse SCSI disk) */
+/* 32-Bit MC68030 Bus Read / Write (takes parent emu for shared RAM, of which the Mac uses 64 MB & 512 MB sparse SCSI disk) */
 uint8_t  jes16_mac_read8(struct jes16_emu *emu, uint32_t addr);
 uint16_t jes16_mac_read16(struct jes16_emu *emu, uint32_t addr);
 uint32_t jes16_mac_read32(struct jes16_emu *emu, uint32_t addr);

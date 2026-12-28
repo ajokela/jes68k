@@ -316,10 +316,10 @@ def build_page_1(data) -> str:
     ], "#FFFFFF", C_BLUE, C_BLUE, 7.8)
 
     s += box(514, 116, 142, 68, [
-        "64 MB 32-Bit SDRAM",
+        "128 MB 32-Bit SDRAM",
         "U_SDRAM0: DQ[15:0]",
         "U_SDRAM1: DQ[31:16]",
-        "2x W9825G6KH-6 TSOP54",
+        "2x AS4C32M16SB-7TCN",
         f"CLK Skew: {abs(sd0-sd1):.2f} mm",
     ], C_GREEN_BG, C_GREEN, C_GREEN, 7.8)
 
@@ -373,7 +373,7 @@ def build_page_1(data) -> str:
          "+5V +3V3 +2V5 +3V3_ANA > 100 ohm | +1V1 lower; near 0 = short"),
         ("STEP 2: Apply 5V via Current-Limited Supply / USB-C J_PWR",
          "Leave U1 (68030) & U_FPU sockets EMPTY for first power-on!",
-         "Verify green D_PWR LED lights. Expected idle current ~120-180 mA."),
+         "Verify green D_PWR LED. Idle ~120-180 mA; up to ~310 mA is OK (SDRAM)."),
         ("STEP 3: Verify All 7 Power Rails (+/- 3%), R_LSOE_PU.1 < 0.2V",
          "Probe output caps: C_5V_IN=5.00V, C_B33_O1=3.33V, C_B11_O1=1.10V,",
          "C_L25_O=2.50V, C_L33A_O=3.30V, C_ETH_BULK=3.30V, U_HDMI_5V=4.99V."),
@@ -654,9 +654,9 @@ def build_page_2(data) -> str:
 
 
 def build_page_3(data) -> str:
-    """Page 3: Lattice ECP5-85F (caBGA-381) Complete Bank 0-8 Pin Map & 64MB SDRAM Bus."""
-    s = svg_header(3, 5, "LATTICE ECP5-85F (caBGA-381) COMPLETE 205-PIN BANK MAP & 64 MB SDRAM BUS",
-                   "100% Live LPF/Copper Parity (LFE5U-85F-8BG381I) • All 7 I/O Banks + sysCONFIG + 2x W9825G6KH-6 32-Bit SDRAM")
+    """Page 3: Lattice ECP5-85F (caBGA-381) Complete Bank 0-8 Pin Map & 128MB SDRAM Bus."""
+    s = svg_header(3, 5, "LATTICE ECP5-85F (caBGA-381) COMPLETE 205-PIN BANK MAP & 128 MB SDRAM BUS",
+                   "100% Live LPF/Copper Parity (LFE5U-85F-8BG381I) • All 7 I/O Banks + sysCONFIG + 2x AS4C32M16SB-7TCN 32-Bit SDRAM")
 
     # Group all 205 fpga_lpf entries by bank
     by_bank = defaultdict(list)
@@ -733,9 +733,9 @@ def build_page_3(data) -> str:
                 s.append(f'<text x="{cx+8}" y="{ny}" font-size="6.9" class="{cls}" fill="{col}">{esc(ntxt)}</text>')
                 ny += 13.5
 
-    # Bottom strip: 64 MB 32-Bit SDRAM + ECP5 sysCONFIG/JTAG/Power Summary
+    # Bottom strip: 128 MB 32-Bit SDRAM + ECP5 sysCONFIG/JTAG/Power Summary
     sd0, sd1 = data["sdclk"]
-    s += card(26, 636, 560, 174, "64 MB 32-BIT SDRAM SUBSYSTEM (2x WINBOND W9825G6KH-6 / MT48LC16M16A2TG, TSOP-II-54)", C_GREEN)
+    s += card(26, 636, 560, 174, "128 MB 32-BIT SDRAM SUBSYSTEM (2x ALLIANCE AS4C32M16SB-7TCN, 32Mx16, TSOP-II-54)", C_GREEN)
     sd_rows = [
         ["U_SDRAM0 (Low 16b)",  "DQ0..15", "2,4,5,7,8,10,11,13,42,44,45,47,48,50,51,53", "DQM0=p15, DQM1=p39", f"CLK p38={sd0:.2f}mm"],
         ["U_SDRAM1 (High 16b)", "DQ16..31","2,4,5,7,8,10,11,13,42,44,45,47,48,50,51,53", "DQM2=p15, DQM3=p39", f"CLK p38={sd1:.2f}mm"],
@@ -747,7 +747,7 @@ def build_page_3(data) -> str:
                ["Device / Bus", "Signals", "TSOP-II-54 Pin Numbers", "Masks / Banks", "Timing / Notes"],
                sd_rows, row_h=17.5, font_sz=7.1, mono_cols={1, 2, 4})
     s.append('<text x="34" y="779" font-size="6.9" class="mono" fill="#15803D">• SDRAM_CLK: U2.F20 -&gt; In2.Cu ~70-ohm symmetric T (154.35, 96.40) -&gt; equal 12.43mm branches to U_SDRAM0.38 &amp; U_SDRAM1.38.</text>')
-    s.append('<text x="34" y="793" font-size="6.9" class="mono" fill="#374151">• Refresh: 8192 cyc/64ms (7.81us/row); CL=2 @ 50MHz, CL=3 @ 100-133MHz; 64 MB flat linear RAM @ 0x00000000.</text>')
+    s.append('<text x="34" y="793" font-size="6.9" class="mono" fill="#374151">• Refresh: 8192 cyc/64ms (7.81us/row); CL=2 @ 50MHz, CL=3 @ 100-143MHz; col A0-A9; 128 MB flat linear RAM @ 0x00000000.</text>')
 
     s += card(598, 636, 476, 174, "ECP5-85F sysCONFIG, QSPI FLASH (U_FL_FPGA), JTAG & POWER BALLS", C_HDR_BG)
     cfg_rows = [

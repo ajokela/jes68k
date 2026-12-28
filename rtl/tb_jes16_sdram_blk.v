@@ -1,5 +1,5 @@
 // ============================================================================
-// JES-16 (jes68k) — Unit Testbench for 64 MB 32-Bit SDRAM Controller
+// JES-16 (jes68k) — Unit Testbench for 128 MB 32-Bit SDRAM Controller
 //                   + NetBSD/virt68k ld(4) VirtIO-MMIO Block / microSD Engine
 // ============================================================================
 `timescale 1ns/1ps
@@ -19,12 +19,12 @@ module tb_jes16_sdram_blk;
     endtask
 
     // ========================================================================
-    // PART 1: 64 MB 32-bit SDRAM Controller + Behavioral W9825G6KH-6 Model
+    // PART 1: 128 MB 32-bit SDRAM Controller + Behavioral AS4C32M16SB-7TCN Model
     // ========================================================================
     wire        sdram_init_done;
     reg         s_req  = 1'b0;
     reg         s_we   = 1'b0;
-    reg  [23:0] s_addr = 24'h0;
+    reg  [24:0] s_addr = 25'h0;
     reg  [3:0]  s_be   = 4'hF;
     reg  [31:0] s_wdata = 32'h0;
     wire [31:0] s_rdata;
@@ -48,8 +48,8 @@ module tb_jes16_sdram_blk;
         .CAS_LATENCY(2)
     ) dut_sdram (
         .clk(clk), .rst_n(rst_n), .init_done(sdram_init_done),
-        .req(s_req), .we(s_we), .word_addr(s_addr), .be(s_be),
-        .wdata(s_wdata), .rdata(s_rdata), .ack(s_ack),
+        .req(s_req), .we(s_we), .burst(1'b0), .word_addr(s_addr), .be(s_be),
+        .wdata(s_wdata), .rdata(s_rdata), .ack(s_ack), .rvalid(),
         .sdram_cke(sdram_cke), .sdram_cs_n(sdram_cs_n), .sdram_ras_n(sdram_ras_n),
         .sdram_cas_n(sdram_cas_n), .sdram_we_n(sdram_we_n), .sdram_ba(sdram_ba),
         .sdram_a(sdram_a), .sdram_dqm(sdram_dqm),
@@ -57,7 +57,7 @@ module tb_jes16_sdram_blk;
         .refresh_cnt(refresh_cnt)
     );
 
-    // Behavioral 2x W9825G6KH-6 clocked on REAL 180-deg board clock (sdram_clk = ~clk)
+    // Behavioral 2x AS4C32M16SB-7TCN clocked on REAL 180-deg board clock (sdram_clk = ~clk)
     // with realistic tAC = 5.4 ns DQ output delay (Red-Team RTL-C1 real-silicon verification!)
     wire sdram_clk = ~clk;
     reg [12:0] open_row [0:3];
@@ -75,7 +75,7 @@ module tb_jes16_sdram_blk;
 
     integer di;
     always @(posedge sdram_clk) begin
-        // True JEDEC CAS=2 (AS4C16M16SA / IS42S16160J / W9825G6KH-6) pipeline on inverted sdram_clk:
+        // True JEDEC CAS=2 (AS4C32M16SB / IS42S16320F / W9825G6KH) pipeline on inverted sdram_clk:
         //   T=10ns (sdram_clk #0): CMD_READ sampled -> cas_pipe1 / cas_valid1
         //   T=30ns (sdram_clk #1): shift -> cas_pipe2 / cas_valid2 (DQ still Hi-Z at T=40ns!)
         //   T=50ns (sdram_clk #2): drive DQ valid at T=50ns + 5.4ns tAC2 = 55.4ns
@@ -129,7 +129,7 @@ module tb_jes16_sdram_blk;
     end
 
     task sdram_wr;
-        input [23:0] addr;
+        input [24:0] addr;
         input [3:0]  be;
         input [31:0] data;
         begin
@@ -143,7 +143,7 @@ module tb_jes16_sdram_blk;
     endtask
 
     task sdram_rd;
-        input  [23:0] addr;
+        input  [24:0] addr;
         output [31:0] data;
         begin
             @(posedge clk);
@@ -167,7 +167,7 @@ module tb_jes16_sdram_blk;
     wire        b_irq;
 
     wire        bdma_req, bdma_we;
-    wire [23:0] bdma_addr;
+    wire [24:0] bdma_addr;
     wire [3:0]  bdma_be;
     wire [31:0] bdma_wdata;
     reg  [31:0] bdma_rdata = 32'h0;
@@ -200,6 +200,7 @@ module tb_jes16_sdram_blk;
     always @(posedge clk) begin
         bdma_ack <= 1'b0;
         if (bdma_req && !bdma_ack) begin
+            if (bdma_addr[24:12] !== 13'h1400) fail("disk DMA left the buffers above 64 MB");
             if (bdma_we) begin
                 if (bdma_be[3]) blk_ram[bdma_addr[11:0]][31:24] <= bdma_wdata[31:24];
                 if (bdma_be[2]) blk_ram[bdma_addr[11:0]][23:16] <= bdma_wdata[23:16];
@@ -467,13 +468,13 @@ module tb_jes16_sdram_blk;
     reg [31:0] rv;
     integer i, t;
 
-    localparam [31:0] Q_DESC  = 32'h0000_0100;
-    localparam [31:0] Q_AVAIL = 32'h0000_0200;
-    localparam [31:0] Q_USED  = 32'h0000_0300;
-    localparam [31:0] REQ_HDR = 32'h0000_0400;
-    localparam [31:0] DATA_WR = 32'h0000_1000;
-    localparam [31:0] DATA_RD = 32'h0000_1800;
-    localparam [31:0] REQ_ST  = 32'h0000_0480;
+    localparam [31:0] Q_DESC  = 32'h0500_0100;
+    localparam [31:0] Q_AVAIL = 32'h0500_0200;
+    localparam [31:0] Q_USED  = 32'h0500_0300;
+    localparam [31:0] REQ_HDR = 32'h0500_0400;
+    localparam [31:0] DATA_WR = 32'h0500_1000;
+    localparam [31:0] DATA_RD = 32'h0500_1800;
+    localparam [31:0] REQ_ST  = 32'h0500_0480;
 
     initial begin
         for (di = 0; di < 4096; di = di + 1) begin
@@ -492,7 +493,7 @@ module tb_jes16_sdram_blk;
         rst_n = 1'b1;
 
         // --------------------------------------------------------------------
-        // TEST 1: 64 MB 32-Bit SDRAM Init, Multi-Bank RW, Byte Mask & Refresh
+        // TEST 1: 128 MB 32-Bit SDRAM Init, Multi-Bank RW, Byte Mask & Refresh
         // --------------------------------------------------------------------
         t = 0;
         while (!sdram_init_done && t < 200) begin @(posedge clk); t = t + 1; end
@@ -500,22 +501,22 @@ module tb_jes16_sdram_blk;
             fail("SDRAM JEDEC init / MRS failed");
 
         // Write & read across all 4 banks + verify Big-Endian byte masks (DQM[3:0])
-        sdram_wr(24'h00_0205, 4'b1111, 32'h1122_3344); // Bank 0
-        sdram_wr(24'h40_0407, 4'b1111, 32'h5566_7788); // Bank 1
-        sdram_wr(24'h80_0609, 4'b1111, 32'h99AA_BBCC); // Bank 2
-        sdram_wr(24'hC0_080B, 4'b1111, 32'hDEAD_BEEF); // Bank 3
+        sdram_wr(25'h000_0205, 4'b1111, 32'h1122_3344); // Bank 0
+        sdram_wr(25'h080_0407, 4'b1111, 32'h5566_7788); // Bank 1
+        sdram_wr(25'h100_0609, 4'b1111, 32'h99AA_BBCC); // Bank 2
+        sdram_wr(25'h180_080B, 4'b1111, 32'hDEAD_BEEF); // Bank 3
         // Partial byte/word updates using Big-Endian DQM masks
-        sdram_wr(24'h00_0205, 4'b1000, 32'hAA00_0000); // Byte 0 only
-        sdram_wr(24'h00_0205, 4'b0011, 32'h0000_CAFE); // Lower word only
-        sdram_rd(24'h00_0205, rv); if (rv !== 32'hAA22_CAFE) fail("SDRAM Bank 0 DQM masked read mismatch");
-        sdram_rd(24'h40_0407, rv); if (rv !== 32'h5566_7788) fail("SDRAM Bank 1 read mismatch");
-        sdram_rd(24'h80_0609, rv); if (rv !== 32'h99AA_BBCC) fail("SDRAM Bank 2 read mismatch");
-        sdram_rd(24'hC0_080B, rv); if (rv !== 32'hDEAD_BEEF) fail("SDRAM Bank 3 read mismatch");
+        sdram_wr(25'h000_0205, 4'b1000, 32'hAA00_0000); // Byte 0 only
+        sdram_wr(25'h000_0205, 4'b0011, 32'h0000_CAFE); // Lower word only
+        sdram_rd(25'h000_0205, rv); if (rv !== 32'hAA22_CAFE) fail("SDRAM Bank 0 DQM masked read mismatch");
+        sdram_rd(25'h080_0407, rv); if (rv !== 32'h5566_7788) fail("SDRAM Bank 1 read mismatch");
+        sdram_rd(25'h100_0609, rv); if (rv !== 32'h99AA_BBCC) fail("SDRAM Bank 2 read mismatch");
+        sdram_rd(25'h180_080B, rv); if (rv !== 32'hDEAD_BEEF) fail("SDRAM Bank 3 read mismatch");
 
         // Verify periodic Auto-Refresh fires cleanly
         repeat (140) @(posedge clk);
         if (refresh_cnt == 16'd0) fail("SDRAM periodic auto-refresh did not trigger");
-        $display("  [PASS] 64 MB 32-bit SDRAM JEDEC init, 4-bank R/W, Big-Endian DQM & auto-refresh");
+        $display("  [PASS] 128 MB 32-bit SDRAM JEDEC init, 4-bank R/W, Big-Endian DQM & auto-refresh");
 
         // --------------------------------------------------------------------
         // TEST 2: microSD SPI Card Init (CMD0 -> CMD8 -> ACMD41) + VirtIO Probe
@@ -662,7 +663,7 @@ module tb_jes16_sdram_blk;
             $display("  [PASS] Mid-sector 256B+256B scatter-gather + CMD58 OCR + flash latency + GET_ID verified");
 
         if (errors == 0) begin
-            $display("ALL JES-16 64MB SDRAM & VIRTIO-BLK MICROSD TESTS PASSED!");
+            $display("ALL JES-16 128MB SDRAM & VIRTIO-BLK MICROSD TESTS PASSED!");
             $finish;
         end else begin
             $display("FAILED with %0d error(s)", errors);

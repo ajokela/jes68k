@@ -24,7 +24,7 @@ extern "C" {
  * and rtl/jes16_m68030_virt68k_bridge.v + jes16_hdmi_vt100.v + VirtIO-MMIO v2.
  * ============================================================================ */
 
-#define JES16_EMU_RAM_SIZE       (64u * 1024u * 1024u) /* 64 MB 32-bit SDRAM */
+#define JES16_EMU_RAM_SIZE       (128u * 1024u * 1024u) /* 128 MB 32-bit SDRAM */
 #define JES16_EMU_FB_W           640u
 #define JES16_EMU_FB_H           480u
 #define JES16_EMU_VT_COLS        80u
@@ -35,12 +35,13 @@ extern "C" {
 
 /* Physical Address Map (identical to rtl/jes16_m68030_virt68k_bridge.v) */
 #define JES16_ADDR_SDRAM_BASE    0x00000000u
-#define JES16_ADDR_SDRAM_END     0x03FFFFFFu
+#define JES16_ADDR_SDRAM_END     0x07FFFFFFu
 #define JES16_ADDR_GFPIC_BASE    0xFF000000u
 #define JES16_ADDR_BOOTROM_BASE  0xFF004000u
 #define JES16_ADDR_GFRTC_BASE    0xFF006000u
 #define JES16_ADDR_GFTTY_BASE    0xFF008000u
 #define JES16_ADDR_CTRL_BASE     0xFF009000u
+#define JES16_ADDR_JDEV_BASE     0xFF00A000u /* Graphics screen, keyboard and mouse */
 #define JES16_ADDR_VIO_BLK_BASE  0xFF010000u
 #define JES16_ADDR_VIO_NET0_BASE 0xFF010200u
 #define JES16_ADDR_VIO_NET1_BASE 0xFF010400u
@@ -170,49 +171,29 @@ typedef struct {
     uint32_t      rx_packets;
 } jes16_virtio_net_t;
 
-/* Win311-030 only, and only in this emulator (not in rtl/): graphics card, keyboard and tablet in slots 3, 4 and 5 */
-#define JES16_GFX_FIRST_SLOT 3u
-#define JES16_GFX_NDEV       3u
-#define JES16_GFX_KEYS       128u
-#define JES16_GFX_PTRS       32u
+/* Graphics screen and keyboard/mouse queue at 0xFF00_A000 (rtl/jes16_video_input.v) */
+#define JES16_EVT_MAX 511u
+#define JES16_PTR_MAX 32u
 
 typedef struct {
-    uint32_t      dev_feat_sel;
-    uint32_t      queue_sel;
-    uint8_t       status;
-    uint8_t       irq_status;
-    uint8_t       cfg_select;
-    uint8_t       cfg_subsel;
-    jes16_virtq_t q;
-} jes16_vdev_t;
-
-typedef struct {
-    uint8_t *pix;       /* The card's own copy of the picture */
-    uint32_t res_id;
-    uint32_t format;
-    uint32_t w, h;
-    uint32_t back_addr; /* Picture in SDRAM */
-    uint32_t back_len;
-    uint32_t scan[4];   /* Shown part: x, y, width, height */
-    bool     shown;
-} jes16_gpu_t;
-
-typedef struct {
-    uint16_t x, y;
-    uint8_t  buttons;   /* bit 0 = left, bit 1 = right */
-    bool     click;     /* A button changed in this report */
+    int16_t x, y;
+    uint8_t buttons;    /* bit 0 = left, bit 1 = right */
+    bool    click;      /* A button changed in this report */
 } jes16_ptr_t;
 
 typedef struct {
-    bool         present;
-    jes16_vdev_t dev[JES16_GFX_NDEV];
-    jes16_gpu_t  gpu;
-    uint16_t     key[JES16_GFX_KEYS]; /* bit 15 = pressed */
-    uint32_t     key_head, key_cnt;
-    jes16_ptr_t  ptr[JES16_GFX_PTRS];
-    uint32_t     ptr_head, ptr_cnt;
-    uint8_t      ptr_buttons;
-} jes16_gfx_t;
+    bool        on;     /* false = text console */
+    uint32_t    base;
+    uint16_t    frames;
+    uint32_t    evt[JES16_EVT_MAX];
+    uint32_t    evt_head, evt_cnt;
+    bool        evt_lost, report_open;
+    /* The browser's pointer: reports that wait for room, what the driver knows, the newest position */
+    jes16_ptr_t ptr[JES16_PTR_MAX];
+    uint32_t    ptr_head, ptr_cnt;
+    jes16_ptr_t at, newest;
+    bool        moved;
+} jes16_jdev_t;
 
 /* ----------------------------------------------------------------------------
  * 3. Multi-Mode Peripheral Block (Mac II / Genesis Crossover / TI-68k)
@@ -242,7 +223,7 @@ typedef struct {
 #define JES16_TTY_FIFO_SIZE 1024u
 
 typedef struct jes16_emu {
-    uint8_t           *ram;             /* 64 MB Big-Endian SDRAM */
+    uint8_t           *ram;             /* 128 MB Big-Endian SDRAM */
     uint32_t           bootrom[1024];   /* 4 KB Stage-1 Boot ROM (jes16_bootrom.v) */
     bool               rom_overlay;     /* 0x00000000..7 -> bootrom until CTRL write 1 */
     bool               bootrom_mapped;  /* true = 0xFF004000 is Boot ROM, false = PIC #5 (NetBSD) */
@@ -276,7 +257,7 @@ typedef struct jes16_emu {
     jes16_vt100_t      vt;
     jes16_virtio_blk_t blk;
     jes16_virtio_net_t net[2]; /* net[0] = vioif0, net[1] = vioif1 */
-    jes16_gfx_t        gfx;    /* Win311-030: virtio-gpu, keyboard, tablet (emulator only) */
+    jes16_jdev_t       jdev;   /* Graphics screen, keyboard and mouse */
     bool               nic_patch_cable; /* true = direct vioif0 <-> vioif1 patch cable */
     jes16_net_gw_t     net_gw;          /* Built-in virtual router/gateway + host WS bridge */
     jes16_modes_hw_t   modes;
@@ -364,12 +345,14 @@ uint32_t jes16_virtio_net_read(jes16_emu_t *emu, int idx, uint32_t off);
 void     jes16_virtio_net_write(jes16_emu_t *emu, int idx, uint32_t off, uint32_t val);
 bool     jes16_virtio_net_inject_rx(jes16_emu_t *emu, int idx, const uint8_t *frame, uint16_t len);
 
-void     jes16_virtio_gfx_reset(jes16_emu_t *emu, bool present);
-uint32_t jes16_virtio_gfx_read(jes16_emu_t *emu, int dev, uint32_t off);
-void     jes16_virtio_gfx_write(jes16_emu_t *emu, int dev, uint32_t off, uint32_t val);
-bool     jes16_virtio_gpu_render(const jes16_emu_t *emu, uint32_t *fb_rgba); /* false = no picture set */
-void     jes16_virtio_key(jes16_emu_t *emu, uint16_t evdev_code, bool pressed);
-void     jes16_virtio_tablet(jes16_emu_t *emu, int px, int py, uint8_t buttons);
+void     jes16_jdev_reset(jes16_emu_t *emu);
+uint32_t jes16_jdev_read(const jes16_emu_t *emu, uint32_t off);
+void     jes16_jdev_write(jes16_emu_t *emu, uint32_t off, uint32_t val); /* whole words only */
+void     jes16_jdev_frame(jes16_emu_t *emu);
+bool     jes16_jdev_render(const jes16_emu_t *emu, uint32_t *fb_rgba); /* false = text console */
+void     jes16_input_event(jes16_emu_t *emu, uint32_t ev);
+void     jes16_input_key(jes16_emu_t *emu, uint16_t evdev_code, bool pressed);
+void     jes16_input_pointer(jes16_emu_t *emu, int px, int py, uint8_t buttons);
 
 /* Built-in Stage-2 MC68030 Interactive Hardware Monitor */
 size_t   jes16_build_stage2_monitor(uint8_t *dst, size_t cap);

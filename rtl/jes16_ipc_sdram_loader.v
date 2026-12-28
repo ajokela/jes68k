@@ -4,7 +4,7 @@
 //
 // Connects RP2350B GPIO0..5 (IPC_CLK, IPC_CS_N, IPC_D0=MOSI, IPC_D1=MISO)
 // directly to:
-//   1. Dedicated 5th SDRAM Arbiter Port (64 MB streaming kernel/ROM/bootinfo load!)
+//   1. Dedicated 5th SDRAM Arbiter Port (128 MB streaming kernel/ROM/bootinfo load!)
 //   2. MC68030 /RESET + microSD bus handoff (cpu_hold_req=1 holds MC68030 in
 //      reset AND tri-states ECP5 SD_* pins so RP2350B can freely read FAT32!)
 //   3. Direct ANSI/VT100 HDMI + UART console injection (IPC_CMD_TTY_WRITE lets
@@ -14,13 +14,14 @@
 // SPI Mode 0 Protocol (2-FF synchronized to clk_50m; rock-solid up to ~8 MHz SPI):
 //   0x01 STATUS       : Tx 1B status {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold}
 //   0x02 CPU_HOLD     : Rx 1B flags {bit0=cpu_hold_req (also releases SD bus to RP2350B)}
-//   0x03 SET_ADDR     : Rx 4B big-endian 26-bit SDRAM byte address
+//   0x03 SET_ADDR     : Rx 4B big-endian 27-bit SDRAM byte address
 //   0x04 WRITE_STREAM : Rx N*4B big-endian 32-bit words -> auto-inc SDRAM DMA writes!
 //   0x05 READ_WORD    : Rx 1B dummy + Tx 4B big-endian 32-bit SDRAM word (auto-inc +4)
 //   0x06 SET_OVERLAY  : Rx 1B {bit0=overlay_en, bit1=bootrom_unmap, bit7=apply_now}
 //   0x07 TTY_WRITE    : Rx N bytes -> pushed directly into HDMI VT100 + UART TX!
 //   0x08 HID_INPUT    : Rx 7B {pad1_hi, pad1_lo, pad2_hi, pad2_lo, mouse_btn, mouse_dx, mouse_dy}
 //                       Seamless BT 5.2 (Classic+BLE) + USB Gamepad/Mouse hardware bridge!
+//   0x09 HID_EVENT    : Rx N*4B {type[3:0], code[11:0], value[15:0]} -> keyboard/mouse queue at 0xFF00_A028
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -58,10 +59,14 @@ module jes16_ipc_sdram_loader (
     output reg  [7:0]  ipc_mouse_dy,       // Signed relative Y delta
     output reg         ipc_mouse_valid,    // 1-cycle strobe on new mouse packet
 
+    // Keyboard and mouse events for jes16_video_input, one 1-cycle strobe each
+    output reg         evt_valid,
+    output reg  [31:0] evt_data,
+
     // Dedicated 5th SDRAM Arbiter Port (32-bit Big-Endian)
     output reg         dma_req,
     output reg         dma_we,
-    output reg  [23:0] dma_word_addr,
+    output reg  [24:0] dma_word_addr,
     output reg  [3:0]  dma_be,
     output reg  [31:0] dma_wdata,
     input  wire [31:0] dma_rdata,
@@ -76,7 +81,8 @@ module jes16_ipc_sdram_loader (
         CMD_READ_WORD    = 8'h05,
         CMD_SET_OVERLAY  = 8'h06,
         CMD_TTY_WRITE    = 8'h07,
-        CMD_HID_INPUT    = 8'h08;
+        CMD_HID_INPUT    = 8'h08,
+        CMD_HID_EVENT    = 8'h09;
 
     // 2-FF synchronizers + edge detectors for async RP2350B SPI pins
     reg [2:0] sck_s;
@@ -110,7 +116,7 @@ module jes16_ipc_sdram_loader (
     reg        have_cmd;
     reg [2:0]  arg_idx;
     reg [31:0] word_acc;
-    reg [25:0] cur_addr;
+    reg [26:0] cur_addr;
     reg [31:0] rd_buf;
 
     wire [7:0] status_byte = {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold_req};
@@ -126,7 +132,7 @@ module jes16_ipc_sdram_loader (
             have_cmd          <= 1'b0;
             arg_idx           <= 3'd0;
             word_acc          <= 32'h0;
-            cur_addr          <= 26'h0;
+            cur_addr          <= 27'h0;
             rd_buf            <= 32'h0;
             cpu_hold_req      <= 1'b0;
             ipc_overlay_set   <= 1'b0;
@@ -140,15 +146,18 @@ module jes16_ipc_sdram_loader (
             ipc_mouse_dx      <= 8'h00;
             ipc_mouse_dy      <= 8'h00;
             ipc_mouse_valid   <= 1'b0;
+            evt_valid         <= 1'b0;
+            evt_data          <= 32'h0;
             dma_req           <= 1'b0;
             dma_we            <= 1'b0;
-            dma_word_addr     <= 24'h0;
+            dma_word_addr     <= 25'h0;
             dma_be            <= 4'hF;
             dma_wdata         <= 32'h0;
         end else begin
             ipc_overlay_set <= 1'b0;
             ipc_tty_valid   <= 1'b0;
             ipc_mouse_valid <= 1'b0;
+            evt_valid       <= 1'b0;
 
             // Complete any in-flight SDRAM DMA transaction
             if (dma_req && dma_ack) begin
@@ -186,7 +195,7 @@ module jes16_ipc_sdram_loader (
                                 // Launch SDRAM read immediately; result ready during dummy byte!
                                 dma_req       <= 1'b1;
                                 dma_we        <= 1'b0;
-                                dma_word_addr <= cur_addr[25:2];
+                                dma_word_addr <= cur_addr[26:2];
                                 dma_be        <= 4'b1111;
                                 tx_shift      <= 8'hFF;
                             end else begin
@@ -208,7 +217,7 @@ module jes16_ipc_sdram_loader (
                                 CMD_SET_ADDR: begin
                                     word_acc <= {word_acc[23:0], rx_byte_now};
                                     if (arg_idx == 3'd3) begin
-                                        cur_addr <= {word_acc[17:0], rx_byte_now};
+                                        cur_addr <= {word_acc[18:0], rx_byte_now};
                                         arg_idx  <= 3'd0;
                                     end else begin
                                         arg_idx  <= arg_idx + 3'd1;
@@ -221,10 +230,10 @@ module jes16_ipc_sdram_loader (
                                         // Commit complete 32-bit Big-Endian word to SDRAM & auto-increment +4!
                                         dma_req       <= 1'b1;
                                         dma_we        <= 1'b1;
-                                        dma_word_addr <= cur_addr[25:2];
+                                        dma_word_addr <= cur_addr[26:2];
                                         dma_be        <= 4'b1111;
                                         dma_wdata     <= {word_acc[23:0], rx_byte_now};
-                                        cur_addr      <= cur_addr + 26'd4;
+                                        cur_addr      <= cur_addr + 27'd4;
                                         arg_idx       <= 3'd0;
                                     end else begin
                                         arg_idx <= arg_idx + 3'd1;
@@ -239,7 +248,7 @@ module jes16_ipc_sdram_loader (
                                         3'd2: begin tx_shift <= rd_buf[15:8];  arg_idx <= 3'd3; end
                                         3'd3: begin
                                             tx_shift <= rd_buf[7:0];
-                                            cur_addr <= cur_addr + 26'd4;
+                                            cur_addr <= cur_addr + 27'd4;
                                             arg_idx  <= 3'd4;
                                         end
                                         default: tx_shift <= 8'hFF;
@@ -275,6 +284,17 @@ module jes16_ipc_sdram_loader (
                                         end
                                         default: arg_idx <= 3'd0;
                                     endcase
+                                end
+
+                                CMD_HID_EVENT: begin
+                                    word_acc <= {word_acc[23:0], rx_byte_now};
+                                    if (arg_idx == 3'd3) begin
+                                        evt_data  <= {word_acc[23:0], rx_byte_now};
+                                        evt_valid <= 1'b1;
+                                        arg_idx   <= 3'd0;
+                                    end else begin
+                                        arg_idx   <= arg_idx + 3'd1;
+                                    end
                                 end
 
                                 default: ;

@@ -1,7 +1,7 @@
 /*
  * JES-16 (jes68k) — Full-Speed C11 / WebAssembly MC68030 + ECP5 SoC Core
  * Connects Musashi v4.60 (MC68030 + PMMU) to the exact JES-16 physical bus map:
- *   0x0000_0000..0x03FF_FFFF : 64 MB 32-bit Big-Endian SDRAM (+ Boot ROM reset overlay 0..7)
+ *   0x0000_0000..0x07FF_FFFF : 128 MB 32-bit Big-Endian SDRAM (+ Boot ROM reset overlay 0..7)
  *   0xFF00_0000              : Goldfish PIC -> MC68030 /IPL[2:0] (Level 2 autovector)
  *   0xFF00_4000..0xFF00_4FFF : 4 KB On-Chip Stage-1 Boot ROM (exact rtl/jes16_bootrom.v)
  *   0xFF00_6000              : Goldfish RTC (64-bit ns counter)
@@ -153,7 +153,7 @@ static inline uint32_t emu_bt_led_bit(jes16_emu_t *emu) {
 /* Exact Stage-1 Boot ROM words from rtl/jes16_bootrom.v */
 static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
     for (uint32_t i = 0u; i < 1024u; i++) rom[i] = 0x4E714E71u; /* NOP fill */
-    rom[0x000] = 0x03FFFFF0u; /* Initial SSP (top of 64 MB SDRAM) */
+    rom[0x000] = 0x07FFFFF0u; /* Initial SSP (top of 128 MB SDRAM) */
     rom[0x001] = 0xFF004040u; /* Initial PC  (0xFF004040) */
 
     rom[0x010] = 0x227CFF00u; /* 0x0040 */
@@ -168,7 +168,7 @@ static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
     rom[0x018] = 0x24802212u; /* 0x0060 */
     rom[0x019] = 0xB280662Cu; /* 0x0064 */
 
-    rom[0x01A] = 0x247C03FFu; /* 0x0068 */
+    rom[0x01A] = 0x247C07FFu; /* 0x0068 */
     rom[0x01B] = 0x0000203Cu; /* 0x006C */
     rom[0x01C] = 0xCAFEBABEu; /* 0x0070 */
     rom[0x01D] = 0x24802212u; /* 0x0074 */
@@ -191,11 +191,11 @@ static void load_exact_stage1_bootrom(uint32_t rom[1024]) {
     rom[0x02C] = 0x10044E72u; /* 0x00B0 */
     rom[0x02D] = 0x270060FAu; /* 0x00B4 */
 
-    /* 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m64MB SDRAM: \0" */
+    /* 0x0100: "\x1B[1;32mJES-68K MC68030 Boot ROM v1.0\r\n\x1B[0m128MB SDRAM: \0" */
     rom[0x040] = 0x1B5B313Bu; rom[0x041] = 0x33326D4Au; rom[0x042] = 0x45532D36u; rom[0x043] = 0x384B204Du;
     rom[0x044] = 0x43363830u; rom[0x045] = 0x33302042u; rom[0x046] = 0x6F6F7420u; rom[0x047] = 0x524F4D20u;
-    rom[0x048] = 0x76312E30u; rom[0x049] = 0x0D0A1B5Bu; rom[0x04A] = 0x306D3634u; rom[0x04B] = 0x4D422053u;
-    rom[0x04C] = 0x4452414Du; rom[0x04D] = 0x3A200000u; rom[0x04E] = 0x00000000u; rom[0x04F] = 0x00000000u;
+    rom[0x048] = 0x76312E30u; rom[0x049] = 0x0D0A1B5Bu; rom[0x04A] = 0x306D3132u; rom[0x04B] = 0x384D4220u;
+    rom[0x04C] = 0x53445241u; rom[0x04D] = 0x4D3A2000u; rom[0x04E] = 0x00000000u; rom[0x04F] = 0x00000000u;
 
     /* 0x0150: "\x1B[32mOK\x1B[0m\r\n\0" */
     rom[0x054] = 0x1B5B3332u; rom[0x055] = 0x6D4F4B1Bu; rom[0x056] = 0x5B306D0Du; rom[0x057] = 0x0A000000u;
@@ -274,9 +274,6 @@ void jes16_emu_update_irqs(jes16_emu_t *emu) {
     if (emu->blk.irq_status != 0u)    emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 0);
     if (emu->net[0].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 1);
     if (emu->net[1].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 2);
-    for (uint32_t i = 0u; i < JES16_GFX_NDEV; i++) {
-        if (emu->gfx.dev[i].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << (JES16_GFX_FIRST_SLOT + i));
-    }
 
     /* PIC #6 (IPL 6): bit 0 = gfrtc0 (hardclock timer), bit 1 = gfrtc1 (TODR) */
     if (emu->rtc[0].irq_enabled && emu->rtc[0].irq_pending) emu->pic[JES16_PIC_RTC].raw_irq |= (1u << 0);
@@ -384,6 +381,7 @@ static uint32_t soc_mmio_read32(jes16_emu_t *emu, uint32_t addr) {
         if (off == 0x04u) return 0x0000003Fu;
         return 0u;
     }
+    if (page == JES16_ADDR_JDEV_BASE) return jes16_jdev_read(emu, off);
     /* 128 VirtIO-MMIO Slots @ 0xFF01_0000..0xFF01_FFFF (step 0x200; empty slots 3..127 return OASIS magic+v2, dev_id=0) */
     if (addr >= 0xFF010000u && addr < 0xFF020000u) {
         uint32_t slot = (addr - 0xFF010000u) >> 9;
@@ -391,9 +389,6 @@ static uint32_t soc_mmio_read32(jes16_emu_t *emu, uint32_t addr) {
         if (slot == 0u) return jes16_virtio_blk_read(emu, voff);
         if (slot == 1u) return jes16_virtio_net_read(emu, 0, voff);
         if (slot == 2u) return jes16_virtio_net_read(emu, 1, voff);
-        if (emu->gfx.present && slot - JES16_GFX_FIRST_SLOT < JES16_GFX_NDEV) {
-            return jes16_virtio_gfx_read(emu, (int)(slot - JES16_GFX_FIRST_SLOT), voff);
-        }
         if (voff == 0x00u) return 0x76697274u; /* "virt" LE on BE bus -> silent empty-slot probe in Linux & NetBSD! */
         if (voff == 0x04u) return 0x02000000u; /* Version 2 LE */
         return 0u; /* Empty VirtIO slot: DEVICE_ID == 0 */
@@ -536,9 +531,6 @@ static void soc_mmio_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
         if (slot == 0u) jes16_virtio_blk_write(emu, voff, val);
         else if (slot == 1u) jes16_virtio_net_write(emu, 0, voff, val);
         else if (slot == 2u) jes16_virtio_net_write(emu, 1, voff, val);
-        else if (emu->gfx.present && slot - JES16_GFX_FIRST_SLOT < JES16_GFX_NDEV) {
-            jes16_virtio_gfx_write(emu, (int)(slot - JES16_GFX_FIRST_SLOT), voff, val);
-        }
         return;
     }
 
@@ -783,6 +775,10 @@ void jes16_bus_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
         emu->ram[addr + 3u] = (uint8_t)(val & 0xFFu);
         return;
     }
+    if ((addr & 0xFFFFF000u) == JES16_ADDR_JDEV_BASE) {
+        if ((addr & 3u) == 0u) jes16_jdev_write(emu, addr, val);
+        return;
+    }
     soc_mmio_write32(emu, addr, val);
 }
 
@@ -877,7 +873,6 @@ void jes16_emu_destroy(jes16_emu_t *emu) {
     jes16_amiga_destroy(&emu->amiga);
     jes16_mvme147_destroy(&emu->mvme);
     jes16_virtio_blk_free_disk(&emu->blk);
-    jes16_virtio_gfx_reset(emu, false);
     if (emu->ram) {
         free(emu->ram);
         emu->ram = NULL;
@@ -909,7 +904,7 @@ void jes16_emu_reset(jes16_emu_t *emu) {
     const uint8_t mac1[6] = { 0x02, 0x4A, 0x45, 0x53, 0x16, 0x02 };
     jes16_virtio_net_reset(&emu->net[0], mac0);
     jes16_virtio_net_reset(&emu->net[1], mac1);
-    jes16_virtio_gfx_reset(emu, false);
+    jes16_jdev_reset(emu);
     jes16_net_reset(&emu->net_gw);
 
     memset(&emu->modes, 0, sizeof(emu->modes));
@@ -974,7 +969,7 @@ static uint32_t be32_at(const uint8_t *p) {
 
 /*
  * Load a standard ELF32 Big-Endian EM_68K kernel (e.g. NetBSD/virt68k GENERIC)
- * + optional inst-ramdisk.fs into 64 MB SDRAM, writing NetBSD/virt68k bootinfo
+ * + optional inst-ramdisk.fs into 128 MB SDRAM, writing NetBSD/virt68k bootinfo
  * IMMEDIATELY at (max_end + 1) & ~1 (matching QEMU hw/m68k/virt.c & locore.s!).
  */
 bool jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
@@ -993,6 +988,7 @@ bool jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
     if (phoff + (uint32_t)phentsz * phnum > len) return false;
 
     memset(emu->ram, 0, JES16_EMU_RAM_SIZE);
+    jes16_jdev_reset(emu);
     uint32_t max_end = 0x00010000u;
 
     for (uint16_t i = 0u; i < phnum; i++) {
@@ -1012,7 +1008,7 @@ bool jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
         if (p_paddr + p_memsz > max_end) max_end = p_paddr + p_memsz;
     }
 
-    /* Optional ramdisk (NetBSD inst-ramdisk.fs or Linux initrd.cpio.gz) aligned at top of 64 MB RAM */
+    /* Optional ramdisk (NetBSD inst-ramdisk.fs or Linux initrd.cpio.gz) aligned at top of 128 MB RAM */
     uint32_t rd_addr = 0u;
     uint32_t rd_alloc_sz = 0u;
     if (ramdisk && rd_len > 0u && rd_len < (JES16_EMU_RAM_SIZE / 2u)) {
@@ -1040,7 +1036,7 @@ bool jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
     emu->bootrom_mapped = false; /* Expose PIC #5 at 0xFF00_4000 for NetBSD! */
     emu->rom_overlay    = false;
     if (entry < JES16_EMU_RAM_SIZE) {
-        m68k_set_reg(M68K_REG_SP, 0x03FFFFF0u);
+        m68k_set_reg(M68K_REG_SP, 0x07FFFFF0u);
         m68k_set_reg(M68K_REG_PC, entry);
         m68k_set_reg(M68K_REG_A0, bi_addr);
     }
@@ -1053,7 +1049,6 @@ bool jes16_emu_load_elf32_m68k(jes16_emu_t *emu, const uint8_t *elf, size_t len,
 
 bool jes16_emu_load_win311(jes16_emu_t *emu, const uint8_t *elf, size_t len, uint64_t unix_ns) {
     if (!jes16_emu_load_elf32_m68k(emu, elf, len, NULL)) return false;
-    jes16_virtio_gfx_reset(emu, true);
     emu->rtc[0].time_offset_ns = unix_ns;
     return true;
 }
@@ -1505,7 +1500,8 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         emu->rtc_ns += 16666667ull;
     }
     emu->vt.frame_cnt++;
-    if (!jes16_virtio_gpu_render(emu, emu->vt.fb_rgba)) {
+    jes16_jdev_frame(emu);
+    if (!jes16_jdev_render(emu, emu->vt.fb_rgba)) {
         bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u; /* ~1.4 Hz blink matching RTL */
         jes16_vt100_render_rgba(&emu->vt, cursor_on);
     }

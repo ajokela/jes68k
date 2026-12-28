@@ -12,17 +12,29 @@ import sys
 import threading
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from page_run import finish, playwright
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 TEAL = [0, 128, 128]
 NOTICE = ("Win311-030 is our own rewrite for the 68030. It contains no Microsoft code and is not affiliated with or approved by "
           "Microsoft. Windows is a trademark of Microsoft.")
+NOT_YET = "Runs in our emulator. The real board is designed, but not built yet."
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
+    asked = []
+
     def log_message(self, *a):
         pass
+
+    def do_GET(self):
+        self.asked.append(self.path.split("?")[0])
+        super().do_GET()
+
+    def end_headers(self):
+        if self.path.startswith("/os/"):
+            self.send_header("Cache-Control", "public, max-age=86400")      # as on the public site
+        super().end_headers()
 
 
 def main():
@@ -34,7 +46,7 @@ def main():
     assert b"DOS030, compatible with MS-DOS 6.22" in disk and b"JES-68K browser emulator" in disk, "old texts on the disk"
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    with sync_playwright() as p:
+    with playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 1400, "height": 1000})
         errors = []
@@ -67,6 +79,7 @@ def main():
         page.wait_for_timeout(1500)
         assert "WIN311" in page.inner_text("#modeBadge").upper()
         assert NOTICE in " ".join(page.inner_text("body").split()), "the page does not say whose software this is"
+        assert NOT_YET in " ".join(page.inner_text("#win311Guide").split()), "the page does not say that the real board is not built yet"
         assert page.evaluate("getComputedStyle(document.getElementById('screenWrap')).cursor") == "none", "two mouse pointers"
         shot("desktop")
 
@@ -125,6 +138,7 @@ def main():
         # Turbo is 50 MHz with a correct clock, not a racing one
         page.click("#btnTurbo")
         assert "50 MHz" in page.inner_text("#btnTurbo")
+        assert page.evaluate("document.activeElement.id") == "screenWrap", "after Turbo, Enter presses the button again instead of going to Windows"
         rtc = "Number(document.getElementById('statGrid').innerText.match(/RTC\\s+([0-9.]+) s/i)[1])"
         a, t0 = page.evaluate(rtc), page.evaluate("performance.now()")
         page.wait_for_timeout(3000)
@@ -155,10 +169,15 @@ def main():
         assert pixel(320, 470) == [12, 16, 23], "the monitor's text screen is not back"
         assert NOTICE not in " ".join(page.inner_text("body").split()), "the Windows notice stays with other systems"
         assert page.evaluate("getComputedStyle(document.getElementById('screenWrap')).cursor") == "text"
+        # Windows and the emulator belong together: a returning visitor must not get yesterday's Windows out of the browser's cache
+        files = ("/os/win311.elf.gz", "/os/win311-disk.img.gz")
+        before = [Quiet.asked.count(f) for f in files]
+        page.goto(f"http://127.0.0.1:{srv.server_port}/?boot=win311")
+        until("the second visit does not ask for a newer Windows", lambda: all(Quiet.asked.count(f) > n for f, n in zip(files, before)), 10)
+        until("no desktop on the second visit", lambda: pixel(10, 470) == TEAL)
         assert not errors, errors
-        browser.close()
         print(f"  [PASS] Win311-030 page: desktop, typing, dragging, 50 MHz (clock x{rate:.2f}), exit, boot menu")
 
 
 if __name__ == "__main__":
-    main()
+    finish(main)
