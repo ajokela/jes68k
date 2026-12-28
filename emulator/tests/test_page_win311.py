@@ -6,6 +6,7 @@
 Needs Python Playwright, Google Chrome and the files of "make win311"; skipped without those files.
 """
 import functools
+import gzip
 import http.server
 import sys
 import threading
@@ -28,6 +29,9 @@ def main():
     shots = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
     if not all((WEB / "os" / f).exists() for f in ("win311.elf.gz", "win311-disk.img.gz")):
         return print("  [SKIP] Win311-030 page: run 'make win311' first")
+    disk = gzip.decompress((WEB / "os" / "win311-disk.img.gz").read_bytes())
+    assert b"Microsoft(R)" not in disk, "a program on the disk introduces itself as Microsoft's"
+    assert b"DOS030, compatible with MS-DOS 6.22" in disk and b"JES-68K browser emulator" in disk, "old texts on the disk"
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     with sync_playwright() as p:
