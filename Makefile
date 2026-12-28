@@ -11,7 +11,7 @@ VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
 ARM_GCC    := arm-none-eabi-gcc
 QEMU_ARM   := qemu-system-arm
 
-.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
+.PHONY: test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-genesis-local clean
 
 all: test
 
@@ -67,6 +67,7 @@ MUSASHI_SRCS := \
 EMU_SRCS := \
 	emulator/src/jes16_vt100.c \
 	emulator/src/jes16_virtio.c \
+	emulator/src/jes16_virtio_gfx.c \
 	emulator/src/jes16_net.c \
 	emulator/src/jes16_z80.c \
 	emulator/src/jes16_genesis.c \
@@ -122,6 +123,10 @@ test-genesis-local:
 netbsd-disk:
 	python3 tools/build_netbsd_disk.py
 
+# Builds the Windows 3.11 for the 68030 from its own project (default ../m68k-win311)
+win311:
+	python3 tools/build_win311.py
+
 linux-m68k:
 	python3 tools/build_linux_m68k.py
 
@@ -152,6 +157,7 @@ test-emu:
 PAGE_PYTHON ?= python3
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
+	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
 
 test-fw:
 	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID), Bootinfo & MC68030 ROM Tests ---"

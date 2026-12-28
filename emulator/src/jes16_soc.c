@@ -274,6 +274,9 @@ void jes16_emu_update_irqs(jes16_emu_t *emu) {
     if (emu->blk.irq_status != 0u)    emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 0);
     if (emu->net[0].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 1);
     if (emu->net[1].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << 2);
+    for (uint32_t i = 0u; i < JES16_GFX_NDEV; i++) {
+        if (emu->gfx.dev[i].irq_status != 0u) emu->pic[JES16_PIC_VIRTIO0].raw_irq |= (1u << (JES16_GFX_FIRST_SLOT + i));
+    }
 
     /* PIC #6 (IPL 6): bit 0 = gfrtc0 (hardclock timer), bit 1 = gfrtc1 (TODR) */
     if (emu->rtc[0].irq_enabled && emu->rtc[0].irq_pending) emu->pic[JES16_PIC_RTC].raw_irq |= (1u << 0);
@@ -388,6 +391,9 @@ static uint32_t soc_mmio_read32(jes16_emu_t *emu, uint32_t addr) {
         if (slot == 0u) return jes16_virtio_blk_read(emu, voff);
         if (slot == 1u) return jes16_virtio_net_read(emu, 0, voff);
         if (slot == 2u) return jes16_virtio_net_read(emu, 1, voff);
+        if (emu->gfx.present && slot - JES16_GFX_FIRST_SLOT < JES16_GFX_NDEV) {
+            return jes16_virtio_gfx_read(emu, (int)(slot - JES16_GFX_FIRST_SLOT), voff);
+        }
         if (voff == 0x00u) return 0x76697274u; /* "virt" LE on BE bus -> silent empty-slot probe in Linux & NetBSD! */
         if (voff == 0x04u) return 0x02000000u; /* Version 2 LE */
         return 0u; /* Empty VirtIO slot: DEVICE_ID == 0 */
@@ -530,6 +536,9 @@ static void soc_mmio_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
         if (slot == 0u) jes16_virtio_blk_write(emu, voff, val);
         else if (slot == 1u) jes16_virtio_net_write(emu, 0, voff, val);
         else if (slot == 2u) jes16_virtio_net_write(emu, 1, voff, val);
+        else if (emu->gfx.present && slot - JES16_GFX_FIRST_SLOT < JES16_GFX_NDEV) {
+            jes16_virtio_gfx_write(emu, (int)(slot - JES16_GFX_FIRST_SLOT), voff, val);
+        }
         return;
     }
 
@@ -868,6 +877,7 @@ void jes16_emu_destroy(jes16_emu_t *emu) {
     jes16_amiga_destroy(&emu->amiga);
     jes16_mvme147_destroy(&emu->mvme);
     jes16_virtio_blk_free_disk(&emu->blk);
+    jes16_virtio_gfx_reset(emu, false);
     if (emu->ram) {
         free(emu->ram);
         emu->ram = NULL;
@@ -885,6 +895,7 @@ void jes16_emu_reset(jes16_emu_t *emu) {
     memset(emu->rtc, 0, sizeof(emu->rtc));
     /* Seed TODR RTC to a realistic 2026 Unix epoch (1797850000 s) */
     emu->rtc_ns = 0ull;
+    emu->cpu_mult = 1u;
     emu->rtc[1].time_offset_ns = 1797850000ull * 1000000000ull;
 
     emu->tty_irq_en = false;
@@ -898,6 +909,7 @@ void jes16_emu_reset(jes16_emu_t *emu) {
     const uint8_t mac1[6] = { 0x02, 0x4A, 0x45, 0x53, 0x16, 0x02 };
     jes16_virtio_net_reset(&emu->net[0], mac0);
     jes16_virtio_net_reset(&emu->net[1], mac1);
+    jes16_virtio_gfx_reset(emu, false);
     jes16_net_reset(&emu->net_gw);
 
     memset(&emu->modes, 0, sizeof(emu->modes));
@@ -1037,6 +1049,13 @@ bool jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
 
 bool jes16_emu_load_elf32_m68k(jes16_emu_t *emu, const uint8_t *elf, size_t len, const char *cmdline) {
     return jes16_emu_load_netbsd_with_ramdisk(emu, elf, len, NULL, 0u, cmdline);
+}
+
+bool jes16_emu_load_win311(jes16_emu_t *emu, const uint8_t *elf, size_t len, uint64_t unix_ns) {
+    if (!jes16_emu_load_elf32_m68k(emu, elf, len, NULL)) return false;
+    jes16_virtio_gfx_reset(emu, true);
+    emu->rtc[0].time_offset_ns = unix_ns;
+    return true;
 }
 
 bool jes16_emu_attach_sparse_disk(jes16_emu_t *emu, uint64_t sectors) {
@@ -1283,6 +1302,7 @@ uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles) {
     }
 
     /* Slice into <= 8192-cycle chunks (~327 us) so NetBSD 100 Hz RTC hardclock alarms fire on time! */
+    const uint64_t ns_per_cycle = (emu->cpu_mult == 2u) ? 20ull : 40ull;
     while (done < cycles && !emu->sys_halted) {
         uint32_t chunk = cycles - done;
         if (chunk > 8192u) chunk = 8192u;
@@ -1292,14 +1312,14 @@ uint32_t jes16_emu_step_cycles(jes16_emu_t *emu, uint32_t cycles) {
         if (ran < 0) ran = 0;
         /* If CPU is in STOP waiting for hardclock/TTY IRQ, advance RTC cleanly so timer fires! */
         if (ran == 0) {
-            emu->rtc_ns += (uint64_t)chunk * 40ull;
+            emu->rtc_ns += (uint64_t)chunk * ns_per_cycle;
             done += chunk;
             rtc_check_alarms(emu);
             continue;
         }
         saw_active = true;
         emu->total_cycles += (uint64_t)ran;
-        emu->rtc_ns += (uint64_t)ran * 40ull;
+        emu->rtc_ns += (uint64_t)ran * ns_per_cycle;
         done += (uint32_t)ran;
     }
     emu->cpu_idle = !saw_active;
@@ -1480,13 +1500,15 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
 
     /* Default Mode 0/3: NetBSD/virt68k / Stage-2 Monitor / TI-68k (25 MHz / 60 Hz) */
     if (!emu->sys_halted) {
-        jes16_emu_step_cycles(emu, JES16_EMU_CPU_HZ / JES16_EMU_FPS);
+        jes16_emu_step_cycles(emu, JES16_EMU_CPU_HZ / JES16_EMU_FPS * ((emu->cpu_mult == 2u) ? 2u : 1u));
     } else {
         emu->rtc_ns += 16666667ull;
     }
     emu->vt.frame_cnt++;
-    bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u; /* ~1.4 Hz blink matching RTL */
-    jes16_vt100_render_rgba(&emu->vt, cursor_on);
+    if (!jes16_virtio_gpu_render(emu, emu->vt.fb_rgba)) {
+        bool cursor_on = ((emu->vt.frame_cnt / 22u) & 1u) == 0u; /* ~1.4 Hz blink matching RTL */
+        jes16_vt100_render_rgba(&emu->vt, cursor_on);
+    }
 
     /* Update live front-panel LEDs (bit0=PWR, bit1=68K, bit2=Z80, bit3=LAN, bit4=BT) */
     uint32_t leds = 0x01u | emu_bt_led_bit(emu);

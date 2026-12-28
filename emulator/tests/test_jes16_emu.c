@@ -338,6 +338,272 @@ static void test_elf_loader_and_modes(void) {
     printf("  [PASS] ELF32 EM_68K kernel + NetBSD/virt68k bootinfo + Mac II / Crossover / TI-68k modes verified\n");
 }
 
+/* 5b. Win311-030 machine: virtio-gpu + virtio keyboard + virtio tablet, present for this system only */
+#define VG_GPU 0xFF010600u
+#define VG_KBD 0xFF010800u
+#define VG_TAB 0xFF010A00u
+
+static bool load_win311_stub(jes16_emu_t *emu, uint64_t unix_ns) {
+    uint8_t elf[160];
+    memset(elf, 0, sizeof(elf));
+    memcpy(elf, "\x7F" "ELF\x01\x02\x01", 7u);
+    elf[17] = 2u; elf[19] = 4u;                /* ET_EXEC, EM_68K */
+    elf[26] = 0x40u;                           /* entry 0x4000 */
+    elf[31] = 52u; elf[43] = 32u; elf[45] = 1u;
+    elf[55] = 1u; elf[59] = 128u; elf[66] = 0x40u; elf[71] = 4u; elf[75] = 4u;
+    memcpy(elf + 128, "\x4E\x72\x27\x00", 4u); /* stop #0x2700 */
+    return jes16_emu_load_win311(emu, elf, sizeof(elf), unix_ns);
+}
+
+static void vio_wr(jes16_emu_t *emu, uint32_t addr, uint32_t v) { jes16_bus_write32(emu, addr, bswap32(v)); }
+static uint32_t vio_rd(jes16_emu_t *emu, uint32_t addr) { return bswap32(jes16_bus_read32(emu, addr)); }
+static uint32_t rd_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+/* Queue 0 at mem: descriptors +0, available ring +0x1000, used ring +0x2000 */
+static void vio_start(jes16_emu_t *emu, uint32_t base, uint32_t mem, uint32_t size) {
+    vio_wr(emu, base + 0x70u, 0u);
+    vio_wr(emu, base + 0x70u, 3u);
+    vio_wr(emu, base + 0x14u, 1u);
+    assert(vio_rd(emu, base + 0x10u) & 1u); /* VIRTIO_F_VERSION_1 */
+    vio_wr(emu, base + 0x70u, 0x0Bu);
+    assert(vio_rd(emu, base + 0x70u) & 8u);
+    vio_wr(emu, base + 0x30u, 0u);
+    assert(vio_rd(emu, base + 0x34u) >= size);
+    vio_wr(emu, base + 0x38u, size);
+    vio_wr(emu, base + 0x80u, mem);
+    vio_wr(emu, base + 0x90u, mem + 0x1000u);
+    vio_wr(emu, base + 0xA0u, mem + 0x2000u);
+    vio_wr(emu, base + 0x44u, 1u);
+    vio_wr(emu, base + 0x70u, 0x0Fu);
+}
+
+/* One graphics command: header type + little-endian words after the 24-byte header. Returns the answer's type. */
+static uint32_t g_gpu_answer_len = 24u;
+static uint32_t gpu_cmd(jes16_emu_t *emu, uint32_t type, const uint32_t *w, uint32_t n) {
+    const uint32_t q = 0x00300000u, cmd = 0x00304000u, resp = 0x00305000u;
+    memset(emu->ram + cmd, 0, 24u);
+    memset(emu->ram + resp, 0, 24u);
+    wr_le32(emu->ram, cmd, type);
+    for (uint32_t i = 0u; i < n; i++) wr_le32(emu->ram, cmd + 24u + i * 4u, w[i]);
+    memset(emu->ram + q, 0, 32u);
+    wr_le32(emu->ram, q + 0u, cmd);   wr_le32(emu->ram, q + 8u, 24u + n * 4u);
+    wr_le16(emu->ram, q + 12u, 1u);   wr_le16(emu->ram, q + 14u, 1u);
+    wr_le32(emu->ram, q + 16u, resp); wr_le32(emu->ram, q + 24u, g_gpu_answer_len);
+    wr_le16(emu->ram, q + 28u, 2u);
+    uint16_t idx = (uint16_t)(emu->ram[q + 0x1002u] | (emu->ram[q + 0x1003u] << 8));
+    wr_le16(emu->ram, q + 0x1004u + (idx % 16u) * 2u, 0u);
+    wr_le16(emu->ram, q + 0x1002u, (uint16_t)(idx + 1u));
+    vio_wr(emu, VG_GPU + 0x50u, 0u);
+    assert((uint16_t)(emu->ram[q + 0x2002u] | (emu->ram[q + 0x2003u] << 8)) == (uint16_t)(idx + 1u));
+    return rd_le32(emu->ram + resp);
+}
+
+static void test_win311_machine_has_its_own_devices(void) {
+    static jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    for (uint32_t a = VG_GPU; a <= VG_TAB; a += 0x200u) {
+        assert(vio_rd(&emu, a) == 0x74726976u);
+        assert(vio_rd(&emu, a + 8u) == 0u); /* Linux and NetBSD keep seeing empty slots */
+    }
+    const uint64_t t = 1798450000ull * 1000000000ull;
+    assert(load_win311_stub(&emu, t));
+    assert(vio_rd(&emu, VG_GPU + 8u) == 16u);
+    assert(vio_rd(&emu, VG_KBD + 8u) == 18u);
+    assert(vio_rd(&emu, VG_TAB + 8u) == 18u);
+    /* Windows reads its date from the first clock */
+    uint64_t lo = jes16_bus_read32(&emu, 0xFF006000u);
+    uint64_t now = ((uint64_t)jes16_bus_read32(&emu, 0xFF006004u) << 32) | lo;
+    assert(now >= t && now < t + 1000000000ull);
+    jes16_emu_reset(&emu);
+    assert(vio_rd(&emu, VG_GPU + 8u) == 0u); /* the next system starts without them */
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Win311-030 machine: graphics, keyboard and tablet only for this system, clock set to today\n");
+}
+
+static void test_double_speed_keeps_the_clock_right(void) {
+    static jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(load_win311_stub(&emu, 0u));
+    memcpy(emu.ram + 0x4000u, "\x60\xFE", 2u);         /* bra.s to itself: always busy */
+    assert(emu.cpu_mult == 1u);                       /* 25 MHz, like the board */
+    for (int f = 0; f < 60; f++) jes16_emu_step_frame(&emu);
+    const uint64_t c1 = emu.total_cycles, t1 = emu.rtc_ns;
+    assert(t1 > 990000000ull && t1 < 1010000000ull);  /* one second */
+    emu.cpu_mult = 2u;
+    for (int f = 0; f < 60; f++) jes16_emu_step_frame(&emu);
+    const uint64_t c2 = emu.total_cycles - c1, t2 = emu.rtc_ns - t1;
+    assert(c2 > c1 * 199u / 100u && c2 < c1 * 201u / 100u); /* twice the work ... */
+    assert(t2 > 990000000ull && t2 < 1010000000ull);        /* ... in the same second */
+    jes16_emu_reset(&emu);
+    assert(emu.cpu_mult == 1u);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Double speed: twice the 68030 cycles per second, clock unchanged\n");
+}
+
+static void test_virtio_gpu_picture_reaches_the_screen(void) {
+    static jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(load_win311_stub(&emu, 0u));
+    jes16_emu_step_frame(&emu);
+    assert(emu.vt.fb_rgba[200u * 640u + 200u] == 0xFF17100Cu); /* text console until a picture is set */
+
+    vio_start(&emu, VG_GPU, 0x00300000u, 16u);
+    const uint32_t fb = 0x00600000u;
+    assert(gpu_cmd(&emu, 0x0101u, (const uint32_t[]){ 1u, 2u, 1280u, 960u }, 4u) == 0x1100u);
+    assert(gpu_cmd(&emu, 0x0106u, (const uint32_t[]){ 1u, 1u, fb, 0u, 1280u * 960u * 4u, 0u }, 6u) == 0x1100u);
+    assert(gpu_cmd(&emu, 0x0103u, (const uint32_t[]){ 0u, 0u, 1280u, 960u, 0u, 1u }, 6u) == 0x1100u);
+
+    /* Bytes in memory are blue, green, red, unused. Logical pixel (10, 20) is 2x2 pixels of the 1280x960 picture. */
+    for (uint32_t y = 40u; y < 42u; y++)
+        for (uint32_t x = 20u; x < 22u; x++) memcpy(emu.ram + fb + (y * 1280u + x) * 4u, "\x33\x22\x11\x00", 4u);
+    memcpy(emu.ram + fb + (959u * 1280u + 1279u) * 4u, "\x01\x02\x03\x00", 4u);
+    memcpy(emu.ram + fb + (958u * 1280u + 1278u) * 4u, "\x01\x02\x03\x00", 4u);
+    jes16_emu_step_frame(&emu);
+    assert(emu.vt.fb_rgba[20u * 640u + 10u] == 0xFF000000u); /* nothing is shown before the transfer */
+
+    const uint32_t tr[] = { 20u, 40u, 2u, 2u, (40u * 1280u + 20u) * 4u, 0u, 1u, 0u };
+    assert(gpu_cmd(&emu, 0x0105u, tr, 8u) == 0x1100u);
+    assert(gpu_cmd(&emu, 0x0104u, (const uint32_t[]){ 20u, 40u, 2u, 2u, 1u, 0u }, 6u) == 0x1100u);
+    jes16_emu_step_frame(&emu);
+    assert(emu.vt.fb_rgba[20u * 640u + 10u] == 0xFF332211u); /* red 11, green 22, blue 33 */
+    assert(emu.vt.fb_rgba[20u * 640u + 11u] == 0xFF000000u);
+    assert(emu.vt.fb_rgba[479u * 640u + 639u] == 0xFF000000u); /* only the given rectangle was copied */
+    assert(gpu_cmd(&emu, 0x0105u, (const uint32_t[]){ 0u, 0u, 1280u, 960u, 0u, 0u, 1u, 0u }, 8u) == 0x1100u);
+    jes16_emu_step_frame(&emu);
+    assert(emu.vt.fb_rgba[479u * 640u + 639u] == 0xFF010203u);
+
+    /* Bad requests get an error, not a crash */
+    assert(gpu_cmd(&emu, 0x0105u, (const uint32_t[]){ 1279u, 959u, 2u, 2u, 0u, 0u, 1u, 0u }, 8u) >= 0x1200u);
+    assert(gpu_cmd(&emu, 0x0105u, (const uint32_t[]){ 0u, 0u, 1280u, 960u, 0xFFFFFF00u, 0xFFFFFFFFu, 1u, 0u }, 8u) >= 0x1200u);
+    assert(gpu_cmd(&emu, 0x0101u, (const uint32_t[]){ 2u, 2u, 0xFFFFu, 0xFFFFu }, 4u) >= 0x1200u);
+    assert(gpu_cmd(&emu, 0x0103u, (const uint32_t[]){ 0u, 0u, 1280u, 960u, 0u, 7u }, 6u) >= 0x1200u);
+    assert(gpu_cmd(&emu, 0x0106u, (const uint32_t[]){ 1u, 1u, 0xFFFFFFF0u, 0u, 0x1000u, 0u }, 6u) >= 0x1200u);
+    assert(gpu_cmd(&emu, 0x0999u, NULL, 0u) >= 0x1200u);
+    vio_wr(&emu, VG_GPU + 0x90u, 0xFFFFFFFFu); /* a ring outside memory */
+    vio_wr(&emu, VG_GPU + 0x50u, 0u);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] virtio-gpu: 1280x960 picture appears on the 640x480 screen, bad requests are refused\n");
+}
+
+static void test_virtio_gpu_takes_the_68030_picture_as_it_is(void) {
+    static jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(load_win311_stub(&emu, 0u));
+    vio_start(&emu, VG_GPU, 0x00300000u, 16u);
+
+    /* The card says that its screen has 640x480 pixels */
+    const uint8_t *a = emu.ram + 0x00305000u;
+    assert(gpu_cmd(&emu, 0x0100u, NULL, 0u) >= 0x1200u); /* no room for the answer */
+    g_gpu_answer_len = 24u + 16u * 24u;
+    memset(emu.ram + 0x00305000u, 0xEE, g_gpu_answer_len + 4u);
+    assert(gpu_cmd(&emu, 0x0100u, NULL, 0u) == 0x1101u);
+    g_gpu_answer_len = 24u;
+    assert(rd_le32(a + 24u) == 0u && rd_le32(a + 28u) == 0u && rd_le32(a + 32u) == 640u && rd_le32(a + 36u) == 480u);
+    assert(rd_le32(a + 40u) == 1u);                       /* first screen is on */
+    assert(rd_le32(a + 48u + 16u) == 0u);                 /* second one is not */
+    assert(rd_le32(a + 24u + 16u * 24u) == 0xEEEEEEEEu);  /* nothing behind the answer was touched */
+
+    /* 0x00RRGGBB as the 68030 writes it: bytes unused, red, green, blue */
+    const uint32_t fb = 0x00400000u;
+    assert(gpu_cmd(&emu, 0x0101u, (const uint32_t[]){ 1u, 4u, 640u, 480u }, 4u) == 0x1100u);
+    assert(gpu_cmd(&emu, 0x0106u, (const uint32_t[]){ 1u, 1u, fb, 0u, 640u * 480u * 4u, 0u }, 6u) == 0x1100u);
+    assert(gpu_cmd(&emu, 0x0103u, (const uint32_t[]){ 0u, 0u, 640u, 480u, 0u, 1u }, 6u) == 0x1100u);
+    jes16_bus_write32(&emu, fb + (7u * 640u + 5u) * 4u, 0x00112233u);
+    assert(gpu_cmd(&emu, 0x0105u, (const uint32_t[]){ 0u, 0u, 640u, 480u, 0u, 0u, 1u, 0u }, 8u) == 0x1100u);
+    jes16_emu_step_frame(&emu);
+    assert(emu.vt.fb_rgba[7u * 640u + 5u] == 0xFF332211u);
+    assert(emu.vt.fb_rgba[7u * 640u + 6u] == 0xFF000000u);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] virtio-gpu: tells its screen size and shows 68030 pixels without conversion\n");
+}
+
+static void vio_input_name(jes16_emu_t *emu, uint32_t base, char *out) {
+    jes16_bus_write8(emu, base + 0x100u, 1u); /* byte accesses, as the driver does */
+    jes16_bus_write8(emu, base + 0x101u, 0u);
+    uint8_t n = jes16_bus_read8(emu, base + 0x102u);
+    for (uint8_t i = 0u; i < n; i++) out[i] = (char)jes16_bus_read8(emu, base + 0x108u + i);
+    out[n] = '\0';
+}
+
+static void vio_post_buffers(jes16_emu_t *emu, uint32_t base, uint32_t mem, uint32_t from, uint32_t n, uint32_t size) {
+    for (uint32_t i = from; i < from + n; i++) {
+        uint32_t d = mem + (i % size) * 16u;
+        wr_le32(emu->ram, d, mem + 0x3000u + (i % size) * 8u); wr_le32(emu->ram, d + 4u, 0u);
+        wr_le32(emu->ram, d + 8u, 8u); wr_le16(emu->ram, d + 12u, 2u);
+        wr_le16(emu->ram, mem + 0x1004u + (i % size) * 2u, (uint16_t)(i % size));
+    }
+    wr_le16(emu->ram, mem + 0x1002u, (uint16_t)(from + n));
+    vio_wr(emu, base + 0x50u, 0u);
+}
+
+static bool vio_event_is(const jes16_emu_t *emu, uint32_t mem, uint32_t i, uint16_t type, uint16_t code, uint32_t value) {
+    const uint8_t *e = emu->ram + mem + 0x3000u + i * 8u;
+    return (e[0] | (e[1] << 8)) == type && (e[2] | (e[3] << 8)) == code && rd_le32(e + 4) == value;
+}
+
+static uint32_t vio_used(const jes16_emu_t *emu, uint32_t mem) {
+    return (uint32_t)(emu->ram[mem + 0x2002u] | (emu->ram[mem + 0x2003u] << 8));
+}
+
+static void test_virtio_keyboard_and_tablet(void) {
+    static jes16_emu_t emu;
+    char name[256];
+    assert(jes16_emu_init(&emu));
+    assert(load_win311_stub(&emu, 0u));
+    vio_input_name(&emu, VG_KBD, name);
+    assert(strstr(name, "Keyboard") && !strstr(name, "Tablet") && !strstr(name, "Mouse"));
+    vio_input_name(&emu, VG_TAB, name);
+    assert(strstr(name, "Tablet") && !strstr(name, "Keyboard"));
+
+    const uint32_t k = 0x00310000u, m = 0x00320000u;
+    vio_start(&emu, VG_KBD, k, 8u);
+    vio_start(&emu, VG_TAB, m, 8u);
+    jes16_virtio_key(&emu, 30u, true); /* typed before a buffer is free: kept, not lost */
+    assert(vio_used(&emu, k) == 0u);
+    vio_post_buffers(&emu, VG_KBD, k, 0u, 8u, 8u);
+    assert(vio_used(&emu, k) == 2u);
+    assert(vio_event_is(&emu, k, 0u, 1u, 30u, 1u));
+    assert(vio_event_is(&emu, k, 1u, 0u, 0u, 0u));
+    jes16_virtio_key(&emu, 30u, false);
+    assert(vio_used(&emu, k) == 4u && vio_event_is(&emu, k, 2u, 1u, 30u, 0u));
+    assert(vio_rd(&emu, VG_KBD + 0x60u) == 1u);
+    vio_wr(&emu, VG_KBD + 0x64u, 1u);
+    assert(vio_rd(&emu, VG_KBD + 0x60u) == 0u);
+
+    /* Every pixel arrives exactly, by the driver's own arithmetic */
+    vio_post_buffers(&emu, VG_TAB, m, 0u, 8u, 8u);
+    jes16_virtio_tablet(&emu, 639, 479, 0u);
+    assert(vio_used(&emu, m) == 3u);
+    assert(((rd_le32(emu.ram + m + 0x3004u) * 640u) >> 15) == 639u);
+    assert(((rd_le32(emu.ram + m + 0x300Cu) * 480u) >> 15) == 479u);
+    assert(vio_event_is(&emu, m, 2u, 0u, 0u, 0u));
+    jes16_virtio_tablet(&emu, 639, 479, 1u); /* left button goes down: 4 events in one report */
+    assert(vio_used(&emu, m) == 7u && vio_event_is(&emu, m, 5u, 1u, 0x110u, 1u));
+
+    /* Buffers run out: moves in between are merged, but the click keeps its own place on the screen */
+    jes16_virtio_tablet(&emu, 100, 100, 1u);
+    for (int x = 101; x < 300; x++) jes16_virtio_tablet(&emu, x, 100, 1u);
+    jes16_virtio_tablet(&emu, 299, 100, 0u);
+    for (int x = 298; x > 200; x--) jes16_virtio_tablet(&emu, x, 100, 0u);
+    assert(vio_used(&emu, m) == 7u);
+    vio_post_buffers(&emu, VG_TAB, m, 8u, 7u, 8u);
+    assert(vio_used(&emu, m) == 14u);
+    assert(((rd_le32(emu.ram + m + 0x3000u + 7u * 8u + 4u) * 640u) >> 15) == 299u);
+    assert(((rd_le32(emu.ram + m + 0x3000u + 2u * 8u + 4u) * 640u) >> 15) == 299u);
+    assert(vio_event_is(&emu, m, 4u, 1u, 0x110u, 0u)); /* released at 299, not at 201 */
+    vio_post_buffers(&emu, VG_TAB, m, 15u, 7u, 8u);
+    assert(vio_used(&emu, m) == 17u);
+    assert(((rd_le32(emu.ram + m + 0x3000u + 6u * 8u + 4u) * 640u) >> 15) == 201u);
+
+    jes16_emu_reset(&emu);
+    jes16_virtio_key(&emu, 30u, true); /* other systems: ignored */
+    jes16_virtio_tablet(&emu, 1, 1, 1u);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] virtio keyboard and tablet: names, key and click order, exact pixels\n");
+}
+
 /* 6. Sega Genesis / Mega Drive MC68000 + VDP + 3/6-Button Joypad + PSG/YM2612 Audio + SMD loader! */
 static void test_sega_genesis_core(void) {
     jes16_emu_t emu;
@@ -1249,6 +1515,11 @@ int main(void) {
     test_linux_console_line_feed();
     test_virtio_blk_and_dual_net();
     test_elf_loader_and_modes();
+    test_win311_machine_has_its_own_devices();
+    test_double_speed_keeps_the_clock_right();
+    test_virtio_gpu_picture_reaches_the_screen();
+    test_virtio_gpu_takes_the_68030_picture_as_it_is();
+    test_virtio_keyboard_and_tablet();
     test_sega_genesis_core();
     test_mac_iici_core();
     test_ti68k_core();

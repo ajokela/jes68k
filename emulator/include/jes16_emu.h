@@ -170,6 +170,50 @@ typedef struct {
     uint32_t      rx_packets;
 } jes16_virtio_net_t;
 
+/* Win311-030 only, and only in this emulator (not in rtl/): graphics card, keyboard and tablet in slots 3, 4 and 5 */
+#define JES16_GFX_FIRST_SLOT 3u
+#define JES16_GFX_NDEV       3u
+#define JES16_GFX_KEYS       128u
+#define JES16_GFX_PTRS       32u
+
+typedef struct {
+    uint32_t      dev_feat_sel;
+    uint32_t      queue_sel;
+    uint8_t       status;
+    uint8_t       irq_status;
+    uint8_t       cfg_select;
+    uint8_t       cfg_subsel;
+    jes16_virtq_t q;
+} jes16_vdev_t;
+
+typedef struct {
+    uint8_t *pix;       /* The card's own copy of the picture */
+    uint32_t res_id;
+    uint32_t format;
+    uint32_t w, h;
+    uint32_t back_addr; /* Picture in SDRAM */
+    uint32_t back_len;
+    uint32_t scan[4];   /* Shown part: x, y, width, height */
+    bool     shown;
+} jes16_gpu_t;
+
+typedef struct {
+    uint16_t x, y;
+    uint8_t  buttons;   /* bit 0 = left, bit 1 = right */
+    bool     click;     /* A button changed in this report */
+} jes16_ptr_t;
+
+typedef struct {
+    bool         present;
+    jes16_vdev_t dev[JES16_GFX_NDEV];
+    jes16_gpu_t  gpu;
+    uint16_t     key[JES16_GFX_KEYS]; /* bit 15 = pressed */
+    uint32_t     key_head, key_cnt;
+    jes16_ptr_t  ptr[JES16_GFX_PTRS];
+    uint32_t     ptr_head, ptr_cnt;
+    uint8_t      ptr_buttons;
+} jes16_gfx_t;
+
 /* ----------------------------------------------------------------------------
  * 3. Multi-Mode Peripheral Block (Mac II / Genesis Crossover / TI-68k)
  *    Mirrors rtl/jes16_mac_ti_genesis_modes.v
@@ -210,6 +254,7 @@ typedef struct jes16_emu {
     jes16_gfpic_t      pic[JES16_NPICS];
     jes16_gfrtc_t      rtc[2];
     uint64_t           rtc_ns;          /* Monotonic simulation nanoseconds */
+    uint32_t           cpu_mult;        /* 1 = 25 MHz as on the board, 2 = 50 MHz; time runs normally */
 
     bool               tty_irq_en;
     bool               tty_bare_lf;   /* Linux kernel messages: LF alone starts a new line */
@@ -231,6 +276,7 @@ typedef struct jes16_emu {
     jes16_vt100_t      vt;
     jes16_virtio_blk_t blk;
     jes16_virtio_net_t net[2]; /* net[0] = vioif0, net[1] = vioif1 */
+    jes16_gfx_t        gfx;    /* Win311-030: virtio-gpu, keyboard, tablet (emulator only) */
     bool               nic_patch_cable; /* true = direct vioif0 <-> vioif1 patch cable */
     jes16_net_gw_t     net_gw;          /* Built-in virtual router/gateway + host WS bridge */
     jes16_modes_hw_t   modes;
@@ -271,6 +317,8 @@ bool     jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
                                             const uint8_t *elf, size_t elf_len,
                                             const uint8_t *ramdisk, size_t rd_len,
                                             const char *cmdline);
+/* Win311-030 kernel ELF. unix_ns sets the clock that Windows reads (local wall time). */
+bool     jes16_emu_load_win311(jes16_emu_t *emu, const uint8_t *elf, size_t len, uint64_t unix_ns);
 bool     jes16_emu_attach_disk(jes16_emu_t *emu, const uint8_t *data, size_t len);
 bool     jes16_emu_attach_sparse_disk(jes16_emu_t *emu, uint64_t sectors);
 bool     jes16_emu_disk_write_bytes(jes16_emu_t *emu, uint64_t byte_off, const uint8_t *data, size_t len);
@@ -315,6 +363,13 @@ void     jes16_virtio_net_reset(jes16_virtio_net_t *net, const uint8_t mac[6]);
 uint32_t jes16_virtio_net_read(jes16_emu_t *emu, int idx, uint32_t off);
 void     jes16_virtio_net_write(jes16_emu_t *emu, int idx, uint32_t off, uint32_t val);
 bool     jes16_virtio_net_inject_rx(jes16_emu_t *emu, int idx, const uint8_t *frame, uint16_t len);
+
+void     jes16_virtio_gfx_reset(jes16_emu_t *emu, bool present);
+uint32_t jes16_virtio_gfx_read(jes16_emu_t *emu, int dev, uint32_t off);
+void     jes16_virtio_gfx_write(jes16_emu_t *emu, int dev, uint32_t off, uint32_t val);
+bool     jes16_virtio_gpu_render(const jes16_emu_t *emu, uint32_t *fb_rgba); /* false = no picture set */
+void     jes16_virtio_key(jes16_emu_t *emu, uint16_t evdev_code, bool pressed);
+void     jes16_virtio_tablet(jes16_emu_t *emu, int px, int py, uint8_t buttons);
 
 /* Built-in Stage-2 MC68030 Interactive Hardware Monitor */
 size_t   jes16_build_stage2_monitor(uint8_t *dst, size_t cap);

@@ -97,6 +97,9 @@ static const char DEFAULT_WASM_MENU_CFG[] =
     "[TI-92 Plus / TI-89 CAS]\n"
     "mode=ti68k\n"
     "rom=/TI68K/TI92PLUS.ROM\n"
+    "[Win311-030 (Windows 3.11 for the 68030)]\n"
+    "mode=virt68k\n"
+    "kernel=/WIN311/WIN311.ELF\n"
     "[JES-68K Stage-2 Hardware Monitor]\n"
     "mode=virt68k\n"
     "overlay=true\n";
@@ -210,6 +213,7 @@ WASM_EXPORT void jes16_wasm_render_vt100(void) {
         jes16_sun3x_render_bwtwo(&g_wasm_emu.sun3x, g_wasm_emu.vt.fb_rgba);
         return;
     }
+    if (jes16_virtio_gpu_render(&g_wasm_emu, g_wasm_emu.vt.fb_rgba)) return;
     bool cursor_on = ((g_wasm_emu.vt.frame_cnt / 22u) & 1u) == 0u;
     jes16_vt100_render_rgba(&g_wasm_emu.vt, cursor_on);
 }
@@ -300,6 +304,30 @@ WASM_EXPORT int jes16_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
     if (!jes16_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd)) return 0;
     g_wasm_emu.tty_bare_lf = true; /* the goldfish console driver sends LF without CR */
     return 1;
+}
+
+/* Win311-030 (clean-room Windows 3.11 for the 68030). unix_ms: the visitor's local time */
+WASM_EXPORT int jes16_wasm_load_win311(const uint8_t *elf, uint32_t len, double unix_ms) {
+    if (!g_wasm_ready || !elf || len < 52u || !(unix_ms >= 0.0 && unix_ms < 1.8e13)) return 0;
+    g_wasm_menu_active = false;
+    return jes16_emu_load_win311(&g_wasm_emu, elf, len, (uint64_t)unix_ms * 1000000ull) ? 1 : 0;
+}
+
+/* evdev: Linux key code, as virtio keyboards send it */
+WASM_EXPORT void jes16_wasm_win311_key(int evdev, int down) {
+    if (!g_wasm_ready || evdev <= 0 || evdev > 255) return;
+    jes16_virtio_key(&g_wasm_emu, (uint16_t)evdev, down != 0);
+}
+
+/* x, y in the 640x480 picture; buttons: 1 = left, 2 = right */
+WASM_EXPORT void jes16_wasm_win311_mouse(int x, int y, int buttons) {
+    if (!g_wasm_ready) return;
+    jes16_virtio_tablet(&g_wasm_emu, x, y, (uint32_t)buttons & 3u);
+}
+
+/* 50 MHz instead of the board's 25 MHz; the clock keeps its pace */
+WASM_EXPORT void jes16_wasm_win311_double_speed(int on) {
+    if (g_wasm_ready) g_wasm_emu.cpu_mult = on ? 2u : 1u;
 }
 
 WASM_EXPORT int jes16_wasm_disk_init_sparse(uint32_t sectors) {

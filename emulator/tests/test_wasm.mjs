@@ -147,7 +147,7 @@ assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps m
 
 // Verify RP2350B MicroSD On-Screen Boot Menu + Built-In Bluetooth 5.2 (RM2 Classic+BLE) Bridge in jes16.wasm!
 const menuCnt = Mod._jes16_wasm_menu_enter(0);
-assert.equal(menuCnt, 9, "Expected 9 default MicroSD boot menu entries");
+assert.equal(menuCnt, 10, "Expected 10 default MicroSD boot menu entries");
 const btNamePtr = Mod._malloc(32);
 Mod.stringToUTF8("DualShock 4 BT", btNamePtr, 32);
 assert.equal(Mod._jes16_wasm_bt_pair_device(0, 2, 2, btNamePtr, 0xA05A, 0x5A160001), 0, "BT Gamepad pair failed");
@@ -515,7 +515,54 @@ if (fs.existsSync(obKernPath) && fs.existsSync(obDiskPath)) {
   obMsg = ` + real OpenBSD 5.5 (MVME147 -> sd0a + LANCE le0 ping+HTTP in ${oDt}s @ ${oMhz} MHz)`;
 }
 
+// Win311-030: boots to its desktop, clicks and keys arrive, 50 MHz keeps the clock right, Exit Windows stops the 68030
+const winElf = new URL("../web/os/win311.elf.gz", import.meta.url);
+const winImg = new URL("../web/os/win311-disk.img.gz", import.meta.url);
+let winMsg = "";
+if (fs.existsSync(winElf) && fs.existsSync(winImg)) {
+  const put = (b) => { const p = Mod._malloc(b.length); Mod.HEAPU8.set(b, p); return p; };
+  const k = zlib.gunzipSync(fs.readFileSync(winElf)), d = zlib.gunzipSync(fs.readFileSync(winImg));
+  const kp = put(k), dp = put(d);
+  assert.equal(Mod._jes16_wasm_load_disk(dp, d.length), 1, "Win311 disk rejected");
+  assert.equal(Mod._jes16_wasm_load_win311(kp, k.length, Date.UTC(1992, 3, 6, 12, 0, 0)), 1, "Win311 kernel rejected");
+  Mod._free(kp); Mod._free(dp);
+  let log = "";
+  const frames = (n) => {
+    for (let f = 0; f < n; f++) Mod._jes16_wasm_step_frame();
+    for (let c; (c = Mod._jes16_wasm_drain_tty(outPtr, 4095)) > 0;) log += new TextDecoder().decode(Mod.HEAPU8.subarray(outPtr, outPtr + c));
+  };
+  const until = (text, max) => { for (let f = 0; f < max && !log.includes(text); f += 10) frames(10); assert.ok(log.includes(text), `Win311: no "${text}"`); };
+  const px = (x, y) => [...Mod.HEAPU8.subarray(fbPtr + (y * 640 + x) * 4, fbPtr + (y * 640 + x) * 4 + 3)].join();
+  const click = (x, y) => { for (const b of [0, 1, 0]) { Mod._jes16_wasm_win311_mouse(x, y, b); frames(4); } frames(40); };
+  const key = (code) => { Mod._jes16_wasm_win311_key(code, 1); frames(3); Mod._jes16_wasm_win311_key(code, 0); frames(3); };
+  const telem = () => JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
+  const wT0 = performance.now();
+  until("DESKTOP_READY", 600);
+  frames(30);
+  const wMhz = (telem().cycles / ((performance.now() - wT0) * 1000)).toFixed(0);
+  assert.equal(px(10, 470), "0,128,128", "Win311 desktop is not teal");
+  Mod._jes16_wasm_render_vt100();
+  assert.equal(px(10, 470), "0,128,128", "the text console covers the Win311 desktop");
+  click(271, 173);                                       // FPU Calc
+  until("Loaded EXE CALC", 240);
+  frames(90);
+  for (const c of [2, 5, 5, 28]) key(c);                 // 1 4 4 Enter
+  click(544, 289);                                       // sqrt
+  until("FSQRT.X = 12", 120);
+  const a = telem();
+  Mod._jes16_wasm_win311_double_speed(1);
+  frames(60);
+  const b = telem();
+  assert.ok(b.cycles - a.cycles > 49e6 && b.cycles - a.cycles < 51e6, "50 MHz: wrong number of cycles");
+  assert.ok(b.rtc_ns - a.rtc_ns > 0.99e9 && b.rtc_ns - a.rtc_ns < 1.01e9, "50 MHz: the clock races");
+  click(140, 28); click(42, 49); click(80, 209);         // File, Exit Windows
+  until("User requested Exit Windows", 240);
+  frames(30);
+  assert.equal(Mod._jes16_wasm_is_halted(), 1, "Exit Windows did not stop the 68030");
+  winMsg = ` + Win311-030 (desktop, mouse, keyboard, 68882 calculator, exit @ ${wMhz} MHz)`;
+}
+
 Mod._free(outPtr);
 const wasmKb = Math.round(fs.statSync(new URL("../web/jes16.wasm", import.meta.url)).size / 1024);
 const effMhz = ((2 * 25000000 / 60) / (dtMs * 1000)).toFixed(1);
-console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${amigaMsg}${lxMsg}${nbMsg}${sunMsg}${obMsg})`);
+console.log(`  [PASS] Compiled jes16.wasm (${wasmKb} KB) verified live in Node.js (~${effMhz} MHz MC68030, HDMI RGBA, HID->TTY, VirtIO/SDRAM, Day-1 ROM, Sega Genesis VDP+PSG+YM2612, Mac IIci RBV+ADB+SCSI+ASC, TI-92+/89 4-Gray LCD${amigaMsg}${lxMsg}${nbMsg}${sunMsg}${obMsg}${winMsg})`);

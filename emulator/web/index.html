@@ -385,6 +385,19 @@
     opacity: 0.65;
     cursor: wait;
   }
+  button.tactile.win311 {
+    background: linear-gradient(180deg, #128a8a 0%, #086060 100%);
+    color: #ffffff;
+    border-color: #054242;
+    box-shadow: 0 2px 0 #032e2e, inset 0 1px 0 rgba(255,255,255,0.34);
+  }
+  button.tactile.win311:hover {
+    background: linear-gradient(180deg, #179c9c 0%, #0a7070 100%);
+  }
+  button.tactile.win311:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
   button.tactile.amiga {
     background: linear-gradient(180deg, #dc322f 0%, #9f1818 100%);
     color: #ffffff;
@@ -996,6 +1009,9 @@
         <input type="file" id="sunDiskInput" accept=".img,.gz" hidden />
         <input type="file" id="sunKernelInput" hidden />
       </div>
+      <div class="amiga-guide" id="win311Guide" style="display:none;">
+        <div>Win311-030 is our own rewrite for the 68030. It contains no Microsoft code and is not affiliated with or approved by Microsoft. Windows is a trademark of Microsoft.</div>
+      </div>
       <div class="amiga-guide" id="macGuide" style="display:none;">
         <div class="amiga-guide-hdr">
           <span>Mac System 7: bring your own copy</span>
@@ -1118,6 +1134,7 @@
           <button class="tactile macii" id="btnMacII" data-target="mac" title="Classic Macintosh IIci: our self-test, or System 7 with your own Mac ROM and disk (not included)">&#63743; Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
           <button class="tactile" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)">&#8862; Calculator</button>
+          <button class="tactile win311" id="btnWin311" data-target="win311" title="Boot Win311-030: a clean-room Windows 3.11 written for the MC68030 + MC68882, with Program Manager, Solitaire, Paintbrush and a DOS prompt">&#8862; Win311-030</button>
           <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)">&#9638; MicroSD Boot Menu</button>
           <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Hardware Monitor</button>
         </div>
@@ -1195,7 +1212,7 @@
   const fbPtr = Mod._jes16_wasm_fb_ptr();
   const fbSize = Mod._jes16_wasm_fb_size();
   let turboMode = false;
-  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "openbsd" | "amiga" | "genesis" | "mac" | "ti68k" */
+  let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "openbsd" | "amiga" | "genesis" | "mac" | "ti68k" | "win311" */
   let statusOverride = "";
   let kbdPadMask = 0;
   let touchPadMask = 0;
@@ -1228,6 +1245,7 @@
   const amigaGuide = document.getElementById("amigaGuide");
   const macGuide = document.getElementById("macGuide");
   const sunGuide = document.getElementById("sunGuide");
+  const win311Guide = document.getElementById("win311Guide");
   let sunShowBwtwo = false;
 
   /* WebAudio 44.1 kHz Stereo Engine (Sega Genesis PSG+YM2612 & Classic Mac IIci ASC) */
@@ -1312,6 +1330,7 @@
       genesis: "GENESIS · 68000",
       mac: "MAC II · 68030",
       ti68k: "Calculator · 68000",
+      win311: "WIN311-030 · 68030",
     };
     modeBadge.textContent = badges[kind] || MODE_NAMES[m] || "VIRT68K";
   }
@@ -1332,9 +1351,10 @@
     amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
     macGuide.style.display      = "none"; /* shown by startMacSelfTest() */
     sunGuide.style.display      = "none"; /* shown by showSunGuide() */
+    win311Guide.style.display   = (kind === "win311") ? "block" : "none";
     ti68kKeypadPanel.classList.toggle("visible", kind === "ti68k");
     if (kind !== "ti68k") resetTIKeypad();
-    screenWrap.style.cursor     = (kind === "mac" || kind === "amiga") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
+    screenWrap.style.cursor     = (kind === "mac" || kind === "amiga" || kind === "win311") ? "none" : ((kind === "genesis" || kind === "menu") ? "default" : "text");
     cpuTitle.textContent = (kind === "menu")
       ? "RP2350B SysCtrl (Boot Menu)"
       : (kind === "genesis") ? "Motorola MC68000 (7.67 MHz)"
@@ -1385,6 +1405,7 @@
     else if (idx === 5) startMacSystem7();
     else if (idx === 6) startGenesisDefault();
     else if (idx === 7) startTIBuiltin();
+    else if (idx === 8) startWin311();
     else startMonitor();
   }
 
@@ -1398,7 +1419,12 @@
   function setTurbo(on) {
     turboMode = on;
     btnTurbo.classList.toggle("active", on);
-    btnTurbo.textContent = on ? "Turbo: MAX" : "Turbo";
+    const win = bootKind === "win311"; /* a racing clock would spoil Windows: here Turbo is a 50 MHz 68030 */
+    btnTurbo.textContent = on ? (win ? "Turbo: 50 MHz" : "Turbo: MAX") : "Turbo";
+    if (win) {
+      Mod._jes16_wasm_win311_double_speed(on ? 1 : 0);
+      cpuTitle.textContent = `Motorola MC68030RC (${on ? 50 : 25} MHz)`;
+    }
   }
 
   function sendText(str) {
@@ -1769,12 +1795,64 @@
     MetaLeft:0x66, MetaRight:0x67,
   };
 
+  /* Browser KeyboardEvent.code -> Linux key code, which the virtio keyboard sends (the main block runs in rows) */
+  const WIN_KEY_MAP = {};
+  [
+    [1, "Escape Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal Backspace"],
+    [15, "Tab KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Enter ControlLeft"],
+    [30, "KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote Backquote ShiftLeft Backslash"],
+    [44, "KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash ShiftRight NumpadMultiply AltLeft Space CapsLock"],
+    [59, "F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 NumLock ScrollLock Numpad7 Numpad8 Numpad9 NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0 NumpadDecimal"],
+    [86, "IntlBackslash F11 F12"],
+    [96, "NumpadEnter ControlRight NumpadDivide"],
+    [100, "AltRight"],
+    [102, "Home ArrowUp PageUp ArrowLeft ArrowRight End ArrowDown PageDown Insert Delete"],
+  ].forEach(([first, names]) => names.split(" ").forEach((n, i) => { WIN_KEY_MAP[n] = first + i; }));
+  const WIN311_READY = "Win311-030 · Turbo = 50 MHz";
+  /* Character -> [Linux key code, Shift] on the US keyboard Windows expects, so that every layout and Caps Lock type right */
+  const WIN_CHAR_MAP = {};
+  [
+    [2, "1234567890-=", "!@#$%^&*()_+"],
+    [16, "qwertyuiop[]", "QWERTYUIOP{}"],
+    [30, "asdfghjkl;'`", 'ASDFGHJKL:"~'],
+    [43, "\\zxcvbnm,./", "|ZXCVBNM<>?"],
+  ].forEach(([first, plain, shifted]) => [plain, shifted].forEach((row, s) => {
+    [...row].forEach((ch, i) => { WIN_CHAR_MAP[ch] = [first + i, s === 1]; });
+  }));
+  const WIN_SHIFTS = [42, 54];
+  const winKeysDown = new Map(); /* KeyboardEvent.code -> Linux key code */
+  let winButtons = 0;
+  function pressWinKey(e) {
+    const ch = (e.ctrlKey || e.altKey || e.metaKey || e.code.startsWith("Numpad")) ? null : WIN_CHAR_MAP[e.key];
+    const code = ch ? ch[0] : WIN_KEY_MAP[e.code];
+    if (!code) return;
+    const held = [...winKeysDown.values()].filter((c) => WIN_SHIFTS.includes(c));
+    const adjust = ch && ch[1] !== (held.length > 0);
+    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes16_wasm_win311_key(c, held.length ? 0 : 1));
+    winKeysDown.set(e.code, code);
+    Mod._jes16_wasm_win311_key(code, 1);
+    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes16_wasm_win311_key(c, held.length ? 1 : 0));
+  }
+  function releaseWinKey(e) {
+    const code = winKeysDown.get(e.code);
+    if (code && winKeysDown.delete(e.code)) Mod._jes16_wasm_win311_key(code, 0);
+  }
+  function releaseWinKeys() {
+    winKeysDown.forEach((code) => Mod._jes16_wasm_win311_key(code, 0));
+    winKeysDown.clear();
+  }
+  function sendWinMouse(e) {
+    const [x, y] = canvasCoords(e);
+    Mod._jes16_wasm_win311_mouse(x, y, winButtons);
+  }
+
   // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / Amiga Rawkey / TI-92+ Matrix
   screenWrap.addEventListener("focus", () => {
     if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
     else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
     else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
     else if (bootKind === "amiga") focusHint.textContent = "Amiga 3000 ECS Active · LMB/RMB Mouse + Keyboard · Drop Kickstart .rom / Floppy .adf";
+    else if (bootKind === "win311") focusHint.textContent = WIN311_READY;
     else if (bootKind === "ti68k") focusHint.textContent = "Calculator active · Type a sum + Enter · F1-F5 tabs";
     else focusHint.textContent = "Keyboard active (MC68030 TTY)";
   });
@@ -1785,6 +1863,7 @@
       resetTIKeypad();
       Mod._jes16_wasm_ti68k_clear_keys();
     }
+    releaseWinKeys();
     focusHint.textContent = "Click screen to control JES-68K";
   });
   screenWrap.addEventListener("keydown", (e) => {
@@ -1821,6 +1900,10 @@
         tiActiveCodes.set(e.code, pair);
         Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 1);
       }
+      return;
+    }
+    if (bootKind === "win311") {
+      pressWinKey(e);
       return;
     }
     if (e.key === "Enter") sendText("\r");
@@ -1862,6 +1945,8 @@
         const pair = mapTIKey(e);
         if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
       }
+    } else if (bootKind === "win311") {
+      releaseWinKey(e);
     }
   });
 
@@ -1890,7 +1975,7 @@
     return (idx >= 0 && idx < cnt) ? idx : -1;
   }
   screenWrap.addEventListener("contextmenu", (e) => {
-    if (bootKind === "amiga") e.preventDefault();
+    if (bootKind === "amiga" || bootKind === "win311") e.preventDefault();
   });
   screenWrap.addEventListener("mousemove", (e) => {
     if (bootKind === "menu") {
@@ -1901,11 +1986,13 @@
     }
     if (bootKind === "mac") { sendMacMouseAbs(e, -1); return; }
     if (bootKind === "amiga") { sendAmigaMouseAbs(e, -1, -1); return; }
+    if (bootKind === "win311") sendWinMouse(e);
   });
   window.addEventListener("mousemove", (e) => {
     /* Keep tracking smoothly even if dragging a window/menu slightly past the canvas bezel */
     if (bootKind === "mac" && macMouseDown) sendMacMouseAbs(e, -1);
     if (bootKind === "amiga" && (amigaLbtn || amigaRbtn)) sendAmigaMouseAbs(e, -1, -1);
+    if (bootKind === "win311" && winButtons && !screenWrap.contains(e.target)) sendWinMouse(e);
   });
   screenWrap.addEventListener("mousedown", (e) => {
     screenWrap.focus();
@@ -1925,6 +2012,10 @@
       if (e.button === 0) amigaLbtn = 1;
       if (e.button === 2) amigaRbtn = 1;
       sendAmigaMouseAbs(e, amigaLbtn, amigaRbtn);
+    } else if (bootKind === "win311") {
+      e.preventDefault();
+      winButtons |= (e.button === 2) ? 2 : (e.button === 0) ? 1 : 0;
+      sendWinMouse(e);
     }
   });
   window.addEventListener("mouseup", (e) => {
@@ -1935,6 +2026,9 @@
       if (e.button === 0) amigaLbtn = 0;
       if (e.button === 2) amigaRbtn = 0;
       sendAmigaMouseAbs(e, amigaLbtn, amigaRbtn);
+    } else if (bootKind === "win311" && winButtons) {
+      winButtons &= ~((e.button === 2) ? 2 : (e.button === 0) ? 1 : 0);
+      sendWinMouse(e);
     }
   });
 
@@ -2095,6 +2189,42 @@
     }
   }
   btnLinux.addEventListener("click", startLinux);
+
+  // 2b2. Win311-030: clean-room Windows 3.11 for the 68030 (virtio graphics, keyboard and tablet of the emulator)
+  async function startWin311() {
+    const btn = document.getElementById("btnWin311");
+    btn.disabled = true;
+    statusOverride = "Fetching Win311-030...";
+    dasmBox.textContent = statusOverride;
+    setMenuStatus("Loading Win311-030...");
+    focusHint.textContent = "Loading Win311-030...";
+    try {
+      const [kernel, disk] = await Promise.all([fetchGunzip("os/win311.elf.gz"), fetchGunzip("os/win311-disk.img.gz")]);
+      const kPtr = Mod._malloc(kernel.length);
+      const dPtr = Mod._malloc(disk.length);
+      Mod.HEAPU8.set(kernel, kPtr);
+      Mod.HEAPU8.set(disk, dPtr);
+      const localMs = Date.now() - new Date().getTimezoneOffset() * 60000; /* Windows keeps local time */
+      const ok = Mod._jes16_wasm_load_disk(dPtr, disk.length) && Mod._jes16_wasm_load_win311(kPtr, kernel.length, localMs);
+      Mod._free(dPtr);
+      Mod._free(kPtr);
+      if (!ok) throw new Error("the emulator rejected the kernel or its disk");
+      winKeysDown.clear();
+      winButtons = 0;
+      setBootKind("win311");
+      setTurbo(false);
+      statusOverride = "";
+      focusHint.textContent = "Booting Win311-030 (about 4 seconds)...";
+      screenWrap.focus();
+    } catch (err) {
+      statusOverride = `Win311-030 boot error: ${err.message}`;
+      dasmBox.textContent = statusOverride;
+      setMenuStatus(statusOverride);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  document.getElementById("btnWin311").addEventListener("click", startWin311);
 
   // 2c. One-click Boot Real SunOS 4.1.1 (sun3x) on Sun-3/80 "Hydra" (MC68030 + MC68882 + ESP100 + LANCE le0!)
   async function startSunOS411() {
@@ -2958,7 +3088,7 @@
 
     const isTurboStep =
       (bootKind === "mac" && !Mod._jes16_wasm_is_halted() && (!!Mod._jes16_wasm_mac_in_post() || turboMode)) ||
-      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && !Mod._jes16_wasm_is_halted());
+      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && bootKind !== "win311" && !Mod._jes16_wasm_is_halted());
 
     let stepped = false;
     if (isTurboStep) {
@@ -3048,6 +3178,9 @@
         } else {
           focusHint.textContent = `Booting MC68030 Linux 6.12.22-jes68k (${effMhz.toFixed(0)} MHz)...`;
         }
+      } else if (bootKind === "win311") {
+        if (t.halted) focusHint.textContent = "Windows has ended · Click Win311-030 to start it again";
+        else if (t.rtc_ns > 4.5e9 && focusHint.textContent.startsWith("Booting")) focusHint.textContent = WIN311_READY;
       } else if (bootKind === "sun3x") {
         if (isIdle) {
           focusHint.textContent = "SunOS 4.1.1 Ready (Sun-3/80 · sd0a + le0) — Login: root (no password)";
@@ -3181,7 +3314,7 @@
 
   const urlBoot = (new URLSearchParams(window.location.search).get("boot") || "").trim().toLowerCase();
   if (urlBoot && urlBoot !== "menu") {
-    const aliasMap = { netbsd: "netbsd_disk", sunos: "sun3x", sun: "sun3x", mvme147: "openbsd", ti: "ti68k", ti92: "ti68k", monitor: "mon" };
+    const aliasMap = { win: "win311", windows: "win311", netbsd: "netbsd_disk", sunos: "sun3x", sun: "sun3x", mvme147: "openbsd", ti: "ti68k", ti92: "ti68k", monitor: "mon" };
     const target = aliasMap[urlBoot] || urlBoot;
     const btn = document.querySelector(`#launcherGrid button[data-target="${CSS.escape(target)}"]`);
     if (btn) setTimeout(() => btn.click(), 60);
