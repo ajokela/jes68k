@@ -1,8 +1,9 @@
 # The remaining systems on the real board: scope and plan
 
 Started 2026-12-28. The browser emulator runs nine systems. When this plan was written, the board's FPGA design covered
-three of them: Linux, NetBSD and Win311-030. This plan covers the other six. **State:** the Genesis runs in the
-full-board simulation (`make test-cosim-genesis`); the other five are not started.
+three of them: Linux, NetBSD and Win311-030. This plan covers the other six. **State:** the Genesis and the TI
+calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`); the other four are not
+started.
 
 ## Rules
 
@@ -22,7 +23,7 @@ full-board simulation (`make test-cosim-genesis`); the other five are not starte
 | System | Chips for the FPGA | Also needed | Size of the job |
 |---|---|---|---|
 | **Sega Genesis** | picture chip (VDP), Z80, YM2612, SN76489, joypad ports, cartridge banks and battery RAM | cartridge from the dock or a file into SDRAM, saves back to the card | large, **runs in simulation** |
-| **TI-89 / TI-92 Plus** | LCD controller with gray levels, key matrix, timers, flash ROM, beeper | first a better model in our own emulator: so far it only runs our demo screen, a real TI-89 Titanium ROM stops during its start, also on a 68000; then test whether the calculator software accepts a 68030; keyboard mapping | medium |
+| **TI-89 / TI-92 Plus** | LCD controller with gray levels, key matrix, timers, flash ROM, beeper | a small helper program, because calculator software was written for a 68000; keyboard mapping; what the user archives back to the card | medium, **runs in simulation** |
 | **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C today | medium |
 | **Mac IIci (System 7)** | two VIAs/RBV, color table, NCR 5380 SCSI, Z8530, sound chip, ADB keyboard and mouse, clock | your own IIci ROM from the card; picture memory in SDRAM | large |
 | **SunOS (Sun-3/80)** | I/O MMU, ESP SCSI with DMA, two Z8530, LANCE network, clock with NVRAM, black and white picture | boot PROM code for the calls that the emulator answers in C today; 1152x900 has to fit a 640x480 screen | large |
@@ -32,12 +33,12 @@ SCSI disks become images on the microSD card, through the SD engine that Linux a
 chips can sit on the existing Ethernet parts, the serial consoles on the existing text screen and serial port.
 
 The browser emulator still runs Genesis games and calculator software on an emulated 68000. The board uses the 68030 for
-them, so the emulator should follow once the timing below has proved itself.
+them. The emulator can run calculator software in that way too, with the same helper program; that is how it was tested.
 
 ## Order
 
 1. **Genesis**, because the cartridge dock depends on it.
-2. **TI calculators:** few chips, once the emulator runs real calculator software.
+2. **TI calculators:** few chips.
 3. **OpenBSD:** its SCSI, serial and network chips come back in SunOS and, in part, in the Mac.
 4. **Mac IIci**
 5. **SunOS**
@@ -48,7 +49,7 @@ them, so the emulator should follow once the timing below has proved itself.
 | Part | File | Test |
 |---|---|---|
 | Picture chip | `rtl/genesis/jes16_gen_vdp.v` | `cosim/genesis/test_vdp.cpp`: every pixel of every line against the emulator, in games and random scenes |
-| Bus of the 68030 | `rtl/genesis/jes16_gen_bus.v` | `cosim/genesis/test_core.cpp`: a 68030 model on the pins |
+| Bus of the 68030, shared with the calculators | `rtl/jes16_m68030_port.v` | `cosim/genesis/test_core.cpp`: a 68030 model on the pins |
 | Picture timing, colors | `rtl/genesis/jes16_gen_video.v` | same |
 | Memory map, joypads, transfers | `rtl/genesis/jes16_genesis_core.v` | same: memory map, then whole games, picture by picture |
 | Z80 | `rtl/genesis/jes16_gen_z80.v` | `cosim/genesis/test_z80.cpp` |
@@ -87,6 +88,53 @@ microSD card once the game has changed it and then left it alone for a second. S
 - The new contents are written and checked first, and only then does the folder point to them. A power cut leaves the old
   save or the new one, never half of one.
 - Not supported: cartridges that keep their saves in a serial EEPROM instead of RAM.
+
+## TI calculators: how they are built
+
+One bitstream (`make bitstream-ti`) is a TI-89, TI-89 Titanium, TI-92 Plus or Voyage 200; the software from the card decides
+which. TI's software is not included. Bring a ROM dump of your own calculator or one of TI's upgrade files.
+
+| Part | File | Test |
+|---|---|---|
+| Memory map, flash memory, timers, clock, keys, beeper, sleep | `rtl/ti/jes16_ti_core.v` | `cosim/ti/test_core.cpp`: random accesses against the emulator on all four models, then whole systems, picture by picture |
+| Display with its gray levels | `rtl/ti/jes16_ti_lcd.v` | same |
+| Helper program for the 68030 | `boot/ti68k_monitor/ti_monitor.S` | `emulator/tests/test_ti68k.c`: calculator code on a 68000 and on a 68030 with the helper, step by step |
+| Loading, keys, saves in the RP2350B | `jes16_ti.c`, `jes16_ti_keys.c`, `jes16_saves.c` in `firmware/rp2350_sysctrl/src/` | `test_ti_system.c`: memory must look as the emulator's loader leaves it |
+| Saves with TI's own software | same | `test_ti_software.c`: archive a variable, start again from the card, it is still there |
+| Whole board: menu, SD card, picture, keys, archive, back to the menu | `rtl/jes16_ecp5_top.v` | `cosim/ti/board_ti.h` |
+
+Tests with TI's software need your own dump: `make test-ti-software ROM=file` and `make test-ti-rom ROM=file` (whole board,
+up to half an hour). With version 3.10 for the TI-89 Titanium, 1,064 of the first 1,100 pictures on the simulated board are exactly
+the emulator's, up to the screen with its apps, and what it formats at its first start gets to the card.
+
+**Size.** The bitstream, with menu, SD card and picture output, uses about 6 percent of the FPGA's logic and 27 of its 208
+block RAMs. Its 50 MHz part would run at 61 MHz.
+
+**The helper program.** Calculator software expects a 68000: a shorter stack frame for interrupts, `MOVE from SR` allowed
+everywhere, addresses of 24 bits. So all of it runs in the 68030's user mode, and 2 KB of our own code in the FPGA's block
+RAM do for it what only supervisor mode can: interrupts, `STOP`, access to the status register. The software sees the
+stack frames and the status register of a 68000. The 68030 does the work; nothing imitates a CPU in the FPGA.
+
+**Speed.** As with the Genesis, the FPGA answers each access only after the time that the calculator would have needed.
+Interrupts and `STOP` take a little longer, because the helper program comes in between.
+
+**Files.** `/TI68K` on the card takes ROM dumps (`.ROM`, `.BIN`) and TI's upgrade files (`.89U`, `.9XU`, `.V2U`, `.TIB`).
+Single programs (`.89Z`, `.9XZ`) cannot be loaded from the card yet. The card also has a small demo of our own.
+
+**Keys.** The calculator's keys are on the keyboard: `Ctrl` = 2nd, `Alt` = diamond, `F1` to `F8`, `F9` = APPS, `F10` = MODE,
+`F11` = CATALOG, `F12` = ON. On a gamepad: arrows, `A` = ENTER, `B` = ESC, `C` = 2nd, `X` = diamond, `Start` = ON.
+
+**What is kept.** The calculator stores archived variables in its flash memory. While it runs, the RP2350B sees every change
+there and writes what the changed 64 KB blocks hold to `/TI68K/SAVES/` once nothing has changed for a second. Empty parts
+are left out: TI's software formats 2.6 MB at its first start, and that makes a file of about 25 KB. The rules are those of the Genesis saves: contents first, then the folder entry, and files of others are never replaced. **The calculator's RAM is
+not kept.** Going back to the menu is like taking out all its batteries: whatever was not archived is gone.
+
+**What can differ from a real calculator**
+
+- The math chip MC68882 is hidden from the calculator's software, as no calculator had one.
+- Trace mode (single steps for debuggers) and results that the 68000's manual calls undefined were not compared.
+- No link cable: nothing is connected to the calculator's port, except the beeper that games play through it. Its sound comes
+  out of the 3.5 mm jack.
 
 ## Back to the menu from a running system
 

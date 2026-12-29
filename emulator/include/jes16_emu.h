@@ -312,6 +312,7 @@ bool     jes16_emu_boot_mac_selftest(jes16_emu_t *emu);
 bool     jes16_emu_boot_mac_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *label);
 bool     jes16_emu_boot_ti68k_builtin(jes16_emu_t *emu);
 bool     jes16_emu_boot_ti68k_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, const char *filename);
+bool jes16_emu_ti68k_use_68030(jes16_emu_t *emu); /* starts the loaded calculator again on the board's processor */
 bool     jes16_emu_boot_amiga_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len,
                                   const uint8_t *ext_rom, size_t ext_len, const char *label);
 uint32_t jes16_emu_drain_audio_f32(jes16_emu_t *emu, float *out_l, float *out_r, uint32_t max_frames);

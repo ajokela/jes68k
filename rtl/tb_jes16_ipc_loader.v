@@ -103,6 +103,7 @@ module tb_jes16_ipc_loader;
     endtask
 
     reg [7:0] r0, r1, r2, r3, r4;
+    reg [127:0] stream;
     integer i, errors = 0;
 
     initial begin
@@ -166,6 +167,20 @@ module tb_jes16_ipc_loader;
             errors = errors + 1;
         end else
             $display("  [PASS] IPC CMD_READ_WORD SDRAM verify (0xDEADBEEF) verified");
+
+        // 3a. Any number of words in one go: that is how the controller reads a calculator's memory fast enough
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h03, r0);
+        spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h00, r0); spi_xfer(8'h7C, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        sdram[32'h1F] = 32'h0123_4567; sdram[32'h22] = 32'h89AB_CDEF;
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h05, r0); spi_xfer(8'h00, r0);
+        for (i = 0; i < 16; i = i + 1) begin spi_xfer(8'h00, r0); stream = {stream[119:0], r0}; end
+        #100; ipc_cs_n = 1'b1; #200;
+        if (stream !== 128'h01234567_DEADBEEF_CAFE4A16_89ABCDEF) begin
+            $display("  [FAIL] CMD_READ_WORD over 4 words: %h", stream); errors = errors + 1;
+        end else $display("  [PASS] IPC CMD_READ_WORD goes on with the next word");
 
         // 3b. The last word of 128 MB (0x07FF_FFFC) must not wrap into the lower half
         ipc_cs_n = 1'b0; #100;

@@ -24,6 +24,16 @@ const char *jes16_mode_name(jes16_mode_t mode) {
     }
 }
 
+const char *jes16_mode_sd_path(jes16_mode_t mode) {
+    switch (mode) {
+    case JES16_MODE_NETBSD_VIRT68K: return "/JES16/BIT/VIRT68K.BIT";
+    case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MAC68K.BIT";
+    case JES16_MODE_SEGA_GENESIS:   return "/JES16/BIT/GENESIS.BIT";
+    case JES16_MODE_TI68K_CAS:      return "/JES16/BIT/TI68K.BIT";
+    default:                        return "/JES16/BIT/VIRT68K.BIT";
+    }
+}
+
 void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
     st->active_mode = JES16_MODE_NETBSD_VIRT68K;
     st->fpga_configured = (hal->get_fpga_done != NULL) ? hal->get_fpga_done() : false;
@@ -81,6 +91,10 @@ int jes16_sys_restart_fpga(jes16_sys_state_t *st, const jes16_sys_hal_t *hal) {
     st->fpga_configured = true;
     st->fpga_used = false;
     return 0;
+}
+
+bool jes16_sys_card_is_ours(const jes16_sys_state_t *st) {
+    return !st->mode_unknown && (st->active_mode == JES16_MODE_SEGA_GENESIS || st->active_mode == JES16_MODE_TI68K_CAS);
 }
 
 /*

@@ -47,6 +47,8 @@ set(JES16_SYSCTRL_SRCS
     src/jes16_dock.c
     src/jes16_bootmenu.c
     src/jes16_saves.c
+    src/jes16_ti.c
+    src/jes16_ti_keys.c
     src/jes16_sdspi.c
     src/jes16_fat32_write.c
     src/usb_descriptors.c

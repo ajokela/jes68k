@@ -1,5 +1,6 @@
 #include "jes16_menu.h"
 #include "jes16_genesis_boot.h"
+#include "jes16_ti.h"
 #include "jes16_hid_kbd.h"
 
 #include <ctype.h>
@@ -92,6 +93,16 @@ int jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint32_
     return 0;
 }
 
+void jes16_ipc_read_stream(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint8_t *dst, uint32_t len) {
+    static const uint8_t cmd[2] = { JES16_IPC_CMD_READ_WORD, 0x00u };
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || !dst || len == 0u) return;
+    jes16_ipc_set_addr(ipc, sdram_addr);
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, cmd, NULL, 2u);
+    ipc->spi_txrx(ipc->ctx, NULL, dst, len);
+    ipc->cs_set(ipc->ctx, false);
+}
+
 void jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap) {
     if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
     uint8_t flags = 0x80u | (overlay_en ? 0x01u : 0x00u) | (bootrom_unmap ? 0x02u : 0x00u);
@@ -145,8 +156,9 @@ void jes16_ipc_send_hid_input(
 #define REL_WHEEL 8u
 #define BTN_LEFT  0x110u /* right and middle follow */
 
-static void ipc_send_events(const jes16_ipc_hal_t *ipc, const uint32_t *ev, uint32_t n) {
+void jes16_ipc_send_events(const jes16_ipc_hal_t *ipc, const uint32_t *ev, uint32_t n) {
     uint8_t pkt[1u + 4u * 8u];
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx || n > 8u) return;
     pkt[0] = JES16_IPC_CMD_HID_EVENT;
     for (uint32_t i = 0u; i < n; i++) {
         for (uint32_t b = 0u; b < 4u; b++) pkt[1u + 4u * i + b] = (uint8_t)(ev[i] >> (24u - 8u * b));
@@ -160,7 +172,7 @@ void jes16_ipc_send_key(const jes16_ipc_hal_t *ipc, uint8_t hid_usage, bool pres
     uint16_t code = jes16_hid_to_evdev(hid_usage);
     if (!ipc || !ipc->cs_set || !ipc->spi_txrx || code == 0u) return;
     const uint32_t ev[2] = { EVT(1u, code, pressed ? 1u : 0u), EVT_SYN };
-    ipc_send_events(ipc, ev, 2u);
+    jes16_ipc_send_events(ipc, ev, 2u);
 }
 
 void jes16_ipc_send_mouse(
@@ -182,7 +194,7 @@ void jes16_ipc_send_mouse(
     }
     if (n == 0u) return;
     ev[n++] = EVT_SYN;
-    ipc_send_events(ipc, ev, n);
+    jes16_ipc_send_events(ipc, ev, n);
 }
 
 /* =========================================================================
@@ -361,7 +373,8 @@ static void scan_dir_for_roms(
         if (!has_ext(ents[i].name, ".BIN") && !has_ext(ents[i].name, ".ROM") &&
             !has_ext(ents[i].name, ".MD")  && !has_ext(ents[i].name, ".ELF") &&
             !has_ext(ents[i].name, ".GEN") && !has_ext(ents[i].name, ".SMD") &&
-            !has_ext(ents[i].name, ".89U") && !has_ext(ents[i].name, ".92P")) {
+            !has_ext(ents[i].name, ".89U") && !has_ext(ents[i].name, ".9XU") &&
+            !has_ext(ents[i].name, ".V2U") && !has_ext(ents[i].name, ".TIB")) {
             continue;
         }
         if (ci_eq(ents[i].name, "BOOTINFO.BIN")) continue;
@@ -402,7 +415,7 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
     scan_dir_for_roms(menu, fs, "/NETBSD",  "/JES16/BIT/VIRT68K.BIT", JES16_MODE_NETBSD_VIRT68K, "NetBSD",  0x00000000u);
     scan_dir_for_roms(menu, fs, "/MAC",     "/JES16/BIT/MAC68K.BIT",  JES16_MODE_MAC_SYSTEM7,    "Mac68k",  0x00400000u);
     scan_dir_for_roms(menu, fs, "/GENESIS", "/JES16/BIT/GENESIS.BIT", JES16_MODE_SEGA_GENESIS,   "Genesis", 0x00000000u);
-    scan_dir_for_roms(menu, fs, "/TI68K",   "/JES16/BIT/TI68K.BIT",   JES16_MODE_TI68K_CAS,      "TI-68k",  0x00200000u);
+    scan_dir_for_roms(menu, fs, "/TI68K",   "/JES16/BIT/TI68K.BIT",   JES16_MODE_TI68K_CAS,      "TI-68k",  0x00000000u);
 
     /* Always provide built-in Stage-1 MC68030 Interactive Monitor fallback if list has room */
     if (menu->count == 0u) {
@@ -627,7 +640,7 @@ void jes16_genesis_begin(const jes16_ipc_hal_t *ipc) {
 static int  (*g_ready)(void *ctx);
 static void  *g_ready_ctx;
 
-void jes16_genesis_on_ready(int (*ready)(void *ctx), void *ctx) {
+void jes16_menu_on_ready(int (*ready)(void *ctx), void *ctx) {
     g_ready     = ready;
     g_ready_ctx = ctx;
 }
@@ -753,6 +766,7 @@ int jes16_menu_boot_item(
     if (has_file && !fs) return -1;
     if (out_loaded_bytes) *out_loaded_bytes = 0u;
     if (item->mode == JES16_MODE_SEGA_GENESIS && !has_file) return -25; /* a console without a game shows nothing */
+    if (item->mode == JES16_MODE_TI68K_CAS && !has_file) return -28;
 
     /* Steps 1 and 2: the right bitstream, then hold the CPU. The Stage-1 monitor alone needs no card: then the design in
      * the flash is taken as it is. */
@@ -774,7 +788,10 @@ int jes16_menu_boot_item(
         if (rc == 0) {
             rc = (item->mode == JES16_MODE_SEGA_GENESIS)
                 ? load_genesis_file(fs, ipc, item->payload, &bytes)
+                : (item->mode == JES16_MODE_TI68K_CAS)
+                ? jes16_ti_load_file(fs, ipc, item->payload, &bytes)
                 : stream_fat_file_to_sdram(fs, ipc, item->payload, item->load_addr, &bytes, NULL);
+            if (rc == 0 && item->mode == JES16_MODE_TI68K_CAS && g_ready) rc = g_ready(g_ready_ctx);
             if (rc != 0) rc -= 20;
         }
         total_loaded += bytes;

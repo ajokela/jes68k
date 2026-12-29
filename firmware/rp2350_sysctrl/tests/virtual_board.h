@@ -10,6 +10,11 @@
  */
 #define VB_LOW_BYTES  0x20000u
 #define VB_HIGH_BYTES 0x10100u
+#ifdef VB_LARGE /* test_ti_system.c only: too much for the simulated ARM board */
+#define VB_WHOLE_BYTES 0x820000u
+#else
+#define VB_WHOLE_BYTES 4u
+#endif
 
 typedef struct {
     /* FPGA */
@@ -37,17 +42,25 @@ typedef struct {
     uint32_t wrong;          /* wrong or misplaced bytes */
     bool     keeps_sdram;    /* real memory often still holds the last game after the FPGA was loaded again */
     uint32_t stuck_low;      /* SDRAM address lines that are always 0 */
+    bool     whole;          /* vb_whole[] is the SDRAM instead */
+    uint32_t event[64], events; /* CMD_HID_EVENT since events was set to 0 */
+    uint32_t link_bytes;     /* over the link to the FPGA */
+    void   (*on_delay)(void); /* time goes by for the FPGA, too */
     /* Card */
     bool     card_in, card_unreadable, card_locked;
     uint32_t bad_lba;        /* this sector can't be read; 0 = all can */
+    uint32_t fail_read;      /* the n-th read from now fails, once; 0 = none */
+    uint32_t pull_after;     /* the card is pulled right after the n-th write from now; 0 = not */
     uint32_t card_writes, card_reads;
 } vboard_t;
 
 extern vboard_t vb;
+extern uint8_t  vb_whole[VB_WHOLE_BYTES];
 extern const jes16_sys_hal_t vb_hal;
 extern const jes16_ipc_hal_t vb_ipc;
 
 void     vb_reset(jes16_mode_t running);
+void     vb_large(void);                                            /* after vb_reset(): all of the SDRAM, and a card of 24 MB */
 void     vb_clear_screen(void);
 bool     vb_on_screen(const char *text);
 uint8_t  vb_byte(uint32_t addr);

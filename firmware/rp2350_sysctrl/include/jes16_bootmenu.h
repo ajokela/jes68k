@@ -6,6 +6,7 @@
 #include "jes16_hotkey.h"
 #include "jes16_menu.h"
 #include "jes16_saves.h"
+#include "jes16_ti.h"
 
 /*
  * The boot menu as the user meets it: opening it from any running system, a card that comes and goes, the cartridge in
@@ -37,6 +38,7 @@ typedef struct {
     uint32_t         shown_percent;
     jes16_saves_t    saves;                                         /* battery RAM of the game that runs, or ran last */
     uint32_t         started_ms;
+    jes16_ti_input_t ti;                                            /* .active: keys and gamepads go to a TI calculator */
 } jes16_bootmenu_t;
 
 /* Holds the CPU and shows the menu. by_hand = the user asked for it, so nothing starts by itself after a few seconds.
@@ -50,7 +52,13 @@ void jes16_bootmenu_poll(jes16_bootmenu_t *bm, uint32_t now_ms);
 /* What jes16_menu_handle_byte() and jes16_menu_handle_gamepad() asked for (all but JES16_MENU_ACT_BT_PAIR) */
 void jes16_bootmenu_action(jes16_bootmenu_t *bm, uint32_t now_ms, jes16_menu_action_t act);
 
-/* Call it all the time while a system runs: battery RAM of a Genesis game to the microSD card, a little work each time */
+/* Is there a usable bitstream for this system on the card? Asked before the running one is given up; a system that goes on
+ * because there is none has not been disturbed. 0 = yes, or there is nothing to lose; -2 no card, -12 card not readable,
+ * -13 file missing, -4 not a bitstream */
+int  jes16_bootmenu_check_bitstream(jes16_bootmenu_t *bm, jes16_mode_t mode);
+
+/* Call it all the time while a system runs: battery RAM of a Genesis game or a calculator's archive to the microSD card, a
+ * little work each time */
 void jes16_bootmenu_autosave(jes16_bootmenu_t *bm, uint32_t now_ms);
 
 /* The game is about to be stopped by something else than the menu (reset button, sys->leaving): holds the CPU, which resets

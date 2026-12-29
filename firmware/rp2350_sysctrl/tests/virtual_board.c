@@ -3,14 +3,21 @@
 #include <string.h>
 
 vboard_t vb;
+uint8_t  vb_whole[VB_WHOLE_BYTES];
 
 /* ------------------------------------------------------------------ microSD: FAT32, one sector per cluster */
-#define CARD_SECTORS 1024u
+#ifdef VB_LARGE
+#define CARD_MAX     49152u
+#else
+#define CARD_MAX     1024u
+#endif
 #define CARD_FAT     32u
-#define CARD_FATSZ   8u
+#define CARD_SECTORS g_sectors
+#define CARD_FATSZ   (g_sectors / 128u)
 #define CARD_DATA    (CARD_FAT + CARD_FATSZ)
 
-static uint8_t  g_card[CARD_SECTORS][512];
+static uint32_t g_sectors = 1024u;
+static uint8_t  g_card[CARD_MAX][512];
 static uint32_t g_next_cluster;
 
 static void put_le(uint8_t *p, uint32_t v, uint32_t n) { for (uint32_t i = 0; i < n; i++) p[i] = (uint8_t)(v >> (8u * i)); }
@@ -49,7 +56,7 @@ static uint8_t *dir_entry(uint32_t dir, const char *name83, bool create) {
 }
 
 void vb_card_clear(void) {
-    memset(g_card, 0, sizeof(g_card));
+    memset(g_card, 0, (size_t)CARD_SECTORS * 512u);
     uint8_t *v = g_card[0];
     put_le(v + 11, 512u, 2u);
     v[13] = 1u;
@@ -86,6 +93,7 @@ static int card_read(void *ctx, uint32_t lba, uint8_t out[512]) {
     (void)ctx;
     if (!vb.sd_claimed) vb.violations++;
     vb.card_reads++;
+    if (vb.fail_read && --vb.fail_read == 0u) return -1;
     if (!vb.card_in || vb.card_unreadable || lba >= CARD_SECTORS || (vb.bad_lba && lba == vb.bad_lba)) return -1;
     memcpy(out, g_card[lba], 512u);
     return 0;
@@ -102,6 +110,7 @@ int vb_card_write(void *ctx, uint32_t lba, const uint8_t in[512]) {
     if (!vb.card_in || vb.card_locked || lba == 0u || lba >= CARD_SECTORS) return -1;
     memcpy(g_card[lba], in, 512u);
     vb.card_writes++;
+    if (vb.pull_after && --vb.pull_after == 0u) vb.card_in = false;
     return 0;
 }
 
@@ -135,6 +144,7 @@ static void h_prog(bool high) {
         if (!vb.keeps_sdram) {
             memset(vb.low, 0xA5, sizeof(vb.low));
             memset(vb.high, 0xA5, sizeof(vb.high));
+            if (vb.whole) memset(vb_whole, 0xA5, sizeof(vb_whole));
         }
         memset(vb.kb_ok, 0, sizeof(vb.kb_ok));
     }
@@ -143,9 +153,9 @@ static void h_prog(bool high) {
 static bool h_yes(void)        { return true; }
 static bool h_card(void)       { return vb.card_in; }
 static void h_ignore(bool on)  { (void)on; }
-static void h_delay(uint32_t ms) { vb.now_ms += ms; }
+static void h_delay(uint32_t ms) { vb.now_ms += ms; if (vb.on_delay) vb.on_delay(); }
 static void h_claim(bool claim) {
-    if (claim && vb.prog_n && !(answers() && (vb.cpu_hold || vb.running_mode == JES16_MODE_SEGA_GENESIS))) vb.violations++;
+    if (claim && vb.prog_n && !(answers() && (vb.cpu_hold || vb.running_mode == JES16_MODE_SEGA_GENESIS || vb.running_mode == JES16_MODE_TI68K_CAS))) vb.violations++;
     vb.sd_claimed = claim;
 }
 static int h_reinit(void) { return (vb.card_in && !vb.card_unreadable) ? 0 : -1; }
@@ -167,6 +177,7 @@ const jes16_sys_hal_t vb_hal = {
 
 static uint8_t *cell(uint32_t a) {
     a &= ~vb.stuck_low;
+    if (vb.whole) return (a < VB_WHOLE_BYTES) ? &vb_whole[a] : NULL;
     if (a < VB_LOW_BYTES) return &vb.low[a];
     if (a >= JES16_GEN_RAM_ADDR && a < JES16_GEN_RAM_ADDR + VB_HIGH_BYTES) return &vb.high[a - JES16_GEN_RAM_ADDR];
     return NULL;
@@ -198,6 +209,7 @@ static void i_cs(void *ctx, bool active) {
 
 static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
     (void)ctx;
+    vb.link_bytes += len;
     for (uint32_t i = 0; i < len; i++, vb.phase++) {
         uint8_t b = tx ? tx[i] : 0u, r = 0xFFu;
         if (!answers()) {
@@ -225,13 +237,18 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
                 vb.acc = vb_word(vb.addr);
                 vb.addr += 4u;
             } else {
-                r = (uint8_t)(vb.acc >> (24u - 8u * ((vb.phase - 2u) & 3u)));
+                const uint32_t n = (vb.phase - 2u) & 3u;
+                if (n == 0u && vb.phase > 2u) { vb.acc = vb_word(vb.addr); vb.addr += 4u; } /* it goes on with the next word */
+                r = (uint8_t)(vb.acc >> (24u - 8u * n));
             }
         } else if (vb.cmd == JES16_IPC_CMD_SET_OVERLAY) {
             vb.overlay_en    = (b & 1u) != 0u;
             vb.bootrom_unmap = (b & 2u) != 0u;
         } else if (vb.cmd == JES16_IPC_CMD_TTY_WRITE) {
             if (vb.screen_len + 1u < sizeof(vb.screen)) vb.screen[vb.screen_len++] = (char)b;
+        } else if (vb.cmd == JES16_IPC_CMD_HID_EVENT) {
+            vb.acc = (vb.acc << 8) | b;
+            if ((vb.phase & 3u) == 0u && vb.events < 64u) vb.event[vb.events++] = vb.acc;
         } else if (vb.cmd == JES16_IPC_CMD_HID_INPUT) {
             if (vb.phase == 1u) vb.pads[0] = (uint16_t)(b << 8);
             if (vb.phase == 2u) vb.pads[0] |= b;
@@ -257,5 +274,12 @@ void vb_reset(jes16_mode_t running) {
     vb.flash_mode    = running;
     vb.running_mode  = running;
     vb.card_in       = true;
+    g_sectors        = 1024u;
+    vb_card_clear();
+}
+
+void vb_large(void) {
+    vb.whole  = true;
+    g_sectors = CARD_MAX;
     vb_card_clear();
 }

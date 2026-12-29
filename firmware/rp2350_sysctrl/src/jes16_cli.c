@@ -3,16 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 
-const char *jes16_mode_sd_path(jes16_mode_t mode) {
-    switch (mode) {
-    case JES16_MODE_NETBSD_VIRT68K: return "/JES16/BIT/VIRT68K.BIT";
-    case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MAC68K.BIT";
-    case JES16_MODE_SEGA_GENESIS:   return "/JES16/BIT/GENESIS.BIT";
-    case JES16_MODE_TI68K_CAS:      return "/JES16/BIT/TI68K.BIT";
-    default:                        return "/JES16/BIT/VIRT68K.BIT";
-    }
-}
-
 int jes16_cli_exec(
     jes16_sys_state_t      *st,
     const jes16_sys_hal_t  *hal,

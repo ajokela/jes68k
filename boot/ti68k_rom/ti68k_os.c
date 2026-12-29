@@ -2,33 +2,33 @@
  * JES-16 (jes68k) — Open-Source Bare-Metal MC68000 TI-92 Plus / TI-89 Graphing & CAS OS
  * Compiled directly to Motorola MC68000 machine code (-m68000 -O1 -nostdlib) and runs on
  * genuine TI-92 Plus hardware registers:
- *   - $004C00 / $005C00 : 240x128 LCD DMA Framebuffer (dual-plane for 4-level grayscale!)
- *   - $600010           : LCD DMA Base Address (addr >> 3)
+ *   - $004C00           : 240x128 picture; the display keeps a copy of what is written here
+ *   - $700017           : which 4 KB window the display copies ($4C00 + 4 KB x value)
  *   - $600018 / $60001B : 10x8 Hardware Keyboard Matrix Scanner
- *   - $60000E           : 1-Bit Link-Port PWM Audio Beep
- *   - Auto-Int 1 (IPL1) : 256 Hz LCD Grayscale Plane-Swap ISR
+ *   - $60000E           : sound, one bit for each side of the link port
+ *   - Auto-Int 1 (IPL1) : 256 Hz, three for each picture of the display: shows two pictures in turn for gray
  *   - Auto-Int 5 (IPL5) : Programmable Timer Cursor Blink & Clock ISR
  *
  * Features:
  *   F1: Calc  — Full recursive-descent scientific calculator (+,-,*,/,^,(),sqrt,sin,cos,tan,ln,exp,pi,e,ans,fact,prime)
  *   F2: Graph — Interactive real-time 240x128 Cartesian function plotter w/ zoom & function cycling
  *   F3: CAS   — Page of fixed textbook examples (text only, there is no symbolic engine yet)
- *   F4: Gray4 — Real hardware 4-level grayscale demo via Auto-Int 1 $600010 plane swapping
+ *   F4: Gray4 — four shades: dark picture for two thirds of the time, light picture for one third
  *   F5: HW    — Live $600000 ASIC register & key-matrix monitor + PWM audio test
  */
 #include <stdint.h>
 #include <stdbool.h>
 
 #define IO_LINK_CTRL   (*(volatile uint8_t  *)0x0060000Eu)
-#define IO_LCD_BASE    (*(volatile uint16_t *)0x00600010u)
-#define IO_TIMER_RLD   (*(volatile uint8_t  *)0x00600014u)
+#define IO_LCD_WINDOW  (*(volatile uint8_t  *)0x00700017u)
+#define IO_LCD_ON      (*(volatile uint8_t  *)0x0070001Du)
 #define IO_TIMER_CTRL  (*(volatile uint8_t  *)0x00600015u)
 #define IO_TIMER_VAL   (*(volatile uint8_t  *)0x00600017u)
 #define IO_KEY_MASK    (*(volatile uint16_t *)0x00600018u)
 #define IO_KEY_ROW     (*(volatile uint8_t  *)0x0060001Bu)
 
 #define LCD_PLANE0     ((uint8_t *)0x00004C00u) /* 240x128 = 30*128 = 3840 bytes */
-#define LCD_PLANE1     ((uint8_t *)0x00005C00u) /* Secondary plane for 4-level grayscale */
+#define LCD_PLANE1     ((uint8_t *)0x00006C00u) /* The light picture for four shades; plain memory */
 #define LCD_W          240
 #define LCD_H          128
 #define LCD_STRIDE     30
@@ -64,19 +64,26 @@ const uint32_t g_vectors[64] = {
     (uint32_t)isr_ai5,        /* 29: Auto-Int 5 (IPL 5 - Programmable Timer) */
     (uint32_t)isr_default,    /* 30: Auto-Int 6 (ON) */
     (uint32_t)isr_default,    /* 31: Auto-Int 7 */
+    [60] = 0x4A45532Du, [61] = 0x36384B21u, /* "JES-68K!": this is our own program (JES16_TI_OWN_MARK); no processor uses these */
 };
 
 void isr_default(void) {}
 
+static uint8_t g_backbuf[LCD_STRIDE * LCD_H] __attribute__((aligned(4))); /* Double-buffer for tear-free LCD updates */
+
+static void lcd_copy(const uint8_t *from) {
+    uint32_t *dst = (uint32_t *)LCD_PLANE0;
+    const uint32_t *src = (const uint32_t *)from;
+    for (int i = 0; i < (LCD_STRIDE * LCD_H) / 4; i++) dst[i] = src[i];
+}
+
 void isr_ai1(void) {
     g_ai1_ticks++;
     if (g_gray_en) {
-        /* Authentic 2:1 duty-cycle plane swap -> 4 shades (0/3, 1/3, 2/3, 3/3)! */
-        g_gray_cnt++;
-        if (g_gray_cnt >= 3u) g_gray_cnt = 0u;
-        IO_LCD_BASE = (g_gray_cnt == 0u) ? (uint16_t)(0x5C00u >> 3) : (uint16_t)(0x4C00u >> 3);
-    } else {
-        IO_LCD_BASE = (uint16_t)(0x4C00u >> 3);
+        /* Nine interrupts are three pictures: two show the dark one, one shows the light one -> 0/3, 1/3, 2/3, 3/3 */
+        if (++g_gray_cnt >= 9u) g_gray_cnt = 0u;
+        if (g_gray_cnt == 0u) lcd_copy(g_backbuf);
+        else if (g_gray_cnt == 6u) lcd_copy(LCD_PLANE1);
     }
 }
 
@@ -95,9 +102,6 @@ __asm__(
 );
 
 void ti_boot_init(void) {
-    /* Touch $600010 to clear reset ROM overlay so low RAM 0x000000 holds live 68k vectors */
-    IO_LCD_BASE = (uint16_t)(0x4C00u >> 3);
-
     /* Copy ROM vector table to RAM 0x000000 */
     uint32_t *v_dst = (uint32_t *)0x00000000u;
     for (int i = 0; i < 32; i++) v_dst[i] = g_vectors[i];
@@ -162,8 +166,6 @@ static __attribute__((always_inline)) inline void lcd_px(uint8_t *p, int x, int 
     uint8_t m = (uint8_t)(0x80u >> (x & 7));
     if (on) *b |= m; else *b &= (uint8_t)~m;
 }
-
-static uint8_t g_backbuf[LCD_STRIDE * LCD_H] __attribute__((aligned(4))); /* Double-buffer for tear-free LCD updates */
 
 static __attribute__((always_inline)) inline void lcd_px_gray(int x, int y, int shade) {
     /* shade: 0=white, 1=light gray (plane1), 2=dark gray (plane0), 3=black (both!) */
@@ -554,20 +556,21 @@ static fx_t parse_expr(void) {
 enum {
     K_NONE = 0, K_UP = 1, K_DOWN = 2, K_LEFT = 3, K_RIGHT = 4,
     K_F1 = 5, K_F2 = 6, K_F3 = 7, K_F4 = 8, K_F5 = 9,
-    K_ENTER = '\n', K_BS = '\b', K_ESC = 27
+    K_ENTER = '\n', K_BS = '\b', K_ESC = 27, K_CLEAR = 14, K_SIN = 128, K_COS = 129, K_TAN = 130, K_LN = 131
 };
 
+/* The TI-92 Plus's own wiring: column = bit of $600018, row = bit of $60001B */
 static const uint8_t k_ti92_map[10][8] = {
-    { 0, 0, 0, 0, K_LEFT, K_UP, K_RIGHT, K_DOWN },        /* Col 0 */
-    { ' ', 'z', 'y', '0', 0, K_ESC, 0, 0 },               /* Col 1 */
-    { 'x', 't', 's', '1', K_F3, K_BS, 0, 0 },             /* Col 2 */
-    { 'w', 'r', 'q', '2', 0, K_ENTER, 0, K_ESC },         /* Col 3 */
-    { 'v', 'p', 'o', '3', K_F2, '+', 0, 0 },              /* Col 4 */
-    { 'u', 'n', 'm', '4', 0, '-', '^', 0 },               /* Col 5 */
-    { 'l', 'k', 'j', '5', K_F1, '*', '(', ',' },          /* Col 6 */
-    { 'i', 'h', 'g', '6', K_F5, '/', ')', '=' },          /* Col 7 */
-    { 'f', 'e', 'd', '7', K_F4, '-', '.', 0 },            /* Col 8 */
-    { 'c', 'b', 'a', '8', '9', K_ENTER, 'x', 0 },         /* Col 9 */
+    { 0, 0, 0, 0, K_LEFT, K_UP, K_RIGHT, K_DOWN },        /* 2nd, diamond, shift, hand, arrows */
+    { 0, 'z', 's', 'w', 0, '1', '2', '3' },               /* F8 */
+    { 0, 'x', 'd', 'e', K_F3, '4', '5', '6' },
+    { 0, 'c', 'f', 'r', 0, '7', '8', '9' },               /* STO, F7 */
+    { ' ', 'v', 'g', 't', K_F2, '(', ')', ',' },
+    { '/', 'b', 'h', 'y', 0, K_SIN, K_COS, K_TAN },       /* F6 */
+    { '^', 'n', 'j', 'u', K_F1, K_LN, K_ENTER, 'p' },
+    { '=', 'm', 'k', 'i', K_F5, K_CLEAR, 0, '*' },        /* APPS */
+    { K_BS, 0, 'l', 'o', '+', 0, K_ESC, 0 },              /* theta, MODE */
+    { '-', K_ENTER, 'a', 'q', K_F4, '0', '.', '-' },
 };
 
 static uint8_t g_prev_rows[10];
@@ -626,11 +629,7 @@ static void push_hist(const char *q, const char *a) {
     g_hist_cnt++;
 }
 
-static void lcd_present(void) {
-    uint32_t *dst = (uint32_t *)LCD_PLANE0;
-    const uint32_t *src = (const uint32_t *)g_backbuf;
-    for (int i = 0; i < (LCD_STRIDE * LCD_H) / 4; i++) dst[i] = src[i];
-}
+static void lcd_present(void) { lcd_copy(g_backbuf); }
 
 static void draw_chrome_to(uint8_t *dst, const char *status) {
     static const char *tabs[5] = { "F1:Calc", "F2:Grph", "F3:CAS ", "F4:Gry4", "F5:HW  " };
@@ -750,7 +749,7 @@ static void render_gray4(void) {
     g_gray_en = 0;
     lcd_clear_plane(g_backbuf);
     lcd_clear_plane(LCD_PLANE1);
-    draw_chrome_to(g_backbuf, "4-LEVEL GRAYSCALE ($600010 AI1 SWAP)");
+    draw_chrome_to(g_backbuf, "FOUR SHADES FROM TWO PICTURES IN TURN");
     /* Copy chrome onto Plane 1 too so borders stay crisp shade 3 (pure black) */
     for (int i = 0; i < 12 * LCD_STRIDE; i++) LCD_PLANE1[i] = g_backbuf[i];
     for (int i = 117 * LCD_STRIDE; i < 128 * LCD_STRIDE; i++) LCD_PLANE1[i] = g_backbuf[i];
@@ -784,9 +783,9 @@ static void render_gray4(void) {
             }
         }
     }
-    lcd_str(g_backbuf, 100, 78, "Hardware Plane Swap:", 0);
-    lcd_str(g_backbuf, 100, 90, "P0: 0x4C00  P1: 0x5C00", 0);
-    lcd_str(g_backbuf, 100, 102, "Auto-Int 1 2:1 Sync!", 0);
+    lcd_str(g_backbuf, 100, 78, "Auto-Int 1, 256 Hz:", 0);
+    lcd_str(g_backbuf, 100, 90, "dark 2 of 3 pictures", 0);
+    lcd_str(g_backbuf, 100, 102, "light 1 of 3 pictures", 0);
     /* Mirror right-hand labels (bytes 12..29 = x 96..239) to Plane 1 for crisp pure-black text */
     for (int y = 78; y < 110; y++) {
         int row = (y << 5) - (y << 1);
@@ -804,8 +803,8 @@ static void render_hw(void) {
     lcd_str(g_backbuf, 6, 18, "JES-68K TI-89 / TI-92+ Core (MC68000)", 0);
     lcd_hline(g_backbuf, 6, 234, 27, 1);
 
-    lcd_str(g_backbuf, 6, 34, "LCD DMA ($600010): ", 0);
-    fmt_hex16(buf, IO_LCD_BASE); lcd_str(g_backbuf, 120, 34, buf, 0);
+    lcd_str(g_backbuf, 6, 34, "LCD window at    : ", 0);
+    fmt_hex16(buf, (uint16_t)(0x4C00u + ((uint16_t)(IO_LCD_WINDOW & 3u) << 12))); lcd_str(g_backbuf, 120, 34, buf, 0);
 
     lcd_str(g_backbuf, 6, 46, "Timer   ($600017): ", 0);
     fmt_int(buf, (int32_t)IO_TIMER_VAL); lcd_str(g_backbuf, 120, 46, buf, 0);
@@ -862,9 +861,10 @@ static void run_example(const char *line) {
 
 void ti_main(void) {
     /* Configure TI-92 Plus hardware registers */
-    IO_LCD_BASE   = (uint16_t)(0x4C00u >> 3);
-    IO_TIMER_RLD  = 0xF0u;
-    IO_TIMER_CTRL = 0x1Bu; /* Enable Auto-Int 5 & LCD */
+    IO_LCD_WINDOW = 0u;
+    IO_LCD_ON     = 0x02u;
+    IO_TIMER_CTRL = 0x1Bu; /* Auto-Int 5 from 1024 Hz, oscillator and display on */
+    IO_TIMER_VAL  = 0xA6u; /* 1024 Hz / 91: about 11 a second */
     IO_KEY_MASK   = 0x0000u;
 
     /* Enable Auto-Int 1 & Auto-Int 5 interrupts! */
@@ -903,8 +903,13 @@ void ti_main(void) {
                 } else if (k == K_BS) {
                     if (g_in_len > 0) g_in[--g_in_len] = '\0';
                     render_input_line(true);
-                } else if (k == K_ESC) {
+                } else if (k == K_ESC || k == K_CLEAR) {
                     g_in_len = 0; g_in[0] = '\0';
+                    render_input_line(true);
+                } else if (k >= K_SIN && k <= K_LN && g_in_len < 31) {
+                    static const char *const fn[4] = { "sin(", "cos(", "tan(", "ln(" };
+                    s_cpy(g_in + g_in_len, fn[k - K_SIN]);
+                    g_in_len = s_len(g_in);
                     render_input_line(true);
                 } else if (k >= 32 && k < 127 && g_in_len < 34) {
                     g_in[g_in_len++] = (char)k;

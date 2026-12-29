@@ -10,7 +10,8 @@ and NetBSD/virt68k (`ld(4)` / `vioif(4)`), without bundling any copyrighted ROMs
   /netbsd/bringup_68030.bin   - Standalone MC68030 Day-1 Goldfish TTY bring-up ROM
   /mac/README_ROMS.txt        - Clean instructions for user-supplied Mac II/SE/30 ROMs & disk images
   /genesis/README_ROMS.txt    - Clean instructions for JES-DG64 cart dumps & SRAM saves
-  /ti68k/README_ROMS.txt      - Clean instructions for user-supplied TI-89 / TI-92+ AMS images
+  /jes16/tidemo.rom           - Our own demo program for the TI calculator design
+  /ti68k/readme.txt           - Which files of your own TI-89 / TI-92 Plus / Voyage 200 go here
 
 Usage:
   python3 tools/jes16_sd_builder.py --selftest
@@ -20,6 +21,7 @@ Usage:
 import argparse
 import gzip
 import os
+import re
 import struct
 import tempfile
 
@@ -152,9 +154,10 @@ def menu_cfg(cmdline: str, win311: bool = False) -> str:
         "bitstream=/JES16/BIT/GENESIS.BIT\n"
         "overlay=false\n"
         "\n"
-        "[TI-89 / TI-92 Plus CAS Mode]\n"
+        "[TI calculator: our own demo]\n"
         "mode=ti68k\n"
         "bitstream=/JES16/BIT/TI68K.BIT\n"
+        "rom=/JES16/TIDEMO.ROM\n"
         "overlay=false\n"
         "\n"
         + windows +
@@ -165,13 +168,20 @@ def menu_cfg(cmdline: str, win311: bool = False) -> str:
     )
 
 
+def ti_demo() -> bytes:
+    """Our program for the TI calculator design, as tools/build_ti68k_rom.py has built it."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "emulator", "include", "jes16_ti68k_rom.h")) as f:
+        body = f.read().split("{", 1)[1]
+    return bytes(int(v, 16) for v in re.findall(r"0x([0-9A-Fa-f]{2})u?\b", body))
+
+
 def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: str = "02:4A:45:53:16:01"):
     subdirs = [
         "JES16/BIT",
         "NETBSD",
         "MAC",
         "GENESIS/SAVES",
-        "TI68K",
+        "TI68K/SAVES",
     ]
     for sd in subdirs:
         os.makedirs(os.path.join(out_dir, sd), exist_ok=True)
@@ -197,10 +207,18 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
     with open(os.path.join(out_dir, "NETBSD", "BRINGUP.BIN"), "wb") as f:
         f.write(build_68030_bringup_rom())
 
+    with open(os.path.join(out_dir, "JES16", "TIDEMO.ROM"), "wb") as f:
+        f.write(ti_demo())
+
     readmes = {
         "MAC/README.TXT": "Place your legally dumped Macintosh IIci / SE/30 ROM (MACROM.BIN) and SCSI disk image (MACHD0.IMG) here.\n",
         "GENESIS/README.TXT": "Use JES-DG64 + tools/jes16_cart_tool.py to dump your physical Genesis cartridges and back up SRAM saves into GENESIS/SAVES/.\n",
-        "TI68K/README.TXT": "Place your legally dumped TI-89 / TI-92 Plus / Voyage 200 ROM/AMS image and .89z/.92p/.9xz programs here.\n",
+        "TI68K/README.TXT": (
+            "Put the software of your own TI-89, TI-89 Titanium, TI-92 Plus or Voyage 200 here: a ROM dump (.ROM, .BIN)\n"
+            "or one of TI's upgrade files (.89U, .9XU, .V2U, .TIB). The boot menu lists them.\n"
+            "What you archive on the calculator is kept in TI68K/SAVES. Its RAM is cleared when you go back to the menu.\n"
+            "Single programs (.89Z, .9XZ) cannot be loaded from the card yet.\n"
+        ),
     }
     for rel, txt in readmes.items():
         with open(os.path.join(out_dir, rel), "w") as f:
@@ -411,9 +429,9 @@ def read_card_files(img: bytes) -> dict:
 
 
 def built_bitstreams(build_dir: str) -> dict:
-    """The FPGA designs that exist so far, by their path on the card: `make bitstream` and `make bitstream-genesis`."""
+    """The FPGA designs that exist so far, by their path on the card: `make bitstream`, `make bitstream-genesis` and `make bitstream-ti`."""
     found = {}
-    for name, target in (("jes16_virt68k.bit", "VIRT68K.BIT"), ("jes16_genesis.bit", "GENESIS.BIT")):
+    for name, target in (("jes16_virt68k.bit", "VIRT68K.BIT"), ("jes16_genesis.bit", "GENESIS.BIT"), ("jes16_ti68k.bit", "TI68K.BIT")):
         path = os.path.join(build_dir, name)
         if os.path.exists(path):
             with open(path, "rb") as f:
@@ -465,13 +483,20 @@ def run_selftest():
         assert os.path.exists(os.path.join(td, "JES16", "MENU.CFG"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BOOTINFO.BIN"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BRINGUP.BIN"))
+        with open(os.path.join(td, "JES16", "TIDEMO.ROM"), "rb") as f:
+            demo = f.read()
+        assert demo[0xF0:0xF8] == b"JES-68K!" and len(demo) > 0x1000  # the mark that jes16_ti_boot.h looks for
+        with open(os.path.join(td, "JES16", "MENU.CFG")) as f:
+            assert "mode=ti68k\nbitstream=/JES16/BIT/TI68K.BIT\nrom=/JES16/TIDEMO.ROM\n" in f.read()
+        assert os.path.isdir(os.path.join(td, "TI68K", "SAVES"))
 
     with tempfile.TemporaryDirectory() as td:
-        for name, data in (("jes16_virt68k.bit", b"linux"), ("jes16_genesis.bit", b"genesis")):
+        for name, data in (("jes16_virt68k.bit", b"linux"), ("jes16_genesis.bit", b"genesis"), ("jes16_ti68k.bit", b"ti")):
             with open(os.path.join(td, name), "wb") as f:
                 f.write(data)
-        assert built_bitstreams(td) == {"JES16/BIT/VIRT68K.BIT": b"linux", "JES16/BIT/GENESIS.BIT": b"genesis"}
+        assert built_bitstreams(td) == {"JES16/BIT/VIRT68K.BIT": b"linux", "JES16/BIT/GENESIS.BIT": b"genesis", "JES16/BIT/TI68K.BIT": b"ti"}
         os.remove(os.path.join(td, "jes16_genesis.bit"))
+        os.remove(os.path.join(td, "jes16_ti68k.bit"))
         assert built_bitstreams(td) == {"JES16/BIT/VIRT68K.BIT": b"linux"}  # a system that is not built is left out
 
     fat_img = build_fat32_test_image({"VIRT68K.BIT": b"\xFF\x00\xBD\xB3" + bytes(range(256)) * 40})

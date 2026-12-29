@@ -12,7 +12,7 @@ Just as **Model JES-01** united two rival 8-bit eras (`W65C02S` NES + `Z84C00` S
 
 One chassis boots true 32-bit UNIX workstations (**NetBSD 11**, **Linux 6.12 LTS**, **OpenBSD 5.5**, **SunOS 4.1.1**), **Classic Macintosh IIci / System 7**, **Commodore Amiga 3000 (ECS)**, **Sega Genesis / Mega Drive** (sharing JES-01's 9-bit `RGB333` 512-color palette depth + the matching `JES-DG64` 64-pin cart dock), and **TI-89 / TI-92 Plus / Voyage 200**, plus **Win311-030**, our own Windows 3.11 for the 68030.
 
-**What runs where today:** all of these systems run in the browser emulator. The FPGA designs for the real board cover Linux, NetBSD, Win311-030 and Sega Genesis so far, tested in simulation; the others still need their chipset logic there ([plan](docs/07-fpga-systems-plan.md)). On the board the real `MC68030` and `MC68882` run every system; the table names the CPU of the original machine. No board has been built yet.
+**What runs where today:** all of these systems run in the browser emulator. The FPGA designs for the real board cover Linux, NetBSD, Win311-030, Sega Genesis and the TI calculators so far, tested in simulation; the others still need their chipset logic there ([plan](docs/07-fpga-systems-plan.md)). On the board the real `MC68030` and `MC68882` run every system; the table names the CPU of the original machine. No board has been built yet.
 
 | Target Mode | Core Architecture | Video | Audio | Media / I/O |
 |---|---|---|---|---|

@@ -1,7 +1,7 @@
 // ============================================================================
 // JES-68K — the chips of a Sega Genesis around the real MC68030
 //
-//   68030 bus -> jes16_gen_bus -> cartridge and battery RAM (SDRAM), 64 KB work
+//   68030 bus -> jes16_m68030_port -> cartridge and battery RAM (SDRAM), 64 KB work
 //   RAM (block RAM), picture chip, Z80 with its 8 KB, YM2612, SN76489, joypads
 //
 // The 68030 is faster than the console's 68000, so each word that it moves takes
@@ -96,12 +96,12 @@ module jes16_genesis_core (
     wire [2:0]  iack_level;
     reg         iack_done, iack;
 
-    jes16_gen_bus u_bus (
+    jes16_m68030_port u_bus (
         .clk(clk_bus), .rst_n(rst_bus_n), .hold(hold),
         .cpu_a(cpu_a), .cpu_d_out(cpu_d_out), .cpu_d_in(cpu_d_in), .fpga_d_oe(fpga_d_oe), .cpu_rw(cpu_rw), .cpu_as_n(cpu_as_n), .cpu_ds_n(cpu_ds_n),
         .cpu_siz(cpu_siz), .cpu_fc(cpu_fc), .cpu_rmc_n(cpu_rmc_n), .cpu_data_dir(cpu_data_dir), .cpu_data_oe_n(cpu_data_oe_n),
         .cpu_dsack0_n(cpu_dsack0_n), .cpu_dsack1_n(cpu_dsack1_n), .cpu_berr_n(cpu_berr_n), .cpu_ciin_n(cpu_ciin_n), .cpu_avec_n(cpu_avec_n),
-        .c_req(c_req), .c_we(c_we), .c_rmw(c_rmw), .c_addr(c_addr), .c_be(c_be), .c_be16(c_be16), .c_wdata(c_wdata),
+        .c_req(c_req), .c_we(c_we), .c_rmw(c_rmw), .c_addr(c_addr), .c_a31(), .c_fc(), .c_be(c_be), .c_be16(c_be16), .c_wdata(c_wdata),
         .c_done(c_done), .c_rdata(c_rdata), .c_port16(c_port16),
         .iack_req(iack_req), .iack_level(iack_level), .iack_done(iack_done)
     );
@@ -138,7 +138,7 @@ module jes16_genesis_core (
     reg  [7:0]  wb_wd;
     genvar g;
     generate for (g = 0; g < 4; g = g + 1) begin : wram
-        jes16_gen_tdpram8 #(.AW(14)) u_wram (.clk(clk_sys),
+        jes16_tdpram8 #(.AW(14)) u_wram (.clk(clk_sys),
             .a_ad(c_addr[15:2]), .a_we(wa_we[g]), .a_wd(c_wdata[g*8 +: 8]), .a_rd(wa_rd[g*8 +: 8]),
             .b_ad(wb_ad), .b_we(wb_we[g]), .b_wd(wb_wd), .b_rd(wb_rd[g*8 +: 8]));
     end endgenerate
@@ -207,7 +207,7 @@ module jes16_genesis_core (
     wire [7:0]  za_rd, zb_rd;
     wire [15:0] c_za = {c_addr[15:1], !c_be16[1]};               // a word access uses its upper byte
     wire [7:0]  c_zd = c_be16[1] ? c_w16[15:8] : c_w16[7:0];
-    jes16_gen_tdpram8 #(.AW(13)) u_zram (.clk(clk_sys),
+    jes16_tdpram8 #(.AW(13)) u_zram (.clk(clk_sys),
         .a_ad(z_addr[12:0]), .a_we(za_we), .a_wd(z_wdata), .a_rd(za_rd),
         .b_ad(c_za[12:0]), .b_we(zb_we), .b_wd(c_zd), .b_rd(zb_rd));
 
@@ -495,27 +495,4 @@ module jes16_genesis_core (
                 default: zst <= Z_IDLE;
             endcase
         end
-endmodule
-
-// Byte-wide memory with two read/write ports (block RAM)
-module jes16_gen_tdpram8 #(parameter AW = 14) (
-    input  wire          clk,
-    input  wire [AW-1:0] a_ad,
-    input  wire          a_we,
-    input  wire [7:0]    a_wd,
-    output reg  [7:0]    a_rd,
-    input  wire [AW-1:0] b_ad,
-    input  wire          b_we,
-    input  wire [7:0]    b_wd,
-    output reg  [7:0]    b_rd
-);
-    (* no_rw_check *) reg [7:0] mem [0:(1<<AW)-1];
-    always @(posedge clk) begin
-        if (a_we) mem[a_ad] <= a_wd;
-        a_rd <= mem[a_ad];
-    end
-    always @(posedge clk) begin
-        if (b_we) mem[b_ad] <= b_wd;
-        b_rd <= mem[b_ad];
-    end
 endmodule

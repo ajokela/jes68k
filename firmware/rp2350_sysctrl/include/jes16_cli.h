@@ -33,6 +33,5 @@ int jes16_cli_exec_ext(
     size_t                  resp_cap
 );
 
-const char *jes16_mode_sd_path(jes16_mode_t mode);
 
 #endif /* JES16_CLI_H */

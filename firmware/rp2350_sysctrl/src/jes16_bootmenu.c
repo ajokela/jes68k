@@ -11,6 +11,8 @@ static const char *error_text(int rc) {
     case -31:  return "File not found on the microSD card";
     case -24:  return "Not a possible size for a Genesis game";
     case -25:  return "No game chosen: put ROM files in /GENESIS";
+    case -27:  return "Not the software of a TI calculator";
+    case -28:  return "Put a calculator's ROM dump or .89U file in /TI68K";
     case -26:
     case JES16_DOCK_ERR_SAVE:       return "Its save on the microSD card is not readable";
     case -23:
@@ -47,6 +49,30 @@ static int mount_card(jes16_bootmenu_t *bm, jes16_fat32_t *fs, bool read_list) {
     return rc;
 }
 
+int jes16_bootmenu_check_bitstream(jes16_bootmenu_t *bm, jes16_mode_t mode) {
+    const bool    free_card = jes16_sys_card_is_ours(bm->sys);
+    static uint8_t hdr[256];
+    jes16_fat32_t      fs;
+    jes16_fat32_file_t file;
+    int rc = -4;
+    if (!bm->hal->sd_card_present()) return -2;
+    if (!bm->hal->get_fpga_done()) return 0;
+    if (!free_card && !jes16_ipc_acquire_cpu_hold(bm->ipc, bm->hal->delay_ms, 25u)) return 0; /* a foreign design */
+
+    bm->hal->sd_spi_claim(true);
+    if (bm->mount(bm->ctx, &fs) != 0) {
+        rc = -12;
+    } else if (jes16_fat32_open(&fs, jes16_mode_sd_path(mode), &file) != 0 || file.size_bytes < 64u) {
+        rc = -13;
+    } else {
+        const int32_t n = jes16_fat32_read(&fs, &file, hdr, (uint32_t)sizeof(hdr));
+        for (int32_t i = 0; i + 1 < n && rc != 0; i++) if (hdr[i] == 0xBDu && hdr[i + 1] == 0xB3u) rc = 0; /* sync word */
+    }
+    bm->hal->sd_spi_claim(false);
+    if (rc != 0 && !free_card && !bm->open) jes16_ipc_set_cpu_hold(bm->ipc, false);
+    return rc;
+}
+
 /* ---- battery RAM ---- */
 
 /* The card, with keyboard and gamepads served before each sector: a game may be running */
@@ -76,7 +102,7 @@ static int with_card(jes16_bootmenu_t *bm, uint32_t now_ms, bool store) {
         jes16_fat32_t fs = s.card;
         fs.read_sector = served_read;
         fs.ctx         = &s;
-        rc = store ? jes16_saves_store(&bm->saves, &fs, served_write, now_ms) : jes16_saves_restore(&bm->saves, bm->ipc, &fs);
+        rc = store ? jes16_saves_store(&bm->saves, bm->ipc, &fs, served_write, now_ms) : jes16_saves_restore(&bm->saves, bm->ipc, &fs);
     } else {
         if (store) jes16_saves_wait(&bm->saves, now_ms);
         rc = -100;
@@ -99,7 +125,7 @@ static int on_game_ready(void *ctx) {
     const int rc = bm->hal->sd_card_present() ? with_card(bm, bm->started_ms, false) : -100;
     if (rc == -100) {
         jes16_ipc_tty_puts(bm->ipc, bm->hal->sd_card_present() ? "\r\n  microSD card not readable" : "\r\n  No microSD card");
-        jes16_ipc_tty_puts(bm->ipc, ": what you save in this game is gone when it stops.\r\n");
+        jes16_ipc_tty_puts(bm->ipc, bm->saves.ti ? ": what you archive now is gone when it stops.\r\n" : ": what you save in this game is gone when it stops.\r\n");
         bm->hal->delay_ms(3000u);
         return 0;
     }
@@ -107,33 +133,60 @@ static int on_game_ready(void *ctx) {
         bm->saves.active = false;
         return -6;
     }
-    if (rc > 0) jes16_ipc_tty_puts(bm->ipc, "\r\n  Battery RAM: from the microSD card.\r\n");
+    if (rc > 0) jes16_ipc_tty_puts(bm->ipc, bm->saves.ti ? "\r\n  Archived variables: from the microSD card.\r\n" : "\r\n  Battery RAM: from the microSD card.\r\n");
     return 0;
 }
 
 void jes16_bootmenu_autosave(jes16_bootmenu_t *bm, uint32_t now_ms) {
-    /* Only the Genesis design leaves the card alone while its CPU runs */
-    if (bm->open || !bm->saves.active || bm->sys->mode_unknown || bm->sys->active_mode != JES16_MODE_SEGA_GENESIS) return;
+    if (bm->open || !bm->saves.active || !jes16_sys_card_is_ours(bm->sys)) return;
     if (jes16_saves_look(&bm->saves, bm->ipc, now_ms)) store_save(bm, now_ms);
 }
 
+/* A calculator that is just tidying up its archive may finish: stopped half-way through, it could lose what it was moving.
+ * 0.3 s without a change will do, and after 5 s it has had its chance. */
+static void let_it_finish(jes16_bootmenu_t *bm) {
+    uint32_t last = 0u, now = 0u, still = 0u;
+    if (bm->sys->mode_unknown || bm->sys->active_mode != JES16_MODE_TI68K_CAS || !jes16_saves_count(&bm->saves, bm->ipc, &last)) return;
+    for (uint32_t t = 0u; t < 5000u && still < 300u; t += 20u) {
+        bm->hal->delay_ms(20u);
+        if (bm->idle) bm->idle(bm->ctx);
+        if (!jes16_saves_count(&bm->saves, bm->ipc, &now)) return;
+        still = now == last ? still + 20u : 0u;
+        last  = now;
+    }
+}
+
+/* The CPU has just been stopped for good: what is not on the card yet goes there now */
+static void save_the_rest(jes16_bootmenu_t *bm, uint32_t now_ms) {
+    uint32_t count = 0u;
+    const bool ti = jes16_saves_count(&bm->saves, bm->ipc, &count);
+    if (ti) bm->hal->delay_ms(10u); /* the FPGA finishes a block that is being erased */
+    if (ti && jes16_saves_count(&bm->saves, bm->ipc, &count) && count != bm->saves.stored) {
+        jes16_ipc_tty_puts(bm->ipc, "\x1b[2J\x1b[H\r\n  Saving what is in the archive ...\r\n");
+    }
+    if (jes16_saves_look_all(&bm->saves, bm->ipc, bm->idle, bm->ctx)) store_save(bm, now_ms);
+}
+
 void jes16_bootmenu_leave_game(jes16_bootmenu_t *bm, uint32_t now_ms) {
-    if (!bm->open && bm->saves.active && jes16_ipc_acquire_cpu_hold(bm->ipc, bm->hal->delay_ms, 25u) &&
-        jes16_saves_look_all(&bm->saves, bm->ipc)) {
-        store_save(bm, now_ms);
+    if (!bm->open && bm->saves.active) {
+        let_it_finish(bm);
+        if (jes16_ipc_acquire_cpu_hold(bm->ipc, bm->hal->delay_ms, 25u)) save_the_rest(bm, now_ms);
     }
     bm->saves.active = false;
+    bm->ti.active    = false;
 }
 
 int jes16_bootmenu_open(jes16_bootmenu_t *bm, uint32_t now_ms, bool by_hand) {
     const bool was_open = bm->open;
     const bool card_in  = bm->hal->sd_card_present();
-    bm->open = false;
+    bm->open      = false;
+    bm->ti.active = false;
 
+    if (by_hand && !was_open) let_it_finish(bm);
     if (jes16_ipc_acquire_cpu_hold(bm->ipc, bm->hal->delay_ms, 25u)) {
         if (by_hand && !was_open) {
             bm->sys->fpga_used = true;
-            if (jes16_saves_look_all(&bm->saves, bm->ipc)) store_save(bm, now_ms);
+            save_the_rest(bm, now_ms);
         }
     } else {
         int rc = jes16_sys_load_mode_from_sd(bm->sys, bm->hal, JES16_MODE_NETBSD_VIRT68K);
@@ -146,16 +199,18 @@ int jes16_bootmenu_open(jes16_bootmenu_t *bm, uint32_t now_ms, bool by_hand) {
     if (was_open && card_in && bm->saves.active && bm->saves.dirty) store_save(bm, now_ms); /* another card, another try */
     if (card_in && mount_card(bm, &fs, true) == 0) {
         if (by_hand) bm->menu->countdown_active = false;
-        if (bm->saves.active && bm->saves.dirty) set_message(bm, "Game NOT saved: is the microSD card write-protected or full?");
+        if (bm->saves.active && bm->saves.dirty) set_message(bm, bm->saves.ti ? "Archive NOT saved: is the card write-protected or full?" : "Game NOT saved: is the microSD card write-protected or full?");
         else if (bm->saves.active && bm->saves.beside) {
             char msg[64];
             snprintf(msg, sizeof(msg), "Other save kept, this one is in %s", strrchr(bm->saves.path, '/') + 1);
             set_message(bm, msg);
+        } else if (bm->saves.active && bm->saves.ti && by_hand && !was_open) {
+            set_message(bm, "Calculator off: what you archived is kept, its RAM is not");
         }
     } else {
         jes16_menu_init(bm->menu);
         set_message(bm, card_in ? "microSD card not readable: it must be FAT32"
-                                : (bm->saves.active && bm->saves.dirty) ? "The game is NOT saved yet: put in a microSD card"
+                                : (bm->saves.active && bm->saves.dirty) ? (bm->saves.ti ? "The archive is NOT saved yet: put in a microSD card" : "The game is NOT saved yet: put in a microSD card")
                                 : "No microSD card. Put one in, and the list appears.");
     }
 
@@ -189,7 +244,7 @@ static void start_item(jes16_bootmenu_t *bm, uint32_t now_ms, const jes16_menu_i
     int rc = 0;
     bm->saves.active = false; /* what was in SDRAM goes now */
     bm->started_ms   = now_ms;
-    jes16_genesis_on_ready(on_game_ready, bm);
+    jes16_menu_on_ready(on_game_ready, bm);
     if (item->from_dock) {
         bm->shown_percent = 101u;
         rc = jes16_dock_start(bm->dock, bm->sys, bm->hal, bm->ipc, &bm->cart, on_progress, bm);
@@ -204,6 +259,7 @@ static void start_item(jes16_bootmenu_t *bm, uint32_t now_ms, const jes16_menu_i
     }
     if (rc == 0) {
         bm->open = false;
+        if (item->mode == JES16_MODE_TI68K_CAS) jes16_ti_input_start(&bm->ti, bm->ipc);
         return;
     }
 

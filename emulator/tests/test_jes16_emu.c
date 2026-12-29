@@ -656,7 +656,7 @@ static void test_mac_iici_core(void) {
     printf("  [PASS] Classic Mac IIci MC68030 + RBV 640x480 CLUT + VIA1/ADB + NCR5380 SCSI + ASC verified\n");
 }
 
-/* 8. TI-89 / TI-92 Plus / Voyage 200 MC68000 + $600010 4-Level Grayscale LCD + 10x8 Keypad + PWM Audio! */
+/* 8. Our own calculator program on the TI-92 Plus model (the model itself: test_ti68k.c) */
 static void test_ti68k_core(void) {
     jes16_emu_t emu;
     assert(jes16_emu_init(&emu));
@@ -667,8 +667,7 @@ static void test_ti68k_core(void) {
     /* Boot built-in bare-metal MC68000 TI-92 Plus Calc/Graph/CAS OS across 12 frames */
     for (int f = 0; f < 12; f++) jes16_emu_step_frame(&emu);
     assert(!emu.ti.rom_overlay);
-    assert(emu.ti.lcd_dma_base == (0x4C00u >> 3));
-    assert(emu.ti.ai1_count >= 30u); /* Auto-Int 1 @ 180 Hz (3 exact 2:1 grayscale slices/frame) */
+    assert(emu.ti.ai1_count >= 45u && emu.ti.ai1_count <= 52u); /* 256 Hz for a fifth of a second */
 
     /* Verify non-blank LCD pixels rendered inside the 240x128 sage-olive LCD area (x=80..560, y=108..364) */
     uint32_t dark_px = 0u, light_px = 0u;
@@ -689,12 +688,11 @@ static void test_ti68k_core(void) {
         assert(memcmp(ref_top, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_top)) == 0);
     }
 
-    /* Press F4 (col 8, row 4) via real $600018/$60001B hardware matrix -> verify 4-level grayscale plane swaps! */
-    jes16_ti68k_set_key(&emu.ti, 8, 4, true);
+    /* Press F4 */
+    jes16_ti68k_set_key(&emu.ti, 9, 4, true);
     for (int f = 0; f < 4; f++) jes16_emu_step_frame(&emu);
-    jes16_ti68k_set_key(&emu.ti, 8, 4, false);
+    jes16_ti68k_set_key(&emu.ti, 9, 4, false);
     for (int f = 0; f < 16; f++) jes16_emu_step_frame(&emu);
-    assert(emu.ti.plane_swaps >= 4u); /* Auto-Int 1 actively swapping $600010 between 0x4C00 & 0x5C00! */
 
     /* Confirm all 4 grayscale shades appear AND stay 100% identical across 10 consecutive frames (zero beat flicker!) */
     bool seen[4] = { false, false, false, false };
@@ -715,17 +713,8 @@ static void test_ti68k_core(void) {
         assert(memcmp(ref_gray, emu.vt.fb_rgba + 108u * 640u, sizeof(ref_gray)) == 0);
     }
 
-    /* Verify "**TIFL**" TI-89 (.89u) header auto-detection places OS at $212000 & sets TI-89 160x100 model */
-    uint8_t fake_89u[2048];
-    memset(fake_89u, 0, sizeof(fake_89u));
-    memcpy(fake_89u, "**TIFL**", 8u);
-    fake_89u[16] = 0x98u; /* TI-89 device ID */
-    fake_89u[78 + 4] = 0x00u; fake_89u[78 + 5] = 0x21u; fake_89u[78 + 6] = 0x20u; fake_89u[78 + 7] = 0x40u;
-    assert(jes16_ti68k_load_rom(&emu.ti, fake_89u, sizeof(fake_89u), "ams209.89u"));
-    assert(emu.ti.model == JES16_TI_MODEL_89 && emu.ti.rom_base == 0x00200000u && emu.ti.boot_vec_off == 0x012000u);
-
     jes16_emu_destroy(&emu);
-    printf("  [PASS] TI-89 / TI-92 Plus MC68000 + 4-Level Grayscale LCD ($600010) + 10x8 Keypad + .89u loader verified\n");
+    printf("  [PASS] Our calculator program: picture, keys, four steady shades of gray\n");
 }
 
 /* 8b. The built-in calculator is our own program: what it shows at start must be calculated, and it must not look like a TI product */

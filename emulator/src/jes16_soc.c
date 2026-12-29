@@ -292,6 +292,29 @@ void jes16_emu_update_irqs(jes16_emu_t *emu) {
     }
 }
 
+/* Calculator on the MC68030: the monitor's memory exists only in supervisor mode; it also holds the two reset vectors. */
+static bool ti_at_monitor(jes16_emu_t *emu, uint32_t addr) {
+    if (!emu->ti.on_68030 || g_emu != emu) return false;
+    if (emu->ti.rom_overlay && addr < 8u) return true;
+    return (addr & 0x80000000u) && (m68k_get_reg(NULL, M68K_REG_SR) & 0x2000u);
+}
+static uint32_t ti_mon_read(jes16_emu_t *emu, uint32_t addr, unsigned bytes) {
+    jes16_ti68k_t *ti = &emu->ti;
+    if (addr & 0x80000000u) ti->rom_overlay = false;
+    const uint32_t v = jes16_ti68k_mon_read16(ti, addr);
+    if (bytes == 1u) return (addr & 1u) ? v & 0xFFu : v >> 8;
+    return bytes == 2u ? v : (v << 16) | jes16_ti68k_mon_read16(ti, addr + 2u);
+}
+
+/* Calculator: a port write acknowledged an interrupt or put the processor to sleep. That counts from the next instruction. */
+static void ti_irq_changed(jes16_emu_t *emu) {
+    emu->ti.irq_changed = false;
+    if (g_emu != emu) return;
+    m68k_set_irq(jes16_ti68k_active_ipl(&emu->ti));
+    m68k_end_timeslice();
+}
+static uint32_t ti_cycles_now(void) { return g_emu->ti.cpu_ahead + (uint32_t)m68k_cycles_run(); }
+
 /* Musashi Interrupt Acknowledge & RESET Callbacks */
 int jes16_cpu_int_ack(int int_level) {
     if (g_emu) {
@@ -300,7 +323,7 @@ int jes16_cpu_int_ack(int int_level) {
             jes16_genesis_int_ack(&g_emu->gen, int_level);
             m68k_set_irq(jes16_genesis_active_ipl(&g_emu->gen));
         } else if (g_emu->mode == JES16_EMU_MODE_TI68K && g_emu->ti.rom_loaded) {
-            jes16_ti68k_int_ack(&g_emu->ti, int_level);
+            if (!g_emu->ti.on_68030) jes16_ti68k_int_ack(&g_emu->ti, int_level); /* the monitor does it there */
             m68k_set_irq(jes16_ti68k_active_ipl(&g_emu->ti));
         } else if (g_emu->mode == JES16_EMU_MODE_MVME147 && g_emu->mvme.active) {
             return jes16_mvme147_int_ack(g_emu, int_level);
@@ -582,6 +605,7 @@ uint8_t jes16_bus_read8(jes16_emu_t *emu, uint32_t addr) {
         return jes16_mac_read8(emu, addr);
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
+        if (ti_at_monitor(emu, addr)) return (uint8_t)ti_mon_read(emu, addr, 1u);
         return jes16_ti68k_read8(&emu->ti, addr);
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -613,6 +637,7 @@ uint16_t jes16_bus_read16(jes16_emu_t *emu, uint32_t addr) {
         return jes16_mac_read16(emu, addr);
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
+        if (ti_at_monitor(emu, addr)) return (uint16_t)ti_mon_read(emu, addr, 2u);
         return jes16_ti68k_read16(&emu->ti, addr);
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -648,6 +673,7 @@ uint32_t jes16_bus_read32(jes16_emu_t *emu, uint32_t addr) {
         return jes16_mac_read32(emu, addr);
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
+        if (ti_at_monitor(emu, addr)) return ti_mon_read(emu, addr, 4u);
         return jes16_ti68k_read32(&emu->ti, addr);
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -685,7 +711,9 @@ void jes16_bus_write8(jes16_emu_t *emu, uint32_t addr, uint8_t val) {
         return;
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
-        jes16_ti68k_write8(&emu->ti, addr, val);
+        if (ti_at_monitor(emu, addr)) jes16_ti68k_mon_write8(&emu->ti, addr, val);
+        else jes16_ti68k_write8(&emu->ti, addr, val);
+        if (emu->ti.irq_changed) ti_irq_changed(emu);
         return;
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -719,7 +747,13 @@ void jes16_bus_write16(jes16_emu_t *emu, uint32_t addr, uint16_t val) {
         return;
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
+        if (ti_at_monitor(emu, addr)) {
+            for (uint32_t i = 0u; i < 2u; i++) jes16_ti68k_mon_write8(&emu->ti, addr + i, (uint8_t)(val >> (8u * (2u - 1u - i))));
+            if (emu->ti.irq_changed) ti_irq_changed(emu);
+            return;
+        }
         jes16_ti68k_write16(&emu->ti, addr, val);
+        if (emu->ti.irq_changed) ti_irq_changed(emu);
         return;
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -753,7 +787,13 @@ void jes16_bus_write32(jes16_emu_t *emu, uint32_t addr, uint32_t val) {
         return;
     }
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
+        if (ti_at_monitor(emu, addr)) {
+            for (uint32_t i = 0u; i < 4u; i++) jes16_ti68k_mon_write8(&emu->ti, addr + i, (uint8_t)(val >> (8u * (4u - 1u - i))));
+            if (emu->ti.irq_changed) ti_irq_changed(emu);
+            return;
+        }
         jes16_ti68k_write32(&emu->ti, addr, val);
+        if (emu->ti.irq_changed) ti_irq_changed(emu);
         return;
     }
     if (emu->mode == JES16_EMU_MODE_SUN3X && emu->sun3x.active) {
@@ -1179,6 +1219,18 @@ bool jes16_emu_boot_ti68k_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len, 
     return true;
 }
 
+bool jes16_emu_ti68k_use_68030(jes16_emu_t *emu) {
+    if (!emu || emu->mode != JES16_EMU_MODE_TI68K || !emu->ti.rom_loaded) return false;
+    emu->ti.on_68030 = true;
+    jes16_ti68k_reset(&emu->ti);
+    /* The board keeps the coprocessors silent for a calculator, so that line F exceptions come as on a 68000. This type
+     * of the processor model does the same; otherwise it behaves as the 68030 for everything the monitor needs. */
+    m68k_set_cpu_type(M68K_CPU_TYPE_68020);
+    m68k_set_irq(M68K_IRQ_NONE);
+    m68k_pulse_reset();
+    return true;
+}
+
 bool jes16_emu_boot_amiga_rom(jes16_emu_t *emu, const uint8_t *rom, size_t len,
                               const uint8_t *ext_rom, size_t ext_len, const char *label) {
     if (!emu || !jes16_amiga_load_rom(&emu->amiga, rom, len, label)) return false;
@@ -1413,29 +1465,30 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         return;
     }
 
-    /* Mode 3: TI-89 / TI-92 Plus / Voyage 200 (MC68000 @ 12 MHz, exact 3x AI1 2:1 grayscale slices/frame) */
+    /* Mode 3: TI-89 / TI-92 Plus / Voyage 200 (MC68000 at 12 MHz, timers in steps of 1/16384 s) */
     if (emu->mode == JES16_EMU_MODE_TI68K && emu->ti.rom_loaded) {
         jes16_ti68k_t *ti = &emu->ti;
-        const uint32_t slice_cycles = (JES16_TI_CPU_HZ / JES16_EMU_FPS) / 3u; /* ~66,666 cycles x 3 = 200,000/frame */
-        for (int s = 0; s < 3; s++) {
-            ti->ai1_pending = true; /* Auto-Int 1 @ 180 Hz -> exact 3-slice 2:1 grayscale sync */
-            if (ti->timer_ctrl & 0x08u) {
-                ti->timer_val++;
-                if (ti->timer_val == 0u) {
-                    ti->timer_val = ti->timer_reload;
-                    ti->ai5_pending = true; /* Auto-Int 5 programmable timer */
-                }
-            }
+        ti->cycles_now = ti_cycles_now;
+        ti->frame_frac += JES16_TI_TICK_HZ;
+        uint32_t ticks = ti->frame_frac / JES16_EMU_FPS;
+        ti->frame_frac %= JES16_EMU_FPS;
+        while (ticks--) {
+            ti->tick_frac += JES16_TI_CPU_HZ;
+            const uint32_t len = ti->tick_frac / JES16_TI_TICK_HZ; /* processor cycles until the next tick */
+            ti->tick_frac %= JES16_TI_TICK_HZ;
             jes16_emu_update_irqs(emu);
-            int ran = m68k_execute((int)slice_cycles);
-            if (ran > 0) emu->total_cycles += (uint64_t)ran;
-            jes16_ti68k_sample_lcd_plane(ti);
+            while (ti->cpu_ahead < len && !jes16_ti68k_cpu_sleeps(ti)) { /* ends early when a port write changes the interrupts */
+                const int ran = m68k_execute((int)(len - ti->cpu_ahead));
+                if (ran <= 0) break;
+                emu->total_cycles += (uint64_t)ran;
+                ti->cpu_ahead += (uint32_t)ran;
+                jes16_emu_update_irqs(emu);
+            }
+            ti->cpu_ahead = ti->cpu_ahead > len ? ti->cpu_ahead - len : 0u;
+            jes16_ti68k_sound_next_tick(ti, len);
+            jes16_ti68k_tick(ti);
         }
-        ti->frame_cnt++;
-        ti->sec_frames++;
-        if (ti->sec_frames >= 60u) { ti->sec_frames = 0u; ti->hw2_rtc_sec++; }
         jes16_ti68k_render_fb(ti, emu->vt.fb_rgba);
-        jes16_ti68k_tick_audio(ti, JES16_AUDIO_RATE / JES16_EMU_FPS);
         emu->cpu_idle = false;
         emu->led_mask = 0x03u | emu_bt_led_bit(emu); /* PWR + 68K + BT */
         return;

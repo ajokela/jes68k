@@ -636,13 +636,17 @@ struct Jes16VirtualBoard {
     uint64_t bus_errors    = 0;
     uint64_t iack_cycles   = 0;
     uint64_t hdmi_lit_px   = 0;
-    std::vector<uint32_t> screen = std::vector<uint32_t>(640u * 480u, 0u); // the last picture sent to the HDMI encoder
+    std::vector<uint32_t> screen = std::vector<uint32_t>(640u * 480u, 0u); // what has been sent to the HDMI encoder up to now
+    std::vector<uint32_t> picture = screen;             // the last complete picture, and how many there were
+    uint64_t pictures = 0;
+    bool     below_picture = false;
     bool     rp_sd_claimed = false;
     int      loudest[2] = { 0, 0 };          // left, right: largest sample at the sound chip's pins
     uint32_t i2s_word = 0;
     uint8_t  i2s_was = 0, i2s_side = 0;
     bool     cpu_halted    = false;
     std::unique_ptr<M68030Pins<Vjes16_board_tb, Tick>> sized;  // systems with 16-bit ports: the CPU model with dynamic bus sizing
+    int fc = 5;                                                // and what it says on FC2..FC0: user or supervisor, program or data
 
     Jes16VirtualBoard() : sdcard(16384u) { idle_pins(); }
 
@@ -777,6 +781,9 @@ struct Jes16VirtualBoard {
         }
         i2s_was = dut.i2s_bck;
         if (dut.mon_hdmi_px_valid) screen[dut.mon_hdmi_px_y * 640u + dut.mon_hdmi_px_x] = dut.mon_hdmi_px_rgb;
+        const bool below = dut.mon_hdmi_y >= 481u;
+        if (below && !below_picture) { picture = screen; pictures++; }
+        below_picture = below;
         ticks_50m++;
         if (beside) step_beside();
     }
@@ -1011,13 +1018,13 @@ struct Jes16VirtualBoard {
     }
 
     uint8_t cpu_read8(uint32_t addr) {
-        if (sized) return (uint8_t)sized->transfer(addr, 1, false);
+        if (sized) return (uint8_t)sized->transfer(addr, 1, false, 0u, fc);
         uint32_t w = cpu_bus_cycle(addr, 1, false, 0);
         return (uint8_t)((w >> ((3u - (addr & 3u)) * 8u)) & 0xFFu);
     }
 
     uint16_t cpu_read16(uint32_t addr) {
-        if (sized) return (uint16_t)sized->transfer(addr, 2, false);
+        if (sized) return (uint16_t)sized->transfer(addr, 2, false, 0u, fc);
         uint32_t lane = addr & 3u;
         if (lane == 3u) {
             return (uint16_t)(((uint16_t)cpu_read8(addr) << 8) | cpu_read8(addr + 1u));
@@ -1029,7 +1036,7 @@ struct Jes16VirtualBoard {
     }
 
     uint32_t cpu_read32(uint32_t addr) {
-        if (sized) return sized->transfer(addr, 4, false);
+        if (sized) return sized->transfer(addr, 4, false, 0u, fc);
         if ((addr & 3u) == 0u) return cpu_bus_cycle(addr, 0, false, 0);
         if ((addr & 1u) == 0u) {
             uint32_t hi = cpu_read16(addr);
@@ -1041,13 +1048,13 @@ struct Jes16VirtualBoard {
     }
 
     void cpu_write8(uint32_t addr, uint8_t val) {
-        if (sized) { sized->transfer(addr, 1, true, val); return; }
+        if (sized) { sized->transfer(addr, 1, true, val, fc); return; }
         uint32_t sh = (3u - (addr & 3u)) * 8u;
         cpu_bus_cycle(addr, 1, true, (uint32_t)val << sh);
     }
 
     void cpu_write16(uint32_t addr, uint16_t val) {
-        if (sized) { sized->transfer(addr, 2, true, val); return; }
+        if (sized) { sized->transfer(addr, 2, true, val, fc); return; }
         uint32_t lane = addr & 3u;
         if (lane == 3u) {
             cpu_write8(addr, (uint8_t)(val >> 8));
@@ -1059,7 +1066,7 @@ struct Jes16VirtualBoard {
     }
 
     void cpu_write32(uint32_t addr, uint32_t val) {
-        if (sized) { sized->transfer(addr, 4, true, val); return; }
+        if (sized) { sized->transfer(addr, 4, true, val, fc); return; }
         if ((addr & 3u) == 0u) { cpu_bus_cycle(addr, 0, true, val); return; }
         if ((addr & 1u) == 0u) {
             cpu_write16(addr, (uint16_t)(val >> 16));
@@ -1336,6 +1343,7 @@ static void start_cpu_model() {
     m68k_set_cpu_type(M68K_CPU_TYPE_68030);
     m68k_set_int_ack_callback(jes16_cpu_int_ack);
     m68k_set_reset_instr_callback(jes16_cpu_reset_instr);
+    m68k_set_fc_callback([](unsigned fc) { g_board->fc = (int)fc; });
 }
 
 // ============================================================================
@@ -1520,11 +1528,18 @@ static int run_win311(const char *card, const char *picture) {
 #ifdef JES16_GENESIS
 #include "genesis/board_genesis.h"
 #endif
+#ifdef JES16_TI68K
+#include "ti/board_ti.h"
+#endif
 
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
 #ifdef JES16_GENESIS
     return argc >= 3 ? run_genesis(argv[1], argv[2], argc > 3 ? argv[3] : nullptr) : 2;
+#endif
+#ifdef JES16_TI68K
+    if (argc == 3 && !std::strcmp(argv[1], "write")) return write_archive_program(argv[2]);
+    return argc >= 4 ? run_ti(argv[1], argv[2], argv[3], argc > 4 ? argv[4] : nullptr) : 2;
 #endif
     if (argc >= 3 && std::strcmp(argv[1], "--win311") == 0) return run_win311(argv[2], argc > 3 ? argv[3] : nullptr);
     auto t_start = std::chrono::steady_clock::now();

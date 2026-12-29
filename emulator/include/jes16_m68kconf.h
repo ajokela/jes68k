@@ -38,7 +38,9 @@
 #define M68K_TAS_HAS_CALLBACK      M68K_OPT_OFF
 #define M68K_ILLG_HAS_CALLBACK     M68K_OPT_OFF
 #define M68K_TRAP_HAS_CALLBACK     M68K_OPT_OFF
+#ifndef M68K_EMULATE_FC            /* the full-board simulation shows it on the pins FC2..FC0 */
 #define M68K_EMULATE_FC            M68K_OPT_OFF
+#endif
 #define M68K_MONITOR_PC            M68K_OPT_OFF
 #define M68K_INSTRUCTION_HOOK      M68K_OPT_OFF
 #define M68K_EMULATE_PREFETCH      M68K_OPT_OFF

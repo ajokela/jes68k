@@ -220,8 +220,7 @@ static jes16_hid_kbd_t g_hid_kbd;
  *    (GPIO0=IPC_CLK, GPIO1=IPC_CS_N, GPIO2=IPC_D0/MOSI, GPIO3=IPC_D1/MISO)
  * ------------------------------------------------------------------------- */
 static inline void ipc_half_period_delay(void) {
-    /* ~200 ns half-period at 120 MHz (~2.5 MHz SPI0 -> 5x faster kernel load, 20x below 50 MHz ECP5 clk!) */
-    for (volatile int d = 0; d < 6; d++) { __asm volatile ("nop"); }
+    busy_wait_at_least_cycles(24u); /* 200 ns at 120 MHz: about 2.4 MHz, 20 times slower than the FPGA's 50 MHz clock */
 }
 
 static void hw_ipc_cs(void *ctx, bool active) {
@@ -259,6 +258,7 @@ static jes16_bt_t        g_bt;
 static jes16_hotkey_t    g_hotkey;
 static jes16_sys_state_t g_state;
 static bool              g_cyw43_ok = false;
+static bool              g_reset_pressed = false; /* SW_RST */
 static bool              g_starting = false;    /* an entry is being loaded: keys typed now mean nothing */
 static uint16_t          g_prev_menu_pad[2];
 static queue_t           g_hid_queue;
@@ -383,49 +383,7 @@ static void hw_start_usb_host_core(void) {
     }
 }
 
-/* V4-H8: Pre-flight SD FAT32 mount + target .BIT file & sync-word check BEFORE pulling FPGA_PROG_N=0
- * so starting an entry or running 'mode <x>' with a missing SD/file never wipes the running FPGA! */
-static int hw_validate_sd_bitstream(jes16_mode_t mode) {
-    if (!hw_sd_card_present()) return -2;
-    if (!hw_get_fpga_done()) {
-        return 0; /* ECP5 is currently unconfigured; hw_stream_sd_to_flash will validate under PROG_N=0 */
-    }
-    if (!jes16_ipc_acquire_cpu_hold(&g_ipc_hal, hw_delay_ms, 25u)) {
-        return 0; /* A foreign FPGA design without the IPC slave: nothing to lose, the loader checks the file itself */
-    }
-
-    hw_sd_spi_claim(true);
-    jes16_sd_t sd = rp_sd(false);
-    jes16_fat32_t fs;
-    jes16_fat32_file_t file;
-    int rc = 0;
-
-    if (jes16_sd_start(&sd) != 0) {
-        rc = -11;
-    } else if (jes16_fat32_mount(&fs, jes16_sd_read, &sd) != 0) {
-        rc = -12;
-    } else if (jes16_fat32_open(&fs, jes16_mode_sd_path(mode), &file) != 0 || file.size_bytes < 64u) {
-        rc = -13;
-    } else {
-        uint8_t hdr[256];
-        int32_t n = jes16_fat32_read(&fs, &file, hdr, (uint32_t)sizeof(hdr));
-        bool sync_ok = false;
-        for (int32_t i = 0; i + 1 < n; i++) {
-            if (hdr[i] == 0xBDu && hdr[i + 1] == 0xB3u) {
-                sync_ok = true;
-                break;
-            }
-        }
-        if (!sync_ok) rc = -4;
-    }
-
-    hw_sd_spi_claim(false);
-    if (rc != 0 && !g_boot.open) {
-        /* Resume running MC68030 + ECP5 session seamlessly without ever pulsing FPGA_PROG_N! */
-        jes16_ipc_set_cpu_hold(&g_ipc_hal, false);
-    }
-    return rc;
-}
+static int hw_validate_sd_bitstream(jes16_mode_t mode) { return jes16_bootmenu_check_bitstream(&g_boot, mode); }
 
 void tuh_hid_mount_cb(uint8_t dev_addr, uint8_t instance,
                       uint8_t const *desc_report, uint16_t desc_len) {
@@ -509,8 +467,9 @@ static void bt_sink_on_mouse(void *ctx, int8_t dx, int8_t dy, int8_t wheel, uint
 
 static void bt_sink_on_key(void *ctx, uint8_t hid_code, uint8_t modifiers, bool pressed) {
     (void)ctx;
-    (void)modifiers;
-    if (!g_boot.open) jes16_ipc_send_key(&g_ipc_hal, hid_code, pressed);
+    if (g_boot.open) return;
+    if (g_boot.ti.active) jes16_ti_input_key(&g_boot.ti, &g_ipc_hal, hid_code, modifiers, pressed);
+    else jes16_ipc_send_key(&g_ipc_hal, hid_code, pressed);
 }
 
 static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
@@ -518,6 +477,8 @@ static void bt_sink_on_gamepad(void *ctx, uint8_t player, uint16_t pad_mask) {
     const uint8_t p = player & 1u;
     if (g_boot.open) {
         if (!g_starting) post_menu_action(jes16_menu_handle_gamepad(&g_menu, pad_mask, g_prev_menu_pad[p]));
+    } else if (g_boot.ti.active) {
+        jes16_ti_input_pads(&g_boot.ti, &g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1]);
     } else {
         jes16_ipc_send_hid_input(&g_ipc_hal, g_bt.pad_state[0], g_bt.pad_state[1], g_bt.mouse_buttons, 0, 0);
     }
@@ -554,6 +515,16 @@ static void service_inputs(void) {
             jes16_bt_set_gamepad_mask(&g_bt, hmsg.player_slot, 0u);
         }
     }
+
+    /* The ways out of a running system, here so that a press during a save counts as well; the main loop does the rest */
+    if (jes16_hotkey_poll(&g_hotkey, now_ms(), !gpio_get(JES16_PIN_BTN_MODE_N))) {
+        jes16_bt_release_keys(&g_bt); /* while the system still runs, or Ctrl and Alt stay down in it */
+        if (!g_starting) g_state.menu_requested = true; /* or the system would start and be gone at once */
+    }
+    static bool rst_up = true;
+    const bool  up     = gpio_get(JES16_PIN_BTN_RST_N);
+    if (rst_up && !up) g_reset_pressed = true;
+    rst_up = up;
 }
 
 /* -------------------------------------------------------------------------
@@ -755,7 +726,6 @@ int main(void) {
     }
     enter_microsd_boot_menu();
 
-    bool prev_rst_btn  = true;
     char cli_line[96];
     size_t cli_len = 0u;
 
@@ -768,11 +738,7 @@ int main(void) {
         /* Drive front-panel Blue Bluetooth 5.2 LED (D_BT on GPIO41) */
         gpio_put(JES16_PIN_LED_BT, jes16_bt_led_state(&g_bt, now_ms()) ? 1 : 0);
 
-        /* Boot menu from a running system: keyboard, gamepad and SW_MODE here, the CLI below */
-        if (jes16_hotkey_poll(&g_hotkey, now_ms(), !gpio_get(JES16_PIN_BTN_MODE_N))) {
-            jes16_bt_release_keys(&g_bt); /* while the system still runs, or Ctrl and Alt stay down in it */
-            g_state.menu_requested = true;
-        }
+        /* Boot menu from a running system: keyboard, gamepad and SW_MODE (service_inputs), the CLI below */
         if (g_state.menu_requested) {
             g_state.menu_requested = false;
             request_boot_menu();
@@ -788,8 +754,8 @@ int main(void) {
         jes16_bootmenu_autosave(&g_boot, now_ms());
 
         /* Front SW_RST: clean hardware reboot of Lattice ECP5 + MC68030 */
-        bool cur_rst_btn = gpio_get(JES16_PIN_BTN_RST_N);
-        if (prev_rst_btn && !cur_rst_btn) {
+        if (g_reset_pressed) {
+            g_reset_pressed = false;
             jes16_bootmenu_leave_game(&g_boot, now_ms());
             g_boot.open = false;
             hw_set_fpga_prog_n(false);
@@ -799,7 +765,6 @@ int main(void) {
             g_state.fpga_used = false;
             enter_microsd_boot_menu();
         }
-        prev_rst_btn = cur_rst_btn;
 
         /* CDC Port 0 & Bluetooth SPP Wireless Console <-> ECP5 Goldfish TTY Console bridge */
         while (uart_is_readable(uart1)) {

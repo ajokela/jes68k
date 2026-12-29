@@ -4,6 +4,7 @@
  * framebuffer, RP2350B HID->VT100 keyboard translator, ELF32/disk loaders,
  * and live 68030 register + disassembler telemetry to JavaScript.
  */
+#include "jes16_ti_keys.h"
 #include "jes16_emu.h"
 #include "jes16_bootinfo.h"
 #include "jes16_hid_kbd.h"
@@ -415,25 +416,44 @@ WASM_EXPORT int jes16_wasm_mac_in_post(void) {
 }
 
 /* TI-89 / TI-92 Plus / Voyage 200 Mode WASM Hooks */
+static jes16_ti_keys_t g_wasm_ti_keys;
+
+static void ti_keys_reset(void) {
+    const int m = (int)g_wasm_emu.ti.model;
+    jes16_ti_keys_init(&g_wasm_ti_keys, m == JES16_TI_MODEL_89 || m == JES16_TI_MODEL_89T);
+}
+
+/* A key of the computer keyboard (see jes16_ti_keys.h) goes down or up; id tells keys apart until they are released */
+WASM_EXPORT void jes16_wasm_ti68k_type(int id, int key, int mods, int down) {
+    if (!g_wasm_ready) return;
+    jes16_ti_matrix_t m;
+    g_wasm_ti_keys.mods = (uint8_t)mods;
+    jes16_ti_keys_key(&g_wasm_ti_keys, (uint8_t)id, (uint8_t)key, down != 0);
+    jes16_ti_keys_matrix(&g_wasm_ti_keys, &m);
+    for (int c = 0; c < 10; c++)
+        for (int r = 0; r < 8; r++) jes16_ti68k_set_key(&g_wasm_emu.ti, c, r, ((m.rows[c] >> r) & 1u) != 0u);
+    jes16_ti68k_set_on_key(&g_wasm_emu.ti, m.on);
+}
+
 WASM_EXPORT int jes16_wasm_boot_ti68k_builtin(void) {
     if (!g_wasm_ready) return 0;
     g_wasm_menu_active = false;
-    return jes16_emu_boot_ti68k_builtin(&g_wasm_emu) ? 1 : 0;
+    const bool ok = jes16_emu_boot_ti68k_builtin(&g_wasm_emu);
+    ti_keys_reset();
+    return ok ? 1 : 0;
 }
 
 WASM_EXPORT int jes16_wasm_boot_ti68k_rom(const uint8_t *buf, uint32_t len, int is_ti89_hint) {
     if (!g_wasm_ready || !buf || len < 1024u) return 0;
     g_wasm_menu_active = false;
-    return jes16_emu_boot_ti68k_rom(&g_wasm_emu, buf, len, is_ti89_hint ? "user_ti89.tib" : "user_ti92p.rom") ? 1 : 0;
-}
-
-WASM_EXPORT void jes16_wasm_ti68k_key(int col, int row, int down) {
-    if (!g_wasm_ready) return;
-    jes16_ti68k_set_key(&g_wasm_emu.ti, col, row, down != 0);
+    const bool ok = jes16_emu_boot_ti68k_rom(&g_wasm_emu, buf, len, is_ti89_hint ? "user_ti89.tib" : "user_ti92p.rom");
+    ti_keys_reset();
+    return ok ? 1 : 0;
 }
 
 WASM_EXPORT void jes16_wasm_ti68k_clear_keys(void) {
     if (!g_wasm_ready) return;
+    ti_keys_reset();
     jes16_ti68k_clear_keys(&g_wasm_emu.ti);
 }
 
@@ -730,7 +750,7 @@ WASM_EXPORT const char *jes16_wasm_get_telemetry_json(void) {
         g_wasm_emu.mac.rom_loaded ? 1 : 0, mlabel, g_wasm_emu.mac.scsi.cmds_executed,
         g_wasm_emu.mac.scsi.sectors_read, (unsigned)(1u << (g_wasm_emu.mac.rbv.mon_p & 3u)),
         g_wasm_emu.ti.rom_loaded ? 1 : 0, tlabel, (int)g_wasm_emu.ti.model,
-        (unsigned)g_wasm_emu.ti.lcd_dma_base, g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.plane_swaps,
+        (unsigned)(0x4C00u + ((g_wasm_emu.ti.io2[0x17] & 3u) << 12)), g_wasm_emu.ti.ai1_count, g_wasm_emu.ti.lcd_frames,
         g_wasm_emu.sun3x.active ? 1 : 0, g_wasm_emu.sun3x.show_bwtwo ? 1 : 0,
         g_wasm_emu.sun3x.real_prom_loaded ? 1 : 0,
         g_wasm_emu.sun3x.lance.tx_packets, g_wasm_emu.sun3x.lance.rx_packets,

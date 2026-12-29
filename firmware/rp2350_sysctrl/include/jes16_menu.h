@@ -99,6 +99,8 @@ bool    jes16_ipc_acquire_cpu_hold(
 void    jes16_ipc_set_addr(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr);
 void    jes16_ipc_write_stream(const jes16_ipc_hal_t *ipc, const uint8_t *data, uint32_t len);
 int     jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint32_t *out_word);
+/* len bytes from sdram_addr on, both multiples of 4. An FPGA that does not answer reads as FF everywhere. */
+void    jes16_ipc_read_stream(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint8_t *dst, uint32_t len);
 void    jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap);
 void    jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len);
 void    jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str);
@@ -110,6 +112,8 @@ void    jes16_ipc_send_hid_input(
     int8_t                 mouse_dx,
     int8_t                 mouse_dy
 );
+/* Words of CMD_HID_EVENT, up to 8 at a time */
+void    jes16_ipc_send_events(const jes16_ipc_hal_t *ipc, const uint32_t *ev, uint32_t n);
 /* Events for graphical systems (jes16_video_input.v). key: HID usage, 0xE0..0xE7 = modifiers; unknown keys send nothing */
 void    jes16_ipc_send_key(const jes16_ipc_hal_t *ipc, uint8_t hid_usage, bool pressed);
 void    jes16_ipc_send_mouse(
@@ -138,8 +142,9 @@ jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu);
 bool jes16_genesis_ram_usable(const genesis_header_t *h);
 void jes16_genesis_begin(const jes16_ipc_hal_t *ipc);
 int  jes16_genesis_finish(const jes16_ipc_hal_t *ipc, const genesis_header_t *h, uint32_t rom_size);
-/* Called at the end of finish(), with the game complete and the CPU still held; -6 = its save can't be read, don't start it */
-void jes16_genesis_on_ready(int (*ready)(void *ctx), void *ctx);
+/* Called when a Genesis game or a TI calculator is complete in SDRAM and the CPU still held; -6 = its save can't be read,
+ * don't start it */
+void jes16_menu_on_ready(int (*ready)(void *ctx), void *ctx);
 
 /* A fresh FPGA in the right mode, with the CPU held: loads the bitstream from the card, or restarts the FPGA from its
  * flash when a system has run in this mode already. 0 = OK; -18 = no answer over IPC; -100 + n = jes16_sys_load_mode_from_sd() */
@@ -147,7 +152,8 @@ int  jes16_menu_prepare_system(jes16_sys_state_t *sys, const jes16_sys_hal_t *sy
 
 /* Full hardware boot sequence: hold CPU -> stream bitstream/payload/bootinfo -> verify -> release! */
 /* 0 = started. -18, -100 + n: as above. -19 = card does not answer, -20 + n = ROM/kernel, -30 + n = bootinfo
- * (n: -1 not found, -2 read error, -3 SDRAM read back wrong, -4 size not possible, -5 no file in the menu entry) */
+ * (n: -1 not found, -2 read error, -3 SDRAM read back wrong, -4 size not possible, -5 no file in the menu entry,
+ *  -6 its save can't be read, -7 not a TI calculator's software, -8 no file for a calculator) */
 int jes16_menu_boot_item(
     const jes16_menu_item_t *item,
     jes16_sys_state_t       *sys,

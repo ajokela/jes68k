@@ -119,10 +119,14 @@ typedef struct {
 
 uint32_t jes16_crc32(const uint8_t *data, uint32_t len);
 const char *jes16_mode_name(jes16_mode_t mode);
+const char *jes16_mode_sd_path(jes16_mode_t mode);
 void jes16_sys_init(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
 int  jes16_sys_load_mode_from_sd(jes16_sys_state_t *st, const jes16_sys_hal_t *hal, jes16_mode_t mode);
 /* Configures the FPGA again from its flash: the clean start for the same system. 0 = OK, -6 = DONE stays low */
 int  jes16_sys_restart_fpga(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
+/* True for the bitstreams that leave the microSD card alone while their CPU runs (Genesis, TI). There the CPU need not be held
+ * to use the card, and must not be: holding it restarts the console. */
+bool jes16_sys_card_is_ours(const jes16_sys_state_t *st);
 void jes16_sys_poll_usb_safety(jes16_sys_state_t *st, const jes16_sys_hal_t *hal);
 
 #endif /* JES16_HW_H */

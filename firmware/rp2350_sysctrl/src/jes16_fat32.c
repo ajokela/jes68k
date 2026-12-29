@@ -16,12 +16,14 @@ static uint32_t cluster_to_lba(const jes16_fat32_t *fs, uint32_t clus) {
     return fs->data_lba + (clus - 2u) * (uint32_t)fs->sectors_per_cluster;
 }
 
+#define CLUSTER_UNREADABLE 1u /* no chain ever goes on there; is_eoc() is true for it, too */
+
 static uint32_t next_cluster(const jes16_fat32_t *fs, uint32_t clus) {
     uint8_t sec[512];
     uint32_t fat_offset = clus * 4u;
     uint32_t fat_sec = fs->fat_lba + (fat_offset / 512u);
     uint32_t ent_off = fat_offset % 512u;
-    if (fs->read_sector(fs->ctx, fat_sec, sec) != 0) return 0x0FFFFFFFu;
+    if (fs->read_sector(fs->ctx, fat_sec, sec) != 0) return CLUSTER_UNREADABLE;
     return rd_le32(&sec[ent_off]) & 0x0FFFFFFFu;
 }
 
@@ -130,7 +132,7 @@ static int find_in_dir(
         }
         clus = next_cluster(fs, clus);
     }
-    return -2;
+    return clus == CLUSTER_UNREADABLE ? -1 : -2;
 }
 
 int jes16_fat32_open(const jes16_fat32_t *fs, const char *path, jes16_fat32_file_t *out_file) {
@@ -150,9 +152,8 @@ int jes16_fat32_open(const jes16_fat32_t *fs, const char *path, jes16_fat32_file
 
         uint32_t ent_clus = 0u, ent_size = 0u;
         uint8_t  ent_attr = 0u;
-        if (find_in_dir(fs, cur_dir, name83, &ent_clus, &ent_size, &ent_attr) != 0) {
-            return -3;
-        }
+        const int rc = find_in_dir(fs, cur_dir, name83, &ent_clus, &ent_size, &ent_attr);
+        if (rc != 0) return rc == -1 ? -7 : -3;
 
         if (slash) {
             if ((ent_attr & 0x10u) == 0u) return -4; /* Expected directory */
@@ -246,7 +247,8 @@ int jes16_fat32_listdir(
         format_83(p, clen, name83);
         uint32_t ent_clus = 0u, ent_size = 0u;
         uint8_t  ent_attr = 0u;
-        if (find_in_dir(fs, cur_dir, name83, &ent_clus, &ent_size, &ent_attr) != 0) return -2;
+        const int rc = find_in_dir(fs, cur_dir, name83, &ent_clus, &ent_size, &ent_attr);
+        if (rc != 0) return rc == -1 ? -4 : -2;
         if ((ent_attr & 0x10u) == 0u) return -3;
         cur_dir = (ent_clus == 0u) ? fs->root_cluster : ent_clus;
         if (!slash) break;
@@ -282,6 +284,7 @@ int jes16_fat32_listdir(
         }
         clus = next_cluster(fs, clus);
     }
+    if (clus == CLUSTER_UNREADABLE) return -4;
     *out_count = cnt;
     return 0;
 }

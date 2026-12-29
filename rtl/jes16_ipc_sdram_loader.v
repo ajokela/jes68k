@@ -16,7 +16,7 @@
 //   0x02 CPU_HOLD     : Rx 1B flags {bit0=cpu_hold_req (also releases SD bus to RP2350B)}
 //   0x03 SET_ADDR     : Rx 4B big-endian 27-bit SDRAM byte address
 //   0x04 WRITE_STREAM : Rx N*4B big-endian 32-bit words -> auto-inc SDRAM DMA writes!
-//   0x05 READ_WORD    : Rx 1B dummy + Tx 4B big-endian 32-bit SDRAM word (auto-inc +4)
+//   0x05 READ_WORD    : Rx 1B dummy + Tx N*4B big-endian 32-bit SDRAM words (auto-inc +4)
 //   0x06 SET_OVERLAY  : Rx 1B {bit0=overlay_en, bit1=bootrom_unmap, bit7=apply_now}
 //   0x07 TTY_WRITE    : Rx N bytes -> pushed directly into HDMI VT100 + UART TX!
 //   0x08 HID_INPUT    : Rx 7B {pad1_hi, pad1_lo, pad2_hi, pad2_lo, mouse_btn, mouse_dx, mouse_dy}
@@ -247,9 +247,14 @@ module jes16_ipc_sdram_loader (
                                         3'd1: begin tx_shift <= rd_buf[23:16]; arg_idx <= 3'd2; end
                                         3'd2: begin tx_shift <= rd_buf[15:8];  arg_idx <= 3'd3; end
                                         3'd3: begin
-                                            tx_shift <= rd_buf[7:0];
-                                            cur_addr <= cur_addr + 27'd4;
-                                            arg_idx  <= 3'd4;
+                                            // The next word is fetched while this byte goes out, in case the RP2350B goes on
+                                            tx_shift      <= rd_buf[7:0];
+                                            cur_addr      <= cur_addr + 27'd4;
+                                            dma_req       <= 1'b1;
+                                            dma_we        <= 1'b0;
+                                            dma_word_addr <= cur_addr[26:2] + 25'd1;
+                                            dma_be        <= 4'b1111;
+                                            arg_idx       <= 3'd0;
                                         end
                                         default: tx_shift <= 8'hFF;
                                     endcase

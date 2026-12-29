@@ -4226,7 +4226,8 @@ M68KMAKE_OP(cmpm, 32, ., .)
 
 M68KMAKE_OP(cpbcc, 32, ., .)
 {
-	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	/* JES: nothing answers as a coprocessor of the 68020 type, so it takes the line F exception */
+	if(CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 	{
 		M68K_DO_LOG((M68K_LOG_FILEHANDLE "%s at %08x: called unimplemented instruction %04x (%s)\n",
 					 m68ki_cpu_names[CPU_TYPE], ADDRESS_68K(REG_PC - 2), REG_IR,
@@ -4239,7 +4240,8 @@ M68KMAKE_OP(cpbcc, 32, ., .)
 
 M68KMAKE_OP(cpdbcc, 32, ., .)
 {
-	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	/* JES: nothing answers as a coprocessor of the 68020 type, so it takes the line F exception */
+	if(CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 	{
 		M68K_DO_LOG((M68K_LOG_FILEHANDLE "%s at %08x: called unimplemented instruction %04x (%s)\n",
 					 m68ki_cpu_names[CPU_TYPE], ADDRESS_68K(REG_PC - 2), REG_IR,
@@ -4252,7 +4254,8 @@ M68KMAKE_OP(cpdbcc, 32, ., .)
 
 M68KMAKE_OP(cpgen, 32, ., .)
 {
-	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	/* JES: nothing answers as a coprocessor of the 68020 type, so it takes the line F exception */
+	if(CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 	{
 		M68K_DO_LOG((M68K_LOG_FILEHANDLE "%s at %08x: called unimplemented instruction %04x (%s)\n",
 					 m68ki_cpu_names[CPU_TYPE], ADDRESS_68K(REG_PC - 2), REG_IR,
@@ -4265,7 +4268,8 @@ M68KMAKE_OP(cpgen, 32, ., .)
 
 M68KMAKE_OP(cpscc, 32, ., .)
 {
-	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	/* JES: nothing answers as a coprocessor of the 68020 type, so it takes the line F exception */
+	if(CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 	{
 		M68K_DO_LOG((M68K_LOG_FILEHANDLE "%s at %08x: called unimplemented instruction %04x (%s)\n",
 					 m68ki_cpu_names[CPU_TYPE], ADDRESS_68K(REG_PC - 2), REG_IR,
@@ -4278,7 +4282,8 @@ M68KMAKE_OP(cpscc, 32, ., .)
 
 M68KMAKE_OP(cptrapcc, 32, ., .)
 {
-	if(CPU_TYPE_IS_EC020_PLUS(CPU_TYPE))
+	/* JES: nothing answers as a coprocessor of the 68020 type, so it takes the line F exception */
+	if(CPU_TYPE_IS_030_PLUS(CPU_TYPE))
 	{
 		M68K_DO_LOG((M68K_LOG_FILEHANDLE "%s at %08x: called unimplemented instruction %04x (%s)\n",
 					 m68ki_cpu_names[CPU_TYPE], ADDRESS_68K(REG_PC - 2), REG_IR,

@@ -944,11 +944,11 @@
       <!-- Quick TI-89 / TI-92 Plus Calculator Bar -->
       <div class="cmd-bar" id="cmdBarTI" style="display:none;">
         <span class="lbl">Calculator (type a sum + Enter):</span>
-        <button class="tactile" data-tikey="6,4">F1:Calc</button>
-        <button class="tactile" data-tikey="4,4">F2:Graph</button>
-        <button class="tactile" data-tikey="2,4">F3:CAS</button>
-        <button class="tactile" data-tikey="8,4">F4:Gray4</button>
-        <button class="tactile" data-tikey="7,4">F5:HW</button>
+        <button class="tactile" data-tikey="F1" data-own="Calc">F1:Calc</button>
+        <button class="tactile" data-tikey="F2" data-own="Graph">F2:Graph</button>
+        <button class="tactile" data-tikey="F3" data-own="CAS">F3:CAS</button>
+        <button class="tactile" data-tikey="F4" data-own="Gray4">F4:Gray4</button>
+        <button class="tactile" data-tikey="F5" data-own="HW">F5:HW</button>
         <button class="tactile" id="btnTILoadRom">Load .tib/.89u/.9xu/.rom</button>
         <button class="tactile" id="btnTIBuiltin">Built-in calculator (our own)</button>
         <input type="file" id="tiRomInput" accept=".tib,.89u,.9xu,.v2u,.rom,.bin" hidden />
@@ -1070,63 +1070,10 @@
           </div>
           <button type="button" class="tactile" id="btnTIKpLoadRom" style="padding:3px 8px; font-size:10px;">Load .ROM</button>
         </div>
-        <div id="ti68kKeyGrid" class="ti68k-key-grid" aria-label="Interactive TI-92 Plus Calculator Keypad">
-          <button type="button" class="ti68k-key k-fn" data-kp="6,4" data-primary="F1" data-2nd="CALC">F1</button>
-          <button type="button" class="ti68k-key k-fn" data-kp="4,4" data-primary="F2" data-2nd="GRPH">F2</button>
-          <button type="button" class="ti68k-key k-fn" data-kp="2,4" data-primary="F3" data-2nd="CAS">F3</button>
-          <button type="button" class="ti68k-key k-fn" data-kp="8,4" data-primary="F4" data-2nd="GRY4">F4</button>
-          <button type="button" class="ti68k-key k-fn" data-kp="7,4" data-primary="F5" data-2nd="HW">F5</button>
-
-          <button type="button" class="ti68k-key k-2nd" data-mod="2nd" data-primary="2nd" aria-pressed="false">2nd</button>
-          <button type="button" class="ti68k-key" data-kp="3,7" data-primary="ESC" data-2nd="QUIT" data-2nd-kp="3,7">ESC</button>
-          <button type="button" class="ti68k-key" data-kp="3,7" data-primary="CLEAR" data-2nd="graph" data-2nd-macro="graph ">CLEAR</button>
-          <button type="button" class="ti68k-key k-nav" data-kp="0,5" data-primary="&uarr;">&uarr;</button>
-          <button type="button" class="ti68k-key k-fn" data-kp="4,4" data-primary="GRAPH" data-2nd="y=" data-2nd-macro="graph ">GRAPH</button>
-
-          <button type="button" class="ti68k-key k-alpha" data-mod="alpha" data-primary="ALPHA" aria-pressed="false">ALPHA</button>
-          <button type="button" class="ti68k-key" data-kp="2,0" data-primary="x" data-2nd="abs(" data-2nd-macro="abs(" data-alpha="A" data-alpha-kp="9,2">x</button>
-          <button type="button" class="ti68k-key k-nav" data-kp="0,4" data-primary="&larr;" data-alpha="B" data-alpha-kp="9,1">&larr;</button>
-          <button type="button" class="ti68k-key k-nav" data-kp="0,7" data-primary="&darr;" data-alpha="C" data-alpha-kp="9,0">&darr;</button>
-          <button type="button" class="ti68k-key k-nav" data-kp="0,6" data-primary="&rarr;" data-alpha="D" data-alpha-kp="8,2">&rarr;</button>
-
-          <button type="button" class="ti68k-key" data-macro="sin(" data-primary="SIN" data-2nd="fact(" data-2nd-macro="fact(" data-alpha="E" data-alpha-kp="8,1">SIN</button>
-          <button type="button" class="ti68k-key" data-macro="cos(" data-primary="COS" data-2nd="prime(" data-2nd-macro="prime(" data-alpha="F" data-alpha-kp="8,0">COS</button>
-          <button type="button" class="ti68k-key" data-macro="tan(" data-primary="TAN" data-2nd="abs(" data-2nd-macro="abs(" data-alpha="G" data-alpha-kp="7,2">TAN</button>
-          <button type="button" class="ti68k-key" data-kp="5,6" data-primary="^" data-2nd="&pi;" data-2nd-macro="pi" data-alpha="H" data-alpha-kp="7,1">^</button>
-          <button type="button" class="ti68k-key" data-kp="2,5" data-primary="DEL" data-2nd="CLR" data-2nd-kp="3,7" data-alpha="I" data-alpha-kp="7,0">DEL</button>
-
-          <button type="button" class="ti68k-key" data-macro="sqrt(" data-primary="&radic;" data-2nd="x&sup2;" data-2nd-macro="^2" data-alpha="J" data-alpha-kp="6,2">&radic;</button>
-          <button type="button" class="ti68k-key" data-kp="6,6" data-primary="(" data-2nd="log(" data-2nd-macro="log(" data-alpha="K" data-alpha-kp="6,1">(</button>
-          <button type="button" class="ti68k-key" data-kp="7,6" data-primary=")" data-2nd="x&#x207b;&sup1;" data-2nd-macro="^-1" data-alpha="L" data-alpha-kp="6,0">)</button>
-          <button type="button" class="ti68k-key" data-kp="7,5" data-primary="&divide;" data-alpha="M" data-alpha-kp="5,2">&divide;</button>
-          <button type="button" class="ti68k-key" data-macro="ln(" data-primary="LN" data-2nd="e&#x02e3;" data-2nd-macro="exp(" data-alpha="N" data-alpha-kp="5,1">LN</button>
-
-          <button type="button" class="ti68k-key k-num" data-kp="8,3" data-primary="7" data-alpha="O" data-alpha-kp="4,2">7</button>
-          <button type="button" class="ti68k-key k-num" data-kp="9,3" data-primary="8" data-alpha="P" data-alpha-kp="4,1">8</button>
-          <button type="button" class="ti68k-key k-num" data-kp="9,4" data-primary="9" data-alpha="Q" data-alpha-kp="3,2">9</button>
-          <button type="button" class="ti68k-key" data-kp="6,5" data-primary="&times;" data-alpha="R" data-alpha-kp="3,1">&times;</button>
-          <button type="button" class="ti68k-key" data-macro="exp(" data-primary="EXP" data-2nd="e" data-2nd-macro="e" data-alpha="S" data-alpha-kp="2,2">EXP</button>
-
-          <button type="button" class="ti68k-key k-num" data-kp="5,3" data-primary="4" data-alpha="T" data-alpha-kp="2,1">4</button>
-          <button type="button" class="ti68k-key k-num" data-kp="6,3" data-primary="5" data-alpha="U" data-alpha-kp="5,0">5</button>
-          <button type="button" class="ti68k-key k-num" data-kp="7,3" data-primary="6" data-alpha="V" data-alpha-kp="4,0">6</button>
-          <button type="button" class="ti68k-key" data-kp="5,5" data-primary="&minus;" data-alpha="W" data-alpha-kp="3,0">&minus;</button>
-          <button type="button" class="ti68k-key" data-kp="6,7" data-primary="," data-2nd="=" data-2nd-kp="7,7" data-alpha="X" data-alpha-kp="2,0">,</button>
-
-          <button type="button" class="ti68k-key k-num" data-kp="2,3" data-primary="1" data-alpha="Y" data-alpha-kp="1,2">1</button>
-          <button type="button" class="ti68k-key k-num" data-kp="3,3" data-primary="2" data-alpha="Z" data-alpha-kp="1,1">2</button>
-          <button type="button" class="ti68k-key k-num" data-kp="4,3" data-primary="3" data-alpha="SPC" data-alpha-kp="1,0">3</button>
-          <button type="button" class="ti68k-key" data-kp="4,5" data-primary="+" data-alpha="+" data-alpha-kp="4,5">+</button>
-          <button type="button" class="ti68k-key" data-kp="7,7" data-primary="=" data-2nd="log(" data-2nd-macro="log(">="</button>
-
-          <button type="button" class="ti68k-key k-on" data-kp="9,7" data-primary="ON">ON</button>
-          <button type="button" class="ti68k-key k-num" data-kp="1,3" data-primary="0" data-alpha="SPC" data-alpha-kp="1,0">0</button>
-          <button type="button" class="ti68k-key k-num" data-kp="8,6" data-primary=".">.</button>
-          <button type="button" class="ti68k-key k-num" data-macro="ans" data-primary="ANS" data-2nd="(&minus;)" data-2nd-kp="5,5">ANS</button>
-          <button type="button" class="ti68k-key k-enter" data-kp="3,5" data-primary="ENTER">ENTER</button>
-        </div>
+        <div id="ti68kKeyGrid" class="ti68k-key-grid" aria-label="Calculator keypad"></div>
         <p class="ti68k-kp-hint">
-          Click keys or type QWERTY + Enter. Try <code>SIN</code> <code>2nd</code>+<code>^</code>(&pi;)<code>&divide;4)</code> <code>ENTER</code> or <code>F2</code> Graph.
+          Type on your keyboard or click the keys. Ctrl is <code>2nd</code>, Alt is <code>&#9670;</code>, F12 is <code>ON</code>.
+          Your own calculator software stays in your browser.
         </p>
       </div>
 
@@ -1686,112 +1633,155 @@
     return readPhysicalGamepadMask(pads && pads[0]) | btVirtualPadMask;
   }
 
-  /* Browser key -> Authentic TI-92 Plus 10x8 Hardware Key Matrix (col, row) */
-  const TI_CHAR_MATRIX = {
-    " ":[1,0], "z":[1,1], "Z":[1,1], "y":[1,2], "Y":[1,2], "0":[1,3],
-    "x":[2,0], "X":[2,0], "t":[2,1], "T":[2,1], "s":[2,2], "S":[2,2], "1":[2,3],
-    "w":[3,0], "W":[3,0], "r":[3,1], "R":[3,1], "q":[3,2], "Q":[3,2], "2":[3,3],
-    "v":[4,0], "V":[4,0], "p":[4,1], "P":[4,1], "o":[4,2], "O":[4,2], "3":[4,3],
-    "u":[5,0], "U":[5,0], "n":[5,1], "N":[5,1], "m":[5,2], "M":[5,2], "4":[5,3],
-    "l":[6,0], "L":[6,0], "k":[6,1], "K":[6,1], "j":[6,2], "J":[6,2], "5":[6,3],
-    "i":[7,0], "I":[7,0], "h":[7,1], "H":[7,1], "g":[7,2], "G":[7,2], "6":[7,3],
-    "f":[8,0], "F":[8,0], "e":[8,1], "E":[8,1], "d":[8,2], "D":[8,2], "7":[8,3],
-    "c":[9,0], "C":[9,0], "b":[9,1], "B":[9,1], "a":[9,2], "A":[9,2], "8":[9,3], "9":[9,4],
-    "+":[4,5], "-":[5,5], "*":[6,5], "/":[7,5], "^":[5,6], "(":[6,6], ")":[7,6],
-    ",":[6,7], "=":[7,7], ".":[8,6],
-    "Enter":[3,5], "Backspace":[2,5], "Escape":[3,7],
-    "ArrowLeft":[0,4], "ArrowUp":[0,5], "ArrowRight":[0,6], "ArrowDown":[0,7],
-    "F1":[6,4], "F2":[4,4], "F3":[2,4], "F4":[8,4], "F5":[7,4],
+  /* The calculator's keys, by the numbers of jes16_ti_keys.h. Characters stand for themselves. */
+  const TI_KEYS = {
+    Backspace: 0x08, Enter: 0x0D, Escape: 0x1B, ArrowUp: 0x80, ArrowDown: 0x81, ArrowLeft: 0x82, ArrowRight: 0x83,
+    F1: 0x84, F2: 0x85, F3: 0x86, F4: 0x87, F5: 0x88, F6: 0x89, F7: 0x8A, F8: 0x8B,
+    Home: 0x8C, F9: 0x8D, F10: 0x8E, F11: 0x8F, Delete: 0x90, Tab: 0x91, Insert: 0x92, End: 0x93, F12: 0x94, PageUp: 0x95,
+    APPS: 0x8D, MODE: 0x8E, CATALOG: 0x8F, CLEAR: 0x90, STO: 0x91, EE: 0x92, NEG: 0x93, ON: 0x94,
+    SIN: 0x9A, COS: 0x9B, TAN: 0x9C, LN: 0x9D,
   };
-  function mapTIKey(e) {
-    return TI_CHAR_MATRIX[e.key] || null;
+  const TI_CTRL = 1, TI_ALT = 2, TI_SHIFT = 4;
+
+  /* The keypad of a TI-89: label, key, then what 2nd, diamond and ALPHA make of it. Our own program on TI-92 Plus style
+     hardware knows only some of these functions; `own` says what is typed for them there. */
+  const TI_KEYPAD = [
+    ["F1", "F1", "F6", "Y="], ["F2", "F2", "F7", "WIND"], ["F3", "F3", "F8", "GRAPH"], ["F4", "F4", "", "TBLSET"], ["F5", "F5", "", "TABLE"],
+    ["2nd", "2nd"], ["\u21E7", "shift"], ["ESC", "Escape", "QUIT"], ["\u2191", "ArrowUp"], ["APPS", "APPS", "SWITCH"],
+    ["\u25C6", "diamond"], ["ALPHA", "alpha"], ["\u2190", "ArrowLeft"], ["\u2193", "ArrowDown"], ["\u2192", "ArrowRight"],
+    ["HOME", "Home", "CUSTOM"], ["MODE", "MODE"], ["CATLG", "CATALOG", "\u{1D456}", "\u221E"], ["\u232B", "Backspace", "INS", "DEL"], ["CLEAR", "CLEAR"],
+    ["X", "x", "LN", "e\u02E3", "X", { "2nd": ["LN"], diamond: "exp(" }], ["Y", "y", "SIN", "SIN\u207B\u00B9", "Y", { "2nd": ["SIN"] }],
+    ["Z", "z", "COS", "COS\u207B\u00B9", "Z", { "2nd": ["COS"] }], ["T", "t", "TAN", "TAN\u207B\u00B9", "T", { "2nd": ["TAN"] }],
+    ["^", "^", "\u03C0", "\u03B8", "", { "2nd": "pi" }],
+    ["=", "=", "\u2032", "\u2260", "A"], ["(", "(", "{", "", "B"], [")", ")", "}", "", "C"], [",", ",", "[", "", "D"], ["\u00F7", "/", "]", "!", "E", { diamond: "fact(" }],
+    ["|", "|", "\u00B0", "", "F"], ["7", "7", "\u222B", "", "G"], ["8", "8", "\u{1D451}", "", "H"], ["9", "9", ";", "", "I"], ["\u00D7", "*", "\u221A", "&", "J", { "2nd": "sqrt(" }],
+    ["EE", "EE", "\u2220", "", "K"], ["4", "4", ":", "", "L"], ["5", "5", "MATH", "", "M"], ["6", "6", "MEM", "", "N"], ["\u2212", "-", "VAR-L", "", "O"],
+    ["STO\u25B8", "STO", "RCL", "@", "P"], ["1", "1", "\u2033", "", "Q"], ["2", "2", "\\", "", "R"], ["3", "3", "UNITS", "", "S"], ["+", "+", "CHAR", "", "U"],
+    ["ON", "ON", "OFF", "OFF"], ["0", "0", "<", "\u2264", "V"], [".", ".", ">", "\u2265", "W"], ["(\u2212)", "NEG", "ANS", "", "SPC", { "2nd": "ans" }], ["ENTER", "Enter", "ENTRY", "\u2248"],
+  ];
+  const TI_LAYERS = { "2nd": ["2ND", 2, TI_CTRL], diamond: ["\u25C6", 3, TI_ALT], alpha: ["ALPHA A\u2013Z", 4, 0], shift: ["SHIFT", 0, TI_SHIFT] };
+
+  let tiOwnProgram = true;   /* our own program runs, not the visitor's software */
+  let tiKpLayer = "normal";  /* "normal" or one of TI_LAYERS */
+
+  /* Every key press goes through one queue, so that the calculator has time to notice each */
+  const tiQueue = [];        /* [id, key, modifiers, down] */
+  let tiWait = 0;
+  const tiKeysDown = new Map(); /* KeyboardEvent.code -> id */
+
+  function tiPress(id, key, mods, down) { tiQueue.push([id, key, mods, down]); }
+  function tiTap(key, mods = 0) {
+    tiPress(255, key, mods, 1);
+    tiPress(255, key, 0, 0);
+  }
+  function tiType(text) { [...text].forEach((ch) => tiTap(ch.charCodeAt(0))); }
+  function stepTIKeypadQueue() {
+    if (tiWait > 0) { tiWait--; return; }
+    const next = tiQueue.shift();
+    if (!next) return;
+    Mod._jes16_wasm_ti68k_type(...next);
+    tiWait = next[3] ? 2 : 1;
   }
 
-  /* Track physical pressed keys by KeyboardEvent.code so releasing Shift early never sticks + * ( ) ^ ! */
-  const tiActiveCodes = new Map();
-  /* Frame-paced clickable keypad tap queue (guarantees crisp press+release on every rapid tap & macro) */
-  const tiTapQueue = [];
-  let tiTapFrames = 0;
-  let tiTapCur = null;
-  let tiKpLayer = "normal"; /* "normal" | "2nd" | "alpha" */
+  const tiModsOf = (e) => (e.ctrlKey ? TI_CTRL : 0) | (e.altKey ? TI_ALT : 0) | (e.shiftKey ? TI_SHIFT : 0);
+  /* -> [key, modifiers]; key 0: only a modifier key, or nothing the calculator has */
+  function tiKeyOf(e) {
+    if (e.key === "AltGraph" || (e.ctrlKey && e.altKey && e.key.length > 1)) return [0, 0];
+    const mods = tiModsOf(e);
+    if (TI_KEYS[e.key] && e.key.length > 1) return [TI_KEYS[e.key], mods];
+    if (e.key.length !== 1) return [0, mods & ~TI_SHIFT];
+    if (e.altKey) {
+      const own = WIN_CHAR_MAP[e.key];
+      if (own && own[0] !== WIN_KEY_MAP[e.code]) return [e.key.charCodeAt(0), 0]; /* Alt only selects a character on this layout */
+      const plain = Object.keys(WIN_CHAR_MAP).find((ch) => WIN_CHAR_MAP[ch][0] === WIN_KEY_MAP[e.code]);
+      return [plain ? plain.charCodeAt(0) : 0, mods & ~TI_SHIFT];
+    }
+    const c = e.key.charCodeAt(0);
+    return [c < 127 ? c : 0, mods];
+  }
+  function tiKeyDown(e) {
+    if (e.repeat) return;
+    const [key, mods] = tiKeyOf(e);
+    if (key) {
+      let id = 1;
+      while ([...tiKeysDown.values()].includes(id)) id++;
+      tiKeysDown.set(e.code, id);
+      tiPress(id, key, mods, 1);
+    } else tiPress(0, 0, mods, 0);
+  }
+  function tiKeyUp(e) {
+    const id = tiKeysDown.get(e.code) || 0;
+    tiKeysDown.delete(e.code);
+    tiPress(id, 0, tiModsOf(e) & ~TI_SHIFT, 0);
+  }
 
   const ti68kKeypadPanel = document.getElementById("ti68kKeypadPanel");
   const ti68kKeyGrid = document.getElementById("ti68kKeyGrid");
   const ti68kModBadge = document.getElementById("ti68kModBadge");
-  const ti68kKeyButtons = ti68kKeyGrid ? Array.from(ti68kKeyGrid.querySelectorAll(".ti68k-key")) : [];
-
+  const ti68kKeyButtons = TI_KEYPAD.map((def) => {
+    const btn = document.createElement("button"), key = def[1];
+    btn.type = "button";
+    btn.className = "ti68k-key" + (key === "2nd" ? " k-2nd" : key === "alpha" ? " k-alpha" : /^F\d$/.test(key) ? " k-fn" : /^[0-9.]$|^NEG$/.test(key) ? " k-num"
+      : key.startsWith("Arrow") ? " k-nav" : key === "ON" ? " k-on" : key === "Enter" ? " k-enter" : "");
+    ti68kKeyGrid.appendChild(btn);
+    return btn;
+  });
+  /* What a key means in the layer that is on: null = nothing there */
+  function tiLayerLabel(def) {
+    const [, column] = TI_LAYERS[tiKpLayer];
+    if (tiKpLayer === "shift") return def[1].startsWith("Arrow") ? def[0] : null;
+    if (tiOwnProgram && tiKpLayer !== "alpha" && !(def[5] && def[5][tiKpLayer])) return null;
+    return def[column] || null;
+  }
   function renderTIKeypadLayer() {
-    if (!ti68kKeyGrid) return;
-    ti68kKeyGrid.classList.toggle("mode-2nd", tiKpLayer === "2nd");
+    const layer = TI_LAYERS[tiKpLayer];
+    ti68kKeyGrid.classList.toggle("mode-2nd", tiKpLayer === "2nd" || tiKpLayer === "diamond" || tiKpLayer === "shift");
     ti68kKeyGrid.classList.toggle("mode-alpha", tiKpLayer === "alpha");
-    if (ti68kModBadge) {
-      if (tiKpLayer === "2nd") {
-        ti68kModBadge.textContent = "2ND";
-        ti68kModBadge.className = "ti68k-mod-badge mod-2nd";
-        ti68kModBadge.hidden = false;
-      } else if (tiKpLayer === "alpha") {
-        ti68kModBadge.textContent = "ALPHA A\u2013Z";
-        ti68kModBadge.className = "ti68k-mod-badge mod-alpha";
-        ti68kModBadge.hidden = false;
-      } else {
-        ti68kModBadge.hidden = true;
-      }
+    ti68kModBadge.hidden = !layer;
+    if (layer) {
+      ti68kModBadge.textContent = layer[0];
+      ti68kModBadge.className = "ti68k-mod-badge " + (tiKpLayer === "alpha" ? "mod-alpha" : "mod-2nd");
     }
-    ti68kKeyButtons.forEach((btn) => {
-      const primary = btn.getAttribute("data-primary") || btn.textContent;
-      let text = primary;
-      let hasFn = false;
-      if (tiKpLayer === "2nd") {
-        const sec = btn.getAttribute("data-2nd");
-        if (sec) { text = sec; hasFn = true; }
-      } else if (tiKpLayer === "alpha") {
-        const alpha = btn.getAttribute("data-alpha");
-        if (alpha) { text = alpha; hasFn = true; }
-      }
-      btn.textContent = text;
-      btn.classList.toggle("has-layer-fn", hasFn);
-      if (btn.classList.contains("k-2nd")) btn.setAttribute("aria-pressed", tiKpLayer === "2nd" ? "true" : "false");
-      if (btn.classList.contains("k-alpha")) btn.setAttribute("aria-pressed", tiKpLayer === "alpha" ? "true" : "false");
+    ti68kKeyButtons.forEach((btn, i) => {
+      const def = TI_KEYPAD[i], label = layer && !TI_LAYERS[def[1]] ? tiLayerLabel(def) : null;
+      btn.textContent = label || def[0];
+      btn.classList.toggle("has-layer-fn", !!label);
+      if (TI_LAYERS[def[1]]) btn.setAttribute("aria-pressed", String(tiKpLayer === def[1]));
     });
   }
-
-  function resetTIKeypad() {
-    tiTapQueue.length = 0;
-    tiTapFrames = 0;
-    if (tiTapCur) {
-      Mod._jes16_wasm_ti68k_key(tiTapCur[0], tiTapCur[1], 0);
-      tiTapCur = null;
-    }
-    tiActiveCodes.clear();
-    if (tiKpLayer !== "normal") {
-      tiKpLayer = "normal";
+  function pressTIKeypad(def) {
+    const key = def[1], layer = tiKpLayer;
+    if (TI_LAYERS[key]) {
+      tiKpLayer = (layer === key) ? "normal" : key;
       renderTIKeypadLayer();
+      return;
     }
+    const code = TI_KEYS[key] || key.charCodeAt(0);
+    const label = layer !== "normal" && tiLayerLabel(def);
+    if (!label) tiTap(code);
+    else if (layer === "alpha") tiTap(label === "SPC" ? 0x20 : label.toLowerCase().charCodeAt(0));
+    else {
+      const own = tiOwnProgram && def[5][layer];
+      if (Array.isArray(own)) tiTap(TI_KEYS[own[0]]);
+      else if (own) tiType(own);
+      else tiTap(code, TI_LAYERS[layer][2]);
+    }
+    tiKpLayer = "normal";
+    renderTIKeypadLayer();
   }
-
-  function enqueueTITap(col, row) {
-    tiTapQueue.push([col, row]);
+  function resetTIKeypad() {
+    tiQueue.length = 0;
+    tiWait = 0;
+    tiKeysDown.clear();
+    Mod._jes16_wasm_ti68k_clear_keys();
+    tiKpLayer = "normal";
+    renderTIKeypadLayer();
   }
-  function enqueueTIMacro(str) {
-    for (let i = 0; i < str.length; i++) {
-      const pair = TI_CHAR_MATRIX[str[i]];
-      if (pair) tiTapQueue.push(pair);
-    }
-  }
-  function stepTIKeypadQueue() {
-    if (bootKind !== "ti68k") return;
-    if (tiTapFrames === 0) {
-      const next = tiTapQueue.shift();
-      if (!next) return;
-      tiTapCur = next;
-      Mod._jes16_wasm_ti68k_key(next[0], next[1], 1);
-      tiTapFrames = 4; /* 2 frames down + 2 frames up = reliable debounce even on rapid clicks */
-    }
-    if (tiTapFrames === 2 && tiTapCur) {
-      Mod._jes16_wasm_ti68k_key(tiTapCur[0], tiTapCur[1], 0);
-      tiTapCur = null;
-    }
-    tiTapFrames--;
+  /* After a start: the function keys have names only in our own program */
+  function setTIProgram(own) {
+    tiOwnProgram = own;
+    document.querySelectorAll("[data-tikey]").forEach((b) => { b.textContent = b.dataset.tikey + (own ? ":" + b.dataset.own : ""); });
+    resetTIKeypad();
   }
 
   /* Browser KeyboardEvent.code -> Authentic Commodore Amiga Rawkey Matrix (0x00..0x67) */
@@ -1877,7 +1867,6 @@
     if (bootKind === "genesis") Mod._jes16_wasm_genesis_pad(0, 0);
     if (bootKind === "ti68k") {
       resetTIKeypad();
-      Mod._jes16_wasm_ti68k_clear_keys();
     }
     releaseWinKeys();
     focusHint.textContent = "Click screen to control JES-68K";
@@ -1911,11 +1900,7 @@
       return;
     }
     if (bootKind === "ti68k") {
-      const pair = mapTIKey(e);
-      if (pair && !e.repeat) {
-        tiActiveCodes.set(e.code, pair);
-        Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 1);
-      }
+      tiKeyDown(e);
       return;
     }
     if (bootKind === "win311") {
@@ -1953,14 +1938,7 @@
       const code = AMIGA_KEY_MAP[e.code];
       if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 0);
     } else if (bootKind === "ti68k") {
-      const prev = tiActiveCodes.get(e.code);
-      if (prev) {
-        tiActiveCodes.delete(e.code);
-        Mod._jes16_wasm_ti68k_key(prev[0], prev[1], 0);
-      } else {
-        const pair = mapTIKey(e);
-        if (pair) Mod._jes16_wasm_ti68k_key(pair[0], pair[1], 0);
-      }
+      tiKeyUp(e);
     } else if (bootKind === "win311") {
       releaseWinKey(e);
     }
@@ -3103,6 +3081,7 @@
     setTurbo(false);
     if (Mod._jes16_wasm_boot_ti68k_builtin()) {
       setBootKind("ti68k");
+      setTIProgram(true);
       focusHint.textContent = "Calculator active · Type e.g. sin(pi/4) + Enter · F1-F5 tabs · Drop .tib/.89u/.9xu/.rom";
       screenWrap.focus();
     }
@@ -3124,8 +3103,9 @@
     if (ok) {
       setTurbo(false);
       setBootKind("ti68k");
+      setTIProgram(false);
       statusOverride = "";
-      focusHint.textContent = `Booting TI-68k ROM: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
+      focusHint.textContent = `${file.name} · its first start takes about 15 seconds`;
       screenWrap.focus();
     } else {
       statusOverride = `Invalid TI-68k ROM: ${file.name}`;
@@ -3133,66 +3113,21 @@
   }
 
   document.querySelectorAll("[data-tikey]").forEach((btn) => {
-    const [col, row] = btn.getAttribute("data-tikey").split(",").map((n) => parseInt(n, 10));
     btn.addEventListener("click", () => {
       ensureAudio(true);
-      enqueueTITap(col, row);
+      tiTap(TI_KEYS[btn.dataset.tikey]);
       screenWrap.focus();
     });
   });
 
-  /* Clickable TI-92+ / TI-89 Sidebar Keypad (matching jes.quest TI-85 Keypad UX) */
-  document.getElementById("btnTIKpLoadRom")?.addEventListener("click", () => tiRomInput.click());
-  ti68kKeyButtons.forEach((btn) => {
-    const parsePair = (attr) => {
-      const raw = btn.getAttribute(attr);
-      if (!raw) return null;
-      const parts = raw.split(",").map((n) => parseInt(n, 10));
-      return (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) ? parts : null;
-    };
-    const modType = btn.getAttribute("data-mod");
+  /* The clickable keypad beside the screen */
+  document.getElementById("btnTIKpLoadRom").addEventListener("click", () => tiRomInput.click());
+  ti68kKeyButtons.forEach((btn, i) => {
     btn.addEventListener("pointerdown", (e) => {
       e.preventDefault();
       ensureAudio(true);
       btn.classList.add("pressed");
-      if (modType === "2nd") {
-        tiKpLayer = (tiKpLayer === "2nd") ? "normal" : "2nd";
-        renderTIKeypadLayer();
-        return;
-      }
-      if (modType === "alpha") {
-        tiKpLayer = (tiKpLayer === "alpha") ? "normal" : "alpha";
-        renderTIKeypadLayer();
-        return;
-      }
-      if (tiKpLayer === "2nd") {
-        const m2 = btn.getAttribute("data-2nd-macro");
-        const p2 = parsePair("data-2nd-kp");
-        if (m2) enqueueTIMacro(m2);
-        else if (p2) enqueueTITap(p2[0], p2[1]);
-        else {
-          const m1 = btn.getAttribute("data-macro");
-          const p1 = parsePair("data-kp");
-          if (m1) enqueueTIMacro(m1);
-          else if (p1) enqueueTITap(p1[0], p1[1]);
-        }
-        tiKpLayer = "normal";
-        renderTIKeypadLayer();
-      } else if (tiKpLayer === "alpha") {
-        const pa = parsePair("data-alpha-kp");
-        if (pa) enqueueTITap(pa[0], pa[1]);
-        else {
-          const p1 = parsePair("data-kp");
-          if (p1) enqueueTITap(p1[0], p1[1]);
-        }
-        tiKpLayer = "normal";
-        renderTIKeypadLayer();
-      } else {
-        const m1 = btn.getAttribute("data-macro");
-        const p1 = parsePair("data-kp");
-        if (m1) enqueueTIMacro(m1);
-        else if (p1) enqueueTITap(p1[0], p1[1]);
-      }
+      pressTIKeypad(TI_KEYPAD[i]);
     });
     const unpress = () => btn.classList.remove("pressed");
     btn.addEventListener("pointerup", unpress);
@@ -3507,9 +3442,9 @@
       } else if (t.mode === 3 && t.ti_loaded) {
         statGrid.innerHTML = `
           <div class="stat-card"><div class="k">TI-68k OS / ROM</div><div class="v">${t.ti_label.slice(0, 20)}</div></div>
-          <div class="stat-card"><div class="k">Reflective LCD</div><div class="v">${t.ti_model ? "160×100 TI-89" : "240×128 TI-92+"}</div></div>
-          <div class="stat-card"><div class="k">LCD DMA ($600010)</div><div class="v">0x${(t.ti_lcd << 3).toString(16).toUpperCase().padStart(4,"0")} · Swaps ${t.ti_swaps}</div></div>
-          <div class="stat-card"><div class="k">Auto-Int 1 (Gray)</div><div class="v">${t.ti_ai1} ticks @ 180Hz</div></div>
+          <div class="stat-card"><div class="k">Reflective LCD</div><div class="v">${["240×128 TI-92 Plus", "160×100 TI-89", "160×100 TI-89 Titanium", "240×128 Voyage 200"][t.ti_model]}</div></div>
+          <div class="stat-card"><div class="k">Picture memory</div><div class="v">$${t.ti_lcd.toString(16).toUpperCase().padStart(5,"0")} · Frames ${t.ti_swaps}</div></div>
+          <div class="stat-card"><div class="k">Auto-Int 1</div><div class="v">${t.ti_ai1} ticks @ 256 Hz</div></div>
           <div class="stat-card"><div class="k">68000 Cycles</div><div class="v">${(t.cycles / 1e6).toFixed(2)} M</div></div>
           <div class="stat-card"><div class="k">IRQ / Matrix</div><div class="v">IRQ ${t.irqs} · 10×8</div></div>
         `;

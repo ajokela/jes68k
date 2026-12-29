@@ -14,8 +14,8 @@
 //     to Hi-Z + injects ANSI/VT100 menu directly to HDMI & UART + streams kernels to 128MB SDRAM!)
 //   - 4 KB DP16KD EBR FIFOs on BOTH HDMI VT100 & 115200 UART TX w/ live VT100 backpressure!
 //   - Dual 100M RMII Ethernet (vioif0/1) w/ RMII 1.2 odd-dibit EOF & 4-frame 8KB RX ring FIFOs!
-//   - One bitstream per system: JES16_GENESIS builds the Genesis chips instead of the virt68k machine. The CPU is always the
-//     real MC68030, and the controller link, the text screen and the boot menu are the same in every bitstream.
+//   - One bitstream per system: JES16_GENESIS builds the Genesis chips and JES16_TI68K the TI calculators' instead of the
+//     virt68k machine. The CPU is always the real MC68030, and the controller link, the text screen and the boot menu are the same in every bitstream.
 //   - Hardened microSD SPI engine (CMD58 SDSC/SDHC, N_RC/N_WR gaps, 128ms timeout, scatter-gather!)
 // ============================================================================
 `timescale 1ns/1ps
@@ -377,10 +377,20 @@ module jes16_ecp5_top (
     wire [15:0] pcm_left, pcm_right;
 
 `ifdef JES16_GENESIS
+`define JES16_CONSOLE
+`endif
+`ifdef JES16_TI68K
+`define JES16_CONSOLE
+`endif
+    wire        cpu_rests;                       // the system has stopped the 68030 in the middle of an access
+
+`ifdef JES16_CONSOLE
     // ------------------------------------------------------------------------
-    // 5. Sega Genesis: picture chip, Z80, sound chips and joypads around the MC68030
+    // 5. A game console or a calculator around the MC68030. The microSD card belongs to the RP2350B all the time, only the
+    //    boot menu writes text, and the network sleeps.
     // ------------------------------------------------------------------------
-    wire z80_runs;
+`ifdef JES16_GENESIS
+    // Sega Genesis: picture chip, Z80, sound chips and joypads
     jes16_genesis_core u_genesis (
         .clk_sys(clk_sys_50m), .clk_bus(clk_bus_100m), .rst_n(sys_rst_n), .rst_bus_n(rst_100m_n), .hold(ipc_cpu_hold),
         .cpu_a(fpga_a_bus), .cpu_d_out(fpga_d_in), .cpu_d_in(fpga_d_out), .fpga_d_oe(fpga_d_oe),
@@ -393,13 +403,31 @@ module jes16_ecp5_top (
         .z80_req(net1_req), .z80_word_addr(net1_addr), .z80_ack(net1_ack), .sdram_rdata(sdram_rdata),
         .pad1(ipc_pad1_state), .pad2(ipc_pad2_state),
         .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .vid_r(sys_r), .vid_g(sys_g), .vid_b(sys_b),
-        .pcm_req(pcm_req), .pcm_left(pcm_left), .pcm_right(pcm_right), .z80_runs(z80_runs)
+        .pcm_req(pcm_req), .pcm_left(pcm_left), .pcm_right(pcm_right), .z80_runs(led_z80)
     );
+    assign cpu_rests = 1'b0;
+`else
+    // TI-89, TI-92 Plus and Voyage 200: flash memory, ports, timers, keys and display
+    jes16_ti_core u_ti (
+        .clk_sys(clk_sys_50m), .clk_bus(clk_bus_100m), .rst_n(sys_rst_n), .rst_bus_n(rst_100m_n), .hold(ipc_cpu_hold),
+        .cpu_a(fpga_a_bus), .cpu_d_out(fpga_d_in), .cpu_d_in(fpga_d_out), .fpga_d_oe(fpga_d_oe),
+        .cpu_rw(fpga_rw), .cpu_as_n(fpga_as_n), .cpu_ds_n(fpga_ds_n), .cpu_siz({fpga_siz1, fpga_siz0}),
+        .cpu_fc({fpga_fc2, fpga_fc1, fpga_fc0}), .cpu_rmc_n(fpga_rmc_n),
+        .cpu_data_dir(fpga_data_dir), .cpu_data_oe_n(fpga_data_oe_n), .cpu_dsack0_n(fpga_dsack0_n), .cpu_dsack1_n(fpga_dsack1_n),
+        .cpu_berr_n(fpga_berr_n), .cpu_ciin_n(fpga_ciin_n), .cpu_avec_n(fpga_avec_n), .ipl_n(fpga_ipl_n),
+        .cpu_req(cpu_req), .cpu_we(cpu_we), .cpu_word_addr(cpu_addr), .cpu_be(cpu_be), .cpu_wdata(cpu_wdata), .cpu_ack(cpu_ack), .sdram_rdata(sdram_rdata),
+        .key_valid(evt_valid), .key_event(evt_data),
+        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .vid_r(sys_r), .vid_g(sys_g), .vid_b(sys_b),
+        .pcm_req(pcm_req), .pcm_left(pcm_left), .pcm_right(pcm_right), .cpu_sleeps(cpu_rests)
+    );
+    assign {net0_req, net0_addr, net1_req, net1_addr} = 52'd0;
+    assign led_z80 = 1'b0;
+`endif
     assign sys_pic        = !ipc_cpu_hold;
     assign fpga_br_n      = 1'b1;
     assign cpu_halt_req_n = 1'b1;
     assign cpu_sw_rst_n   = 1'b1;
-    assign tty_tx_valid   = ipc_tty_valid;       // only the boot menu writes text
+    assign tty_tx_valid   = ipc_tty_valid;
     assign tty_tx_data    = ipc_tty_data;
 
     // Only reads on these two, nobody on the others
@@ -408,15 +436,14 @@ module jes16_ecp5_top (
     assign {blk_req, blk_we, blk_addr, blk_be, blk_wdata} = 63'd0;
     assign {vid_req, vid_urgent, vid_addr} = 27'd0;
 
-    // The microSD card belongs to the RP2350B all the time; the network sleeps
     assign {sd_clk, sd_cmd, sd_d3} = 3'bZZZ;
     assign sd_ready  = 1'b0;
     assign {eth_txd1, eth_txd0, eth_txen, eth1_txd1, eth1_txd0, eth1_txen, eth_mdc, eth_rst_n} = 8'd0;
     assign eth_mdio  = 1'bZ;
     assign ipc_irq_n = 1'b1;
-    assign led_z80   = z80_runs;
     assign led_eth   = 1'b0;
 `else
+    assign cpu_rests = 1'b0;
     // ------------------------------------------------------------------------
     // 5. 100 MHz MC68030 Bridge + ld(4) microSD + Dual 100M Ethernet (vioif0/1)
     // ------------------------------------------------------------------------
@@ -749,6 +776,6 @@ module jes16_ecp5_top (
     end
 
     assign ipc_uart_tx = uart_sh[0];
-    assign led_68k     = ~fpga_as_n;
+    assign led_68k     = ~fpga_as_n && !cpu_rests;
 
 endmodule

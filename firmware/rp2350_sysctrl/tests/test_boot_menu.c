@@ -427,6 +427,27 @@ static void another_card(uint8_t v) {
     vb.sd_claimed = false;
 }
 
+static int real_check(jes16_mode_t mode) { return jes16_bootmenu_check_bitstream(&bm, mode); }
+
+/* 'mode x' without a usable file for x: the running system goes on as if nothing had been asked */
+static void test_check_before_leaving(void) {
+    char resp[640];
+    jes16_sys_hal_t hal = vb_hal;
+    hal.validate_sd_bitstream = real_check;
+    static const jes16_mode_t from[] = { JES16_MODE_SEGA_GENESIS, JES16_MODE_TI68K_CAS, JES16_MODE_NETBSD_VIRT68K };
+    for (uint32_t i = 0u; i < 3u; i++) {
+        running(from[i]);
+        sys.mode_unknown = false;
+        bm.open = false; vb.cpu_hold = false;
+        const uint32_t holds = vb.holds;
+        assert(jes16_cli_exec(&sys, &hal, "mode mac", resp, sizeof(resp)) != 0);                                    /* no file */
+        assert(vb.holds - holds == (i == 2u ? 1u : 0u) && !vb.cpu_hold && !vb.sd_claimed && vb.violations == 0u);    /* virt68k uses the card itself */
+        vb.card_in = false;
+        assert(jes16_cli_exec(&sys, &hal, "mode mac", resp, sizeof(resp)) != 0 && !vb.cpu_hold);
+    }
+    printf("  [PASS] A system that cannot be started leaves the running one alone\n");
+}
+
 static void test_saves_beside_the_game(void) {
     /* A CLI command that does not load anything leaves the game alone: holding the CPU would start it again */
     char resp[640];
@@ -471,6 +492,50 @@ static void test_saves_beside_the_game(void) {
 
     assert(vb.violations == 0u);
     printf("  [PASS] Saving beside the running game: controls served, a wrong command changes nothing, a save it does not know is kept\n");
+}
+
+/* An error can leave the old or the new copy behind without a name. That is harmless, but this card has only 0.5 MB. */
+static void fresh_card(uint8_t v) { card_with_game(); to_menu(); start_it(); game_saves(v); play_s(4u); }
+
+/* The card is pulled after any of the writes of a save, the game saves again meanwhile, and the card comes back; and any
+ * single read goes wrong. The file has the latest afterwards, and there is none beside it that nobody would read. */
+static void test_saves_at_every_step(void) {
+    card_with_game();
+    to_menu(); start_it(); game_saves(1u); play_s(4u);
+    uint32_t n = vb.card_writes, reads = vb.card_reads;
+    game_saves(2u); play_s(4u);
+    const uint32_t all = vb.card_writes - n, all_reads = vb.card_reads - reads;
+    assert(all > 32u && all < 250u && all_reads > 40u);
+    uint8_t v = 3u;
+    for (uint32_t i = 1u; i <= all; i++) {
+        if (i % 16u == 0u) fresh_card((uint8_t)(v - 1u));
+        game_saves(v); vb.pull_after = i; play_s(4u);
+        assert(vb.pull_after == 0u && !vb.card_in);
+        game_saves(++v); play_s(2u);
+        vb.card_in = true; play_s(14u);
+        assert(file_has(v) && !bm.saves.dirty && vb_card_get("/GENESIS/SAVES/AGAM1234.NW1", got, 1u) < 0);
+        v++;
+    }
+    for (uint32_t i = 1u; i <= all_reads; i++) {
+        if (i % 16u == 0u) fresh_card((uint8_t)(v - 1u));
+        game_saves(v); vb.fail_read = i;
+        while (vb.fail_read) play_s(1u);
+        game_saves(++v); play_s(24u);
+        assert(file_has(v) && !bm.saves.dirty && vb_card_get("/GENESIS/SAVES/AGAM1234.NW1", got, 1u) < 0);
+        v++;
+    }
+    to_menu(); reads = vb.card_reads; start_it();
+    const uint32_t start_reads = vb.card_reads - reads;
+    uint32_t refused_starts = 0u;
+    for (uint32_t i = start_reads - 50u; i <= start_reads; i++) {
+        to_menu(); vb.fail_read = i;
+        act(JES16_MENU_ACT_BOOT);
+        if (!bm.open) assert(ram_has((uint8_t)(v - 1u)));
+        else refused_starts++;
+        vb.fail_read = 0u;
+    }
+    assert(refused_starts > 10u && vb.violations == 0u);
+    printf("  [PASS] Card pulled after each of the %u writes of a save, each of its %u reads failing once: the latest save is in the file\n", (unsigned)all, (unsigned)all_reads);
 }
 
 static void test_saves(void) {
@@ -681,7 +746,9 @@ int test_boot_menu_main(void) {
     test_foreign_bitstream();
     test_no_card();
     test_genesis_files();
+    test_saves_at_every_step();
     test_saves();
+    test_check_before_leaving();
     test_saves_beside_the_game();
     test_dock_entry();
     printf("ALL BOOT MENU TESTS PASSED!\n");

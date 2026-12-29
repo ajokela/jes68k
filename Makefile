@@ -11,7 +11,7 @@ VERILATOR  := $(if $(OSS_CAD),$(OSS_CAD)/verilator,verilator)
 ARM_GCC    := arm-none-eabi-gcc
 QEMU_ARM   := qemu-system-arm
 
-.PHONY: genesis-board test-cosim-genesis-game test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream bitstream-genesis firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-cosim-win311 genesis-core genesis-sound test-genesis test-cosim-genesis test-genesis-local clean
+.PHONY: ti-core ti-board test-ti test-cosim-ti bitstream-ti genesis-board test-cosim-genesis-game test-page all pcb fab enclosures blender blender-6layer blender-anim-720p jev-judge bitstream bitstream-genesis firmware wasm serve fetch-netbsd fetch-genesis fetch-amiga netbsd-disk linux-m68k win311 sunos-disk openbsd-disk test test-fw test-emu test-rtl test-hw test-cosim test-cosim-win311 genesis-core genesis-sound test-genesis test-cosim-genesis test-genesis-local clean
 
 all: test
 
@@ -94,6 +94,7 @@ wasm:
 	  firmware/rp2350_sysctrl/src/jes16_boot.c \
 	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
 	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	  /tmp/jes16_wasm_obj/*.o \
 	  -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=JES16Module \
 	  -sINITIAL_MEMORY=201326592 -sALLOW_MEMORY_GROWTH=1 \
@@ -148,7 +149,14 @@ test-emu:
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  emulator/tests/test_jes16_emu.c \
-	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_emu && /tmp/jes16_test_emu && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu
+	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_emu && /tmp/jes16_test_emu
+	$(CC) $(CFLAGS) -Iemulator/include -Iemulator/third_party/musashi -Iboot/m68k_bootrom -Ifirmware/rp2350_sysctrl/include \
+	  -DMUSASHI_CNF=\"jes16_m68kconf.h\" \
+	  $(EMU_SRCS) \
+	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
+	  firmware/rp2350_sysctrl/src/jes16_bt.c \
+	  emulator/tests/test_ti68k.c \
+	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_ti68k && /tmp/jes16_test_ti68k && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu /tmp/jes16_test_ti68k
 	node emulator/tests/test_wasm.mjs
 	python3 tools/jes16_dev_server.py --selftest
 
@@ -158,7 +166,8 @@ PAGE_PYTHON ?= python3
 # The Genesis: the same top level, with the console's chips between the 68030 and the picture
 GENESIS_RTL := \
 	rtl/genesis/jes16_genesis_core.v \
-	rtl/genesis/jes16_gen_bus.v \
+	rtl/jes16_m68030_port.v \
+	rtl/jes16_tdpram8.v \
 	rtl/genesis/jes16_gen_video.v \
 	rtl/genesis/jes16_gen_vdp.v \
 	rtl/genesis/jes16_gen_z80.v \
@@ -166,27 +175,44 @@ GENESIS_RTL := \
 	rtl/genesis/jes16_gen_psg.v \
 	rtl/genesis/jes16_gen_sound.v
 
-GENESIS_TOP_RTL := \
+TI_RTL := \
+	rtl/ti/jes16_ti_core.v \
+	rtl/ti/jes16_ti_lcd.v \
+	rtl/ti/jes16_ti_monitor_ram.v \
+	rtl/ti/jes16_ti_label_rom.v \
+	rtl/jes16_m68030_port.v \
+	rtl/jes16_tdpram8.v
+
+# What every console's bitstream has around its own chips
+CONSOLE_TOP_RTL := \
 	rtl/jes16_sdram_ctrl.v \
 	rtl/jes16_sdram_arbiter.v \
 	rtl/jes16_hdmi_vt100.v \
 	rtl/jes16_hdmi_audio.v \
 	rtl/jes16_ipc_sdram_loader.v \
 	rtl/jes16_cpu_clk_out.v \
-	$(GENESIS_RTL) \
 	rtl/jes16_ecp5_top.v
 
-bitstream-genesis:
+# $(1) = file name, $(2) = what the top level is told to build, $(3) = its own chips
+define console_bitstream
 	mkdir -p build
-	$(YOSYS) -l build/yosys_genesis.log -q -p "read_verilog -DJES16_GENESIS $(GENESIS_TOP_RTL); synth_ecp5 -top jes16_ecp5_top -json build/jes16_genesis_top.json"
-	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_genesis_top.json --textcfg build/jes16_genesis.config --report build/jes16_genesis_pnr_report.json
-	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_genesis.config build/jes16_genesis.bit
-	python3 -c 'import struct; d=open("build/jes16_genesis.bit","rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] Genesis bitstream: build/jes16_genesis.bit ({len(d)/1024:.1f} KB)")'
+	$(YOSYS) -l build/yosys_$(1).log -q -p "read_verilog -D$(2) $(3) $(CONSOLE_TOP_RTL); synth_ecp5 -top jes16_ecp5_top -json build/jes16_$(1)_top.json"
+	$(NEXTPNR) --85k --package CABGA381 --speed 6 --lpf hardware/jes16_rev01.lpf --json build/jes16_$(1)_top.json --textcfg build/jes16_$(1).config --report build/jes16_$(1)_pnr_report.json
+	$(ECPPACK) --compress --freq 62.0 --spimode qspi build/jes16_$(1).config build/jes16_$(1).bit
+	python3 -c 'import struct; f="build/jes16_$(1).bit"; d=open(f,"rb").read(); s=d.find(b"\xbd\xb3"); i=d.find(b"\xe2\x00\x00\x00",s); idc=struct.unpack(">I",d[i+4:i+8])[0]; assert s>=0 and idc==0x41113043, f"Bad ECP5 bitstream: sync={s} id=0x{idc:08X}"; print(f"  [PASS] $(1) bitstream: {f} ({len(d)/1024:.1f} KB)")'
+endef
+
+bitstream-genesis:
+	$(call console_bitstream,genesis,JES16_GENESIS,$(GENESIS_RTL))
+
+bitstream-ti:
+	$(call console_bitstream,ti68k,JES16_TI68K,$(TI_RTL))
 
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311_own_programs.py
+	$(PAGE_PYTHON) emulator/tests/test_page_ti.py $(if $(TI_ROM),--rom $(TI_ROM))
 
 # Cartridge dock and boot menu: the console's client runs against the dock's own command handler
 DOCK_AND_MENU_SRCS := \
@@ -195,6 +221,8 @@ DOCK_AND_MENU_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_bootmenu.c \
 	firmware/rp2350_sysctrl/src/jes16_saves.c \
 	firmware/rp2350_sysctrl/src/jes16_fat32_write.c \
+	firmware/rp2350_sysctrl/src/jes16_ti.c \
+	firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	firmware/cart_dock_genesis/src/dg64_dock.c \
 	firmware/rp2350_sysctrl/tests/virtual_board.c \
 	firmware/rp2350_sysctrl/tests/test_dock_client.c \
@@ -224,6 +252,15 @@ test-fw:
 	  firmware/rp2350_sysctrl/src/jes16_sdspi.c \
 	  firmware/rp2350_sysctrl/tests/test_sdspi.c \
 	  -o /tmp/jes16_test_sdspi && /tmp/jes16_test_sdspi && rm -f /tmp/jes16_test_sdspi
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	  firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
+	  firmware/rp2350_sysctrl/tests/test_ti_keys.c \
+	  -o /tmp/jes16_test_ti_keys && /tmp/jes16_test_ti_keys && rm -f /tmp/jes16_test_ti_keys
+	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c emulator/src/jes16_ti68k.c \
+	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/test_ti_system.c \
+	  -o /tmp/jes16_test_ti_system && /tmp/jes16_test_ti_system && rm -f /tmp/jes16_test_ti_system
 	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
 	  boot/m68k_bootrom/jes16_bootinfo.c \
 	  boot/m68k_bootrom/test_bootinfo.c \
@@ -315,6 +352,8 @@ COSIM_C_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	firmware/rp2350_sysctrl/src/jes16_bt.c \
 	firmware/rp2350_sysctrl/src/jes16_menu.c \
+	firmware/rp2350_sysctrl/src/jes16_ti.c \
+	firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	boot/m68k_bootrom/jes16_bootinfo.c \
 	emulator/src/jes16_stage2_rom.c
 
@@ -451,6 +490,14 @@ test-genesis: genesis-core genesis-sound
 	@set -e; p=""; for g in "reset pitch level envelope" "ssg algorithms lfo channel3 dac" "timers keys psg mix" paper; do $(SND)/test_sound $$g & p="$$p $$!"; done; for i in $$p; do wait $$i; done
 
 # The whole board with the Genesis bitstream's design: menu, SD card, 68030, joypad, saves, cartridge dock. The parts run side by side.
+# The TI calculators' chips against our emulator, with a 68030 model on their pins. Our own demo program comes out of the
+# emulator; TI_ROM=file also starts your own calculator software (stays out of the project)
+TI_TMP := /tmp/jes16_ti
+ti-core:
+	$(call genesis_c_objs,$(foreach f,read8 read16 read32 write8 write16 write32 mon_read16 mon_write8,-Djes16_ti68k_$(f)=pin_ti68k_$(f)),$(TI_TMP)/core_obj)
+	$(VERILATOR) --cc --exe --build -j 0 -O3 --x-assign fast --public-flat-rw $(GENESIS_WARN) --top-module jes16_ti_core --Mdir $(TI_TMP)/core \
+	  -CFLAGS "$(GENESIS_CXXFLAGS)" -LDFLAGS "$$(echo $(TI_TMP)/core_obj/*.o) -lz -lm" $(TI_RTL) $(CURDIR)/cosim/ti/test_core.cpp >/dev/null
+
 GENESIS_BOARD_C_SRCS := $(COSIM_C_SRCS) \
 	firmware/rp2350_sysctrl/src/jes16_bootmenu.c \
 	firmware/rp2350_sysctrl/src/jes16_dock.c \
@@ -462,14 +509,54 @@ GENESIS_BOARD_C_SRCS := $(COSIM_C_SRCS) \
 	firmware/cart_dock_genesis/src/dg64_bus.c \
 	firmware/cart_dock_genesis/src/dg64_dock.c
 
-genesis-board: genesis-core
-	mkdir -p $(GENESIS_TMP)/board_obj
-	@for f in $(MUSASHI_SRCS) $(GENESIS_BOARD_C_SRCS); do \
-	  $(CC) -O2 -std=c11 -w $(GENESIS_C_INC) -Ifirmware/cart_dock_genesis/include -c $$f -o $(GENESIS_TMP)/board_obj/$$(basename $$f .c).o || exit 1; \
+# $(call console_board,folder,define,its Verilog,C files it does not need)
+define console_board
+	mkdir -p $(1)/board_obj
+	rm -f $(1)/board_obj/*.o
+	@for f in $(MUSASHI_SRCS) $(filter-out $(4),$(GENESIS_BOARD_C_SRCS)); do \
+	  $(CC) -O2 -std=c11 -w $(GENESIS_C_INC) -Ifirmware/cart_dock_genesis/include -DM68K_EMULATE_FC=1 -c $$f -o $(1)/board_obj/$$(basename $$f .c).o || exit 1; \
 	done
-	$(VERILATOR) --cc --exe --build -j 0 -O3 -DJES16_GENESIS -Wno-lint -Wno-MULTIDRIVEN -Wno-fatal --top-module jes16_board_tb --Mdir $(GENESIS_TMP)/board \
-	  -CFLAGS "$(GENESIS_CXXFLAGS) -I$(CURDIR)/firmware/cart_dock_genesis/include -DJES16_GENESIS" -LDFLAGS "$$(echo $(GENESIS_TMP)/board_obj/*.o) -lz -lm" \
-	  $(COSIM_RTL_SRCS) $(GENESIS_RTL) cosim/jes16_board_tb.v cosim/jes16_full_cosim.cpp >/dev/null
+	$(VERILATOR) --cc --exe --build -j 0 -O3 -D$(2) -Wno-lint -Wno-MULTIDRIVEN -Wno-fatal --top-module jes16_board_tb --Mdir $(1)/board \
+	  -CFLAGS "$(GENESIS_CXXFLAGS) -I$(CURDIR)/firmware/cart_dock_genesis/include -D$(2)" -LDFLAGS "$$(echo $(1)/board_obj/*.o) -lz -lm" \
+	  $(COSIM_RTL_SRCS) $(3) cosim/jes16_board_tb.v cosim/jes16_full_cosim.cpp >/dev/null
+endef
+
+genesis-board: genesis-core
+	$(call console_board,$(GENESIS_TMP),JES16_GENESIS,$(GENESIS_RTL))
+
+ti-board: ti-core
+	$(call console_board,$(TI_TMP),JES16_TI68K,$(TI_RTL),%/dg64_bus.c %/dg64_dock.c)
+
+# The calculator's chips in the FPGA against the emulator: random accesses on all four models, sleep, speed and sound, our program
+test-ti: ti-core
+	PYTHONDONTWRITEBYTECODE=1 python3 tools/build_ti_monitor.py --check
+	cd $(TI_TMP) && { SEED=1 core/Vjes16_ti_core random 20000 & a=$$!; SEED=2 core/Vjes16_ti_core random 20000 & b=$$!; core/Vjes16_ti_core own & c=$$!; \
+	  core/Vjes16_ti_core play demo 90 demo.ppm 40:1:5; d=$$?; wait $$a; a=$$?; wait $$b; b=$$?; wait $$c; c=$$?; [ $$a$$b$$c$$d = 0000 ]; }
+
+# What TI's own software archives, through the controller's code to the card and back: make test-ti-software ROM=/path/to/dump.rom
+.PHONY: test-ti-software
+test-ti-software:
+	mkdir -p $(TI_TMP)/software
+	@for f in $(MUSASHI_SRCS); do \
+	  $(CC) -O2 -std=c11 -w -Iemulator/include -Iemulator/third_party/musashi -DMUSASHI_CNF=\"jes16_m68kconf.h\" -c $$f -o $(TI_TMP)/software/$$(basename $$f .c).o || exit 1; \
+	done
+	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include -Iemulator/third_party/musashi \
+	  -Iboot/m68k_bootrom -DMUSASHI_CNF=\"jes16_m68kconf.h\" $(EMU_SRCS) $(TI_TMP)/software/*.o \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c \
+	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/test_ti_software.c -lm -o $(TI_TMP)/software/test
+	$(TI_TMP)/software/test "$(ROM)" $(TI_TMP)/software
+
+# The same with TI's own software, if you have a ROM dump: make test-ti-rom ROM=/path/to/dump.rom (stays out of the project)
+.PHONY: test-ti-rom
+test-ti-rom: ti-board
+	cd $(TI_TMP) && core/Vjes16_ti_core reference "$(ROM)" 1100 rom.txt && { core/Vjes16_ti_core play "$(ROM)" 1100 rom.ppm & a=$$!; \
+	  board/Vjes16_board_tb rom rom.txt "$(ROM)" rom_board.ppm; b=$$?; wait $$a; a=$$?; [ $$a$$b = 00 ]; }
+
+test-cosim-ti: ti-board
+	cd $(TI_TMP) && board/Vjes16_board_tb write archive.89u && core/Vjes16_ti_core reference demo 60 own.txt && core/Vjes16_ti_core reference demo 60 own1.txt 40:1:5 && \
+	  core/Vjes16_ti_core reference archive.89u 260 archive.txt 100:4:1,200:4:1 && \
+	  { board/Vjes16_board_tb archive own.txt archive.txt archive.ppm & a=$$!; board/Vjes16_board_tb own own.txt own1.txt own.ppm; b=$$?; wait $$a; a=$$?; [ $$a$$b = 00 ]; }
 
 # Any cartridge file through the dock: make test-cosim-genesis-game GAME=/path/to/game.gen (stays out of the project)
 test-cosim-genesis-game: genesis-board

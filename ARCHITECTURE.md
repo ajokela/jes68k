@@ -246,6 +246,7 @@ A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by a `
 | I2S Audio | [`rtl/jes16_hdmi_audio.v`](rtl/jes16_hdmi_audio.v) | Stereo 48 kHz I2S transmitter for `PCM5102A` + hardware mute control |
 | IPC Loader & HID | [`rtl/jes16_ipc_sdram_loader.v`](rtl/jes16_ipc_sdram_loader.v) | 9-command SPI Mode-0 slave (SDRAM DMA, CPU reset/SD handoff, HDMI menu draw, unified BT/USB HID bridge) |
 | Sega Genesis | [`rtl/genesis/`](rtl/genesis/) | Picture chip, Z80, YM2612, SN76489, joypads, cartridge banks and battery RAM around the real `MC68030`; takes the place of the `virt68k` devices in its own bitstream (`make bitstream-genesis`, [details](docs/07-fpga-systems-plan.md)) |
+| TI calculators | [`rtl/ti/`](rtl/ti/) | Display with gray levels, keys, timers, flash memory and beeper of a TI-89, TI-89 Titanium, TI-92 Plus or Voyage 200, and 8 KB for the 68030's helper program ([`boot/ti68k_monitor/`](boot/ti68k_monitor/)); its own bitstream (`make bitstream-ti`, [details](docs/07-fpga-systems-plan.md)) |
 | Multi-Mode Logic | [`rtl/jes16_mac_ti_genesis_modes.v`](rtl/jes16_mac_ti_genesis_modes.v) | Early sketch for Classic Mac and TI-68k; not part of any FPGA design yet (section 8) |
 
 ---
@@ -427,7 +428,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 
 ## 8. Multi-System Target Matrix (9 68K Worlds)
 
-Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA designs cover four of them so far:** Linux, Win311-030 and Genesis games start in the full-board simulation (`make test-cosim`, `make test-cosim-win311`, `make test-cosim-genesis`), and NetBSD uses the same devices as Linux. The other five need chipset logic that has not been written for the FPGA yet ([plan](docs/07-fpga-systems-plan.md)), and no board has been built. On the board the real `MC68030` + `MC68882` run the software of every system; the FPGA is the rest of the machine.
+Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA designs cover five of them so far:** Linux, Win311-030, Genesis games and TI calculators start in the full-board simulation (`make test-cosim`, `make test-cosim-win311`, `make test-cosim-genesis`, `make test-cosim-ti`), and NetBSD uses the same devices as Linux. The other four need chipset logic that has not been written for the FPGA yet ([plan](docs/07-fpga-systems-plan.md)), and no board has been built. On the board the real `MC68030` + `MC68882` run the software of every system; the FPGA is the rest of the machine.
 
 | # | System / OS | CPU / MMU / FPU Mode | Video & Audio | Storage, Network & Input |
 |---|---|---|---|---|
@@ -488,7 +489,7 @@ flowchart TD
    * Shared Hirose microSD SPI SDHC card IC model (`CMD0/8/55/41/58/17/24`)
    * `W25Q128JVSIQ` 16 MB QSPI Flash IC model
    * Dual `LAN8720A` 100BASE-TX RMII PHY + shared Clause-22 MDIO models
-   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — verified end-to-end by booting a real `Linux 6.12` kernel and Win311-030 (`make test-cosim-win311`) through the unmodified FPGA RTL. `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
+   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — verified end-to-end by booting a real `Linux 6.12` kernel and Win311-030 (`make test-cosim-win311`) through the unmodified FPGA RTL. `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu; `make test-cosim-ti` with the calculators': menu, software from the SD card, keys, what the user archives, and back. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
 2. **Real ARMv8-M Cortex-M33 Firmware Verification (`QEMU mps2-an505`):** Cross-compiles the actual RP2350B & `JES-DG64` C11 firmware modules with `arm-none-eabi-gcc -mcpu=cortex-m33 -march=armv8-m.main+fp+dsp`, executes them inside QEMU Cortex-M33, and audits the flashable `build/jes16_sysctrl.uf2` & `build/jes_dg64_dock.uf2` binaries via `picotool`.
 
 ---

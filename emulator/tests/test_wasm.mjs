@@ -121,29 +121,33 @@ assert.ok(macAudioN > 0, "Mac ASC audio ring buffer empty");
 Mod._free(aLPtr);
 Mod._free(aRPtr);
 
-// Verify TI-89 / TI-92 Plus Mode (MC68000 + 240x128 4-Level Grayscale LCD + 10x8 Keypad + Enter Eval!) in WASM!
+// The calculator: our own program on TI-92 Plus style hardware, typed on through the shared key table
 assert.equal(Mod._jes16_wasm_boot_ti68k_builtin(), 1, "WASM TI-92+ built-in OS boot failed");
 for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
 // Type "2+2" + Enter and verify MC68000 stays responsive (no 68020 libgcc trap!)
-for (const [col, row] of [[3, 3], [4, 5], [3, 3], [3, 5]]) {
-  Mod._jes16_wasm_ti68k_key(col, row, 1);
-  for (let f = 0; f < 2; f++) Mod._jes16_wasm_step_frame();
-  Mod._jes16_wasm_ti68k_key(col, row, 0);
-  for (let f = 0; f < 2; f++) Mod._jes16_wasm_step_frame();
+const tiPicture = () => { Mod._jes16_wasm_step_frame(); const at = Mod._jes16_wasm_fb_ptr(); return Buffer.from(Mod.HEAPU8.slice(at, at + Mod._jes16_wasm_fb_size())); };
+const tiBefore = tiPicture();
+for (const key of [0x32, 0x2B, 0x32, 0x0D]) {
+  Mod._jes16_wasm_ti68k_type(1, key, 0, 1);
+  for (let f = 0; f < 3; f++) Mod._jes16_wasm_step_frame();
+  Mod._jes16_wasm_ti68k_type(1, key, 0, 0);
+  for (let f = 0; f < 3; f++) Mod._jes16_wasm_step_frame();
 }
+assert.ok(!tiBefore.equals(tiPicture()), "typing on the calculator does not change its picture");
 for (let f = 0; f < 10; f++) Mod._jes16_wasm_step_frame();
 const tiEnterTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
 assert.ok(tiEnterTelem.pc >= 0x400120 && (tiEnterTelem.pc & 1) === 0 && tiEnterTelem.dasm !== "rte",
   `TI-92+ trapped after Enter: pc=0x${tiEnterTelem.pc.toString(16)} dasm=${tiEnterTelem.dasm}`);
-Mod._jes16_wasm_ti68k_key(8, 4, 1); // F4 (4-Level Grayscale Demo)
+Mod._jes16_wasm_ti68k_type(1, 0x87, 0, 1); // F4 (4-Level Grayscale Demo)
 for (let f = 0; f < 4; f++) Mod._jes16_wasm_step_frame();
-Mod._jes16_wasm_ti68k_key(8, 4, 0);
+Mod._jes16_wasm_ti68k_type(1, 0x87, 0, 0);
 for (let f = 0; f < 16; f++) Mod._jes16_wasm_step_frame();
 const tiTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
 assert.equal(tiTelem.mode, 3, "Expected TI-68k mode 3");
 assert.equal(tiTelem.ti_loaded, 1);
 assert.ok(tiTelem.ti_ai1 >= 40, "TI-68k Auto-Int 1 ticks missing");
-assert.ok(tiTelem.ti_swaps >= 4, "TI-68k 4-level grayscale $600010 plane swaps missing");
+assert.ok(tiTelem.ti_swaps >= 40, "the calculator's picture is not refreshed");
+assert.ok(tiTelem.ti_lcd >= 0x4C00 && tiTelem.ti_lcd <= 0x7C00 && tiTelem.ti_lcd % 0x1000 === 0xC00, "display window outside the calculator's RAM");
 
 // Verify RP2350B MicroSD On-Screen Boot Menu + Built-In Bluetooth 5.2 (RM2 Classic+BLE) Bridge in jes16.wasm!
 const menuCnt = Mod._jes16_wasm_menu_enter(0);
