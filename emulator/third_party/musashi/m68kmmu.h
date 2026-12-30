@@ -39,7 +39,24 @@ typedef struct {
 	uint   desc_addr;
 	uint16 status;    /* MC68030 MMUSR bits */
 	int    fault;     /* 1 = trigger Bus Error */
+#if M68K_EXTERNAL_BUS
+	int    ci;        /* CI bit of the page descriptor or of TT0/TT1 */
+#endif
 } pmmu_walk_t;
+
+#if M68K_EXTERNAL_BUS
+/* A table search on the pins: a bus error ends it with B set in the MMUSR */
+static int pmmu_table_berr;
+#define PMMU_RD(A)      m68kx_table(A, 0, 0, &pmmu_table_berr)
+#define PMMU_WR(A, V)   (void)m68kx_table(A, 1, V, &pmmu_table_berr)
+#define PMMU_CHECK()    do { if (pmmu_table_berr) { res.status = (uint16)(0x8000u | level); res.fault = 1; return res; } } while (0)
+#define PMMU_CI(V)      res.ci = (V)
+#else
+#define PMMU_RD(A)      m68k_read_memory_32(A)
+#define PMMU_WR(A, V)   m68k_write_memory_32(A, V)
+#define PMMU_CHECK()
+#define PMMU_CI(V)
+#endif
 
 /*
  * MC68030 MMUSR bits:
@@ -59,11 +76,14 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 	res.desc_addr = 0;
 	res.status    = 0;
 	res.fault     = 0;
+	PMMU_CI(0);
 
 	/* Transparent Translation check (TT0 / TT1) */
 	if (pmmu_tt_match(m68ki_cpu.mmu_tt0, addr_in, fc, is_write) ||
 	    pmmu_tt_match(m68ki_cpu.mmu_tt1, addr_in, fc, is_write)) {
 		res.status = 0x0040u; /* T bit */
+		PMMU_CI(((pmmu_tt_match(m68ki_cpu.mmu_tt0, addr_in, fc, is_write) ? m68ki_cpu.mmu_tt0 : 0u) |
+		         (pmmu_tt_match(m68ki_cpu.mmu_tt1, addr_in, fc, is_write) ? m68ki_cpu.mmu_tt1 : 0u)) & 0x0400u);
 		return res;
 	}
 
@@ -131,20 +151,21 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 		if (dt == 2u) {
 			is_long   = 0;
 			desc_addr = tptr + (idx * 4u);
-			desc_lo   = m68k_read_memory_32(desc_addr);
+			desc_lo   = PMMU_RD(desc_addr);
 			desc_hi   = desc_lo;
 			dt        = desc_lo & 3u;
 			has_limit = 0u;
 		} else {
 			is_long   = 1;
 			desc_addr = tptr + (idx * 8u);
-			desc_hi   = m68k_read_memory_32(desc_addr);
-			desc_lo   = m68k_read_memory_32(desc_addr + 4u);
+			desc_hi   = PMMU_RD(desc_addr);
+			desc_lo   = PMMU_RD(desc_addr + 4u);
 			dt        = desc_hi & 3u;
 			lim_word  = desc_hi;
 			has_limit = 1u;
 		}
 		res.desc_addr = desc_addr;
+		PMMU_CHECK();
 
 		if (dt == 0u) {
 			res.status = (uint16)(0x0400u | level); /* Invalid */
@@ -175,10 +196,12 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 				uint new_hi = desc_hi | 0x00000008u; /* U */
 				if (is_write) new_hi |= 0x00000010u; /* M */
 				if (new_hi != desc_hi) {
-					m68k_write_memory_32(desc_addr, new_hi);
+					PMMU_WR(desc_addr, new_hi);
 					desc_hi = new_hi;
 				}
 			}
+			PMMU_CHECK();
+			PMMU_CI(desc_hi & 0x40u);
 			uint page_base = desc_lo & 0xFFFFFF00u;
 			uint off_mask  = (shift >= 32u) ? 0u : (0xFFFFFFFFu >> shift);
 			res.phys_addr  = (page_base & ~off_mask) | (addr_in & off_mask);
@@ -195,14 +218,15 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 			uint ind_hi, ind_lo;
 			if (dt == 2u) {
 				is_long = 0;
-				ind_lo  = m68k_read_memory_32(ind_addr);
+				ind_lo  = PMMU_RD(ind_addr);
 				ind_hi  = ind_lo;
 			} else {
 				is_long = 1;
-				ind_hi  = m68k_read_memory_32(ind_addr);
-				ind_lo  = m68k_read_memory_32(ind_addr + 4u);
+				ind_hi  = PMMU_RD(ind_addr);
+				ind_lo  = PMMU_RD(ind_addr + 4u);
 			}
 			res.desc_addr = ind_addr;
+			PMMU_CHECK();
 			if ((ind_hi & 3u) != 1u) {
 				res.status = (uint16)(0x0400u | level);
 				res.fault  = 1;
@@ -223,10 +247,12 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 			if (update_um) {
 				uint new_hi = ind_hi | 0x00000008u | (is_write ? 0x00000010u : 0u);
 				if (new_hi != ind_hi) {
-					m68k_write_memory_32(ind_addr, new_hi);
+					PMMU_WR(ind_addr, new_hi);
 					ind_hi = new_hi;
 				}
 			}
+			PMMU_CHECK();
+			PMMU_CI(ind_hi & 0x40u);
 			uint page_base = ind_lo & 0xFFFFFF00u;
 			uint off_mask  = (shift >= 32u) ? 0u : (0xFFFFFFFFu >> shift);
 			res.phys_addr  = (page_base & ~off_mask) | (addr_in & off_mask);
@@ -238,7 +264,8 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 
 		/* Mark table descriptor Used (bit 3) if needed */
 		if (update_um && !(desc_hi & 0x00000008u)) {
-			m68k_write_memory_32(desc_addr, desc_hi | 0x00000008u);
+			PMMU_WR(desc_addr, desc_hi | 0x00000008u);
+			PMMU_CHECK();
 		}
 		tptr = desc_lo & 0xFFFFFFF0u;
 	}
@@ -248,8 +275,96 @@ static pmmu_walk_t pmmu_walk(uint addr_in, uint fc, uint is_write, int max_level
 	return res;
 }
 
+#if M68K_EXTERNAL_BUS
+/* The 68030's own address translation cache: 22 entries, any page in any of them (MC68030UM 9.4) */
+static struct { uint la, pa, used; uint8 fc, valid, bus_error, ci, wp, m; } xatc[22];
+static uint xatc_clock;
+
+static void xatc_flush(uint la, uint fc, uint fcmask, int whole_space)
+{
+	for (int i = 0; i < 22; i++)
+		if (((xatc[i].fc ^ fc) & fcmask) == 0u && (whole_space || xatc[i].la == (la & ~m68ki_cpu.mmu_page_mask))) xatc[i].valid = 0;
+}
+
+static int xatc_find(uint la, uint fc)
+{
+	for (int i = 0; i < 22; i++)
+		if (xatc[i].valid && xatc[i].fc == (fc & 7u) && xatc[i].la == (la & ~m68ki_cpu.mmu_page_mask)) return i;
+	return -1;
+}
+
+/* Table search that ends in a new entry; a search that fails leaves one with B set */
+static int xatc_load(uint la, uint fc, int is_write)
+{
+	int i, slot = xatc_find(la, fc);
+	pmmu_walk_t w;
+	if (slot >= 0) xatc[slot].valid = 0;
+	pmmu_table_berr = 0;
+	w = pmmu_walk(la, fc, (uint)is_write, 4, 1);
+	m68kx_table_end();
+	if (slot < 0) {
+		slot = 0;
+		for (i = 0; i < 22; i++) {
+			if (!xatc[i].valid) { slot = i; break; }
+			if (xatc[i].used < xatc[slot].used) slot = i;
+		}
+	}
+	xatc[slot].la = la & ~m68ki_cpu.mmu_page_mask; xatc[slot].fc = fc & 7u; xatc[slot].valid = 1;
+	xatc[slot].pa = w.phys_addr & ~m68ki_cpu.mmu_page_mask;
+	xatc[slot].wp = (w.status & 0x0800u) != 0u; xatc[slot].m = (w.status & 0x0200u) != 0u; xatc[slot].ci = w.ci != 0;
+	xatc[slot].bus_error = w.fault && !(w.status == (0x0800u | (w.status & 7u)));   /* write protection alone is kept as WP */
+	xatc[slot].used = ++xatc_clock;
+	return slot;
+}
+
+/* Logical to physical. 0 = done, 1 = this access ends in a bus error */
+int m68kx_translate(uint la, uint fc, int is_write, int is_rmw, uint *pa, int *ci)
+{
+	uint tt[2]; int i, transparent = 0;
+	*pa = la; *ci = 0;
+	if ((fc & 7u) == 7u) return 0;
+	tt[0] = m68ki_cpu.mmu_tt0; tt[1] = m68ki_cpu.mmu_tt1;
+	for (i = 0; i < 2; i++) {
+		if (is_rmw && !(tt[i] & 0x0100u)) continue;               /* read-modify-write needs RWM set */
+		if (pmmu_tt_match(tt[i], la, fc, (uint)is_write)) { *ci |= (tt[i] & 0x0400u) != 0u; transparent = 1; }
+	}
+	if (transparent || !m68ki_cpu.pmmu_enabled) return 0;
+	is_write |= is_rmw;                                               /* a locked read is checked like a write */
+	i = xatc_find(la, fc);
+	if (i < 0 || (is_write && !xatc[i].wp && !xatc[i].m && !xatc[i].bus_error)) i = xatc_load(la, fc, is_write);
+	xatc[i].used = ++xatc_clock;
+	if (xatc[i].bus_error || (is_write && xatc[i].wp)) return 1;
+	*pa = xatc[i].pa | (la & m68ki_cpu.mmu_page_mask);
+	*ci = xatc[i].ci;
+	return 0;
+}
+
+/* The bus error exception for a data access. Does not come back, except after a double bus fault. */
+void m68kx_raise_data(uint la, uint fc, int is_write, uint size, int is_rmw)
+{
+	m68ki_cpu.mmu_fault_addr = la;
+	m68ki_cpu.mmu_fault_ssw  = (uint16)(0x0100u | (is_rmw ? 0x0080u : 0u) | (is_write ? 0u : 0x0040u) | (size & 3u) << 4 | (fc & 7u));
+	m68ki_exception_bus_error();
+}
+
+/* The same for an instruction word that is used; the stages as in pmmu_translate_addr_with_fc() below */
+void m68kx_raise_fetch(uint la, uint fc)
+{
+	uint delta = la - REG_PPC;
+	m68ki_cpu.mmu_fault_addr = la;
+	if ((delta == 0u && (la & 0xFFFu) != 0xFFEu) || delta == 2u) m68ki_cpu.mmu_fault_ssw = (uint16)(0x8040u | (fc & 7u));
+	else if (delta == 4u)                                         m68ki_cpu.mmu_fault_ssw = (uint16)(0x4040u | (fc & 7u));
+	else                                                          m68ki_cpu.mmu_fault_ssw = (uint16)(0x0140u | (fc & 7u));
+	m68ki_exception_bus_error();
+}
+#endif
+
 static inline void pmmu_atc_flush(void)
 {
+#if M68K_EXTERNAL_BUS
+	xatc_flush(0, 0, 0, 1);
+	m68ki_refill();
+#endif
 	if (++m68ki_cpu.mmu_atc_gen == 0u) {
 		for (int i = 0; i < 256; i++) m68ki_cpu.mmu_atc[i].gen = 0u;
 		m68ki_cpu.mmu_atc_gen = 1u;
@@ -387,6 +502,10 @@ void m68881_mmu_ops(void)
 				uint load_addr = pmmu_get_ea(ea);
 				uint load_fc   = pmmu_decode_fc(modes & 0x1Fu);
 				uint is_write  = ((modes & 0x0200u) == 0u) ? 1u : 0u;
+#if M68K_EXTERNAL_BUS
+				if (m68ki_cpu.pmmu_enabled) (void)xatc_load(load_addr, load_fc, (int)is_write);
+				return;
+#endif
 				uint ps        = m68ki_cpu.mmu_ps;
 				uint page_mask = m68ki_cpu.mmu_page_mask;
 				uint va_page   = load_addr & ~page_mask;
@@ -410,6 +529,14 @@ void m68881_mmu_ops(void)
 			/* PFLUSH / PFLUSHA: 001x_xx00_xxxx_xxxx */
 			if ((modes & 0xE200u) == 0x2000u) {
 				uint fmode = (modes >> 10) & 7u;
+#if M68K_EXTERNAL_BUS
+				if (fmode == 4u || fmode == 6u) {
+					uint only = fmode == 6u ? pmmu_get_ea(ea) : 0u;
+					xatc_flush(only, pmmu_decode_fc(modes & 0x1Fu), (modes >> 5) & 7u, fmode == 4u);
+					m68ki_refill();
+					return;
+				}
+#endif
 				if (fmode == 6u) {
 					/* PFLUSH fc,#mask,<ea> — consume EA extension words! */
 					(void)pmmu_get_ea(ea);
@@ -429,6 +556,14 @@ void m68881_mmu_ops(void)
 				uint test_fc   = pmmu_decode_fc(modes & 0x1Fu);
 				uint is_write  = ((modes & 0x0200u) == 0u) ? 1u : 0u; /* R/W bit 9: 1=read, 0=write */
 				int  lvl       = (int)((modes >> 10) & 7u);
+#if M68K_EXTERNAL_BUS
+				if (lvl == 0 && m68ki_cpu.pmmu_enabled && xatc_find(test_addr, test_fc) >= 0) {
+					int e = xatc_find(test_addr, test_fc);
+					m68ki_cpu.mmu_sr = (uint16)((xatc[e].bus_error ? 0x8000u : 0u) | (xatc[e].wp ? 0x0800u : 0u) | (xatc[e].m ? 0x0200u : 0u));
+					return;
+				}
+				pmmu_table_berr = 0;
+#endif
 				if (lvl == 0) {
 					/* Level 0 = check TT0/TT1 only */
 					m68ki_cpu.mmu_sr = (pmmu_tt_match(m68ki_cpu.mmu_tt0, test_addr, test_fc, is_write) ||
@@ -436,6 +571,9 @@ void m68881_mmu_ops(void)
 					                   ? 0x0040u : 0x0000u;
 				} else {
 					pmmu_walk_t w = pmmu_walk(test_addr, test_fc, is_write, lvl, 0);
+#if M68K_EXTERNAL_BUS
+					m68kx_table_end();
+#endif
 					m68ki_cpu.mmu_sr = w.status;
 					if (modes & 0x0100u) {
 						REG_A[(modes >> 5) & 7u] = w.desc_addr;

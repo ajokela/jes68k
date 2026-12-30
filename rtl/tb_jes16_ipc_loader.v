@@ -8,6 +8,7 @@
 //   0x05 CMD_READ_WORD    (reads back 32-bit BE word from SDRAM with auto-inc!)
 //   0x06 CMD_SET_OVERLAY  (controls rom_overlay & bootrom_unmap for direct OS boot!)
 //   0x07 CMD_TTY_WRITE    (injects ANSI/VT100 boot menu bytes directly onto HDMI!)
+//   0x0A CMD_DISK_AREA    (which sectors of the card the system sees as its disk)
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -37,6 +38,7 @@ module tb_jes16_ipc_loader;
     reg  [31:0] dma_rdata = 32'h0;
     reg         dma_ack   = 1'b0;
 
+    wire [31:0] disk_start, disk_secs;
     wire        evt_valid;
     wire [31:0] evt_data;
     reg  [31:0] evt_cap [0:7];
@@ -55,6 +57,7 @@ module tb_jes16_ipc_loader;
         .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
         .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
         .ipc_mouse_dy(ipc_mouse_dy), .evt_valid(evt_valid), .evt_data(evt_data),
+        .disk_start(disk_start), .disk_secs(disk_secs),
         .ipc_mouse_valid(ipc_mouse_valid),
         .dma_req(dma_req), .dma_we(dma_we), .dma_word_addr(dma_word_addr),
         .dma_be(dma_be), .dma_wdata(dma_wdata), .dma_rdata(dma_rdata), .dma_ack(dma_ack)
@@ -245,6 +248,24 @@ module tb_jes16_ipc_loader;
             $display("  [FAIL] CMD_HID_EVENT: %0d events, %h %h %h", evt_n, evt_cap[0], evt_cap[1], evt_cap[2]);
             errors = errors + 1;
         end else $display("  [PASS] IPC CMD_HID_EVENT queues whole events in order and drops a torn one");
+
+        // 7. CMD_DISK_AREA (0x0A): both numbers change together, a torn command changes nothing
+        if (disk_start !== 32'd0 || disk_secs !== 32'd62914560) begin
+            $display("  [FAIL] before CMD_DISK_AREA: %0d, %0d", disk_start, disk_secs); errors = errors + 1;
+        end
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h0A, r0);
+        spi_xfer(8'h00, r0); spi_xfer(8'h02, r0); spi_xfer(8'h08, r0); spi_xfer(8'h01, r0);
+        spi_xfer(8'h00, r0); spi_xfer(8'h10, r0); spi_xfer(8'h00, r0);
+        if (disk_start !== 32'd0 || disk_secs !== 32'd62914560) begin $display("  [FAIL] half a CMD_DISK_AREA counts already"); errors = errors + 1; end
+        spi_xfer(8'h03, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h0A, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFF, r0); spi_xfer(8'hFF, r0); // torn
+        #100; ipc_cs_n = 1'b1; #200;
+        if (disk_start !== 32'h0002_0801 || disk_secs !== 32'h0010_0003) begin
+            $display("  [FAIL] CMD_DISK_AREA: %h, %h", disk_start, disk_secs); errors = errors + 1;
+        end else $display("  [PASS] IPC CMD_DISK_AREA sets start and size of the disk in one step");
 
         if (errors == 0) begin
             $display("ALL JES-16 RP2350B <-> ECP5 IPC SDRAM LOADER TESTS PASSED!");

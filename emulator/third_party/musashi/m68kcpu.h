@@ -1064,6 +1064,34 @@ char* m68ki_disassemble_quick(unsigned int pc, unsigned int cpu_type);
 extern uint pmmu_translate_addr(uint addr_in);
 extern uint pmmu_translate_addr_with_fc(uint addr_in, uint fc, uint is_write, uint is_ifetch);
 
+#if M68K_EXTERNAL_BUS
+/* Everything between the instructions and the pins is done by a chip model outside (cosim/chips/mc68030.cpp).
+ * All addresses here are logical ones; that model has the caches and asks m68kx_translate() for the rest. */
+extern uint m68kx_fetch16(uint la, uint fc);
+extern uint m68kx_read(uint la, uint size, uint fc);
+extern void m68kx_write(uint la, uint size, uint fc, uint value);
+extern void m68kx_refill(void);
+extern void m68kx_rmc(int on);
+extern void m68kx_cacr(uint value, uint caar);
+extern uint m68kx_table(uint pa, int is_write, uint value, int *berr);
+extern void m68kx_table_end(void);
+extern void m68kx_coprocessor(void);
+extern void m68kx_mid_return(void);        /* RTE with a mid-instruction frame: the dialog goes on */
+extern int  m68kx_resume(void);            /* ... as the next thing the chip does; 0 = nothing was interrupted */
+extern int  m68kx_translate(uint la, uint fc, int is_write, int is_rmw, uint *pa, int *ci);
+extern void m68kx_raise_data(uint la, uint fc, int is_write, uint size, int is_rmw);
+extern void m68kx_raise_fetch(uint la, uint fc);
+#define m68ki_refill()          m68kx_refill()
+#define m68ki_rmc(ON)           m68kx_rmc(ON)
+#define m68ki_rmc_on            m68kx_rmc(1),
+#define m68ki_cacr_written(V)   m68kx_cacr(V, REG_CAAR)
+#else
+#define m68ki_refill()
+#define m68ki_rmc(ON)
+#define m68ki_rmc_on
+#define m68ki_cacr_written(V)
+#endif
+
 /* Handles all immediate reads, does address error check, function code setting,
  * and prefetching if they are enabled in m68kconf.h
  */
@@ -1073,6 +1101,11 @@ static inline uint m68ki_read_imm_16(void)
 	m68ki_set_fc(FLAG_S | FUNCTION_CODE_USER_PROGRAM); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error(addr, MODE_READ, FLAG_S | FUNCTION_CODE_USER_PROGRAM); /* auto-disable (see m68kcpu.h) */
 
+#if M68K_EXTERNAL_BUS
+	addr = m68kx_fetch16(addr, FLAG_S | FUNCTION_CODE_USER_PROGRAM);
+	REG_PC += 2;
+	return addr;
+#endif
 #if M68K_EMULATE_PMMU
 	if (PMMU_ENABLED)
 	{
@@ -1110,6 +1143,9 @@ static inline uint m68ki_read_imm_32(void)
 static inline uint m68ki_read_8_fc(uint address, uint fc)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	return m68kx_read(address, 1, fc);
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 
 #if M68K_EMULATE_PMMU
@@ -1122,6 +1158,9 @@ static inline uint m68ki_read_8_fc(uint address, uint fc)
 static inline uint m68ki_read_16_fc(uint address, uint fc)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	return m68kx_read(address, 2, fc);
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error_010_less(address, MODE_READ, fc); /* auto-disable (see m68kcpu.h) */
 
@@ -1143,6 +1182,9 @@ static inline uint m68ki_read_16_fc(uint address, uint fc)
 static inline uint m68ki_read_32_fc(uint address, uint fc)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	return m68kx_read(address, 4, fc);
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error_010_less(address, MODE_READ, fc); /* auto-disable (see m68kcpu.h) */
 
@@ -1165,6 +1207,10 @@ static inline uint m68ki_read_32_fc(uint address, uint fc)
 static inline void m68ki_write_8_fc(uint address, uint fc, uint value)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	m68kx_write(address, 1, fc, value);
+	return;
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 
 #if M68K_EMULATE_PMMU
@@ -1177,6 +1223,10 @@ static inline void m68ki_write_8_fc(uint address, uint fc, uint value)
 static inline void m68ki_write_16_fc(uint address, uint fc, uint value)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	m68kx_write(address, 2, fc, value);
+	return;
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error_010_less(address, MODE_WRITE, fc); /* auto-disable (see m68kcpu.h) */
 
@@ -1198,6 +1248,10 @@ static inline void m68ki_write_16_fc(uint address, uint fc, uint value)
 static inline void m68ki_write_32_fc(uint address, uint fc, uint value)
 {
 	(void)fc;
+#if M68K_EXTERNAL_BUS
+	m68kx_write(address, 4, fc, value);
+	return;
+#endif
 	m68ki_set_fc(fc); /* auto-disable (see m68kcpu.h) */
 	m68ki_check_address_error_010_less(address, MODE_WRITE, fc); /* auto-disable (see m68kcpu.h) */
 
@@ -1477,12 +1531,14 @@ static inline void m68ki_fake_pull_32(void)
  */
 static inline void m68ki_jump(uint new_pc)
 {
+	m68ki_refill(); /* external bus only */
 	REG_PC = new_pc;
 	m68ki_pc_changed(REG_PC);
 }
 
 static inline void m68ki_jump_vector(uint vector)
 {
+	m68ki_refill(); /* external bus only */
 	REG_PC = (vector<<2) + REG_VBR;
 	REG_PC = m68ki_read_data_32(REG_PC);
 	m68ki_pc_changed(REG_PC);
@@ -1496,16 +1552,19 @@ static inline void m68ki_jump_vector(uint vector)
  */
 static inline void m68ki_branch_8(uint offset)
 {
+	m68ki_refill(); /* external bus only */
 	REG_PC += MAKE_INT_8(offset);
 }
 
 static inline void m68ki_branch_16(uint offset)
 {
+	m68ki_refill(); /* external bus only */
 	REG_PC += MAKE_INT_16(offset);
 }
 
 static inline void m68ki_branch_32(uint offset)
 {
+	m68ki_refill(); /* external bus only */
 	REG_PC += offset;
 	m68ki_pc_changed(REG_PC);
 }
@@ -1561,6 +1620,7 @@ static inline void m68ki_set_ccr(uint value)
 /* Set the status register but don't check for interrupts */
 static inline void m68ki_set_sr_noint(uint value)
 {
+	m68ki_refill(); /* external bus only */
 	/* Mask out the "unimplemented" bits */
 	value &= CPU_SR_MASK;
 
@@ -1577,6 +1637,7 @@ static inline void m68ki_set_sr_noint(uint value)
  */
 static inline void m68ki_set_sr_noint_nosp(uint value)
 {
+	m68ki_refill(); /* external bus only */
 	/* Mask out the "unimplemented" bits */
 	value &= CPU_SR_MASK;
 
@@ -1945,7 +2006,9 @@ static inline void m68ki_exception_bus_error(void)
 	 */
 	if(CPU_RUN_MODE == RUN_MODE_BERR_AERR_RESET_WSF)
 	{
+#if !M68K_EXTERNAL_BUS
 		m68k_read_memory_8(0x00ffff01);
+#endif
 		CPU_STOPPED = STOP_LEVEL_HALT;
 		return;
 	}

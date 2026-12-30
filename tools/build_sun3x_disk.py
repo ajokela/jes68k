@@ -140,6 +140,7 @@ def compile_runner() -> Path:
     emu_srcs = [
         "emulator/src/jes16_vt100.c",
         "emulator/src/jes16_virtio.c",
+        "emulator/src/jes16_video_input.c",
         "emulator/src/jes16_net.c",
         "emulator/src/jes16_z80.c",
         "emulator/src/jes16_genesis.c",
@@ -155,11 +156,13 @@ def compile_runner() -> Path:
         "firmware/rp2350_sysctrl/src/jes16_bt.c",
     ]
 
+    # the processor's files include each other, so one change concerns all of them
+    newest = max(p.stat().st_mtime for p in (ROOT / "emulator/third_party/musashi").rglob("*.[ch]"))
     objs = []
     for src in musashi_srcs:
         obj = obj_dir / (Path(src).stem + ".o")
         objs.append(str(obj))
-        if not obj.exists() or obj.stat().st_mtime < (ROOT / src).stat().st_mtime:
+        if not obj.exists() or obj.stat().st_mtime < newest:
             subprocess.check_call([
                 cc, "-O2", "-std=c11",
                 f"-I{ROOT}/emulator/include",

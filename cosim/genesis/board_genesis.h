@@ -70,7 +70,7 @@ static int genesis_mount(void *ctx, jes16_fat32_t *fs) {
     return rc ? rc : jes16_fat32_mount(fs, hal_sd_read_sector, ctx);
 }
 
-// game: cartridge file; pictures: list written by "test_core reference"; picture: where to put the last one
+// game: cartridge file; pictures: list written by "reference"; picture: where to put the last one
 // Three parts that do not need each other, so they can run side by side: "saves" = battery RAM, "dock" = games from the
 // cartridge dock, else the pictures and the menu. "game" = any cartridge file, from the dock, for four seconds
 static int run_genesis(const char *game, const char *pictures, const char *picture) {
@@ -81,8 +81,6 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     Jes16VirtualBoard board;
     g_board = &board;
     g_prog_restarts = true;
-    board.sized.reset(new M68030Pins<Vjes16_board_tb, Jes16VirtualBoard::Tick>(board.dut, { &board }));
-    start_cpu_model();
 
     std::vector<uint8_t> rom, bit(16384u, 0xFFu);
     WANT(read_file_bytes(game, rom), "cannot read %s", game);
@@ -127,10 +125,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     // The 68030 works until the last pixel of the next picture has left for the HDMI encoder
     auto next_picture = [&]() {
         for (bool top = false;;) {
-            uint64_t t0 = board.ticks_50m;
-            m68k_set_irq((~board.dut.cpu_ipl_n) & 7);
-            int c = m68k_execute(1);
-            while (board.ticks_50m - t0 < 2ull * c) board.tick_50m();
+            board.cpu->run();
             if (board.dut.mon_hdmi_y < 100u) top = true;
             if (top && board.dut.mon_hdmi_y >= 480u) return;
         }
@@ -156,8 +151,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     auto start_game = [&]() {
         jes16_bootmenu_action(&bm, now_ms, jes16_menu_handle_gamepad(&menu, JES16_PAD_START, 0u));
         if (bm.open || !board.dut.cpu_rst_n_pin) return false;
-        m68k_pulse_reset();
-        return true;
+        return board.cpu_starts();
     };
 
     WANT(jes16_bootmenu_open(&bm, now_ms, false) == 0 && menu.count >= 3u, "no boot menu (%u entries)", menu.count);
@@ -227,7 +221,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     WANT(start_game(), "the boot menu could not start it again: %s", menu.status_msg);
     Seen again = play(16, known[0]);
     WANT(again.same >= 10 && again.shown.size() >= 4u, "second start: only %d of 16 pictures are the emulator's", again.same);
-    WANT(board.sized->berrs == 0u, "%llu bus errors", (unsigned long long)board.sized->berrs);
+    WANT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
 
     std::printf("  [PASS] Genesis on the board: boot menu on HDMI, %zu KB from the SD card in %.1f s of board time, %d of 24 pictures exactly the emulator's (%zu different),\n"
                 "         joypad through the RP2350B, sound at the pins of the DAC, back to the boot menu with Ctrl+Alt+Home, second start %d of 16 (%.0fM ticks in %.0f s)\n",
@@ -265,7 +259,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
             Seen s = play(240, known[0]);
             firmware_off();
             save_picture((std::string(pictures) + ".ppm").c_str());
-            WANT(g_slot.bad == 0u && board.sized->berrs == 0u, "%u accesses that cannot work on the real slot, %llu bus errors", g_slot.bad, (unsigned long long)board.sized->berrs);
+            WANT(g_slot.bad == 0u && board.cpu->count.berr == 0u, "%u accesses that cannot work on the real slot, %llu bus errors", g_slot.bad, (unsigned long long)board.cpu->count.berr);
             WANT(s.same >= 180 && s.shown.size() >= 6u, "%s: only %d of 240 pictures are the emulator's, %zu different ones", title.c_str(), s.same, s.shown.size());
             WANT(std::max(board.loudest[0], board.loudest[1]) > 500, "%s: no sound (%d, %d)", title.c_str(), board.loudest[0], board.loudest[1]);
             std::printf("  [PASS] Genesis on the board: \"%s\", %zu KB from the pins of the dock's slot: %d of 240 pictures exactly the emulator's (%zu different),\n"
@@ -302,7 +296,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
         for (int i = 0; i < 3; i++) next_picture();
         WANT(colour() == six, "the save on the card does not count over the cartridge's (colour %llX, not %llX)", (long long)colour(), (long long)six);
         WANT(g_slot.ram_writes == 0u && !std::memcmp(own, g_slot.ram, sizeof(own)), "the cartridge was written to (%u times)", g_slot.ram_writes);
-        WANT(g_slot.bad == 0u && board.sized->berrs == 0u, "%u accesses that cannot work on the real slot, %llu bus errors", g_slot.bad, (unsigned long long)board.sized->berrs);
+        WANT(g_slot.bad == 0u && board.cpu->count.berr == 0u, "%u accesses that cannot work on the real slot, %llu bus errors", g_slot.bad, (unsigned long long)board.cpu->count.berr);
         std::printf("  [PASS] Genesis on the board: two cartridges from the pins of the dock's slot to the picture (%d of 16 pictures the emulator's), a cartridge's own save\n"
                     "         comes along, new ones go to the SD card, slot off while the game runs, cartridge never written (%.0fM ticks in %.0f s)\n",
                     shown.same, board.ticks_50m / 1e6, seconds());
@@ -337,7 +331,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     WANT(start_game(), "the battery RAM cartridge does not start again: %s", menu.status_msg);
     for (int i = 0; i < 3; i++) next_picture();
     WANT(colour() == two, "the save is not back: colour %llX, not %llX", (long long)colour(), (long long)two);
-    WANT(board.sized->berrs == 0u, "%llu bus errors", (unsigned long long)board.sized->berrs);
+    WANT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
 
     std::printf("  [PASS] Genesis on the board: battery RAM on the SD card while the game runs, on the way to the menu, and back after the next start (%.0fM ticks in %.0f s)\n",
                 board.ticks_50m / 1e6, seconds());

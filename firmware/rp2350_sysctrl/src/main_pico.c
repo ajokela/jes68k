@@ -28,6 +28,7 @@
 
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
+#include "pico/rand.h"
 #include "pico/util/queue.h"
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
@@ -208,6 +209,7 @@ static const jes16_sys_hal_t g_hal = {
     .set_hub_reset_n            = hw_set_hub_reset_n,
     .delay_ms                   = hw_delay_ms,
     .sd_reinit                  = hw_sd_reinit,
+    .random32                   = get_rand_32,
     .usb_source_allows_host_pwr = hw_usb_source_allows_host_pwr,
     .validate_sd_bitstream      = hw_validate_sd_bitstream,
     .start_usb_host_core        = hw_start_usb_host_core,
@@ -219,27 +221,27 @@ static jes16_hid_kbd_t g_hid_kbd;
  * 4. Hardware GPIO SPI Mode-0 Master for RP2350B <-> ECP5 Bank 8 IPC Loader
  *    (GPIO0=IPC_CLK, GPIO1=IPC_CS_N, GPIO2=IPC_D0/MOSI, GPIO3=IPC_D1/MISO)
  * ------------------------------------------------------------------------- */
-static inline void ipc_half_period_delay(void) {
-    busy_wait_at_least_cycles(24u); /* 200 ns at 120 MHz: about 2.4 MHz, 20 times slower than the FPGA's 50 MHz clock */
-}
+#define IPC_HALF_READ  24u /* 200 ns at 120 MHz: the FPGA's answer has to come back within it */
+#define IPC_HALF_WRITE 10u /* 83 ns, four of the FPGA's 50 MHz clocks, as in the board simulation: loads a system faster */
 
 static void hw_ipc_cs(void *ctx, bool active) {
     (void)ctx;
     gpio_put(JES16_PIN_IPC_CS_N, active ? 0 : 1);
-    ipc_half_period_delay();
+    busy_wait_at_least_cycles(IPC_HALF_READ);
 }
 
 static void hw_ipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
     (void)ctx;
+    const uint32_t half = rx ? IPC_HALF_READ : IPC_HALF_WRITE;
     for (uint32_t i = 0u; i < len; i++) {
         uint8_t ob = tx ? tx[i] : 0x00u;
         uint8_t ib = 0u;
         for (int b = 7; b >= 0; b--) {
             gpio_put(JES16_PIN_IPC_D0, (ob >> b) & 1u);
-            ipc_half_period_delay();
+            busy_wait_at_least_cycles(half);
             gpio_put(JES16_PIN_IPC_CLK, 1);
             ib = (uint8_t)((ib << 1) | (gpio_get(JES16_PIN_IPC_D1) ? 1u : 0u));
-            ipc_half_period_delay();
+            busy_wait_at_least_cycles(half);
             gpio_put(JES16_PIN_IPC_CLK, 0);
         }
         if (rx) rx[i] = ib;

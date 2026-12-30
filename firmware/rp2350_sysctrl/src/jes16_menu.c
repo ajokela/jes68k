@@ -112,6 +112,18 @@ void jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool boo
     ipc->cs_set(ipc->ctx, false);
 }
 
+void jes16_ipc_set_disk_area(const jes16_ipc_hal_t *ipc, uint32_t first_sector, uint32_t sectors) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    const uint8_t tx[9] = {
+        JES16_IPC_CMD_DISK_AREA,
+        (uint8_t)(first_sector >> 24), (uint8_t)(first_sector >> 16), (uint8_t)(first_sector >> 8), (uint8_t)first_sector,
+        (uint8_t)(sectors >> 24), (uint8_t)(sectors >> 16), (uint8_t)(sectors >> 8), (uint8_t)sectors
+    };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, NULL, sizeof(tx));
+    ipc->cs_set(ipc->ctx, false);
+}
+
 void jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len) {
     if (!ipc || !ipc->cs_set || !ipc->spi_txrx || !data || len == 0u) return;
     uint8_t cmd = JES16_IPC_CMD_TTY_WRITE;
@@ -248,6 +260,7 @@ static jes16_mode_t parse_mode(const char *s) {
     if (ci_eq(s, "mac") || ci_eq(s, "mac68k"))       return JES16_MODE_MAC_SYSTEM7;
     if (ci_eq(s, "genesis") || ci_eq(s, "md"))       return JES16_MODE_SEGA_GENESIS;
     if (ci_eq(s, "ti") || ci_eq(s, "ti68k"))         return JES16_MODE_TI68K_CAS;
+    if (ci_eq(s, "mvme147") || ci_eq(s, "openbsd"))  return JES16_MODE_MVME147;
     return JES16_MODE_NETBSD_VIRT68K;
 }
 
@@ -333,6 +346,10 @@ int jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len) {
                 cur->load_addr = parse_u32(val);
             } else if (ci_eq(key, "bootinfo_addr")) {
                 cur->bootinfo_addr = parse_u32(val);
+            } else if (ci_eq(key, "seed_addr")) {
+                cur->seed_addr = parse_u32(val);
+            } else if (ci_eq(key, "disk")) {
+                copy_str(cur->disk, sizeof(cur->disk), val);
             } else if (ci_eq(key, "overlay")) {
                 cur->overlay_en = parse_bool(val);
             } else if (ci_eq(key, "unmap_bootrom")) {
@@ -402,7 +419,7 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
 
     jes16_fat32_file_t cfg_file;
     if (jes16_fat32_open(fs, "/JES16/MENU.CFG", &cfg_file) == 0 && cfg_file.size_bytes > 0u) {
-        static char buf[2048]; /* too large for the stack of the RP2350 */
+        static char buf[JES16_MENU_CFG_MAX]; /* too large for the stack of the RP2350 */
         uint32_t want = (cfg_file.size_bytes < sizeof(buf) - 1u) ? cfg_file.size_bytes : (uint32_t)(sizeof(buf) - 1u);
         int32_t rd = jes16_fat32_read(fs, &cfg_file, (uint8_t *)buf, want);
         if (rd > 0) {
@@ -776,7 +793,7 @@ int jes16_menu_boot_item(
     jes16_ipc_tty_puts(ipc, item->title);
     jes16_ipc_tty_puts(ipc, "...\x1B[0m\r\n");
 
-    uint32_t total_loaded = 0u;
+    uint32_t total_loaded = 0u, disk_start = 0u, disk_secs = JES16_DISK_WHOLE_CARD;
     if (has_file) {
         /* Step 3: Claim RP2350B SPI0 safely (ECP5 SD pins are Hi-Z while cpu_hold=1!) */
         sys_hal->sd_spi_claim(true);
@@ -785,6 +802,11 @@ int jes16_menu_boot_item(
         /* CRIT-9: Re-initialize SD card in SPI mode & ramp SPI0 to 12 MHz after ECP5 release */
         int rc = (sys_hal->sd_reinit && sys_hal->sd_reinit() != 0) ? -19 : 0;
         uint32_t bytes = 0u;
+        if (rc == 0 && item->disk[0] != '\0') {
+            jes16_fat32_file_t d;
+            rc = jes16_fat32_open(fs, item->disk, &d) != 0 ? -29 : jes16_fat32_in_one_piece(fs, &d, &disk_start, &disk_secs) - 28;
+            if (rc == -28) rc = 0;
+        }
         if (rc == 0) {
             rc = (item->mode == JES16_MODE_SEGA_GENESIS)
                 ? load_genesis_file(fs, ipc, item->payload, &bytes)
@@ -806,11 +828,23 @@ int jes16_menu_boot_item(
             total_loaded += bi_bytes;
         }
 
+        if (rc == 0 && item->seed_addr != 0u && sys_hal->random32) {
+            uint8_t seed[32];
+            for (uint32_t i = 0u; i < sizeof(seed); i += 4u) {
+                const uint32_t r = sys_hal->random32();
+                seed[i] = (uint8_t)(r >> 24); seed[i + 1u] = (uint8_t)(r >> 16); seed[i + 2u] = (uint8_t)(r >> 8); seed[i + 3u] = (uint8_t)r;
+            }
+            jes16_ipc_set_addr(ipc, item->seed_addr);
+            jes16_ipc_write_stream(ipc, seed, sizeof(seed));
+        }
+
         /* ALWAYS release SPI0 back to Hi-Z BEFORE releasing CPU_HOLD! */
         sys_hal->sd_spi_claim(false);
         sys->sd_bus_owned_by_rp = false;
         if (rc != 0) return rc;
     }
+
+    jes16_ipc_set_disk_area(ipc, disk_start, disk_secs);
 
     /* Step 4: Configure reset overlay & Boot ROM mapping before waking MC68030! */
     jes16_ipc_set_overlay(ipc, item->overlay_en, item->unmap_bootrom);

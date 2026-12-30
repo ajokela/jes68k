@@ -82,6 +82,23 @@ int jes16_fat32_mount(jes16_fat32_t *fs, jes16_block_read_fn read_sector, void *
     return -4;
 }
 
+int jes16_fat32_in_one_piece(const jes16_fat32_t *fs, const jes16_fat32_file_t *file, uint32_t *first_sector, uint32_t *sectors) {
+    if (!fs || !fs->mounted || !file || file->size_bytes < 512u || file->first_cluster < 2u) return -1;
+    const uint32_t per = fs->sectors_per_cluster * 512u;
+    const uint32_t last = file->first_cluster + (file->size_bytes - 1u) / per;
+    uint8_t sec[512];
+    for (uint32_t c = file->first_cluster; c <= last; c++) {
+        if (c == file->first_cluster || c % 128u == 0u) { /* each sector of the FAT only once: large files */
+            if (fs->read_sector(fs->ctx, fs->fat_lba + c / 128u, sec) != 0) return -1;
+        }
+        const uint32_t next = rd_le32(&sec[(c % 128u) * 4u]) & 0x0FFFFFFFu;
+        if (c < last ? next != c + 1u : next < 0x0FFFFFF8u) return -2;
+    }
+    *first_sector = cluster_to_lba(fs, file->first_cluster);
+    *sectors      = file->size_bytes / 512u;
+    return 0;
+}
+
 static void format_83(const char *comp, size_t len, uint8_t out[11]) {
     memset(out, ' ', 11u);
     size_t i = 0u, o = 0u;

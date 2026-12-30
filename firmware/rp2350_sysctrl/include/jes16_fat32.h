@@ -43,6 +43,9 @@ typedef struct {
 /* Mount MBR/FAT32 volume from block device. Returns 0 on success, <0 on error. */
 int jes16_fat32_mount(jes16_fat32_t *fs, jes16_block_read_fn read_sector, void *ctx);
 
+/* Where on the card an open file is, in whole sectors. 0 = OK, -1 = empty or not readable, -2 = not in one piece. */
+int jes16_fat32_in_one_piece(const jes16_fat32_t *fs, const jes16_fat32_file_t *file, uint32_t *first_sector, uint32_t *sectors);
+
 /* Open a path of 8.3 components separated by '/' (e.g. "/JES16/BIT/VIRT68K.BIT"). */
 int jes16_fat32_open(const jes16_fat32_t *fs, const char *path, jes16_fat32_file_t *out_file);
 

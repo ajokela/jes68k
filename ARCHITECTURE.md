@@ -323,7 +323,7 @@ The **RP2350B (QFN-80)** runs bare-metal Pico SDK C11 firmware ([`firmware/rp235
 
 ### 6.2 SPI Mode-0 IPC Protocol (`rtl/jes16_ipc_sdram_loader.v`)
 
-The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootinfo structs directly into the 128 MB SDRAM over a 9-command SPI Mode-0 protocol:
+The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootinfo structs directly into the 128 MB SDRAM over a 10-command SPI Mode-0 protocol:
 
 | Opcode | Command | Function |
 |---|---|---|
@@ -336,6 +336,7 @@ The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootin
 | `0x07` | `CMD_TTY_WRITE` | Writes ANSI/VT100 text to the HDMI text screen and the serial port: this draws the boot menu while the `68030` is held |
 | `0x08` | `CMD_HID_INPUT` | Pushes atomic 5-byte unified wireless+wired HID snapshots (`pad1[11:0]`, `pad2[11:0]`, `mouse_dx`, `mouse_dy`, `mouse_btn`) directly into FPGA hardware registers |
 | `0x09` | `CMD_HID_EVENT` | Puts one 32-bit keyboard or mouse event into the queue that graphical systems read (section 5.3) |
+| `0x0A` | `CMD_DISK_AREA` | Which sectors of the microSD card the system gets as its disk (first sector, number of sectors). The FPGA refuses everything outside them, so a system cannot damage the boot menu or another system's disk |
 
 ### 6.3 First-Class Built-In Bluetooth 5.2 Architecture (`jes16_bt.h` / `jes16_bt_cyw43.c`)
 
@@ -474,22 +475,22 @@ To validate every software layer and every physical hardware pin prior to PCB fa
 flowchart TD
     S1["Stage 1: Firmware Unit Suites (make test-fw) — RP2350B Boot, FAT32, W25Q, HID, BT 5.2, Menu, Bootinfo, JES-DG64 JECD"]
     S2["Stage 2: Native C11 SoC & Multi-OS Tests (make test-emu) — virt68k, Linux/NetBSD Boot, Mac, Sun3x, Amiga, Genesis, TI-68k, MVME147"]
-    S3["Stage 3: 14x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM, Graphics & Input, SD Block, HDMI, IPC, CPU Clock"]
+    S3["Stage 3: 14x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM, Graphics & Input, SD Block, HDMI, IPC, CPU Clock; Older Machines' Chips: make test-genesis, test-ti, test-mvme"]
     S4["Stage 4: Hardware PCB & Pinout Red-Team Audit (make test-hw) — KiCad DRC + 205/205 LPF Parity + Every-IC Net Verification (verify_all_ics.py)"]
-    S5["Stage 5: Full-Board 205-Pin Co-Simulation (make test-cosim) — Verilator Unmodified jes16_ecp5_top.v + External IC Models + Real ARM Cortex-M33 QEMU"]
+    S5["Stage 5: Full-Board 205-Pin Co-Simulation (make test-cosim) — Verilator jes16_ecp5_top.v + Virtual MC68030, MC68882 and Other Chips + Real ARM Cortex-M33 QEMU"]
 
     S1 --> S2 --> S3 --> S4 --> S5
 ```
 
 **Stage 5 (`make test-cosim`) — Near-1:1 Full-Board Virtual Hardware Stack ([`cosim/`](cosim/)):**
-1. **Verilator 205-Pin Board Testbench ([`cosim/jes16_board_tb.v`](cosim/jes16_board_tb.v) + [`cosim/jes16_full_cosim.cpp`](cosim/jes16_full_cosim.cpp)):** Compiles the **100% unmodified** `rtl/jes16_ecp5_top.v` and wires all 205 physical pins to cycle-accurate C++ external IC models:
-   * `Musashi MC68030RC + PMMU + MC68882` toggling physical `/AS`, `/DS`, `R/W`, `SIZ`, `FC`, `A[31:0]`, `D[31:0]`, `/DSACK[1:0]`, `/BERR`, `/IPL[2:0]`, `/AVEC`
+1. **Verilator 205-Pin Board Testbench ([`cosim/jes16_board_tb.v`](cosim/jes16_board_tb.v) + [`cosim/jes16_full_cosim.cpp`](cosim/jes16_full_cosim.cpp)):** Compiles the FPGA's top level `rtl/jes16_ecp5_top.v` (only its PLL is replaced by the test bench's clocks) and wires all 205 pins to models of the other chips:
+   * A virtual MC68030 and a virtual MC68882 ([`cosim/chips/`](cosim/chips/)), written from Motorola's manuals: bus cycles with the data sheet's delays, prefetching, both caches, MMU table searches, the coprocessor's dialogue. They are test equipment only; what they cannot show is listed in [`cosim/README.md`](cosim/README.md)
    * `2× AS4C32M16SB-7TCN` 128 MB 32-bit SDRAM IC model (exact JEDEC init, 4-bank × 8192-row state machine, CL=2 pipeline, active-high DQM checks)
    * Real RP2350B C11 firmware (`jes16_boot`, `jes16_fat32`, `jes16_w25q`, `jes16_bt`, `jes16_menu`) driving physical Bank 8 IPC SPI & shared microSD pins
    * Shared Hirose microSD SPI SDHC card IC model (`CMD0/8/55/41/58/17/24`)
    * `W25Q128JVSIQ` 16 MB QSPI Flash IC model
    * Dual `LAN8720A` 100BASE-TX RMII PHY + shared Clause-22 MDIO models
-   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — verified end-to-end by booting a real `Linux 6.12` kernel and Win311-030 (`make test-cosim-win311`) through the unmodified FPGA RTL. `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu; `make test-cosim-ti` with the calculators': menu, software from the SD card, keys, what the user archives, and back. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
+   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — with the FPGA's unmodified RTL, NetBSD goes from the SD card's boot menu to its login (`make test-cosim-netbsd`), Linux 6.12 to its shell (`make test-cosim-linux`) and Win311-030 to its desktop (`make test-cosim-win311`). `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu; `make test-cosim-ti` with the calculators': menu, software from the SD card, keys, what the user archives, and back. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
 2. **Real ARMv8-M Cortex-M33 Firmware Verification (`QEMU mps2-an505`):** Cross-compiles the actual RP2350B & `JES-DG64` C11 firmware modules with `arm-none-eabi-gcc -mcpu=cortex-m33 -march=armv8-m.main+fp+dsp`, executes them inside QEMU Cortex-M33, and audits the flashable `build/jes16_sysctrl.uf2` & `build/jes_dg64_dock.uf2` binaries via `picotool`.
 
 ---

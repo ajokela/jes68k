@@ -24,6 +24,7 @@ import os
 import re
 import struct
 import tempfile
+import time
 
 
 BI_LAST              = 0x0000
@@ -32,7 +33,9 @@ BI_CPUTYPE           = 0x0002
 BI_FPUTYPE           = 0x0003
 BI_MMUTYPE           = 0x0004
 BI_MEMCHUNK          = 0x0005
+BI_RAMDISK           = 0x0006
 BI_COMMAND_LINE      = 0x0007
+BI_RNG_SEED          = 0x0008
 BI_VIRT_QEMU_VERSION = 0x8000
 BI_VIRT_GF_PIC_BASE  = 0x8001
 BI_VIRT_GF_RTC_BASE  = 0x8002
@@ -42,6 +45,7 @@ BI_VIRT_CTRL_BASE    = 0x8005
 
 MACH_VIRT = 14
 CPU_68030 = 0x0002
+FPU_68882 = 0x0002
 MMU_68030 = 0x0002
 
 
@@ -61,8 +65,9 @@ def _rec_str(tag: int, text: str) -> bytes:
 
 def build_virt68k_bootinfo(
     sdram_size: int = 128 * 1024 * 1024,
-    fpu_type: int = 0,
+    fpu_type: int = FPU_68882,
     cmdline: str = "root=ld0a console=tty0",
+    ramdisk: tuple = (),
 ) -> bytes:
     parts = [
         _rec_u32(BI_MACHTYPE, MACH_VIRT),
@@ -77,6 +82,8 @@ def build_virt68k_bootinfo(
         _rec_u32x2(BI_VIRT_GF_TTY_BASE, 0xFF008000, 39),   # PIC #1 (IPL 1), IRQ 32 -> 8 + 0*32 + 31 = 39
         _rec_u32x2(BI_VIRT_VIRTIO_BASE, 0xFF010000, 40),   # PIC #2 (IPL 2), IRQ 1.. -> 8 + 1*32 + 0 = 40
         _rec_u32x2(BI_VIRT_CTRL_BASE, 0xFF009000, 8),      # PIC #1 (IPL 1), IRQ 1 -> 8 + 0*32 + 0 = 8
+        _rec_u32x2(BI_RAMDISK, *ramdisk) if ramdisk else b"",
+        struct.pack(">HHH34x", BI_RNG_SEED, 40, 32),       # empty: the RP2350B writes new random numbers into it at every start
         struct.pack(">HH", BI_LAST, 0),
     ]
     return b"".join(parts)
@@ -113,59 +120,34 @@ def build_68030_bringup_rom() -> bytes:
     return bytes(rom)
 
 
-def menu_cfg(cmdline: str, win311: bool = False) -> str:
-    """The boot menu that the RP2350B shows (jes16_menu.c)."""
-    windows = (
-        "[Win311-030 (Windows 3.11 for the 68030)]\n"
-        "mode=virt68k\n"
-        "bitstream=/JES16/BIT/VIRT68K.BIT\n"
-        "kernel=/WIN311/WIN311.BIN\n"
-        "load_addr=0x00000000\n"
-        "overlay=false\n"
-        "unmap_bootrom=true\n"
-        "\n"
-    ) if win311 else ""
-    return (
-        "# JES-68K MicroSD On-Screen Boot Menu Configuration\n"
-        "# Read automatically by RP2350B (jes16_menu.c) on power-up & SW_RST!\n"
-        "default=0\n"
-        "timeout=5\n"
-        "\n"
-        "[NetBSD/virt68k 11.1 (MC68030 + FPU)]\n"
-        "mode=virt68k\n"
-        "bitstream=/JES16/BIT/VIRT68K.BIT\n"
-        "kernel=/NETBSD/BRINGUP.BIN\n"
-        "bootinfo=/NETBSD/BOOTINFO.BIN\n"
-        "load_addr=0x00000000\n"
-        "overlay=false\n"
-        "unmap_bootrom=true\n"
-        f"args={cmdline}\n"
-        "\n"
-        "[Classic Mac II / System 7 (MC68030)]\n"
-        "mode=mac\n"
-        "bitstream=/JES16/BIT/MAC68K.BIT\n"
-        "rom=/MAC/MACROM.BIN\n"
-        "load_addr=0x00400000\n"
-        "overlay=false\n"
-        "unmap_bootrom=false\n"
-        "\n"
-        "[Sega Genesis / Mega Drive Mode]\n"
-        "mode=genesis\n"
-        "bitstream=/JES16/BIT/GENESIS.BIT\n"
-        "overlay=false\n"
-        "\n"
-        "[TI calculator: our own demo]\n"
-        "mode=ti68k\n"
-        "bitstream=/JES16/BIT/TI68K.BIT\n"
-        "rom=/JES16/TIDEMO.ROM\n"
-        "overlay=false\n"
-        "\n"
-        + windows +
-        "[JES-68K Stage-1 Interactive Monitor]\n"
-        "mode=virt68k\n"
-        "overlay=true\n"
-        "unmap_bootrom=false\n"
-    )
+def menu_cfg(systems: dict, bitstreams=("VIRT68K", "GENESIS", "TI68K")) -> str:
+    """
+    The boot menu that the RP2350B shows (jes16_menu.c), with only what is on the card. systems: "netbsd", "linux",
+    "win311" and "openbsd" with the address of their random seed (system_image()) or 0.
+    """
+    virt = "mode=virt68k\nbitstream=/JES16/BIT/VIRT68K.BIT\n"
+    flags = "overlay=false\nunmap_bootrom=true\n"
+    entries = []
+    if "netbsd" in systems:
+        entries.append("[NetBSD 11 (login: root)]\n" + virt + "kernel=/NETBSD/NETBSD.BIN\ndisk=/NETBSD/ROOT.IMG\n"
+                       f"seed_addr=0x{systems['netbsd']:08X}\n" + flags)
+    if "linux" in systems:
+        entries.append("[Linux 6.12]\n" + virt + "kernel=/LINUX/LINUX.BIN\ndisk=/LINUX/DISK.IMG\n"
+                       f"seed_addr=0x{systems['linux']:08X}\n" + flags)
+    if "win311" in systems:
+        entries.append("[Win311-030 (Windows 3.11, 68030)]\n" + virt + "kernel=/WIN311/WIN311.BIN\n" + flags)
+    if "openbsd" in systems and "MVME147" in bitstreams:
+        entries.append("[OpenBSD 5.5 (login: root)]\nmode=mvme147\nbitstream=/JES16/BIT/MVME147.BIT\nkernel=/OPENBSD/OPENBSD.BIN\n"
+                       "bootinfo=/OPENBSD/MVMEROM.BIN\nbootinfo_addr=0x02000000\ndisk=/OPENBSD/ROOT.IMG\noverlay=false\n")
+    if "GENESIS" in bitstreams:
+        entries.append("[Sega Genesis / Mega Drive Mode]\nmode=genesis\nbitstream=/JES16/BIT/GENESIS.BIT\noverlay=false\n")
+    if "TI68K" in bitstreams:
+        entries.append("[TI calculator: our own demo]\nmode=ti68k\nbitstream=/JES16/BIT/TI68K.BIT\nrom=/JES16/TIDEMO.ROM\noverlay=false\n")
+    entries.append("[First power-on test: one line of text]\n" + virt + "kernel=/NETBSD/BRINGUP.BIN\n" + flags)
+    entries.append("[JES-68K Stage-1 Interactive Monitor]\nmode=virt68k\noverlay=true\nunmap_bootrom=false\n")
+    return ("# JES-68K boot menu, read by the RP2350B (jes16_menu.c). disk= is the file that the system sees as its disk: it has\n"
+            "# to be in one piece on the card. Without it the system sees the whole card.\n"
+            "default=0\ntimeout=5\n\n" + "\n".join(entries))
 
 
 def ti_demo() -> bytes:
@@ -199,10 +181,7 @@ def create_sd_tree(out_dir: str, cmdline: str = "root=ld0a console=tty0", mac: s
         )
 
     with open(os.path.join(out_dir, "JES16", "MENU.CFG"), "w") as f:
-        f.write(menu_cfg(cmdline))
-
-    with open(os.path.join(out_dir, "NETBSD", "BOOTINFO.BIN"), "wb") as f:
-        f.write(build_virt68k_bootinfo(cmdline=cmdline))
+        f.write(menu_cfg({}))
 
     with open(os.path.join(out_dir, "NETBSD", "BRINGUP.BIN"), "wb") as f:
         f.write(build_68030_bringup_rom())
@@ -302,31 +281,77 @@ def build_fat32_test_image(files: dict, total_sectors: int = 4096) -> bytes:
     return bytes(img)
 
 
-def flat_kernel(elf: bytes) -> bytes:
-    """An ELF kernel as the RP2350B loads it: the memory image from address 0, with the MC68030's first two longs."""
+def load_elf(elf: bytes) -> tuple:
+    """The memory image of an ELF kernel from address 0 with the MC68030's first two longs, and where its .bss ends."""
     if elf[:4] != b"\x7fELF" or struct.unpack_from(">H", elf, 18)[0] != 4:
         raise ValueError("not an MC68030 ELF file")
     entry, phoff = struct.unpack_from(">II", elf, 24)
     phentsize, phnum = struct.unpack_from(">HH", elf, 42)
-    img = bytearray(8)
-    struct.pack_into(">II", img, 0, 0x07FFFFF0, entry)
+    img, end = bytearray(8), 8
     for i in range(phnum):
-        kind, off, _, paddr, filesz = struct.unpack_from(">IIIII", elf, phoff + i * phentsize)
-        if kind == 1 and filesz:
-            if paddr < 8:
+        kind, off, _, paddr, filesz, memsz = struct.unpack_from(">IIIIII", elf, phoff + i * phentsize)
+        if kind == 1 and memsz:
+            if paddr < 8 and off:                          # the ELF header itself may be there: nobody needs it any more
                 raise ValueError("the kernel covers the reset vectors")
             img.extend(bytes(max(0, paddr + filesz - len(img))))
             img[paddr:paddr + filesz] = elf[off:off + filesz]
+            end = max(end, paddr + memsz)
+    struct.pack_into(">II", img, 0, 0x07FFFFF0, entry)
+    return img, end
+
+
+def flat_kernel(elf: bytes) -> bytes:
+    """An ELF kernel as the RP2350B loads it, without its .bss."""
+    img, _ = load_elf(elf)
     return bytes(img) + bytes(-len(img) % 4)
 
 
-def build_card_image(files: dict, fat16_disk: bytes = b"", fat_mb: int = 64) -> bytes:
+def system_image(elf: bytes, cmdline: str, ramdisk: bytes = b"") -> tuple:
+    """
+    NetBSD or Linux in one file: the kernel, zeros for its .bss, the bootinfo right behind it, where both look for it, and a
+    RAM disk far enough from the page tables that Linux puts there first. Also returns the address for the random seed.
+    """
+    img, end = load_elf(elf)
+    img.extend(bytes(end + (end & 1) - len(img)))
+    at = (len(img) + 1024 + 0x40000 + 0x1FFF) & ~0x1FFF
+    info = build_virt68k_bootinfo(cmdline=cmdline, ramdisk=(at, len(ramdisk)) if ramdisk else ())
+    seed = len(img) + info.rindex(struct.pack(">HHH", BI_RNG_SEED, 40, 32)) + 8
+    img += info
+    if ramdisk:
+        img.extend(bytes(at - len(img)))
+        img += ramdisk
+    if seed % 4:
+        raise ValueError("the RP2350B writes whole longs")
+    return bytes(img) + bytes(-len(img) % 4), seed
+
+
+def openbsd_files(elf: bytes, howto: int = 0, date: time.struct_time = None) -> tuple:
+    """
+    OpenBSD/mvme68k: its kernel with zeros for its .bss, and the MVME147's ROM and NVRAM (boot/mvme147_rom) with the kernel's
+    start address, boothowto (2 = single user) and the date, from which the clock runs: the board has no battery.
+    """
+    img, end = load_elf(elf)
+    img.extend(bytes(end + -end % 4 - len(img)))
+    header = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "boot", "mvme147_rom", "jes16_mvme147_rom.h")
+    with open(header, encoding="ascii") as f:
+        rom = bytearray(int(b, 16) for b in re.findall(r"0x([0-9A-F]{2})u", f.read()))
+    struct.pack_into(">II", rom, 0x100, struct.unpack_from(">I", img, 4)[0], howto)
+    d = date or time.gmtime()
+    bcd = lambda v: v // 10 << 4 | v % 10
+    rom[0x17F0:0x17F7] = bytes((bcd(d.tm_sec), bcd(d.tm_min), bcd(d.tm_hour), (d.tm_wday + 1) % 7 + 1, bcd(d.tm_mday), bcd(d.tm_mon), bcd(d.tm_year % 100)))
+    return bytes(img), bytes(rom)
+
+
+def build_card_image(files: dict, fat16_disk: bytes = b"", fat_mb: int = 0) -> bytes:
     """
     A whole SD card: partition 1 is FAT32 with `files` ({"DIR/NAME.EXT": bytes}, 8.3 names) for the RP2350B's
     boot menu, partition 2 is `fat16_disk` as it is (C: of Win311-030).
     """
     start, spc, reserved = 2048, 1, 32
+    fat_mb = fat_mb or max(64, sum(map(len, files.values())) * 21 // 20 // 1048576 + 16)
     sectors = fat_mb * 2048 - start
+    while spc < 64 and sectors // (2 * spc) > 65525 + 1100:     # large clusters, but enough of them for FAT32
+        spc *= 2
     fat_sec = (sectors - reserved + 2 * 128) // (128 * spc + 2) + 1
     data = start + reserved + 2 * fat_sec
     clusters = (sectors - reserved - 2 * fat_sec) // spc
@@ -429,9 +454,11 @@ def read_card_files(img: bytes) -> dict:
 
 
 def built_bitstreams(build_dir: str) -> dict:
-    """The FPGA designs that exist so far, by their path on the card: `make bitstream`, `make bitstream-genesis` and `make bitstream-ti`."""
+    """The FPGA designs that exist so far, by their path on the card: `make bitstream`, `make bitstream-genesis`, `make bitstream-ti` and
+    `make bitstream-mvme`."""
     found = {}
-    for name, target in (("jes16_virt68k.bit", "VIRT68K.BIT"), ("jes16_genesis.bit", "GENESIS.BIT"), ("jes16_ti68k.bit", "TI68K.BIT")):
+    for name, target in (("jes16_virt68k.bit", "VIRT68K.BIT"), ("jes16_genesis.bit", "GENESIS.BIT"), ("jes16_ti68k.bit", "TI68K.BIT"),
+                         ("jes16_mvme147.bit", "MVME147.BIT")):
         path = os.path.join(build_dir, name)
         if os.path.exists(path):
             with open(path, "rb") as f:
@@ -439,11 +466,19 @@ def built_bitstreams(build_dir: str) -> dict:
     return found
 
 
-def card_with_windows(cmdline: str = "root=ld0a console=tty0") -> bytes:
-    """The whole card: the usual files, our FPGA design and Win311-030 (needs `make bitstream` and `make win311`)."""
+SYSTEM_FILES = {                                           # in emulator/web/os, and how to make them
+    "netbsd": ("netbsd-GENERIC.gz", "netbsd-root.img.gz", "make fetch-netbsd netbsd-disk"),
+    "linux": ("linux-vmlinux.gz", "linux-initrd.cpio.gz", "make linux-m68k"),
+    "win311": ("win311.elf.gz", "win311-disk.img.gz", "make win311"),
+    "openbsd": ("openbsd55-bsd.gz", "openbsd55-root.img.gz", "make openbsd-disk"),
+}
+
+
+def card_files(systems, cmdline: str = "root=ld0a console=tty0") -> tuple:
+    """Everything on the card's FAT32 partition by its path, and the Windows disk, which is a partition of its own."""
     here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
     unpack = lambda name: gzip.open(os.path.join(here, "emulator", "web", "os", name)).read()
-    files = {}
+    files, seeds, windows = {}, {}, b""
     with tempfile.TemporaryDirectory() as td:
         create_sd_tree(td, cmdline=cmdline)
         for folder, _, names in os.walk(td):
@@ -451,12 +486,29 @@ def card_with_windows(cmdline: str = "root=ld0a console=tty0") -> bytes:
                 path = os.path.join(folder, name)
                 with open(path, "rb") as f:
                     files[os.path.relpath(path, td).replace(os.sep, "/")] = f.read()
-    files.update(built_bitstreams(os.path.join(here, "build")))
-    if "JES16/BIT/VIRT68K.BIT" not in files:
+    designs = built_bitstreams(os.path.join(here, "build"))
+    if "JES16/BIT/VIRT68K.BIT" not in designs:
         raise SystemExit("build/jes16_virt68k.bit is missing: run `make bitstream` first")
-    files["JES16/MENU.CFG"] = menu_cfg(cmdline, win311=True).encode()
-    files["WIN311/WIN311.BIN"] = flat_kernel(unpack("win311.elf.gz"))
-    return build_card_image(files, unpack("win311-disk.img.gz"))
+    files.update(designs)
+    for name in systems:
+        kernel, disk, how = SYSTEM_FILES[name]
+        if not all(os.path.exists(os.path.join(here, "emulator", "web", "os", f)) for f in (kernel, disk)):
+            raise SystemExit(f"{name} is missing: run `{how}` first")
+        if name == "win311":
+            files["WIN311/WIN311.BIN"], seeds[name], windows = flat_kernel(unpack(kernel)), 0, unpack(disk)
+        elif name == "openbsd":
+            if "JES16/BIT/MVME147.BIT" not in designs:
+                raise SystemExit("build/jes16_mvme147.bit is missing: run `make bitstream-mvme` first")
+            files["OPENBSD/OPENBSD.BIN"], files["OPENBSD/MVMEROM.BIN"] = openbsd_files(unpack(kernel))
+            files["OPENBSD/ROOT.IMG"], seeds[name] = unpack(disk), 0
+        elif name == "netbsd":
+            files["NETBSD/NETBSD.BIN"], seeds[name] = system_image(unpack(kernel), cmdline)
+            files["NETBSD/ROOT.IMG"] = unpack(disk)
+        else:
+            files["LINUX/LINUX.BIN"], seeds[name] = system_image(unpack(kernel), "console=ttyGF0 rdinit=/init", unpack(disk))
+            files["LINUX/DISK.IMG"] = bytes(32 << 20)       # empty: /dev/vda, for mkfs.ext2
+    files["JES16/MENU.CFG"] = menu_cfg(seeds, {os.path.basename(p)[:-4] for p in designs}).encode()
+    return files, windows
 
 
 def run_selftest():
@@ -481,13 +533,14 @@ def run_selftest():
         create_sd_tree(td)
         assert os.path.exists(os.path.join(td, "JES16", "JES16.CFG"))
         assert os.path.exists(os.path.join(td, "JES16", "MENU.CFG"))
-        assert os.path.exists(os.path.join(td, "NETBSD", "BOOTINFO.BIN"))
         assert os.path.exists(os.path.join(td, "NETBSD", "BRINGUP.BIN"))
         with open(os.path.join(td, "JES16", "TIDEMO.ROM"), "rb") as f:
             demo = f.read()
         assert demo[0xF0:0xF8] == b"JES-68K!" and len(demo) > 0x1000  # the mark that jes16_ti_boot.h looks for
         with open(os.path.join(td, "JES16", "MENU.CFG")) as f:
-            assert "mode=ti68k\nbitstream=/JES16/BIT/TI68K.BIT\nrom=/JES16/TIDEMO.ROM\n" in f.read()
+            menu = f.read()
+        assert "mode=ti68k\nbitstream=/JES16/BIT/TI68K.BIT\nrom=/JES16/TIDEMO.ROM\n" in menu
+        assert "NetBSD" not in menu and "Linux" not in menu and "Mac" not in menu   # only what is on the card
         assert os.path.isdir(os.path.join(td, "TI68K", "SAVES"))
 
     with tempfile.TemporaryDirectory() as td:
@@ -517,7 +570,43 @@ def run_selftest():
     assert parts[1][1] == parts[0][1] + parts[0][2] and parts[1][2] == 3 and len(img) == (parts[1][1] + 3) * 512
     assert img[parts[1][1] * 512:] == disk
     assert read_card_files(img) == tree
-    assert "kernel=/WIN311/WIN311.BIN" in menu_cfg("", win311=True) and "WIN311" not in menu_cfg("")
+    # A file as a system's disk has to be in one piece, also behind others and with larger clusters
+    big_disk = bytes(range(256)) * 2 * 300
+    img = build_card_image({"A/ONE.BIN": big, "NETBSD/ROOT.IMG": big_disk, "Z.TXT": b"z"}, fat_mb=300)
+    assert img[(2048 * 512) + 13] == 8 and img.find(big_disk) % 512 == 0 and read_card_files(img)["NETBSD/ROOT.IMG"] == big_disk
+
+    # Linux and NetBSD in one file: kernel, zeros for its .bss, bootinfo right behind it (that is where both look), RAM disk
+    elf = bytearray(b"\x7fELF\x01\x02\x01" + bytes(9) + struct.pack(">HHIIIIIHHHHHH", 2, 4, 1, 0x2000, 52, 0, 0, 52, 32, 2, 0, 0, 0))
+    elf += struct.pack(">IIIIIIII", 1, 0, 0, 0, 116, 0x3001, 7, 4) + struct.pack(">IIIIIIII", 1, 116, 0x4000, 0x4000, 4, 0x103, 7, 4)
+    elf += b"\x4e\x71\x4e\x71"                                           # its first segment begins with the ELF header, as Linux's does
+    for ramdisk in (b"", b"RAMDISK!" * 100):
+        img, seed_at = system_image(bytes(elf), "root=x", ramdisk)
+        assert struct.unpack_from(">II", img) == (0x07FFFFF0, 0x2000) and img[0x4000:0x4004] == b"\x4e\x71\x4e\x71"
+        assert not any(img[116:0x4000]) and not any(img[0x4004:0x4104]) and len(img) % 4 == 0
+        found = parse_virt68k_bootinfo(img[0x4104:])
+        assert found["terminated"] and found[BI_COMMAND_LINE].rstrip(b"\0") == b"root=x" and struct.unpack(">I", found[BI_FPUTYPE])[0] == FPU_68882
+        assert struct.unpack_from(">H", found[BI_RNG_SEED])[0] == 32 and not any(found[BI_RNG_SEED][2:])   # the RP2350B fills it at every start
+        assert seed_at % 4 == 0 and img[seed_at - 8:seed_at - 4] == struct.pack(">HH", BI_RNG_SEED, 40)
+        if ramdisk:
+            at, size = struct.unpack(">II", found[BI_RAMDISK])
+            assert at % 0x2000 == 0 and at >= 0x4104 + 0x40000 and size == len(ramdisk) and img[at:at + size] == ramdisk
+        else:
+            assert BI_RAMDISK not in found
+    # OpenBSD: the kernel with its .bss, and the MVME147's ROM with its start address, boothowto and the date
+    elf = bytearray(b"\x7fELF\x01\x02\x01" + bytes(9) + struct.pack(">HHIIIIIHHHHHH", 2, 4, 1, 0x10000, 52, 0, 0, 52, 32, 1, 0, 0, 0))
+    elf += struct.pack(">IIIIIIII", 1, 84, 0x10000, 0x10000, 6, 0x1003, 7, 4) + b"\x4e\x71\x4e\x71\x27\x00"
+    kernel, rom = openbsd_files(bytes(elf), howto=2, date=time.struct_time((2028, 2, 29, 23, 59, 58, 1, 60, 0)))
+    assert kernel[0x10000:0x10006] == b"\x4e\x71\x4e\x71\x27\0" and len(kernel) == 0x11004 and not any(kernel[0x10006:])
+    assert len(rom) == 0x1800 and struct.unpack_from(">II", rom)[0] == 0x8000 and struct.unpack_from(">II", rom, 0x100) == (0x10000, 2)
+    assert rom[0x400:0x404] == b"BDID" and rom[0x17F0:0x17F7] == bytes([0x58, 0x59, 0x23, 0x03, 0x29, 0x02, 0x28])   # a Tuesday
+    everything = menu_cfg({"linux": 0x5B5100, "netbsd": 0x369500, "win311": 0, "openbsd": 0}, {"VIRT68K", "GENESIS", "TI68K", "MVME147"})
+    assert ("mode=mvme147\nbitstream=/JES16/BIT/MVME147.BIT\nkernel=/OPENBSD/OPENBSD.BIN\nbootinfo=/OPENBSD/MVMEROM.BIN\n"
+            "bootinfo_addr=0x02000000\ndisk=/OPENBSD/ROOT.IMG\n") in everything
+    assert "OPENBSD" not in menu_cfg({"openbsd": 0}, {"VIRT68K"}), "without its bitstream it cannot start"
+    assert "kernel=/NETBSD/NETBSD.BIN\ndisk=/NETBSD/ROOT.IMG\nseed_addr=0x00369500\n" in everything
+    assert "kernel=/LINUX/LINUX.BIN\ndisk=/LINUX/DISK.IMG\nseed_addr=0x005B5100\n" in everything and "kernel=/WIN311/WIN311.BIN" in everything
+    assert len(everything) < 4096, "longer than the RP2350B reads (JES16_MENU_CFG_MAX)"
+    assert all(len(l) <= 41 for l in everything.split("\n") if l.startswith("["))
     print("  [PASS] jes16_sd_builder.py NetBSD/virt68k bootinfo, MC68030 ROM, FAT32 image & SD layout self-tests passed!")
 
 
@@ -525,19 +614,31 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--out", default="", help="Output directory / mounted microSD card path")
-    ap.add_argument("--image", default="", help="Write a whole microSD card with the boot menu and Win311-030 to this file")
+    ap.add_argument("--image", default="", help="Write a whole microSD card with the boot menu to this file")
+    ap.add_argument("--systems", default="", help="What goes on the card besides our consoles: netbsd,linux,openbsd,win311 (win311 only with --image)")
     ap.add_argument("--cmdline", default="root=ld0a console=tty0")
     args = ap.parse_args()
     if args.selftest:
         run_selftest()
-    elif args.image:
-        img = card_with_windows(cmdline=args.cmdline)
+        return
+    systems = [s for s in args.systems.split(",") if s]
+    if set(systems) - set(SYSTEM_FILES):
+        ap.error("--systems knows " + ", ".join(SYSTEM_FILES))
+    if args.image:
+        img = build_card_image(*card_files(systems, args.cmdline))
         with open(args.image, "wb") as f:
             f.write(img)
         print(f"Wrote {args.image}: {len(img) / 1e6:.0f} MB SD card with {', '.join(sorted(read_card_files(img)))}")
     elif args.out:
+        if "win311" in systems:
+            ap.error("Win311-030 needs a partition of its own: use --image")
         create_sd_tree(args.out, cmdline=args.cmdline)
-        print(f"Created JES-16 microSD layout in: {args.out}")
+        for path, content in card_files(systems, args.cmdline)[0].items():
+            path = os.path.join(args.out, path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(content)
+        print(f"Wrote the JES-68K's files to {args.out}")
     else:
         ap.print_help()
 

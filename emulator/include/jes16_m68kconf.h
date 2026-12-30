@@ -11,6 +11,10 @@
 #define M68K_OPT_ON              1
 #define M68K_OPT_SPECIFY_HANDLER 2
 
+#ifndef M68K_EXTERNAL_BUS          /* the simulated board's virtual MC68030 (cosim/chips) brings its own bus unit */
+#define M68K_EXTERNAL_BUS          M68K_OPT_OFF
+#endif
+
 #define M68K_COMPILE_FOR_MAME      M68K_OPT_OFF
 
 #define M68K_EMULATE_010           M68K_OPT_ON
@@ -25,7 +29,7 @@
 #define M68K_EMULATE_INT_ACK       M68K_OPT_ON
 #define M68K_INT_ACK_CALLBACK(A)   jes16_cpu_int_ack(A)
 
-#define M68K_EMULATE_BKPT_ACK      M68K_OPT_OFF
+#define M68K_EMULATE_BKPT_ACK      M68K_EXTERNAL_BUS
 #define M68K_BKPT_ACK_CALLBACK()   0
 
 #define M68K_EMULATE_TRACE         M68K_OPT_OFF

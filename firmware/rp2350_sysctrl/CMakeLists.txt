@@ -89,6 +89,7 @@ target_link_libraries(jes16_sysctrl
     pico_stdlib
     pico_multicore
     pico_unique_id
+    pico_rand
     pico_pio_usb
     pico_cyw43_arch_none
     pico_btstack_classic

@@ -1,24 +1,23 @@
-// The TI calculator inside the FPGA (rtl/ti/jes16_ti_core.v) with a 68030 on its pins, against our emulator.
+// The TI calculator inside the FPGA (rtl/ti/jes16_ti_core.v) with the virtual MC68030 (cosim/chips) on its pins.
 //
 //   test_core random <accesses>              the same accesses on the pins and in the emulator's model, all four calculators
 //   test_core own                            what needs its own test: helper program, sleep, speed, sound, menu
-//   test_core play <demo|file> <pictures> [picture.ppm] [keys]
-//                                            a whole system on the 68030; its pictures must be the emulator's.
-//                                            keys: picture:column:row, with commas; each is held for six pictures
-//   test_core reference <demo|file> <pictures> <list> [keys]
-//                                            only the emulator: number and hash of each picture, for the full-board test
+//   test_core play <demo|file> <pictures> <list> [picture.ppm] [keys]
+//                                            a whole system on the 68030; its pictures must be the emulator's, as listed by
+//                                            the program `reference` with the same keys: picture:column:row, with commas
+// COSIM_CORNER = slow (default), fast or skewed: where the 68030's delays lie within its data sheet
 #include <algorithm>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
 #include "Vjes16_ti_core.h"
 #include "Vjes16_ti_core___024root.h"
 #include "verilated.h"
-#include "../m68030_pins.h"
+#include "../chips/core_pins.h"
 #include "picture.h"
 extern "C" {
-#include "jes16_emu.h"
 #include "jes16_ti68k.h"
 #include "jes16_ti_boot.h"
 #include "jes16_ti_monitor.h"
@@ -26,8 +25,7 @@ extern "C" {
 }
 #define IN_CORE(name) d->rootp->jes16_ti_core__DOT__##name
 
-struct Core : Vjes16_ti_core { uint8_t cpu_d_oe = 0; };
-static Core *d;
+static Vjes16_ti_core *d;
 static std::vector<uint32_t> ram(1u << 22);                    // the lower 16 MB of the SDRAM
 static uint32_t screen[640 * 480], shot[640 * 480];
 static uint64_t now, frames;
@@ -51,11 +49,11 @@ static void sdram() {                                          // about as slow 
         d->cpu_ack = 1; wait = 7;
     }
 }
-static void tick() {
-    d->clk_sys = d->clk_bus = 0; d->eval();
+static void before_the_edge() {
     if (half && px < 640 && py < 480) screen[py * 640 + px] = (uint32_t)d->vid_r << 16 | (uint32_t)d->vid_g << 8 | d->vid_b;
     if (ref && IN_CORE(tick)) jes16_ti68k_tick(ref);
-    d->clk_sys = d->clk_bus = 1; d->eval();
+}
+static void after_the_edge() {
     if ((half ^= 1) == 0) {
         if (++px == 800) { px = 0; if (++py == 525) py = 0; if (py == 480) { memcpy(shot, screen, sizeof shot); frames++; new_frame = true; } }
         d->pix_x = px; d->pix_y = py;
@@ -63,12 +61,12 @@ static void tick() {
     sdram();
     d->key_valid = 0;
     d->pcm_req = ++now % 1024 == 0;
-    if (d->pcm_req) { pcm.push_back(d->pcm_left); pcm.push_back(d->pcm_right); }
-    d->eval();
+    if (d->pcm_req) { d->eval(); pcm.push_back(d->pcm_left); pcm.push_back(d->pcm_right); }
 }
+static CorePins<Vjes16_ti_core> *pins;
+static Mc68030 *cpu;
+static void tick() { pins->tick(); }
 static void run(uint64_t n) { while (n--) tick(); }
-struct Tick { void operator()() { tick(); } };
-static M68030Pins<Core, Tick> *cpu;
 
 static int bad, checks;
 static bool is(const char *what, uint32_t got, uint32_t want) {
@@ -76,10 +74,10 @@ static bool is(const char *what, uint32_t got, uint32_t want) {
     if (got != want && ++bad <= 20) printf("  %s: %X, should be %X\n", what, got, want);
     return got == want;
 }
-static uint32_t rd(uint32_t a, int n)             { return cpu->transfer(a, n, false, 0, 1); }     // user mode, as all the calculator's software
-static void     wr(uint32_t a, int n, uint32_t v) { cpu->transfer(a, n, true, v, 1); }
-static uint32_t mrd(uint32_t a, int n)             { return cpu->transfer(0x80000000u + a, n, false, 0, 5); }
-static void     mwr(uint32_t a, int n, uint32_t v) { cpu->transfer(0x80000000u + a, n, true, v, 5); }
+static uint32_t rd(uint32_t a, int n)             { return cpu->bench(a, n, 1); }     // user mode, as all the calculator's software
+static void     wr(uint32_t a, int n, uint32_t v) { cpu->bench(a, n, 1, true, v); }
+static uint32_t mrd(uint32_t a, int n)             { return cpu->bench(0x80000000u + a, n, 5); }
+static void     mwr(uint32_t a, int n, uint32_t v) { cpu->bench(0x80000000u + a, n, 5, true, v); }
 static int      ipl() { run(3); return 7 - d->ipl_n; }
 
 static void load(const jes16_ti68k_t *ti, bool complete = true) {
@@ -203,33 +201,34 @@ static void random_accesses(int m, long count) {
 static void own() {
     calculator(2); ref = nullptr;
     // the helper program and what it asks for
-    is("reset vectors", cpu->transfer(0, 4, false, 0, 6), 0x80002000u); is("first instruction", cpu->transfer(4, 4, false, 0, 6), (uint32_t)JES16_TI_MONITOR[4] << 24 | JES16_TI_MONITOR[5] << 16 | JES16_TI_MONITOR[6] << 8 | JES16_TI_MONITOR[7]);
+    is("reset vectors", cpu->bench(0, 4, 6), 0x80002000u); is("first instruction", cpu->bench(4, 4, 6), (uint32_t)JES16_TI_MONITOR[4] << 24 | JES16_TI_MONITOR[5] << 16 | JES16_TI_MONITOR[6] << 8 | JES16_TI_MONITOR[7]);
     is("first stack pointer", mrd(0x2000, 4), model.start_ssp); is("first program counter", mrd(0x2004, 4), model.start_pc);
-    wr(0x1000, 4, 0x12345678); is("the helper sees the calculator's RAM", cpu->transfer(0x1000, 4, false, 0, 5), 0x12345678);
+    wr(0x1000, 4, 0x12345678); is("the helper sees the calculator's RAM", cpu->bench(0x1000, 4, 5), 0x12345678);
     is("the calculator does not see the helper", rd(0x80001000u, 4), 0x12345678); mwr(0x1000, 4, 0xCAFE0000u); is("nor does it write there", rd(0x1000, 4), 0x12345678);
     wr(0x80001000u, 4, 0x11112222); is("the helper's memory is safe", mrd(0x1000, 4), 0xCAFE0000u);
-    wr(0x1234, 1, 0x05); is("TAS reads", cpu->tas(0x1234), 0x05); is("TAS writes", rd(0x1234, 1), 0x85);
+    wr(0x1234, 1, 0x05); is("TAS reads", cpu->bench_tas(0x1234, 5), 0x05); is("TAS writes", rd(0x1234, 1), 0x85);
 
     // coprocessors: silent, also the MC68882, which the board selects by itself
-    const uint64_t b = cpu->berrs;
-    for (int id = 0; id < 8; id++) { cpu->transfer(0x0002000Au | id << 13, 2, true, 0x1234, 7); is("bus error for a coprocessor", cpu->berrs - b, id + 1); }
-    d->cpu_a = 0x0002200A; d->cpu_fc = 7; d->cpu_rw = 0; d->cpu_as_n = 0; d->eval(); is("the MC68882 is refused before it can answer", d->cpu_berr_n, 0); d->cpu_as_n = 1; d->cpu_rw = 1; d->eval(); run(4);
+    for (int id = 0; id < 8; id++) { cpu->bench(0x0002000Au | id << 13, 2, 7, true, 0x1234); is("bus error for a coprocessor", cpu->bench_failed, 1); }
+    pins->take_over(); d->cpu_a = 0x0002200A; d->cpu_fc = 7; d->cpu_rw = 0; d->cpu_as_n = 0; d->eval(); is("the MC68882 is refused before it can answer", d->cpu_berr_n, 0); d->cpu_as_n = 1; d->cpu_rw = 1; d->eval(); run(4); pins->by_hand = false;
 
     // the processor stands still until something may wake it
     wr(0x600015, 1, 0x1B); wr(0x600017, 1, 0xCC); mwr(0x2008, 1, 1); mwr(0x2008, 1, 5);
-    auto sleep = [&](uint8_t mask) { d->cpu_a = 0x600005; d->cpu_d_out = mask * 0x01010101u; d->cpu_siz = 1; d->cpu_fc = 1; d->cpu_rw = 0; d->cpu_d_oe = 1; d->cpu_as_n = 0; tick(); d->cpu_ds_n = 0; };
+    auto sleep = [&](uint8_t mask) { pins->take_over(); d->cpu_a = 0x600005; d->cpu_d_out = mask * 0x01010101u; d->cpu_siz = 1; d->cpu_fc = 1; d->cpu_rw = 0; d->cpu_as_n = 0; tick(); d->cpu_ds_n = 0; };
     auto awake = [&]() { return !d->cpu_dsack1_n; };
-    auto let_go = [&]() { cpu->release(0x600005); };
+    auto let_go = [&]() { pins->release(); };
     sleep(0x1E); run(3052 * 70); is("sleeps although level 1 came", awake(), 0); event(1, 1); run(100); is("a key wakes it", awake(), 1); let_go();
     wr(0x60001B, 1, 0); event(1, 0); is("woken by a key, acknowledged", ipl(), 1); mwr(0x2008, 1, 1); is("nothing left", ipl(), 0);
     sleep(0x01); run(3052 * 66); is("level 1 may wake it", awake(), 1); let_go(); mwr(0x2008, 1, 1);
     wr(0x600018, 2, 0x380);
     sleep(0x00); run(3052 * 100); event(2, 1); run(200); is("switched off, only ON helps", awake(), 0); event(JES16_TI_EVT_ON, 1); run(100); is("ON wakes it", awake(), 1); let_go();
     is("ON is level 6", ipl(), 6); wr(0x60001A, 1, 0); event(JES16_TI_EVT_ON, 0); event(2, 0); wr(0x60001B, 1, 0); mwr(0x2008, 1, 1); mwr(0x2008, 1, 5);
-    is("answered by /AVEC", cpu->iack(6), 1);
+    is("answered by /AVEC", cpu->bench_iack(6) == -1, 1);
 
     // speed: a loop of single words takes four clocks of 12 MHz each
-    uint64_t t = now; for (int i = 0; i < 3000; i++) rd(0x5000 + 2 * i, 2); double ns = (now - t) * 20.0 / 3000; if (ns < 328 || ns > 350) { bad++; printf("  one word takes %.0f ns, should be 333\n", ns); }
+    uint64_t t = now; for (int i = 0; i < 3000; i++) rd(0x5000 + 2 * i, 2); double ns = (now - t) * 20.0 / 3000; if (ns < 328 || ns > 370) { bad++; printf("  one word takes %.0f ns, should be 333\n", ns); }
+    // ... and as programs do it, with whole long words for the instructions, the time that the slowest 68030 loses there is made up for
+    t = now; for (int i = 0; i < 2000; i++) { rd(0x812000 + 4 * i, 4); rd(0x5000 + 2 * i, 2); } ns = (now - t) * 20.0 / 6000; if (ns < 328 || ns > 340) { bad++; printf("  one word of a program takes %.0f ns, should be 333\n", ns); }
     t = now; for (int i = 0; i < 3000; i++) rd(0x812000 + 4 * i, 4); ns = (now - t) * 20.0 / 6000; if (ns < 328 || ns > 350) { bad++; printf("  one word of the flash memory takes %.0f ns, should be 333\n", ns); }
     t = now; for (int i = 0; i < 1000; i++) mrd(0x1000, 4); ns = (now - t) * 20.0 / 1000; if (ns > 260) { bad++; printf("  the helper waits %.0f ns for a long word\n", ns); }
     // the time base: 16384 ticks a second, so level 1 comes every 3.90625 ms
@@ -256,90 +255,66 @@ static void own() {
     is("number of the first change", note[JES16_TI_PARAM_BLOCK_NO + 16], 1); is("of the second", note[JES16_TI_PARAM_BLOCK_NO + 17], 2); is("and the count", note[JES16_TI_PARAM_COUNT], 2);
     // The menu comes in the middle of erasing a block: the block is finished and noted, and only then does the calculator stop
     for (uint32_t i = 0; i < 0x4000; i++) ram[(0x120000 >> 2) + i] = 0x11111111u * (i & 15);
-    wr(0x810000, 2, 0x2020); d->cpu_a = 0x922344; d->cpu_fc = 1; d->cpu_siz = 2; d->cpu_rw = 0; d->cpu_d_out = 0xD0D0D0D0u; d->cpu_as_n = d->cpu_ds_n = 0;
-    run(60000); d->hold = 1; run(20); d->cpu_as_n = d->cpu_ds_n = 1; d->cpu_rw = 1;
+    wr(0x810000, 2, 0x2020); pins->take_over(); d->cpu_a = 0x922344; d->cpu_fc = 1; d->cpu_siz = 2; d->cpu_rw = 0; d->cpu_d_out = 0xD0D0D0D0u; d->cpu_as_n = d->cpu_ds_n = 0;
+    run(60000); d->hold = 1; run(20); d->cpu_as_n = d->cpu_ds_n = 1; d->cpu_rw = 1; run(4); pins->by_hand = false;
     auto erased = [&] { uint32_t n = 0; for (uint32_t i = 0; i < 0x4000; i++) n += ram[(0x120000 >> 2) + i] == 0xFFFFFFFFu; return n; };
     is("erasing has begun", erased() > 100 && erased() < 0x3000, 1);
     run(500000); is("words erased", erased(), 0x4000); is("on the list too", note[8], 7u << 16); is("its number", note[JES16_TI_PARAM_BLOCK_NO + 18], 3); is("the count", note[JES16_TI_PARAM_COUNT], 3);
     is("the calculator is off", IN_CORE(ready), 0);
     d->hold = 0; while (!IN_CORE(ready)) tick(); is("and starts again", rd(0x922344, 2), 0xFFFF);
     // the same with a menu that is gone again before the block is finished
-    wr(0x4C00, 1, 0xFF); wr(0x1000, 4, 0x12345678); wr(0x810000, 2, 0x2020); d->cpu_a = 0x932344; d->cpu_fc = 1; d->cpu_siz = 2; d->cpu_rw = 0; d->cpu_d_out = 0xD0D0D0D0u; d->cpu_as_n = d->cpu_ds_n = 0;
-    run(20000); d->hold = 1; run(20); d->cpu_as_n = d->cpu_ds_n = 1; d->cpu_rw = 1; run(1000); d->hold = 0; run(400000); while (!IN_CORE(ready)) tick();
+    wr(0x4C00, 1, 0xFF); wr(0x1000, 4, 0x12345678); wr(0x810000, 2, 0x2020); pins->take_over(); d->cpu_a = 0x932344; d->cpu_fc = 1; d->cpu_siz = 2; d->cpu_rw = 0; d->cpu_d_out = 0xD0D0D0D0u; d->cpu_as_n = d->cpu_ds_n = 0;
+    run(20000); d->hold = 1; run(20); d->cpu_as_n = d->cpu_ds_n = 1; d->cpu_rw = 1; run(4); pins->by_hand = false; run(1000); d->hold = 0; run(400000); while (!IN_CORE(ready)) tick();
     is("a short hold is a fresh start too", rd(0x1000, 4), 0); is("and four blocks are noted", note[8], 15u << 16);
     // without a complete calculator in memory the processor gets no answer
     load(&model, false); reset(); run(700000);
-    d->cpu_a = 0; d->cpu_siz = 0; d->cpu_fc = 6; d->cpu_rw = 1; d->cpu_as_n = 0; d->cpu_ds_n = 0; run(2000); is("waits for the loader", d->cpu_dsack0_n && d->cpu_dsack1_n, 1); d->cpu_as_n = d->cpu_ds_n = 1;
+    pins->take_over(); d->cpu_a = 0; d->cpu_siz = 0; d->cpu_fc = 6; d->cpu_rw = 1; d->cpu_as_n = 0; d->cpu_ds_n = 0; run(2000); is("waits for the loader", d->cpu_dsack0_n && d->cpu_dsack1_n, 1); d->cpu_as_n = d->cpu_ds_n = 1;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Whole systems. The emulator runs first (on its own 68000), then the 68030 on the pins with the FPGA around it.
 // ---------------------------------------------------------------------------------------------------------------------
-static jes16_emu_t emu;
-static bool on_pins;
-static int fc() { return (m68k_get_reg(NULL, M68K_REG_SR) & 0x2000u) ? 5 : 1; }
-extern "C" {
-uint8_t  pin_ti68k_read8 (jes16_ti68k_t *t, uint32_t a) { return on_pins ? cpu->transfer(a, 1, false, 0, fc()) : jes16_ti68k_read8(t, a); }
-uint16_t pin_ti68k_read16(jes16_ti68k_t *t, uint32_t a) { return on_pins ? cpu->transfer(a, 2, false, 0, fc()) : jes16_ti68k_read16(t, a); }
-uint32_t pin_ti68k_read32(jes16_ti68k_t *t, uint32_t a) { return on_pins ? cpu->transfer(a, 4, false, 0, fc()) : jes16_ti68k_read32(t, a); }
-void pin_ti68k_write8 (jes16_ti68k_t *t, uint32_t a, uint8_t v)  { if (on_pins) cpu->transfer(a, 1, true, v, fc()); else jes16_ti68k_write8(t, a, v); }
-void pin_ti68k_write16(jes16_ti68k_t *t, uint32_t a, uint16_t v) { if (on_pins) cpu->transfer(a, 2, true, v, fc()); else jes16_ti68k_write16(t, a, v); }
-void pin_ti68k_write32(jes16_ti68k_t *t, uint32_t a, uint32_t v) { if (on_pins) cpu->transfer(a, 4, true, v, fc()); else jes16_ti68k_write32(t, a, v); }
-uint16_t pin_ti68k_mon_read16(jes16_ti68k_t *t, uint32_t a) { return on_pins ? cpu->transfer(a, 2, false, 0, a < 8 ? 6 : 5) : jes16_ti68k_mon_read16(t, a); }
-void pin_ti68k_mon_write8(jes16_ti68k_t *t, uint32_t a, uint8_t v) { if (on_pins) cpu->transfer(a, 1, true, v, 5); else jes16_ti68k_mon_write8(t, a, v); }
-}
-static int on_iack(int level) { if (!cpu->iack(level)) { fprintf(stderr, "[FAIL] interrupt %d is not answered\n", level); exit(1); } return M68K_INT_ACK_AUTOVECTOR; }
-
 struct Key { int at, col, row; };
-static int play(const char *file, int count, const char *picture, const char *script, const char *list = nullptr) {
+static int play(const char *file, int count, const char *list, const char *picture, const char *script) {
     std::vector<uint8_t> rom; std::vector<Key> keys; std::unordered_map<uint64_t, int> seen;
     for (const char *s = script; s && *s; ) { Key k; int n = 0; if (sscanf(s, "%d:%d:%d%n", &k.at, &k.col, &k.row, &n) != 3) { printf("[FAIL] keys: %s\n", s); return 1; } keys.push_back(k); s += n; if (*s == ',') s++; }
     if (strcmp(file, "demo")) { FILE *f = fopen(file, "rb"); if (!f) { printf("[FAIL] %s is missing\n", file); return 1; } rom.resize(8 << 20); rom.resize(fread(rom.data(), 1, rom.size(), f)); fclose(f); }
-    jes16_emu_init(&emu);
-    if (!(rom.empty() ? jes16_emu_boot_ti68k_builtin(&emu) : jes16_emu_boot_ti68k_rom(&emu, rom.data(), rom.size(), file))) { printf("[FAIL] not a calculator's system\n"); return 1; }
-    load(&emu.ti);
-    FILE *out = list ? fopen(list, "w") : nullptr;
-    for (int i = 0; i < count + 60; i++) {
-        for (auto &k : keys) { if (i == k.at) jes16_ti68k_set_key(&emu.ti, k.col, k.row, true); if (i == k.at + 6) jes16_ti68k_set_key(&emu.ti, k.col, k.row, false); }
-        jes16_emu_step_frame(&emu);
-        static uint32_t p[640 * 480]; for (int k = 0; k < 640 * 480; k++) p[k] = rgb(emu.vt.fb_rgba[k]);
-        seen.emplace(hash(p, &emu.ti), i);
-        if (out) fprintf(out, "%d %016llx\n", i, (unsigned long long)hash(p, &emu.ti));
-        if (picture && i == count + 59) save((std::string(picture) + ".emulator.ppm").c_str(), p);
-    }
-    if (list) { if (!out || fclose(out)) { printf("[FAIL] cannot write %s\n", list); return 1; } return 0; }
-    // the same system again on the pins; load_rom has put nothing into the flash memory that the firmware would not
-    if (rom.empty()) jes16_emu_boot_ti68k_builtin(&emu); else jes16_emu_boot_ti68k_rom(&emu, rom.data(), rom.size(), file);
-    load(&emu.ti); reset(); on_pins = true; jes16_emu_ti68k_use_68030(&emu); m68k_set_int_ack_callback(on_iack);
-    m68k_set_irq(0); m68k_pulse_reset(); emu.ti.rom_overlay = false;
+    if (!(rom.empty() ? jes16_ti68k_load_builtin_os(&model) : jes16_ti68k_load_rom(&model, rom.data(), rom.size(), file))) { printf("[FAIL] not a calculator's system\n"); return 1; }
+    FILE *l = fopen(list, "r"); int i; unsigned long long h; if (!l) { printf("[FAIL] %s is missing\n", list); return 1; }
+    while (fscanf(l, "%d %llx", &i, &h) == 2) seen.emplace(h, i);
+    fclose(l); if (seen.size() < 2) { printf("[FAIL] %s lists no pictures\n", list); return 1; }
+
+    load(&model); reset();
+    if (!pins->starts()) { printf("[FAIL] the 68030 does not start\n"); return 1; }
     const uint64_t start = frames; int same = 0, last = -1, newest = -1, last_key = 0; for (auto &k : keys) last_key = std::max(last_key, k.at);
     std::vector<char> shown(count + 100);
     while (frames - start < (uint64_t)count) {
-        const uint64_t t0 = now; m68k_set_irq(7 - d->ipl_n); const int c = m68k_execute(1);
-        while (now - t0 < 2ull * c) tick();                                // what the 68030 does inside at 25 MHz
+        cpu->run();
+        if (cpu->halted) { printf("[FAIL] the 68030 has stopped after a double bus fault, PC=%06X\n", m68k_get_reg(NULL, M68K_REG_PC)); return 1; }
         if (!new_frame) continue;
-        new_frame = false; const int i = frames - start;
+        new_frame = false; i = frames - start;
         for (auto &k : keys) { if (i == k.at) event(k.col, 1 << k.row); if (i == k.at + 6) event(k.col, 0); }
-        auto it = seen.find(hash(shot, &emu.ti)); if (it != seen.end()) { same++; shown[last = it->second] = 1; newest = std::max(newest, last); }
+        auto it = seen.find(hash(shot, &model)); if (it != seen.end()) { same++; last = it->second; if (last < (int)shown.size()) shown[last] = 1; newest = std::max(newest, last); }
         if (getenv("VERBOSE") && i % 60 == 0) fprintf(stderr, "picture %d: PC=%06X, %d the same as in the emulator, last one %d\n", i, m68k_get_reg(NULL, M68K_REG_PC), same, last);
     }
     if (picture) save(picture, shot);
     const int different = (int)std::count(shown.begin(), shown.end(), 1);
     printf("  %d of %d pictures are exactly one of the emulator's (%d different ones; it shows %zu), the latest is its picture %d, the last key came at %d; %.0f bus cycles a picture\n",
-           same, count, different, seen.size(), newest, last_key, (double)cpu->cycles / count);
+           same, count, different, seen.size(), newest, last_key, (double)(cpu->count.read + cpu->count.write) / count);
+    if (pins->complaints()) { printf("[FAIL] the FPGA breaks the 68030's data sheet\n"); return 1; }
     if (same * 2 < count || different < 2 || newest < last_key) { printf("[FAIL] the pictures do not match\n"); return 1; }
-    printf("[PASS] %s runs on the 68030 with the FPGA's calculator chips\n", file); return 0;
+    printf("[PASS] %s runs on the virtual 68030 with the FPGA's calculator chips\n", file); return 0;
 }
 
 int main(int argc, char **argv) {
-    d = new Core; srand(getenv("SEED") ? atoi(getenv("SEED")) : 7);
-    d->rst_n = 0; d->rst_bus_n = 0; d->hold = 1; d->cpu_as_n = 1; d->cpu_ds_n = 1; d->cpu_rmc_n = 1; d->cpu_rw = 1;
-    for (int i = 0; i < 8; i++) tick(); d->rst_n = 1; d->rst_bus_n = 1;
-    cpu = new M68030Pins<Core, Tick>(*d, Tick()); cpu->limit = 60000000;
-    if (argc > 3 && !strcmp(argv[1], "play")) return play(argv[2], atoi(argv[3]), argc > 4 ? argv[4] : nullptr, argc > 5 ? argv[5] : nullptr);
-    if (argc > 4 && !strcmp(argv[1], "reference")) return play(argv[2], atoi(argv[3]), nullptr, argc > 5 ? argv[5] : nullptr, argv[4]);
+    d = new Vjes16_ti_core; srand(getenv("SEED") ? atoi(getenv("SEED")) : 7);
+    pins = new CorePins<Vjes16_ti_core>(*d, before_the_edge, after_the_edge); cpu = &pins->cpu;
+    d->rst_n = 0; d->rst_bus_n = 0; d->hold = 1; run(8); d->rst_n = 1; d->rst_bus_n = 1;
+    if (argc > 4 && !strcmp(argv[1], "play")) return play(argv[2], atoi(argv[3]), argv[4], argc > 5 ? argv[5] : nullptr, argc > 6 ? argv[6] : nullptr);
+    pins->only_the_test();
     if (argc > 2 && !strcmp(argv[1], "random")) for (int m = 0; m < 4; m++) random_accesses(m, atol(argv[2]));
     else own();
+    bad += (int)pins->complaints();
     printf(bad ? "[FAIL] %s: %d of %d checks\n" : "[PASS] %s: %d faults in %d checks\n",
            argc > 2 ? "calculator chips, random accesses against the emulator" : "helper program, sleep, speed, sound and restart of the calculator", bad, checks);
     return bad != 0;

@@ -1,9 +1,11 @@
 // ============================================================================
 // JES-16 (jes68k) — Full-Board 205-Pin Verilator Co-Simulation Wrapper
-// Instantiates the 100% UNMODIFIED synthesized top-level rtl/jes16_ecp5_top.v
-// with explicit board pull-ups, external IC tri-state bus drivers, and live
-// electrical contention detectors for:
-//   - MC68030RC Data Bus D[31:0] (via SN74LVC16T245 U_LS1/U_LS2)
+// Instantiates the synthesized top-level rtl/jes16_ecp5_top.v (only its PLL is
+// replaced: the clocks come from outside, at their real ratio) with the board's
+// pull-ups, the level shifters and the coprocessor's select logic between the
+// sockets and the FPGA, external IC tri-state bus drivers, and live electrical
+// contention detectors for:
+//   - MC68030RC Data Bus D[31:0], on both sides of U_LS1/U_LS2 (SN74LVC16T245)
 //   - 2x AS4C32M16SB-7TCN 32-bit SDRAM DQ[31:0]
 //   - Shared Hirose microSD SPI Bus (ECP5 Bank 3 <-> RP2350B SPI0)
 //   - Shared Dual-LAN8720A Clause-22 MDIO Bus
@@ -21,9 +23,13 @@
 `endif
 
 module jes16_board_tb (
-    input  wire        clk_50m,
+    input  wire        clk_50m,              // Y1
+    input  wire        clk_100m,             // from the PLL, in phase with clk_50m
+    input  wire        clk_25m,
+    input  wire        pll_locked,
+    input  wire        keep_clk,             // Y4 and U_KEEPCLK: clocks the CPU while the FPGA does not
 
-    // MC68030RC Physical Bus Pins (driven by Musashi C++ transactor)
+    // Socket of the MC68030RC (cosim/chips/mc68030.cpp sits in it)
     input  wire [31:0] cpu_a,
     input  wire [31:0] cpu_d_out,
     input  wire        cpu_d_oe,
@@ -41,11 +47,28 @@ module jes16_board_tb (
     output wire        cpu_avec_n,
     output wire        cpu_br_n,
     output wire        cpu_ciin_n,
+    output wire        cpu_sterm_n,
+    output wire        cpu_bgack_n,
+    output wire        cpu_cback_n,
+    input  wire        cpu_ecs_n,
+    input  wire        cpu_bg_n,
+    input  wire        cpu_cbreq_n,
+    input  wire        cpu_ciout_n,
+    input  wire        cpu_ipend_n,
+    input  wire        cpu_reset_low,        // the RESET instruction pulls the line
     output wire        cpu_clk,
     output wire        cpu_data_dir,
     output wire        cpu_data_oe_n,
     output wire        cpu_rst_n_pin,
     output wire        cpu_halt_n_pin,
+
+    // Socket of the MC68882RC (cosim/chips/mc68882.cpp); it shares address, strobes and data with the CPU
+    input  wire        fpu_sense_n,          // low while a chip sits in the socket
+    output wire        fpu_cs_n,
+    input  wire [31:0] fpu_d_out,
+    input  wire        fpu_d_oe,
+    input  wire        fpu_dsack0_n,
+    input  wire        fpu_dsack1_n,
 
     // 2x AS4C32M16SB-7TCN Physical SDRAM Pins
     output wire        sdram_clk,
@@ -154,14 +177,12 @@ module jes16_board_tb (
     pullup (ipc_d1_net);
 
     // External IC drivers onto shared tri-state nets
-    assign fpga_d_bus   = cpu_d_oe        ? cpu_d_out    : 32'hZZZZ_ZZZZ;
     assign sdram_dq_bus = sdram_dq_drv_oe ? sdram_dq_drv : 32'hZZZZ_ZZZZ;
     assign sd_clk_net   = rp_sd_oe        ? rp_sd_clk    : 1'bZ;
     assign sd_cmd_net   = rp_sd_oe        ? rp_sd_cmd    : 1'bZ;
     assign sd_d3_net    = rp_sd_oe        ? rp_sd_cs_n   : 1'bZ;
     assign eth_mdio_net = phy_mdio_oe     ? phy_mdio_drv : 1'bZ;
 
-    assign cpu_d_in       = fpga_d_bus;
     assign sdram_dq_pin   = sdram_dq_bus;
     assign cpu_rst_n_pin  = rst_n_net;
     assign cpu_halt_n_pin = halt_n_net;
@@ -171,9 +192,32 @@ module jes16_board_tb (
     assign ipc_miso_pin   = ipc_d1_net;
     assign eth_mdio_pin   = eth_mdio_net;
 
-    // Instantiate the 100% UNMODIFIED 205-pin Lattice ECP5-85F top-level SoC!
+    assign rst_n_net      = cpu_reset_low ? 1'b0 : 1'bZ;
+
+    // U_LS1/U_LS2: the CPU's 5 V data bus on one side, the FPGA's 3.3 V bus on the other. With them off, each side sees
+    // only its own drivers. A bus that nobody drives shows a pattern no test expects.
+    wire        ls_to_cpu  = !cpu_data_oe_n &&  cpu_data_dir;
+    wire        ls_to_fpga = !cpu_data_oe_n && !cpu_data_dir;
+    wire [31:0] cpu_d_net  = cpu_d_oe ? cpu_d_out : fpu_d_oe ? fpu_d_out
+                           : (ls_to_cpu && u_dut.fpga_d_oe) ? u_dut.fpga_d_out : 32'hA55A_3CC3;
+    assign cpu_d_in   = cpu_d_net;
+    assign fpga_d_bus = ls_to_fpga ? cpu_d_net : 32'hZZZZ_ZZZZ;
+
+    // Between CPU and MC68882, without the FPGA: U_FPU_DEC1/DEC2 and U_FPU_CS_GATE select it by function code and address,
+    // U_FPU_DEC3 answers with a bus error if the socket is empty, U_FPU_COMB joins both answers
+    wire fpga_dsack0_n, fpga_dsack1_n, fpga_berr_n;
+    assign fpu_cs_n     = !(cpu_fc == 3'd7 && cpu_a[19:13] == 7'b0010_001 && rst_n_net) || cpu_as_n;
+    assign cpu_dsack0_n = fpga_dsack0_n && fpu_dsack0_n;
+    assign cpu_dsack1_n = fpga_dsack1_n && fpu_dsack1_n;
+    assign cpu_berr_n   = fpga_berr_n && !(fpu_sense_n && !fpu_cs_n);
+
+    // The CPU's clock line: the FPGA drives it once its PLL has locked, until then only Y4 does (through 330 ohm)
+    wire fpga_clk_net;
+    assign cpu_clk = u_dut.cpu_clk_on ? fpga_clk_net : keep_clk;
+
+    // The 205-pin Lattice ECP5-85F top level
     jes16_ecp5_top u_dut (
-        .clk_50m(clk_50m),
+        .clk_50m(clk_50m), .sim_clk_100m(clk_100m), .sim_clk_25m(clk_25m), .sim_pll_locked(pll_locked),
 
         // Bank 6: MC68030 Data Bus D[31:0]
         .fpga_d0(fpga_d_bus[0]),   .fpga_d1(fpga_d_bus[1]),   .fpga_d2(fpga_d_bus[2]),   .fpga_d3(fpga_d_bus[3]),
@@ -199,13 +243,13 @@ module jes16_board_tb (
         .fpga_rw(cpu_rw), .fpga_as_n(cpu_as_n), .fpga_ds_n(cpu_ds_n),
         .fpga_siz0(cpu_siz[0]), .fpga_siz1(cpu_siz[1]),
         .fpga_fc0(cpu_fc[0]), .fpga_fc1(cpu_fc[1]), .fpga_fc2(cpu_fc[2]),
-        .fpga_rmc_n(cpu_rmc_n), .fpga_bg_n(1'b1), .fpga_cbreq_n(1'b1),
-        .fpga_ecs_n(cpu_as_n), .fpga_ciout_n(1'b1), .fpga_ipend_n(1'b1),
-        .fpga_dsack0_n(cpu_dsack0_n), .fpga_dsack1_n(cpu_dsack1_n),
-        .fpga_sterm_n(), .fpga_berr_n(cpu_berr_n),
+        .fpga_rmc_n(cpu_rmc_n), .fpga_bg_n(cpu_bg_n), .fpga_cbreq_n(cpu_cbreq_n),
+        .fpga_ecs_n(cpu_ecs_n), .fpga_ciout_n(cpu_ciout_n), .fpga_ipend_n(cpu_ipend_n),
+        .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n),
+        .fpga_sterm_n(cpu_sterm_n), .fpga_berr_n(fpga_berr_n),
         .fpga_ipl0_n(cpu_ipl_n[0]), .fpga_ipl1_n(cpu_ipl_n[1]), .fpga_ipl2_n(cpu_ipl_n[2]),
-        .fpga_br_n(cpu_br_n), .fpga_bgack_n(), .fpga_avec_n(cpu_avec_n),
-        .fpga_ciin_n(cpu_ciin_n), .fpga_cback_n(),
+        .fpga_br_n(cpu_br_n), .fpga_bgack_n(cpu_bgack_n), .fpga_avec_n(cpu_avec_n),
+        .fpga_ciin_n(cpu_ciin_n), .fpga_cback_n(cpu_cback_n),
         .fpga_data_dir(cpu_data_dir),
 
         // Bank 1: HDMI, Dual RMII Ethernet, I2S, CPU Ctrl, Console RX
@@ -219,7 +263,7 @@ module jes16_board_tb (
         .eth1_txd0(eth1_txd[0]), .eth1_txd1(eth1_txd[1]), .eth1_txen(eth1_txen),
         .eth1_rxd0(eth1_rxd[0]), .eth1_rxd1(eth1_rxd[1]), .eth1_crs_dv(eth1_crs_dv),
         .i2s_bck(i2s_bck), .i2s_lrck(i2s_lrck), .i2s_data(i2s_data), .audio_mute_n(audio_mute_n),
-        .fpga_data_oe_n(cpu_data_oe_n), .fpga_cpu_clk(cpu_clk),
+        .fpga_data_oe_n(cpu_data_oe_n), .fpga_cpu_clk(fpga_clk_net),
         .fpga_cpu_rst_n(rst_n_net), .fpga_cpu_halt_n(halt_n_net),
         .ipc_uart_rx(ipc_uart_rx),
 
@@ -254,8 +298,8 @@ module jes16_board_tb (
         .ipc_irq_n(ipc_irq_n), .ipc_uart_tx(ipc_uart_tx)
     );
 
-    // Live electrical bus-contention monitors (3.3V Port A AND 5V Port B transceiver overlap — must stay 0!):
-    assign conflict_cpu_d      = (cpu_d_oe && u_dut.fpga_d_oe) || (cpu_d_oe && !cpu_data_oe_n && cpu_data_dir);
+    // Live electrical bus-contention monitors: two drivers on the 5 V side, or on the 3.3 V side, of the data bus
+    assign conflict_cpu_d      = (cpu_d_oe && fpu_d_oe) || (cpu_d_oe && ls_to_cpu) || (fpu_d_oe && ls_to_cpu) || (ls_to_fpga && u_dut.fpga_d_oe);
     assign conflict_sdram_dq   = sdram_dq_drv_oe && u_dut.sdram_dq_oe;
 `ifdef JES16_CONSOLE
     // This design never drives the card, so the RP2350B may use it while the game runs. Its levels must arrive unchanged,
@@ -273,6 +317,8 @@ module jes16_board_tb (
     assign mon_sd_ready        = u_dut.sd_ready;
 `ifdef JES16_CONSOLE
     assign {mon_eth0_link_up, mon_eth1_link_up} = 2'b00;
+`elsif JES16_MVME147
+    assign {mon_eth0_link_up, mon_eth1_link_up} = {u_dut.eth0_link_up, 1'b0};
 `else
     assign mon_eth0_link_up    = u_dut.eth0_link_up;
     assign mon_eth1_link_up    = u_dut.eth1_link_up;

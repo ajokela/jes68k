@@ -30,7 +30,7 @@ int jes16_cli_exec_ext(
         snprintf(resp, resp_cap,
             "JES-68K System Controller CLI:\r\n"
             "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
-            "  mode netbsd|mac|genesis|ti   - Load ECP5 bitstream from microSD\r\n"
+            "  mode netbsd|mac|genesis|ti|openbsd - Load ECP5 bitstream from microSD\r\n"
             "  menu                         - Stop the running system and open the boot menu\r\n"
             "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"
             "  bt status|list|scan|pair|on|off|clear|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
@@ -110,8 +110,9 @@ int jes16_cli_exec_ext(
         else if (strncmp(arg, "mac", 3u) == 0)     m = JES16_MODE_MAC_SYSTEM7;
         else if (strncmp(arg, "genesis", 7u) == 0) m = JES16_MODE_SEGA_GENESIS;
         else if (strncmp(arg, "ti", 2u) == 0)      m = JES16_MODE_TI68K_CAS;
+        else if (strncmp(arg, "openbsd", 7u) == 0) m = JES16_MODE_MVME147;
         else {
-            snprintf(resp, resp_cap, "ERR unknown mode (use netbsd|mac|genesis|ti)\r\n");
+            snprintf(resp, resp_cap, "ERR unknown mode (use netbsd|mac|genesis|ti|openbsd)\r\n");
             return -2;
         }
         int rc = jes16_sys_load_mode_from_sd(st, hal, m);

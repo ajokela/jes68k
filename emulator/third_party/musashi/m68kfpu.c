@@ -1,6 +1,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
 #include "m68kcpu.h"
 
 extern void exit(int);
@@ -25,20 +27,7 @@ static void fatalerror(const char *format, ...) {
 extern flag floatx80_is_nan( floatx80 a );
 
 // masks for packed dwords, positive k-factor
-static uint32 pkmask2[18] =
-{
-	0xffffffff, 0, 0xf0000000, 0xff000000, 0xfff00000, 0xffff0000,
-	0xfffff000, 0xffffff00, 0xfffffff0, 0xffffffff,
-	0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff,
-	0xffffffff, 0xffffffff, 0xffffffff
-};
 
-static uint32 pkmask3[18] =
-{
-	0xffffffff, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-	0xf0000000, 0xff000000, 0xfff00000, 0xffff0000,
-	0xfffff000, 0xffffff00, 0xfffffff0, 0xffffffff,
-};
 
 static inline double fx80_to_double(floatx80 fx)
 {
@@ -87,180 +76,74 @@ static inline void store_extended_float80(uint32 ea, floatx80 fpr)
 
 static inline floatx80 load_pack_float80(uint32 ea)
 {
-	uint32 dw1, dw2, dw3;
-	floatx80 result;
-	double tmp;
-	char str[128], *ch;
+	uint32 dw1 = m68ki_read_32(ea);
+	uint32 dw2 = m68ki_read_32(ea+4);
+	uint32 dw3 = m68ki_read_32(ea+8);
+	uint64 mantissa = dw1 & 0xf;
+	int i, exponent;
+	double value = 0.0;
+	char str[64];
 
-	dw1 = m68ki_read_32(ea);
-	dw2 = m68ki_read_32(ea+4);
-	dw3 = m68ki_read_32(ea+8);
-
-	ch = &str[0];
-	if (dw1 & 0x80000000)	// mantissa sign
+	// all ones in front: infinity, or a NAN whose fraction is taken over bit for bit
+	if ((dw1 & 0x7fff0000) == 0x7fff0000)
 	{
-		*ch++ = '-';
+		floatx80 special;
+		special.high = (dw1 >> 16) & 0xffff;
+		special.low = ((uint64)dw2 << 32) | dw3;
+		if (special.low == 0) special.low = U64(0x8000000000000000);
+		return special;
 	}
-	*ch++ = (char)((dw1 & 0xf) + '0');
-	*ch++ = '.';
-	*ch++ = (char)(((dw2 >> 28) & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 24) & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 20) & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 16) & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 12) & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 8)  & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 4)  & 0xf) + '0');
-	*ch++ = (char)(((dw2 >> 0)  & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 28) & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 24) & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 20) & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 16) & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 12) & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 8)  & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 4)  & 0xf) + '0');
-	*ch++ = (char)(((dw3 >> 0)  & 0xf) + '0');
-	*ch++ = 'E';
-	if (dw1 & 0x40000000)	// exponent sign
-	{
-		*ch++ = '-';
-	}
-	*ch++ = (char)(((dw1 >> 24) & 0xf) + '0');
-	*ch++ = (char)(((dw1 >> 20) & 0xf) + '0');
-	*ch++ = (char)(((dw1 >> 16) & 0xf) + '0');
-	*ch = '\0';
 
-	sscanf(str, "%le", &tmp);
+	// The 17 digits as one whole number. Digits above 9 count as what they are, as on the real chip
+	for (i = 28; i >= 0; i -= 4) mantissa = mantissa * 10 + ((dw2 >> i) & 0xf);
+	for (i = 28; i >= 0; i -= 4) mantissa = mantissa * 10 + ((dw3 >> i) & 0xf);
+	exponent = ((dw1 >> 24) & 0xf) * 100 + ((dw1 >> 20) & 0xf) * 10 + ((dw1 >> 16) & 0xf);
+	if (dw1 & 0x40000000) exponent = -exponent;
 
-	result = double_to_fx80(tmp);
-
-	return result;
+	sprintf(str, "%s%lluE%d", (dw1 & 0x80000000) ? "-" : "", (unsigned long long)mantissa, exponent - 16);
+	sscanf(str, "%le", &value);
+	return double_to_fx80(value);
 }
 
 static inline void store_pack_float80(uint32 ea, int k, floatx80 fpr)
 {
-	uint32 dw1, dw2, dw3;
-	char str[128], *ch;
-	int i, j, exp;
+	uint32 dw1, dw2 = 0, dw3 = 0;
+	char str[64], *ch;
+	double value;
+	int i, digits, exponent;
 
-	dw1 = dw2 = dw3 = 0;
-	ch = &str[0];
+	dw1 = (uint32)(fpr.high & 0x8000) << 16;
 
-	sprintf(str, "%.16e", fx80_to_double(fpr));
-
-	if (*ch == '-')
+	if ((fpr.high & 0x7fff) == 0x7fff)	// infinity, or a NAN with its fraction bit for bit
 	{
-		ch++;
-		dw1 = 0x80000000;
+		dw1 = (uint32)fpr.high << 16;
+		if ((fpr.low << 1) != 0) { dw2 = (uint32)(fpr.low >> 32); dw3 = (uint32)fpr.low; }
 	}
-
-	if (*ch == '+')
+	else if ((value = fabs(fx80_to_double(fpr))) != 0.0)
 	{
-		ch++;
-	}
-
-	dw1 |= (*ch++ - '0');
-
-	if (*ch == '.')
-	{
-		ch++;
-	}
-
-	// handle negative k-factor here
-	if ((k <= 0) && (k >= -13))
-	{
-		exp = 0;
-		for (i = 0; i < 3; i++)
+		// k is a signed number of 7 bits: up to 0 the digits after the decimal point, above it the digits in all
+		k = ((k & 0x7f) ^ 0x40) - 0x40;
+		digits = k;
+		if (k <= 0)
 		{
-			if (ch[18+i] >= '0' && ch[18+i] <= '9')
-			{
-				exp = (exp << 4) | (ch[18+i] - '0');
-			}
+			sprintf(str, "%.16e", value);
+			digits = atoi(strchr(str, 'e') + 1) + 1 - k;
 		}
+		if (digits < 1) digits = 1;
+		if (digits > 17) digits = 17;
 
-		if (ch[17] == '-')
+		sprintf(str, "%.*e", digits - 1, value);
+		dw1 |= str[0] - '0';
+		ch = &str[1];
+		if (*ch == '.') ch++;
+		for (i = 0; i < 16; i++)
 		{
-			exp = -exp;
+			uint32 digit = (*ch >= '0' && *ch <= '9') ? *ch++ - '0' : 0;
+			if (i < 8) dw2 = (dw2 << 4) | digit; else dw3 = (dw3 << 4) | digit;
 		}
-
-		k = -k;
-		// last digit is (k + exponent - 1)
-		k += (exp - 1);
-
-		// round up the last significant mantissa digit
-		if (ch[k+1] >= '5')
-		{
-			ch[k]++;
-		}
-
-		// zero out the rest of the mantissa digits
-		for (j = (k+1); j < 16; j++)
-		{
-			ch[j] = '0';
-		}
-
-		// now zero out K to avoid tripping the positive K detection below
-		k = 0;
-	}
-
-	// crack 8 digits of the mantissa
-	for (i = 0; i < 8; i++)
-	{
-		dw2 <<= 4;
-		if (*ch >= '0' && *ch <= '9')
-		{
-			dw2 |= *ch++ - '0';
-		}
-	}
-
-	// next 8 digits of the mantissa
-	for (i = 0; i < 8; i++)
-	{
-		dw3 <<= 4;
-		if (*ch >= '0' && *ch <= '9')
-		dw3 |= *ch++ - '0';
-	}
-
-	// handle masking if k is positive
-	if (k >= 1)
-	{
-		if (k <= 17)
-		{
-			dw2 &= pkmask2[k];
-			dw3 &= pkmask3[k];
-		}
-		else
-		{
-			dw2 &= pkmask2[17];
-			dw3 &= pkmask3[17];
-//			m68ki_cpu.fpcr |=  (need to set OPERR bit)
-		}
-	}
-
-	// finally, crack the exponent
-	if (*ch == 'e' || *ch == 'E')
-	{
-		ch++;
-		if (*ch == '-')
-		{
-			ch++;
-			dw1 |= 0x40000000;
-		}
-
-		if (*ch == '+')
-		{
-			ch++;
-		}
-
-		j = 0;
-		for (i = 0; i < 3; i++)
-		{
-			if (*ch >= '0' && *ch <= '9')
-			{
-				j = (j << 4) | (*ch++ - '0');
-			}
-		}
-
-		dw1 |= (j << 16);
+		exponent = atoi(ch + 1);
+		if (exponent < 0) { dw1 |= 0x40000000; exponent = -exponent; }
+		dw1 |= (uint32)((exponent / 100) << 8 | (exponent / 10 % 10) << 4 | exponent % 10) << 16;
 	}
 
 	m68ki_write_32(ea, dw1);
@@ -788,7 +671,7 @@ static void WRITE_EA_8(int ea, uint8 data)
 	{
 		case 0:		// Dn
 		{
-			REG_D[reg] = data;
+			REG_D[reg] = (REG_D[reg] & 0xffffff00) | data;
 			break;
 		}
 		case 2:		// (An)
@@ -856,7 +739,7 @@ static void WRITE_EA_16(int ea, uint16 data)
 	{
 		case 0:		// Dn
 		{
-			REG_D[reg] = data;
+			REG_D[reg] = (REG_D[reg] & 0xffff0000) | data;
 			break;
 		}
 		case 2:		// (An)
@@ -1175,6 +1058,18 @@ static inline int is_inf(floatx80 reg) {
 	return 0;
 }
 
+/* A number with an exponent but without its leading one is put right before it is used, as in the real chip.
+   Softfloat doesn't know such numbers; its square root would never end */
+static floatx80 normalized(floatx80 v)
+{
+	int exponent = v.high & 0x7fff;
+	if (exponent == 0 || exponent == 0x7fff) return v;
+	if (v.low == 0) exponent = 0;
+	while (exponent > 0 && !(v.low >> 63)) { if (--exponent > 0) v.low <<= 1; }
+	v.high = (v.high & 0x8000) | exponent;
+	return v;
+}
+
 static void fpgen_rm_reg(uint16 w2)
 {
 	int ea = REG_IR & 0x3f;
@@ -1362,6 +1257,7 @@ static void fpgen_rm_reg(uint16 w2)
 	{
 		source = REG_FP[src];
 	}
+	source = normalized(source);
 
 	if ((opmode & 0x44) == 0x44)
 	{
@@ -1374,6 +1270,8 @@ static void fpgen_rm_reg(uint16 w2)
 	} else
 		round = 0;
 
+	if (opmode >= 0x20 && opmode < 0x38) REG_FP[dst] = normalized(REG_FP[dst]);
+
 	switch (opmode)
 	{
 		case 0x00:		// FMOVE
@@ -1385,17 +1283,16 @@ static void fpgen_rm_reg(uint16 w2)
 		}
 		case 0x01:		// Fsint
 		{
-			sint32 temp;
-			temp = floatx80_to_int32(source);
-			REG_FP[dst] = int32_to_floatx80(temp);
+			REG_FP[dst] = floatx80_round_to_int(source);
 	  		SET_CONDITION_CODES(REG_FP[dst]);  // JFF needs update condition codes
 			break;
 		}
 		case 0x03:		// FsintRZ
 		{
-			sint32 temp;
-			temp = floatx80_to_int32_round_to_zero(source);
-			REG_FP[dst] = int32_to_floatx80(temp);
+			int8 mode = float_rounding_mode;
+			float_rounding_mode = float_round_to_zero;
+			REG_FP[dst] = floatx80_round_to_int(source);
+			float_rounding_mode = mode;
 			SET_CONDITION_CODES(REG_FP[dst]);  // JFF needs update condition codes
 			break;
 		}
@@ -1620,10 +1517,11 @@ static void fpgen_rm_reg(uint16 w2)
 		case 0x38:		// FCMP
 		{
 			floatx80 res;
+			floatx80 other = normalized(REG_FP[dst]);
 			// handle inf in comparison if there is no nan.
-			int d = is_inf(REG_FP[dst]);
+			int d = is_inf(other);
 			int s = is_inf(source);
-			if (!floatx80_is_nan(REG_FP[dst]) && !floatx80_is_nan(source) && (d || s))
+			if (!floatx80_is_nan(other) && !floatx80_is_nan(source) && (d || s))
 			{
 				REG_FPSR &= ~(FPCC_N|FPCC_Z|FPCC_I|FPCC_NAN);
 
@@ -1641,7 +1539,7 @@ static void fpgen_rm_reg(uint16 w2)
 					REG_FPSR |= FPCC_N;
 
 			} else {
-			res = floatx80_sub(REG_FP[dst], source);
+			res = floatx80_sub(other, source);
 			SET_CONDITION_CODES(res);
 			}
 			USE_CYCLES(7);
@@ -1670,24 +1568,32 @@ static void fpgen_rm_reg(uint16 w2)
 
 }
 
+/* A number too big for a byte or a word becomes the largest one of its sign */
+static sint32 to_small_int(floatx80 v, sint32 most)
+{
+	sint32 n = floatx80_to_int32(v);
+	return n > most ? most : n < -most - 1 ? -most - 1 : n;
+}
+
 static void fmove_reg_mem(uint16 w2)
 {
 	int ea = REG_IR & 0x3f;
 	int src = (w2 >>  7) & 0x7;
 	int dst = (w2 >> 10) & 0x7;
 	int k = (w2 & 0x7f);
+	floatx80 value = normalized(REG_FP[src]);
 
 	switch (dst)
 	{
 		case 0:		// Long-Word Integer
 		{
-			sint32 d = (sint32)floatx80_to_int32(REG_FP[src]);
+			sint32 d = (sint32)floatx80_to_int32(value);
 			WRITE_EA_32(ea, d);
 			break;
 		}
 		case 1:		// Single-precision Real
 		{
-			uint32 d = floatx80_to_float32(REG_FP[src]);
+			uint32 d = floatx80_to_float32(value);
 			WRITE_EA_32(ea, d);
 			break;
 		}
@@ -1696,38 +1602,38 @@ static void fmove_reg_mem(uint16 w2)
 		  	int mode = (ea >> 3) & 0x7;
 		  	int reg = (ea & 0x7);
 		  	uint32 di_mode_ea = mode == 5 ? (REG_A[reg]+MAKE_INT_16(m68ki_read_imm_16())) : 0;
-			WRITE_EA_FPE(mode, reg, REG_FP[src], di_mode_ea);
+			WRITE_EA_FPE(mode, reg, value, di_mode_ea);
 			break;
 		}
 		case 3:		// Packed-decimal Real with Static K-factor
 		{
 			// sign-extend k
 			k = (k & 0x40) ? (k | 0xffffff80) : (k & 0x7f);
-			WRITE_EA_PACK(ea, k, REG_FP[src]);
+			WRITE_EA_PACK(ea, k, value);
 			break;
 		}
 		case 4:		// Word Integer
 		{
-			WRITE_EA_16(ea, (sint16)floatx80_to_int32(REG_FP[src]));
+			WRITE_EA_16(ea, (uint16)to_small_int(value, 32767));
 			break;
 		}
 		case 5:		// Double-precision Real
 		{
 			uint64 d;
 
-			d = floatx80_to_float64(REG_FP[src]);
+			d = floatx80_to_float64(value);
 
 			WRITE_EA_64(ea, d);
 			break;
 		}
 		case 6:		// Byte Integer
 		{
-			WRITE_EA_8(ea, (sint8)floatx80_to_int32(REG_FP[src]));
+			WRITE_EA_8(ea, (uint8)to_small_int(value, 127));
 			break;
 		}
 		case 7:		// Packed-decimal Real with Dynamic K-factor
 		{
-			WRITE_EA_PACK(ea, REG_D[k>>4], REG_FP[src]);
+			WRITE_EA_PACK(ea, REG_D[k>>4], value);
 			break;
 		}
 	}

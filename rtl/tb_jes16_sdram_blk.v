@@ -178,15 +178,16 @@ module tb_jes16_sdram_blk;
     reg         sd_cd_n = 1'b0; // Card inserted
     wire        sd_ready;
     wire [15:0] sec_rd_cnt, sec_wr_cnt;
+    reg  [31:0] area_start = 32'd0;
+    reg  [31:0] area_secs  = 32'd62914560;
 
     jes16_virtio_blk_sd #(
         .MMIO_LE_SWAP(1'b1),
-        .CAPACITY_SECS(64'd62914560),
         .SD_CLK_DIV_INIT(8'd1),
         .SD_CLK_DIV_FAST(8'd1),
         .SD_CD_DEBOUNCE(4)
     ) dut_blk (
-        .clk_50m(clk), .rst_n(rst_n),
+        .clk_50m(clk), .rst_n(rst_n), .area_start(area_start), .area_secs(area_secs),
         .reg_cs(b_cs), .reg_we(b_we), .reg_addr(b_addr), .reg_be(4'hF),
         .reg_wdata(b_wdata), .reg_rdata(b_rdata), .irq_out(b_irq),
         .dma_req(bdma_req), .dma_we(bdma_we), .dma_word_addr(bdma_addr),
@@ -238,6 +239,13 @@ module tb_jes16_sdram_blk;
         CS_WR_DATA = 4'd6,
         CS_WR_CRC  = 4'd7,
         CS_WR_ACK  = 4'd8;
+
+    // Sector of every CMD17 and CMD24 that reaches the card
+    reg  [31:0] last_rd = 32'hFFFF_FFFF, last_wr = 32'hFFFF_FFFF;
+    always @(posedge sd_clk) if (!sd_cs_n && card_st == CS_CMD && card_bit == 3'd7 && card_cmd_i == 3'd5) begin
+        if (card_cmd[39:32] == 8'h51) last_rd <= card_cmd[31:0];
+        if (card_cmd[39:32] == 8'h58) last_wr <= card_cmd[31:0];
+    end
 
     reg [7:0] rx_b;
     always @(posedge sd_clk or posedge sd_cs_n) begin
@@ -476,6 +484,26 @@ module tb_jes16_sdram_blk;
     localparam [31:0] DATA_RD = 32'h0500_1800;
     localparam [31:0] REQ_ST  = 32'h0500_0480;
 
+    // One request with one buffer; n = requests so far
+    task area_request;
+        input [31:0] kind; input [31:0] lba; input [31:0] buffer; input [31:0] len; input [15:0] n;
+        begin
+            ram_put_b(REQ_ST, 8'hFF);
+            ram_put_le32(REQ_HDR + 0, kind); ram_put_le32(REQ_HDR + 8, lba); ram_put_le32(REQ_HDR + 12, 32'd0);
+            put_desc(Q_DESC, 16'd0, REQ_HDR, 32'd16, 16'h0001, 16'd1);
+            put_desc(Q_DESC, 16'd1, buffer,  len,    kind == 32'd0 ? 16'h0003 : 16'h0001, 16'd2);
+            put_desc(Q_DESC, 16'd2, REQ_ST,  32'd1,  16'h0002, 16'd0);
+            ram_put_le16(Q_AVAIL + 32'd4 + {15'd0, n[2:0] , 1'b0}, 16'd0);
+            ram_put_le16(Q_AVAIL + 2, n + 16'd1);
+            blk_wr_le32(9'h050, 32'd0);
+            t = 0;
+            while (ram_get_le16(Q_USED + 2) != n + 16'd1 && t < 60000) begin @(posedge clk); t = t + 1; end
+            if (t >= 60000) fail("the disk does not answer");
+            repeat (2) @(posedge clk); #1;
+            blk_wr_le32(9'h064, 32'd1);
+        end
+    endtask
+
     initial begin
         for (di = 0; di < 4096; di = di + 1) begin
             dram_mem[di] = 32'h0;
@@ -568,7 +596,7 @@ module tb_jes16_sdram_blk;
         if (ram_get_le16(Q_USED + 2) !== 16'd1 || ram_get_b(REQ_ST) !== 8'h00 || !b_irq || sec_wr_cnt !== 16'd2) begin
             $display("  [DBG] WR used_idx=%0d req_st=0x%02x irq=%0d wr_cnt=%0d bdma_st=%0d sd_st=%0d card_st=%0d",
                      ram_get_le16(Q_USED + 2), ram_get_b(REQ_ST), b_irq, sec_wr_cnt,
-                     dut_blk.bdma_state, dut_blk.sd_state, card_st);
+                     dut_blk.bdma_state, dut_blk.u_sd.sd_state, card_st);
             fail("virtio-blk 2-sector CMD24 microSD write failed");
         end
         blk_wr_le32(9'h064, 32'd1); // ACK IRQ
@@ -590,7 +618,7 @@ module tb_jes16_sdram_blk;
         if (ram_get_le16(Q_USED + 2) !== 16'd2 || ram_get_b(REQ_ST) !== 8'h00 || !b_irq || sec_rd_cnt !== 16'd2) begin
             $display("  [DBG] RD used_idx=%0d req_st=0x%02x irq=%0d rd_cnt=%0d bdma_st=%0d sd_st=%0d card_st=%0d",
                      ram_get_le16(Q_USED + 2), ram_get_b(REQ_ST), b_irq, sec_rd_cnt,
-                     dut_blk.bdma_state, dut_blk.sd_state, card_st);
+                     dut_blk.bdma_state, dut_blk.u_sd.sd_state, card_st);
             fail("virtio-blk 2-sector CMD17 microSD read failed");
         end
 
@@ -661,6 +689,54 @@ module tb_jes16_sdram_blk;
             fail("VIRTIO_BLK_T_GET_ID failed");
         else if (errors == 0)
             $display("  [PASS] Mid-sector 256B+256B scatter-gather + CMD58 OCR + flash latency + GET_ID verified");
+
+        // --------------------------------------------------------------------
+        // TEST 5: The system sees only its own area of the card, not the boot menu's files in front of it
+        // --------------------------------------------------------------------
+        blk_wr_le32(9'h064, 32'd1);
+        area_start = 32'd131072; area_secs = 32'd4;
+        blk_rd_le32(9'h100, rv); if (rv !== 32'd4) fail("the disk's size is not that of its area");
+        blk_rd_le32(9'h104, rv); if (rv !== 32'd0) fail("the upper half of the disk's size is not 0");
+        for (i = 0; i < 1024; i = i + 1) ram_put_b(DATA_WR + i, i[7:0] ^ 8'h77);
+        area_request(32'd1, 32'd1, DATA_WR, 32'd512, 16'd5);        // write sector 1
+        if (ram_get_b(REQ_ST) !== 8'h00 || last_wr !== 32'd131073) begin $display("  [DBG] sector %0d", last_wr); fail("a write went to the wrong place on the card"); end
+        area_request(32'd0, 32'd3, DATA_RD, 32'd512, 16'd6);        // read the last one
+        if (ram_get_b(REQ_ST) !== 8'h00 || last_rd !== 32'd131075) begin $display("  [DBG] sector %0d", last_rd); fail("a read went to the wrong place on the card"); end
+        last_rd = 32'hFFFF_FFFF; last_wr = 32'hFFFF_FFFF;
+        area_request(32'd0, 32'd4, DATA_RD, 32'd512, 16'd7);        // behind its end
+        if (ram_get_b(REQ_ST) !== 8'h01 || last_rd !== 32'hFFFF_FFFF) fail("a read behind the area's end was not refused");
+        area_request(32'd1, 32'hFFFE_0000, DATA_WR, 32'd512, 16'd8); // start + this = sector 0, the card's partition table
+        if (ram_get_b(REQ_ST) !== 8'h01 || last_wr !== 32'hFFFF_FFFF) fail("a write that wraps around to the partition table was not refused");
+        area_request(32'd1, 32'd3, DATA_WR, 32'd1024, 16'd9);       // begins inside, ends outside
+        if (ram_get_b(REQ_ST) !== 8'h01 || last_wr !== 32'd131075) fail("a write over the area's end was not refused at its second sector");
+        area_request(32'd0, 32'd1, DATA_RD, 32'd512, 16'd10);       // goes on working after that
+        if (ram_get_b(REQ_ST) !== 8'h00 || last_rd !== 32'd131073) fail("the disk does not work any more after a refused request");
+        if (errors == 0) $display("  [PASS] The disk is an area of the card: its size, its place, and nothing outside of it");
+
+        // --------------------------------------------------------------------
+        // TEST 6: The driver resets the disk while a sector is on its way. What it asks for next must be what it gets
+        // --------------------------------------------------------------------
+        area_start = 32'd0; area_secs = 32'd62914560;
+        for (i = 0; i < 2048; i = i + 1) sd_storage[i] = i[7:0] ^ {i[10:9], 6'h15};
+        ram_put_le32(REQ_HDR + 0, 32'd0); ram_put_le32(REQ_HDR + 8, 32'd1);
+        put_desc(Q_DESC, 16'd1, DATA_RD, 32'd512, 16'h0003, 16'd2);
+        ram_put_le16(Q_AVAIL + 32'd4 + 32'd6, 16'd0); ram_put_le16(Q_AVAIL + 2, 16'd12);
+        blk_wr_le32(9'h050, 32'd0);
+        t = 0;
+        while (card_st != CS_RD_DATA && t < 60000) begin @(posedge clk); t = t + 1; end
+        if (t >= 60000) fail("the read before the reset does not begin");
+        repeat (300) @(posedge clk); #1;
+        blk_wr_le32(9'h070, 32'h00);
+        ram_put_le16(Q_USED + 2, 16'd0); ram_put_le16(Q_AVAIL + 2, 16'd0);
+        for (i = 0; i < 512; i = i + 1) ram_put_b(DATA_RD + i, 8'hEE);
+        blk_wr_le32(9'h070, 32'h0B); blk_wr_le32(9'h030, 32'd0); blk_wr_le32(9'h038, 32'd8);
+        blk_wr_le32(9'h080, Q_DESC); blk_wr_le32(9'h090, Q_AVAIL); blk_wr_le32(9'h0A0, Q_USED);
+        blk_wr_le32(9'h044, 32'd1); blk_wr_le32(9'h070, 32'h0F);
+        area_request(32'd0, 32'd2, DATA_RD, 32'd512, 16'd0);
+        rv = 32'd0;
+        for (i = 0; i < 512; i = i + 1) if (ram_get_b(DATA_RD + i) !== (i[7:0] ^ 8'h95)) rv = rv + 1;
+        if (ram_get_b(REQ_ST) !== 8'h00 || rv != 0) begin $display("  [DBG] %0d bytes, status %02x", rv, ram_get_b(REQ_ST)); fail("after a reset in the middle of a sector, the next request gets the wrong one"); end
+        if (errors == 0) $display("  [PASS] A reset in the middle of a sector does not mix up the requests");
 
         if (errors == 0) begin
             $display("ALL JES-16 128MB SDRAM & VIRTIO-BLK MICROSD TESTS PASSED!");

@@ -1,10 +1,13 @@
 // ============================================================================
-// JES-16 (jes68k) — Full-Board Near-1:1 Virtual Hardware Co-Simulation Harness
+// JES-16 (jes68k) — Full-Board Virtual Hardware Co-Simulation Harness
 //
-// Runs the 100% UNMODIFIED 205-pin synthesized Lattice ECP5-85F top-level RTL
-// (rtl/jes16_ecp5_top.v via Verilator) wired at the physical pin level to:
-//   1. Musashi MC68030RC + PMMU + MC68882 driving real /AS, /DS, R/W, SIZ, FC,
-//      A[31:0], D[31:0], /DSACK[1:0], /BERR, /IPL[2:0], /AVEC, /RESET, /HALT
+// Runs the 205-pin Lattice ECP5-85F top-level RTL (rtl/jes16_ecp5_top.v via
+// Verilator, 100 / 50 / 25 MHz as on the board, time in steps of 5 ns) wired at
+// the pin level to:
+//   1. a virtual MC68030 and a virtual MC68882 in their two sockets, written from
+//      Motorola's manuals (cosim/chips/): bus states, caches, prefetching, MMU
+//      table searches, coprocessor dialogue. They are models, not the real chips:
+//      see cosim/README.md for what they leave out
 //   2. 2x Alliance AS4C32M16SB-7TCN 128 MB 32-bit SDRAM IC model (exact JEDEC init,
 //      4-bank x 8192-row ACT/READ/WRITE, CL=2 pipeline, active-high DQM masks)
 //   3. Real RP2350B C11 firmware (jes16_boot, jes16_fat32, jes16_w25q,
@@ -17,7 +20,9 @@
 // ============================================================================
 #include "Vjes16_board_tb.h"
 #include "verilated.h"
-#include "m68030_pins.h"
+#include "network_peer.h"
+#include "chips/mc68030.h"
+#include "chips/mc68882.h"
 
 extern "C" {
 #include "m68k.h"
@@ -452,6 +457,7 @@ struct DualLan8720aModel {
     // 1-cycle RMII wire loopback Port 0 TX <-> Port 1 RX and Port 1 TX <-> Port 0 RX
     uint8_t  p0_to_p1_dv = 0, p0_to_p1_d = 0;
     uint8_t  p1_to_p0_dv = 0, p1_to_p0_d = 0;
+    std::unique_ptr<NetworkPeer> peer;      // instead of the cable between the two ports: somebody else on port 0
 
     void step(Vjes16_board_tb *dut) {
         // RMII 50 MHz 2-bit wire patch cable (Port 0 <-> Port 1)
@@ -465,6 +471,7 @@ struct DualLan8720aModel {
         p0_to_p1_d  = dut->eth0_txd;
         p1_to_p0_dv = dut->eth1_txen;
         p1_to_p0_d  = dut->eth1_txd;
+        if (peer) { peer->step(dut->eth0_txen, dut->eth0_txd); p1_to_p0_dv = peer->dv; p1_to_p0_d = peer->d; }
 
         // Shared Clause-22 MDIO slave for PHYAD=0 (J_ETH) and PHYAD=1 (J_ETH1)
         uint8_t mdc  = dut->eth_mdc;
@@ -618,11 +625,11 @@ struct Uart115200Model {
 };
 
 // ============================================================================
-// 6. Full Virtual Motherboard Rig (All ICs + Musashi MC68030 + RP2350B HAL)
+// 6. Full Virtual Motherboard Rig (All ICs + MC68030 + MC68882 + RP2350B HAL)
 // ============================================================================
-struct Jes16VirtualBoard {
-    struct Tick { Jes16VirtualBoard *b; void operator()() const { b->tick_50m(); } };
+extern "C" int mc68030_core_stopped(void);
 
+struct Jes16VirtualBoard {
     Vjes16_board_tb   dut;
     SdramModel    sdram;
     SdCardSpiModel    sdcard;
@@ -631,10 +638,6 @@ struct Jes16VirtualBoard {
     Uart115200Model   uart;
 
     uint64_t ticks_50m     = 0;
-    uint64_t bus_reads     = 0;
-    uint64_t bus_writes    = 0;
-    uint64_t bus_errors    = 0;
-    uint64_t iack_cycles   = 0;
     uint64_t hdmi_lit_px   = 0;
     std::vector<uint32_t> screen = std::vector<uint32_t>(640u * 480u, 0u); // what has been sent to the HDMI encoder up to now
     std::vector<uint32_t> picture = screen;             // the last complete picture, and how many there were
@@ -644,16 +647,31 @@ struct Jes16VirtualBoard {
     int      loudest[2] = { 0, 0 };          // left, right: largest sample at the sound chip's pins
     uint32_t i2s_word = 0;
     uint8_t  i2s_was = 0, i2s_side = 0;
-    bool     cpu_halted    = false;
-    std::unique_ptr<M68030Pins<Vjes16_board_tb, Tick>> sized;  // systems with 16-bit ports: the CPU model with dynamic bus sizing
-    int fc = 5;                                                // and what it says on FC2..FC0: user or supervisor, program or data
 
-    Jes16VirtualBoard() : sdcard(16384u) { idle_pins(); }
+    // The two sockets. COSIM_CORNER says how the chips keep their data sheet's times: slow (longest delays, the default),
+    // fast (shortest ones) or skewed (late address, early strobes). COSIM_NO_FPU=1 leaves the second socket empty.
+    std::unique_ptr<Mc68030> cpu;
+    std::unique_ptr<Mc68882> fpu;
+    int      phase = 7;                      // 5 ns steps within one period of the 25 MHz clock
+    int      clk_late = 0, cs_late = 0;      // U_CLKBUF, and the gates in front of the coprocessor's /CS
+    uint32_t clk_was = 0, cs_was = ~0u;
+    int      pll_locks_in = 100;             // clocks of Y1
+
+    Jes16VirtualBoard() : sdcard(16384u) {
+        const char *corner = std::getenv("COSIM_CORNER");
+        const bool fast = corner && !std::strcmp(corner, "fast"), skewed = corner && !std::strcmp(corner, "skewed");
+        cpu.reset(new Mc68030([this]() { return step(); }, fast ? Mc68030::FAST : skewed ? Mc68030::SKEWED : Mc68030::SLOW));
+        cpu->memory = [this](uint32_t pa, uint32_t &w) { if (pa >= JES16_SDRAM_SIZE) return false; w = sdram.peek_word(pa); return true; };
+        if (!std::getenv("COSIM_NO_FPU")) fpu.reset(new Mc68882(fast ? Mc68882::FAST : Mc68882::SLOW));
+        clk_late = fast ? 0 : 1; cs_late = fast ? 0 : 2;
+        idle_pins();
+    }
 
     // What the FPGA and the memory chips go through when the RP2350B pulls PROGRAMN: nothing of either is left
     void restart_fpga() {
         dut.~Vjes16_board_tb();
         new (&dut) Vjes16_board_tb;
+        pll_locks_in = 100;
         idle_pins();
         std::vector<uint32_t> mem = std::move(sdram.mem);
         sdram = SdramModel(0u);
@@ -676,7 +694,22 @@ struct Jes16VirtualBoard {
         dut.cpu_ds_n        = 1;
         dut.cpu_rmc_n       = 1;
         dut.cpu_siz         = 0;
-        dut.cpu_fc          = 5; // Supervisor Data
+        dut.cpu_fc          = 7;
+        dut.clk_100m        = 0;
+        dut.clk_25m         = 0;
+        dut.pll_locked      = 0;
+        dut.keep_clk        = 0;
+        dut.cpu_ecs_n       = 1;
+        dut.cpu_bg_n        = 1;
+        dut.cpu_cbreq_n     = 1;
+        dut.cpu_ciout_n     = 1;
+        dut.cpu_ipend_n     = 1;
+        dut.cpu_reset_low   = 0;
+        dut.fpu_sense_n     = fpu ? 0 : 1;
+        dut.fpu_d_out       = 0;
+        dut.fpu_d_oe        = 0;
+        dut.fpu_dsack0_n    = 1;
+        dut.fpu_dsack1_n    = 1;
         dut.sdram_dq_drv    = 0;
         dut.sdram_dq_drv_oe = 0;
         dut.rp_sd_oe        = 0;
@@ -733,33 +766,52 @@ struct Jes16VirtualBoard {
     bool beside_busy() { return beside && !beside->done; }
     void end_beside() { while (beside_busy()) tick_50m(); if (beside) { beside->th.join(); beside.reset(); } }
 
-    void tick_50m() {
-        if (beside && on_beside()) { beside_waits(1); return; }
-        // Rising edge of clk_50m (ECP5 registers update)
-        dut.clk_50m = 1;
-        dut.eval();
+    [[noreturn]] void die(const char *what) {
+        std::fprintf(stderr, "[FATAL] %s at tick=%llu, 68030 at %08X, address bus %08X\n", what, (unsigned long long)ticks_50m,
+                     m68k_get_reg(NULL, M68K_REG_PC), dut.cpu_a);
+        std::_Exit(1);
+    }
 
-        // Check electrical contention monitors on EVERY SINGLE CLOCK!
-        if (dut.conflict_cpu_d) {
-            std::fprintf(stderr, "[FATAL] CPU D[31:0] bus contention at tick=%llu!\n", (unsigned long long)ticks_50m);
-            std::abort();
-        }
-        if (dut.conflict_sdram_dq) {
-            std::fprintf(stderr, "[FATAL] SDRAM DQ[31:0] bus contention at tick=%llu!\n", (unsigned long long)ticks_50m);
-            std::abort();
-        }
-        if (dut.conflict_sd_bus) {
-            std::fprintf(stderr, "[FATAL] microSD shared SPI bus contention at tick=%llu!\n", (unsigned long long)ticks_50m);
-            std::abort();
-        }
-
-        // Falling edge of clk_50m == Rising edge of sdram_clk (~clk_50m)
-        dut.clk_50m = 0;
+    // The whole board lives for 5 ns. Called by the 68030, which knows no other time than this. Returns its CLK pin.
+    bool step() {
+        phase = (phase + 1) & 7;
+        const Mc68030::Out &o = cpu->out;
+        dut.cpu_a = o.a; dut.cpu_fc = o.fc; dut.cpu_siz = o.siz;
+        dut.cpu_rw = o.rw || o.off; dut.cpu_as_n = o.as_n || o.off; dut.cpu_ds_n = o.ds_n || o.off;
+        dut.cpu_rmc_n = o.rmc_n; dut.cpu_ecs_n = o.ecs_n; dut.cpu_bg_n = o.bg_n; dut.cpu_cbreq_n = o.cbreq_n;
+        dut.cpu_ciout_n = o.ciout_n; dut.cpu_ipend_n = o.ipend_n; dut.cpu_reset_low = o.reset_low;
+        dut.cpu_d_out = o.d; dut.cpu_d_oe = o.d_oe;
+        dut.clk_100m = !(phase & 1); dut.clk_50m = !(phase & 2); dut.clk_25m = !(phase & 4);
+        dut.keep_clk = (phase + 3) >> 2 & 1;
+        dut.pll_locked = pll_locks_in == 0;
         dut.eval();
+        if ((phase & 3) == 2) half_way();                       // the falling edge of clk_50m is the rising one of SDRAM_CLK
+        clk_was = clk_was << 1 | dut.cpu_clk;
+        const bool clk = clk_was >> clk_late & 1u;
+        if (fpu) {
+            cs_was = cs_was << 1 | dut.fpu_cs_n;
+            fpu->step({ dut.cpu_d_in, (uint8_t)(o.a & 31u), (cs_was >> cs_late & 1u) != 0, (bool)dut.cpu_as_n, (bool)dut.cpu_ds_n, (bool)dut.cpu_rw, (bool)dut.cpu_rst_n_pin, clk });
+            const Mc68882::Out &f = fpu->out;
+            if (f.d_oe != dut.fpu_d_oe || f.dsack0_n != dut.fpu_dsack0_n || f.dsack1_n != dut.fpu_dsack1_n || (f.d_oe && f.d != dut.fpu_d_out)) {
+                dut.fpu_d_oe = f.d_oe; dut.fpu_d_out = f.d; dut.fpu_dsack0_n = f.dsack0_n; dut.fpu_dsack1_n = f.dsack1_n;
+                dut.eval();
+            }
+        }
+        if (dut.conflict_cpu_d)    die("two drivers on the 68030's data bus");
+        if (dut.conflict_sdram_dq) die("two drivers on the SDRAM's data bus");
+        if (dut.conflict_sd_bus)   die("two drivers on the microSD card's bus");
+        if (!dut.cpu_sterm_n || !dut.cpu_cback_n || !dut.cpu_bgack_n) die("/STERM, /CBACK or /BGACK is low, which the virtual 68030 does not know");
+        Mc68030::In &i = cpu->in;
+        i.d = dut.cpu_d_in; i.dsack0_n = dut.cpu_dsack0_n; i.dsack1_n = dut.cpu_dsack1_n; i.ciin_n = dut.cpu_ciin_n; i.berr_n = dut.cpu_berr_n;
+        i.halt_n = dut.cpu_halt_n_pin; i.avec_n = dut.cpu_avec_n; i.reset_n = dut.cpu_rst_n_pin; i.br_n = dut.cpu_br_n; i.bgack_n = dut.cpu_bgack_n;
+        i.ipl_n = dut.cpu_ipl_n;
+        return clk;
+    }
+
+    void half_way() {
+        if (pll_locks_in > 0) pll_locks_in--;
+        // The other ICs see the FPGA's pins as they are now; what they answer reaches it before the next rising edge of clk_50m
         sdram.on_posedge_sdram_clk(&dut);
-        dut.eval(); // Propagate SDRAM DQ drive back into FPGA pads before next posedge clk_50m
-
-        // Step external board ICs on physical FPGA pins
         sdcard.step(&dut);
         phys.step(&dut);
         uart.step(&dut);
@@ -788,10 +840,12 @@ struct Jes16VirtualBoard {
         if (beside) step_beside();
     }
 
+    // Time passes and the 68030 runs no instruction: for what the harness does itself, between two of them
     void run_ticks(uint64_t n) {
         if (beside && on_beside()) { if (n) beside_waits(n); return; }
-        for (uint64_t i = 0; i < n; i++) tick_50m();
+        cpu->pause(4u * n);
     }
+    void tick_50m() { run_ticks(1u); }
 
     // ------------------------------------------------------------------------
     // Physical Bank 8 RP2350B <-> ECP5 SPI Mode-0 Master (GPIO0..3)
@@ -815,8 +869,9 @@ struct Jes16VirtualBoard {
                 ib = (uint8_t)((ib << 1) | (dut.ipc_miso_pin & 1u));
             }
             dut.ipc_clk = 0;
-            run_ticks(24); // Allow SDRAM 5-port arbiter to finish any DMA word cleanly
-            if (rx) rx[i] = ib;
+            if (!rx) continue;      // when it only writes, the RP2350B goes straight on with the next byte
+            run_ticks(24);
+            rx[i] = ib;
         }
     }
 
@@ -860,236 +915,47 @@ struct Jes16VirtualBoard {
     int rp_sd_write_sector(uint32_t lba, const uint8_t in_512[512])  { return jes16_sd_write(&rp_sd, lba, in_512); }
 
     // ------------------------------------------------------------------------
-    // Physical MC68030RC Asynchronous Bus Cycle Transactor (32-Bit Big-Endian)
-    // Drives exact /AS, /DS, R/W, SIZ, FC, A[31:0], D[31:0] & waits for /DSACK
+    // The MC68030
     // ------------------------------------------------------------------------
-    uint32_t cpu_bus_cycle(uint32_t addr, uint8_t siz, bool is_write, uint32_t wdata, uint8_t fc = 5) {
-        assert(dut.cpu_rst_n_pin == 1 && "MC68030 bus cycle attempted while /RESET is LOW!");
+    void cpu_run(uint64_t clocks) { for (const uint64_t end = cpu->clocks + clocks; cpu->clocks < end; ) cpu->run(); }
+    bool cpu_dead() const { return cpu->halted || cpu->held; }          // double bus fault, or the FPGA keeps /HALT low
+    bool cpu_starts() {                                                 // /RESET has been let go: until the first instruction
+        for (int i = 0; i < 10000 && cpu->in_reset; i++) cpu->run();
+        return !cpu->in_reset && !cpu->halted;
+    }
+    // Single accesses by the harness, on the 68030's pins and with its timing, between two instructions
+    uint32_t cpu_access(uint32_t addr, int size, bool wr, uint32_t v) {
+        const uint32_t r = cpu->bench(addr, size, 5, wr, v);
+        if (cpu->bench_failed) die("an access by the harness ended with /BERR, or the 68030 is not running");
+        return r;
+    }
+    uint8_t  cpu_read8(uint32_t addr)                 { return (uint8_t)cpu_access(addr, 1, false, 0u); }
+    uint32_t cpu_read32(uint32_t addr)                { return cpu_access(addr, 4, false, 0u); }
+    void     cpu_write32(uint32_t addr, uint32_t val) { cpu_access(addr, 4, true, val); }
 
-        dut.cpu_a     = addr;
-        dut.cpu_siz   = siz & 3u;
-        dut.cpu_fc    = fc & 7u;
-        dut.cpu_rw    = is_write ? 0 : 1;
-        dut.cpu_d_out = wdata;
-        dut.cpu_d_oe  = is_write ? 1 : 0;
-        dut.cpu_as_n  = 0;
-        dut.cpu_ds_n  = 0;
-
-        uint32_t rdata = 0;
-        bool     got_berr = false;
-        int      timeout  = 4000;
-        while (timeout-- > 0) {
-            tick_50m();
-            if (!dut.cpu_berr_n) {
-                got_berr = true;
-                bus_errors++;
-                break;
-            }
-            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) {
-                if (!is_write) {
-                    // Verify SN74LVC16T245 transceiver direction is A->B (Read = 1) & enabled!
-                    assert(dut.cpu_data_dir == 1 && dut.cpu_data_oe_n == 0);
-                    rdata = dut.cpu_d_in;
-                }
-                break;
-            }
-        }
-        assert(timeout > 0 && "MC68030 bus cycle timed out waiting for /DSACK!");
-
-        // Deassert /AS & /DS and wait for clean /DSACK release (ST_TURNAROUND)
-        dut.cpu_as_n = 1;
-        dut.cpu_ds_n = 1;
-        dut.cpu_d_oe = 0;
-        dut.cpu_rw   = 1;
-        int rel_to = 64;
-        while (rel_to-- > 0) {
-            tick_50m();
-            if (dut.cpu_dsack0_n && dut.cpu_dsack1_n && dut.cpu_berr_n) break;
-        }
-        assert(rel_to > 0);
-
-        // Live sync MC68030 /IPL[2:0] & /HALT pin!
-        int ipl = (~dut.cpu_ipl_n) & 7;
-        m68k_set_irq(ipl);
-        if (!dut.cpu_halt_n_pin) cpu_halted = true;
-
-        if (is_write) bus_writes++; else bus_reads++;
-        if (got_berr) m68k_trigger_bus_error(addr, is_write ? 1 : 0);
-        return rdata;
+    void put_code(uint32_t addr, std::initializer_list<uint16_t> words) {
+        for (uint16_t w : words) { const uint8_t b[2] = { (uint8_t)(w >> 8), (uint8_t)w }; sdram.poke_bytes(addr, b, 2u); addr += 2u; }
+    }
+    bool cpu_does(uint32_t pc, uint64_t clocks) {                       // a program that ends with STOP
+        cpu->jump(pc);
+        for (const uint64_t end = cpu->clocks + clocks; cpu->clocks < end && !mc68030_core_stopped() && !cpu_dead(); ) cpu->run();
+        return mc68030_core_stopped() != 0;
     }
 
-    // Authentic MC68030 /RMC=0 Indivisible Read-Modify-Write Cycle (TAS / CAS / CAS2):
-    // Holds /AS=0 and /RMC=0 continuously LOW across Read -> /DS=1 -> R/W=0 -> /DS=0 Write -> /AS=1!
-    uint32_t cpu_rmw_cycle(uint32_t addr, uint8_t siz, uint32_t new_wdata, uint8_t fc = 5) {
-        assert(dut.cpu_rst_n_pin == 1 && "MC68030 RMW cycle attempted while /RESET is LOW!");
-
-        // 1. Read half: /RMC=0, /AS=0, /DS=0, R/W=1
-        dut.cpu_a     = addr;
-        dut.cpu_siz   = siz & 3u;
-        dut.cpu_fc    = fc & 7u;
-        dut.cpu_rw    = 1;
-        dut.cpu_d_oe  = 0;
-        dut.cpu_rmc_n = 0;
-        dut.cpu_as_n  = 0;
-        dut.cpu_ds_n  = 0;
-
-        uint32_t old_rdata = 0;
-        int timeout = 4000;
-        while (timeout-- > 0) {
-            tick_50m();
-            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) {
-                assert(dut.cpu_data_dir == 1 && dut.cpu_data_oe_n == 0);
-                old_rdata = dut.cpu_d_in;
-                break;
-            }
-        }
-        assert(timeout > 0 && "MC68030 RMW read half timed out!");
-
-        // 2. S5: Negate /DS=1 while keeping /AS=0 and /RMC=0 continuously LOW!
-        dut.cpu_ds_n = 1;
-        dut.eval();
-        assert(dut.cpu_data_oe_n == 1 && dut.cpu_dsack0_n == 1 && dut.cpu_dsack1_n == 1);
-        run_ticks(3); // Internal modify cycles (S6..S11)
-
-        // 3. Write half (S12..S14): flip R/W=0, drive 5V D[31:0], then assert /DS=0 while /AS=0 & /RMC=0!
-        dut.cpu_rw    = 0;
-        dut.cpu_d_out = new_wdata;
-        dut.cpu_d_oe  = 1;
-        run_ticks(2);
-        dut.cpu_ds_n  = 0;
-
-        timeout = 4000;
-        while (timeout-- > 0) {
-            tick_50m();
-            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) {
-                assert(dut.cpu_data_dir == 0 && dut.cpu_data_oe_n == 0);
-                break;
-            }
-        }
-        assert(timeout > 0 && "MC68030 RMW write half timed out!");
-
-        // 4. End of RMW cycle: release /DS, /AS, /RMC, and 5V D[31:0]
-        dut.cpu_ds_n  = 1;
-        dut.cpu_as_n  = 1;
-        dut.cpu_rmc_n = 1;
-        dut.cpu_d_oe  = 0;
-        dut.cpu_rw    = 1;
-        int rel_to = 64;
-        while (rel_to-- > 0) {
-            tick_50m();
-            if (dut.cpu_dsack0_n && dut.cpu_dsack1_n) break;
-        }
-        assert(rel_to > 0);
-        bus_reads++;
-        bus_writes++;
-        return old_rdata;
+    // What the board did against the data sheets of the two chips
+    size_t complaints() const {
+        size_t n = 0;
+        for (const auto &s : cpu->complaints) { if (n++ < 10) std::fprintf(stderr, "  [68030] %s\n", s.c_str()); }
+        if (fpu) for (const auto &s : fpu->complaints) { if (n++ < 20) std::fprintf(stderr, "  [68882] %s\n", s.c_str()); }
+        return n;
     }
 
-    int cpu_iack_cycle(int level) {
-        if (sized) {
-            if (!sized->iack(level)) { std::fprintf(stderr, "[FATAL] interrupt %d got no /AVEC\n", level); std::abort(); }
-            iack_cycles++;
-            return M68K_INT_ACK_AUTOVECTOR;
-        }
-        uint32_t addr = 0xFFFF0000u | ((uint32_t)(level & 7) << 1);
-        dut.cpu_a    = addr;
-        dut.cpu_siz  = 1;
-        dut.cpu_fc   = 7; // CPU Space / IACK
-        dut.cpu_rw   = 1;
-        dut.cpu_d_oe = 0;
-        dut.cpu_as_n = 0;
-        dut.cpu_ds_n = 0;
-        bool saw_avec = false;
-        int  timeout  = 256;
-        while (timeout-- > 0) {
-            tick_50m();
-            if (!dut.cpu_avec_n) saw_avec = true;
-            if (!dut.cpu_dsack0_n && !dut.cpu_dsack1_n) break;
-        }
-        dut.cpu_as_n = 1;
-        dut.cpu_ds_n = 1;
-        for (int i = 0; i < 8; i++) {
-            tick_50m();
-            if (dut.cpu_dsack0_n && dut.cpu_dsack1_n) break;
-        }
-        assert(saw_avec && "ECP5 did not assert /AVEC during MC68030 IACK cycle!");
-        iack_cycles++;
-        return M68K_INT_ACK_AUTOVECTOR;
-    }
-
-    uint8_t cpu_read8(uint32_t addr) {
-        if (sized) return (uint8_t)sized->transfer(addr, 1, false, 0u, fc);
-        uint32_t w = cpu_bus_cycle(addr, 1, false, 0);
-        return (uint8_t)((w >> ((3u - (addr & 3u)) * 8u)) & 0xFFu);
-    }
-
-    uint16_t cpu_read16(uint32_t addr) {
-        if (sized) return (uint16_t)sized->transfer(addr, 2, false, 0u, fc);
-        uint32_t lane = addr & 3u;
-        if (lane == 3u) {
-            return (uint16_t)(((uint16_t)cpu_read8(addr) << 8) | cpu_read8(addr + 1u));
-        }
-        uint32_t w = cpu_bus_cycle(addr, 2, false, 0);
-        if (lane == 0u) return (uint16_t)(w >> 16);
-        if (lane == 1u) return (uint16_t)((w >> 8) & 0xFFFFu);
-        return (uint16_t)(w & 0xFFFFu);
-    }
-
-    uint32_t cpu_read32(uint32_t addr) {
-        if (sized) return sized->transfer(addr, 4, false, 0u, fc);
-        if ((addr & 3u) == 0u) return cpu_bus_cycle(addr, 0, false, 0);
-        if ((addr & 1u) == 0u) {
-            uint32_t hi = cpu_read16(addr);
-            uint32_t lo = cpu_read16(addr + 2u);
-            return (hi << 16) | lo;
-        }
-        return ((uint32_t)cpu_read8(addr) << 24) | ((uint32_t)cpu_read8(addr + 1u) << 16) |
-               ((uint32_t)cpu_read8(addr + 2u) << 8) | (uint32_t)cpu_read8(addr + 3u);
-    }
-
-    void cpu_write8(uint32_t addr, uint8_t val) {
-        if (sized) { sized->transfer(addr, 1, true, val, fc); return; }
-        uint32_t sh = (3u - (addr & 3u)) * 8u;
-        cpu_bus_cycle(addr, 1, true, (uint32_t)val << sh);
-    }
-
-    void cpu_write16(uint32_t addr, uint16_t val) {
-        if (sized) { sized->transfer(addr, 2, true, val, fc); return; }
-        uint32_t lane = addr & 3u;
-        if (lane == 3u) {
-            cpu_write8(addr, (uint8_t)(val >> 8));
-            cpu_write8(addr + 1u, (uint8_t)(val & 0xFFu));
-            return;
-        }
-        uint32_t w = (lane == 0u) ? ((uint32_t)val << 16) : (lane == 1u) ? ((uint32_t)val << 8) : (uint32_t)val;
-        cpu_bus_cycle(addr, 2, true, w);
-    }
-
-    void cpu_write32(uint32_t addr, uint32_t val) {
-        if (sized) { sized->transfer(addr, 4, true, val, fc); return; }
-        if ((addr & 3u) == 0u) { cpu_bus_cycle(addr, 0, true, val); return; }
-        if ((addr & 1u) == 0u) {
-            cpu_write16(addr, (uint16_t)(val >> 16));
-            cpu_write16(addr + 2u, (uint16_t)(val & 0xFFFFu));
-            return;
-        }
-        cpu_write8(addr,      (uint8_t)(val >> 24));
-        cpu_write8(addr + 1u, (uint8_t)(val >> 16));
-        cpu_write8(addr + 2u, (uint8_t)(val >> 8));
-        cpu_write8(addr + 3u, (uint8_t)(val & 0xFFu));
-    }
-
-    void step_cpu_cycles(int m68k_budget) {
-        if (cpu_halted || !dut.cpu_rst_n_pin) return;
-        int ipl = (~dut.cpu_ipl_n) & 7;
-        m68k_set_irq(ipl);
-        uint64_t before_io = bus_reads + bus_writes;
-        m68k_execute(m68k_budget);
-        uint64_t after_io = bus_reads + bus_writes;
-        // Advance FPGA peripherals (faster if CPU is idling in STOP with 0 bus cycles)
-        run_ticks((after_io == before_io) ? 256 : 32);
-        m68k_set_irq((~dut.cpu_ipl_n) & 7);
-        if (!dut.cpu_halt_n_pin) cpu_halted = true;
+    // Values that a program got out of the 68030's caches although the FPGA had written something else to memory before
+    size_t stale() const {
+        size_t n = 0;
+        for (const auto &s : cpu->stale) if (n++ < 40) std::fprintf(stderr, "  [68030] stale %s at %08X: %08X, the SDRAM holds %08X (PC %08X, clock %llu)\n",
+                                                                    s.data ? "data" : "code", s.pa, s.cached, s.real, s.pc, (unsigned long long)s.clock);
+        return n;
     }
 
     bool wait_uart_contains(const char *needle, uint64_t max_ticks) {
@@ -1122,21 +988,6 @@ struct Jes16VirtualBoard {
 
 static Jes16VirtualBoard *g_board = nullptr;
 
-// Musashi C callbacks wired straight onto the physical ECP5 68030 pins!
-extern "C" {
-unsigned int m68k_read_memory_8(unsigned int address)  { return g_board->cpu_read8(address); }
-unsigned int m68k_read_memory_16(unsigned int address) { return g_board->cpu_read16(address); }
-unsigned int m68k_read_memory_32(unsigned int address) { return g_board->cpu_read32(address); }
-void m68k_write_memory_8(unsigned int address, unsigned int value)  { g_board->cpu_write8(address, (uint8_t)value); }
-void m68k_write_memory_16(unsigned int address, unsigned int value) { g_board->cpu_write16(address, (uint16_t)value); }
-void m68k_write_memory_32(unsigned int address, unsigned int value) { g_board->cpu_write32(address, value); }
-unsigned int m68k_read_disassembler_8(unsigned int address)  { return (address < 64u * 1024u * 1024u) ? (uint8_t)(g_board->sdram.peek_word(address) >> ((3u - (address & 3u)) * 8u)) : 0u; }
-unsigned int m68k_read_disassembler_16(unsigned int address) { return ((unsigned int)m68k_read_disassembler_8(address) << 8) | m68k_read_disassembler_8(address + 1u); }
-unsigned int m68k_read_disassembler_32(unsigned int address) { return ((unsigned int)m68k_read_disassembler_16(address) << 16) | m68k_read_disassembler_16(address + 2u); }
-int jes16_cpu_int_ack(int int_level) { return g_board->cpu_iack_cycle(int_level); }
-void jes16_cpu_reset_instr(void) { /* MC68030 RESET instruction handled gracefully */ }
-}
-
 // ============================================================================
 // 7. Real RP2350B HAL Glue (drives physical pins of Jes16VirtualBoard!)
 // ============================================================================
@@ -1167,22 +1018,12 @@ static int32_t hal_fat_stream_cb(void *ctx, uint8_t *buf, uint32_t max_len) {
     return jes16_fat32_read(sc->fs, sc->file, buf, max_len);
 }
 
-static const char *mode_sd_path(jes16_mode_t mode) {
-    switch (mode) {
-        case JES16_MODE_NETBSD_VIRT68K: return "/JES16/BIT/VIRT68K.BIT";
-        case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MAC68K.BIT";
-        case JES16_MODE_SEGA_GENESIS:   return "/JES16/BIT/GENESIS.BIT";
-        case JES16_MODE_TI68K_CAS:      return "/JES16/BIT/TI68K.BIT";
-        default:                        return "/JES16/BIT/VIRT68K.BIT";
-    }
-}
-
 static int hal_sys_stream_sd_to_flash(jes16_mode_t mode, uint32_t *out_bytes, uint32_t *out_crc32) {
     if (g_board->rp_sd_init() != 0) return -11;
     jes16_fat32_t fs;
     if (jes16_fat32_mount(&fs, hal_sd_read_sector, g_board) != 0) return -12;
     jes16_fat32_file_t file;
-    if (jes16_fat32_open(&fs, mode_sd_path(mode), &file) != 0) return -13;
+    if (jes16_fat32_open(&fs, jes16_mode_sd_path(mode), &file) != 0) return -13;
     jes16_w25q_hal_t fhal = { hal_w25q_cs, hal_w25q_txrx, &g_board->flash };
     FatStreamCtx sctx = { &fs, &file };
     return jes16_w25q_stream_program_ecp5(&fhal, hal_fat_stream_cb, &sctx, out_bytes, out_crc32);
@@ -1319,6 +1160,7 @@ static bool read_gzip_file(const char *path, std::vector<uint8_t> &out) {
 
 // Power-on reset and memory start-up: the CPU must stay in reset until both are done
 static void power_on(Jes16VirtualBoard &board) {
+    board.tick_50m();
     assert(board.dut.cpu_rst_n_pin == 0 && board.dut.cpu_halt_n_pin == 0);
     int wait_lim = 100000;
     while ((!board.dut.mon_por_done || !board.dut.mon_sdram_init_done) && wait_lim-- > 0) {
@@ -1338,18 +1180,57 @@ static void hal_sys_set_prog_n(bool high) {
     power_on(*g_board);
 }
 
-static void start_cpu_model() {
-    m68k_init();
-    m68k_set_cpu_type(M68K_CPU_TYPE_68030);
-    m68k_set_int_ack_callback(jes16_cpu_int_ack);
-    m68k_set_reset_instr_callback(jes16_cpu_reset_instr);
-    m68k_set_fc_callback([](unsigned fc) { g_board->fc = (int)fc; });
-}
 
 // ============================================================================
 // 9. Win311-030 from the SD card of tools/jes16_sd_builder.py --image:
 //    boot menu entry -> memory -> 68030 -> graphics on HDMI, mouse and keyboard
 // ============================================================================
+static uint32_t hal_sys_random32(void) { static uint32_t x = 0x9E3779B9u; x ^= x << 13; x ^= x >> 17; return x ^= x << 5; }
+
+// Switches the board on with this card in it and starts a system from its boot menu, with the RP2350B's own code. Where the
+// file that the system gets as its disk begins, and how long it is, in sectors. Returns "" or what went wrong.
+static std::string start_from_card(Jes16VirtualBoard &board, const char *card, const char *entry, uint32_t *disk = nullptr, uint32_t *disk_len = nullptr,
+                                   const std::function<void(std::vector<uint8_t> &)> &change = nullptr) {
+    g_board = &board;
+    if (!read_file_bytes(card, board.sdcard.img)) return std::string("cannot read ") + card;
+    if (change) change(board.sdcard.img);
+    board.sdcard.total_sectors = (uint32_t)(board.sdcard.img.size() / 512u);
+    board.scramble_memory();
+    power_on(board);
+
+    const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
+    const jes16_sys_hal_t sys_hal = {
+        hal_sys_set_prog_n, hal_sys_get_init_n, hal_sys_get_done, hal_sys_sd_claim, hal_sys_sd_present, NULL, NULL,
+        hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms, NULL, hal_sys_random32
+    };
+    jes16_ipc_set_cpu_hold(&ipc, true);
+    board.rp_sd_claim(true);
+    if (board.rp_sd_init() != 0) return "the SD card does not answer";
+    jes16_fat32_t fs;
+    jes16_menu_t  menu;
+    if (jes16_fat32_mount(&fs, hal_sd_read_sector, &board) != 0) return "no FAT32 partition on the card";
+    if (jes16_menu_load_from_fat32(&menu, &fs) != 0) return "no boot menu on the card";
+    const jes16_menu_item_t *item = nullptr;
+    for (uint32_t i = 0; i < menu.count && !item; i++) if (std::strstr(menu.items[i].title, entry)) item = &menu.items[i];
+    if (!item) return "not in the boot menu";
+    jes16_fat32_file_t f;
+    if (disk && (jes16_fat32_open(&fs, item->disk, &f) != 0 || jes16_fat32_in_one_piece(&fs, &f, disk, disk_len) != 0)) return "its disk is not on the card";
+    board.rp_sd_claim(false);
+
+    jes16_sys_state_t sys;
+    jes16_sys_init(&sys, &sys_hal);
+    sys.fpga_configured = true;              // phase 2 covers loading the FPGA
+    sys.active_mode     = item->mode;
+    const uint64_t from = board.ticks_50m;
+    uint32_t bytes = 0;
+    const int rc = jes16_menu_boot_item(item, &sys, &sys_hal, &ipc, &fs, &bytes);
+    if (rc != 0 || bytes < 100000u) return "the boot menu could not load it (" + std::to_string(rc) + ", " + std::to_string(bytes) + " bytes)";
+    std::printf("  %s: %u KB from the card into memory in %.1f s\n", item->title, bytes / 1024u, (board.ticks_50m - from) / 50e6);
+    std::fflush(stdout);
+    board.uart.rx_log.clear();
+    return board.cpu_starts() ? "" : "the 68030 does not start";
+}
+
 #define EXPECT(cond, ...) do { if (!(cond)) { \
         std::fprintf(stderr, "  [FAIL] Win311-030: " __VA_ARGS__); \
         std::fprintf(stderr, "\n--- its console ---\n%s\n", strip_ansi(board.uart.rx_log).c_str()); \
@@ -1376,51 +1257,20 @@ template <class Screen> static bool calculator_shows(const Screen &screen, const
 static int run_win311(const char *card, const char *picture) {
     auto t_start = std::chrono::steady_clock::now();
     Jes16VirtualBoard board;
-    g_board = &board;
-    start_cpu_model();
-    if (!read_file_bytes(card, board.sdcard.img)) { std::fprintf(stderr, "cannot read %s\n", card); return 1; }
-    board.sdcard.total_sectors = (uint32_t)(board.sdcard.img.size() / 512u);
-    board.scramble_memory();
-    power_on(board);
-
+    const std::string trouble = start_from_card(board, card, "Win311");
+    EXPECT(trouble.empty(), "%s", trouble.c_str());
     const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
-    const jes16_sys_hal_t sys_hal = {
-        hal_sys_set_prog_n, hal_sys_get_init_n, hal_sys_get_done, hal_sys_sd_claim, hal_sys_sd_present, NULL, NULL,
-        hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms
-    };
-    jes16_ipc_set_cpu_hold(&ipc, true);
-    board.rp_sd_claim(true);
-    EXPECT(board.rp_sd_init() == 0, "the SD card does not answer");
-    jes16_fat32_t fs;
-    jes16_menu_t  menu;
-    EXPECT(jes16_fat32_mount(&fs, hal_sd_read_sector, &board) == 0, "no FAT32 partition on the card");
-    EXPECT(jes16_menu_load_from_fat32(&menu, &fs) == 0, "no boot menu on the card");
-    board.rp_sd_claim(false);
-    const jes16_menu_item_t *item = nullptr;
-    for (uint32_t i = 0; i < menu.count; i++) if (std::strstr(menu.items[i].title, "Win311")) item = &menu.items[i];
-    EXPECT(item, "not in the boot menu");
-
-    jes16_sys_state_t sys;
-    jes16_sys_init(&sys, &sys_hal);
-    sys.fpga_configured = true;              // phase 2 covers loading the FPGA
-    sys.active_mode     = item->mode;
-    uint32_t bytes = 0;
-    int rc = jes16_menu_boot_item(item, &sys, &sys_hal, &ipc, &fs, &bytes);
-    EXPECT(rc == 0 && bytes > 100000u, "the boot menu could not load it (%d, %u bytes)", rc, bytes);
-    board.uart.rx_log.clear();
-    board.cpu_halted = false;
-    m68k_pulse_reset();
 
     const bool verbose = std::getenv("COSIM_VERBOSE") != nullptr;
     auto run_until = [&](const char *text, int max_ms) {       // board time
         uint64_t end = board.ticks_50m + 50000ull * max_ms;
-        for (int i = 0; board.ticks_50m < end && !board.cpu_halted; i++) {
-            board.step_cpu_cycles(500);
+        for (int i = 0; board.ticks_50m < end && !board.cpu_dead(); i++) {
+            board.cpu_run(500);
             if ((i & 255) == 0 && board.uart.rx_log.find(text) != std::string::npos) return true;
             if (verbose && (i & 0x3FFF) == 0) {
                 const std::string &l = board.uart.rx_log;
                 std::fprintf(stderr, "%6.0fM ticks PC=%08X bus %.1fM | %s\n", board.ticks_50m / 1e6, m68k_get_reg(NULL, M68K_REG_PC),
-                             (board.bus_reads + board.bus_writes) / 1e6, strip_ansi(l.substr(l.size() > 70 ? l.size() - 70 : 0)).c_str());
+                             (board.cpu->count.read + board.cpu->count.write) / 1e6, strip_ansi(l.substr(l.size() > 70 ? l.size() - 70 : 0)).c_str());
             }
         }
         return board.uart.rx_log.find(text) != std::string::npos;
@@ -1433,7 +1283,7 @@ static int run_win311(const char *card, const char *picture) {
         for (uint32_t i = 0; i < 640u * 480u; i++) bad += (board.screen[i] != (board.sdram.peek_word(base + 4u * i) & 0xFFFFFFu));
         return bad;
     };
-    auto run_ms = [&](int ms) { uint64_t end = board.ticks_50m + 50000ull * ms; while (board.ticks_50m < end && !board.cpu_halted) board.step_cpu_cycles(500); };
+    auto run_ms = [&](int ms) { uint64_t end = board.ticks_50m + 50000ull * ms; while (board.ticks_50m < end && !board.cpu_dead()) board.cpu_run(500); };
 
     auto save_picture = [&]() {
         if (!picture) return;
@@ -1445,7 +1295,7 @@ static int run_win311(const char *card, const char *picture) {
     auto wait_still = [&](int left, int top, int right, int bottom, int px, int py, uint32_t rgb, int max_ms) {
         uint32_t base = board.cpu_read32(VIO + 8u);
         uint64_t last = 0;
-        for (int same = 0, ms = 0; ms < max_ms && !board.cpu_halted; ms += 50) {
+        for (int same = 0, ms = 0; ms < max_ms && !board.cpu_dead(); ms += 50) {
             run_ms(50);
             uint64_t h = 1469598103934665603ull;
             for (int y = top; y < bottom; y++)
@@ -1492,7 +1342,7 @@ static int run_win311(const char *card, const char *picture) {
     // Until the number is on the HDMI picture, in seconds of board time; negative if it never is
     auto until_shows = [&](const char *number, int max_ms) {
         uint64_t start = board.ticks_50m;
-        for (int ms = 0; ms < max_ms && !board.cpu_halted; ms += 50) {
+        for (int ms = 0; ms < max_ms && !board.cpu_dead(); ms += 50) {
             if (calculator_shows(board.screen, number)) return (board.ticks_50m - start) / 50e6;
             run_ms(50);
         }
@@ -1513,12 +1363,14 @@ static int run_win311(const char *card, const char *picture) {
     EXPECT(bad == 0u, "%u pixels on HDMI differ from the picture in memory after the calculator started", bad);
     EXPECT((board.cpu_read32(VIO + 0x10u) & 2u) == 0u, "the screen ran out of pixels while the 68030 was working");
     EXPECT(board.cpu_read32(VIO + 0x24u) == 0u, "events were left in the queue");
-    EXPECT(board.bus_errors == 0u, "%llu bus errors", (unsigned long long)board.bus_errors);
+    EXPECT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
+    EXPECT(board.complaints() == 0u, "the board does not keep to the data sheets");
+    std::printf("  %zu stale values out of the 68030's caches\n", board.stale());
 
     double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
-    std::printf("  [PASS] Win311-030 from the SD card's boot menu (%u bytes): desktop after %.1f s of board time, calculator %.1f s later, HDMI = memory for all 307200 pixels,\n"
+    std::printf("  [PASS] Win311-030 from the SD card's boot menu: desktop after %.1f s of board time, calculator %.1f s later, HDMI = memory for all 307200 pixels,\n"
                 "         mouse and keys through the RP2350B's link, 144 on the screen %.1f s after typing, its root 12 %.1f s after the click, no pixel lost (%.0fM ticks in %.0f s)\n",
-                bytes, ready_s, calc_s, typed_s, answer_s, board.ticks_50m / 1e6, s);
+                ready_s, calc_s, typed_s, answer_s, board.ticks_50m / 1e6, s);
     return 0;
 }
 
@@ -1532,6 +1384,8 @@ static int run_win311(const char *card, const char *picture) {
 #include "ti/board_ti.h"
 #endif
 
+#include "unix_on_board.h"
+
 int main(int argc, char **argv) {
     Verilated::commandArgs(argc, argv);
 #ifdef JES16_GENESIS
@@ -1541,15 +1395,20 @@ int main(int argc, char **argv) {
     if (argc == 3 && !std::strcmp(argv[1], "write")) return write_archive_program(argv[2]);
     return argc >= 4 ? run_ti(argv[1], argv[2], argv[3], argc > 4 ? argv[4] : nullptr) : 2;
 #endif
+#ifdef JES16_MVME147
+    if (argc == 3 && (!std::strcmp(argv[1], "single") || !std::strcmp(argv[1], "login"))) return run_openbsd(argv[2], argv[1][0] == 's');
+    return 2;
+#endif
+    if (argc >= 3 && std::strcmp(argv[1], "--linux") == 0) return run_linux(argv[2]);
+    if (argc >= 3 && std::strcmp(argv[1], "--netbsd") == 0) return run_netbsd(argv[2]);
     if (argc >= 3 && std::strcmp(argv[1], "--win311") == 0) return run_win311(argv[2], argc > 3 ? argv[3] : nullptr);
     auto t_start = std::chrono::steady_clock::now();
 
-    std::printf("=== JES-16 Full-Board 205-Pin Verilator Co-Simulation (Unmodified jes16_ecp5_top.v) ===\n");
+    std::printf("=== JES-68K full-board simulation: the FPGA's 205 pins, a virtual MC68030 and MC68882 in their sockets ===\n");
 
     Jes16VirtualBoard board;
     g_board = &board;
 
-    start_cpu_model();
 
     // ------------------------------------------------------------------------
     // Stage real files onto the virtual microSD FAT32 card:
@@ -1696,14 +1555,13 @@ int main(int argc, char **argv) {
     assert(board.dut.mon_ipc_cpu_hold == 0 && board.dut.cpu_rst_n_pin == 1);
     assert(board.sdram.peek_word(0x00001000u) == 0x4A455331u); // "JES1" in real AS4C32M16SB SDRAM!
 
-    // Boot Musashi MC68030RC straight off the physical ECP5 Stage-1 Boot ROM + Stage-2 Monitor!
-    board.cpu_halted = false;
-    m68k_pulse_reset();
+    // The MC68030 starts from the ECP5's Stage-1 Boot ROM and goes on with the Stage-2 Monitor
+    assert(board.cpu_starts());
     assert(m68k_get_reg(NULL, M68K_REG_SP) == JES16_SDRAM_SIZE - 16u);
     assert(m68k_get_reg(NULL, M68K_REG_PC) == 0xFF004040u);
 
     for (int iter = 0; iter < 40000; iter++) {
-        board.step_cpu_cycles(200);
+        board.cpu_run(200);
         if (strip_ansi(board.uart.rx_log).find("jes68k>") != std::string::npos) break;
     }
     std::string p3_clean = strip_ansi(board.uart.rx_log);
@@ -1725,13 +1583,13 @@ int main(int argc, char **argv) {
     board.uart.rx_log.clear();
     board.uart.send_str("i");
     for (int iter = 0; iter < 40000; iter++) {
-        board.step_cpu_cycles(200);
+        board.cpu_run(200);
         if (strip_ansi(board.uart.rx_log).find("0x024A4553") != std::string::npos) break;
     }
     std::string p4i_clean = strip_ansi(board.uart.rx_log);
     if (p4i_clean.find("0x024A4553") == std::string::npos) {
         std::fprintf(stderr, "[DEBUG Phase 4i UART (%zu B), IACK=%llu, PC=0x%08X]:\n%s\n",
-                     p4i_clean.size(), (unsigned long long)board.iack_cycles,
+                     p4i_clean.size(), (unsigned long long)board.cpu->count.iack,
                      m68k_get_reg(NULL, M68K_REG_PC), p4i_clean.c_str());
     }
     assert(p4i_clean.find("0x4A160109") != std::string::npos); // CTRL_ID (bootrom=1, overlay=0)
@@ -1740,7 +1598,7 @@ int main(int argc, char **argv) {
 
     board.uart.send_str("m");
     for (int iter = 0; iter < 40000; iter++) {
-        board.step_cpu_cycles(200);
+        board.cpu_run(200);
         if (strip_ansi(board.uart.rx_log).find("PASS") != std::string::npos) break;
     }
     std::string p4m_clean = strip_ansi(board.uart.rx_log);
@@ -1749,27 +1607,66 @@ int main(int argc, char **argv) {
     }
     assert(p4m_clean.find("PASS") != std::string::npos);
 
-    // Verify physical MC68030 /RMC=0 Read-Modify-Write (CAS.L) on live CL=2 AS4C32M16SB SDRAM!
-    board.cpu_write32(0x00003800u, 0x13579BDFu);
-    uint32_t rmw_prev = board.cpu_rmw_cycle(0x00003800u, 0u, 0x2468ACE0u);
-    assert(rmw_prev == 0x13579BDFu);
-    assert(board.cpu_read32(0x00003800u) == 0x2468ACE0u);
-
     board.uart.send_str("q");
-    for (int iter = 0; iter < 20000 && !board.cpu_halted; iter++) {
-        board.step_cpu_cycles(200);
+    for (int iter = 0; iter < 20000 && !board.cpu_dead(); iter++) {
+        board.cpu_run(200);
     }
-    assert(board.cpu_halted && board.dut.cpu_halt_n_pin == 0);
+    assert(board.cpu->held && board.dut.cpu_halt_n_pin == 0);
     std::printf("  [PASS 4/7] Real 115200 UART RX -> Goldfish TTY DMA -> Stage-2 Probe + 128MB SDRAM Stride PASS + CTRL_HALT (/HALT=0)!\n");
 
     // ========================================================================
     // PHASE 5: Real VirtIO-MMIO v2 ld0 Block DMA over Physical microSD SPI Pins!
     // ========================================================================
-    // Clear software halt via IPC CPU_HOLD pulse + unmap overlay so CPU can run bare-metal bus tests
+    // Clear software halt via IPC CPU_HOLD pulse + unmap overlay so CPU can run bare-metal bus tests. The 68030 then finds
+    // its vectors in RAM; every exception counts at 0x500 + 4 * vector and stops.
     jes16_ipc_set_cpu_hold(&ipc_hal, true);
     jes16_ipc_set_overlay(&ipc_hal, false, true);
+    for (uint32_t v = 0; v < 64u; v++) {
+        const uint32_t at = 0x800u + 16u * v;
+        board.put_code(4u * v, { 0u, (uint16_t)(v == 0u ? 0x3000u : v == 1u ? 0x400u : at) });
+        board.put_code(at, { 0x52B8, (uint16_t)(0x500u + 4u * v), 0x4E72, 0x2700 });       // addq.l #1,(0x500+4v).w ; stop #0x2700
+        board.put_code(0x500u + 4u * v, { 0u, 0u });
+    }
+    board.put_code(0x400u, { 0x4E72, 0x2700 });
     jes16_ipc_set_cpu_hold(&ipc_hal, false);
-    board.cpu_halted = false;
+    assert(board.cpu_starts() && board.cpu_does(0x400u, 1000u));
+
+    // Locked cycles, misaligned operands and the coprocessor, by real instructions
+    for (uint32_t i = 0; i < 16u; i++) board.sdram.mem[0x3800u / 4u + i] = i == 1u ? 0x5512u : 0u;
+    board.put_code(0x420u, {
+        0x41F8, 0x3800,                                     // lea      0x3800.w,a0
+        0x20BC, 0x1357, 0x9BDF,                             // move.l   #0x13579BDF,(a0)
+        0x203C, 0x1357, 0x9BDF, 0x223C, 0x2468, 0xACE0,     // move.l   #0x13579BDF,d0 ; #0x2468ACE0,d1
+        0x0ED0, 0x0040, 0x57C2,                             // cas.l    d0,d1,(a0) ; seq d2
+        0x0ED0, 0x0040, 0x57C3,                             // cas.l    d0,d1,(a0) ; seq d3
+        0x4AE8, 0x0007,                                     // tas      7(a0)
+        0x2140, 0x0010, 0x1142, 0x0014, 0x1143, 0x0015,     // move.l   d0,16(a0) ; move.b d2,20(a0) ; move.b d3,21(a0)
+        0x2028, 0x0001, 0x2140, 0x0019, 0x2141, 0x0033,     // move.l   1(a0),d0 ; move.l d0,25(a0) ; move.l d1,51(a0)
+        0xF200, 0x5C00, 0xF228, 0x7400, 0x0020,             // fmovecr  #0,fp0 ; fmove.d fp0,32(a0)
+        0xF200, 0x0004, 0xF228, 0x7400, 0x0028,             // fsqrt.x  fp0 ; fmove.d fp0,40(a0)
+        0x4E72, 0x2700 });
+    assert(board.cpu_does(0x420u, 100000u));
+    const uint32_t *ram = &board.sdram.mem[0x3800u / 4u];
+    assert(board.sdram.peek_word(0x52Cu) == (board.fpu ? 0u : 1u) && "line F exception");
+    assert(ram[0] == 0x2468ACE0u && ram[4] == 0x2468ACE0u && ram[5] >> 16 == 0xFF00u && "CAS.L");
+    assert((ram[1] & 0xFFu) == 0x92u && "TAS");
+    assert((ram[6] & 0xFFFFFFu) == 0x68ACE0u && ram[7] >> 24 == 0u && ram[12] == 0x24u && ram[13] == 0x68ACE000u && "misaligned operands");
+    if (board.fpu) assert(ram[8] == 0x400921FBu && ram[9] == 0x54442D18u && ram[10] == 0x3FFC5BF8u && ram[11] == 0x91B4EF6Bu && "MC68882: pi and its square root");   // the root of the chip's 64-bit pi
+
+    // The same bus with both caches on: a byte read fills a whole long word, and a running clock must not stay in the cache
+    board.put_code(0x3900u, { 0xA1B2, 0xC3D4, 0x5A6B, 0x7C8D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+    board.put_code(0x600u, {
+        0x41F8, 0x3900, 0x43F9, 0xFF00, 0x6000,             // lea      0x3900.w,a0 ; lea 0xFF006000,a1
+        0x203C, 0x0000, 0x0101, 0x4E7B, 0x0002,             // move.l   #0x101,d0 ; movec d0,cacr
+        0x1010, 0x2210, 0x2141, 0x0010,                     // move.b   (a0),d0 ; move.l (a0),d1 ; move.l d1,16(a0)
+        0x2411, 0x2611, 0x9682, 0x2143, 0x0014,             // move.l   (a1),d2 ; move.l (a1),d3 ; sub.l d2,d3 ; move.l d3,20(a0)
+        0x3028, 0x0006, 0x2228, 0x0004, 0x2141, 0x0018,     // move.w   6(a0),d0 ; move.l 4(a0),d1 ; move.l d1,24(a0)
+        0x203C, 0x0000, 0x0808, 0x4E7B, 0x0002,             // move.l   #0x808,d0 ; movec d0,cacr
+        0x4E72, 0x2700 });
+    assert(board.cpu_does(0x600u, 100000u));
+    ram = &board.sdram.mem[0x3900u / 4u];
+    assert(ram[4] == 0xA1B2C3D4u && ram[6] == 0x5A6B7C8Du && "a byte or word read put something wrong into the data cache");
+    assert(ram[5] != 0u && ram[5] < 100000u && "the clock at 0xFF006000 stands still: a device's register came out of the data cache");
 
     // Wait for ECP5 u_vio_blk to finish real 400 kHz SPI microSD card initialization
     int sd_wait = 400000;
@@ -1830,14 +1727,15 @@ int main(int argc, char **argv) {
     board.cpu_write32(0x00101004u, be32_r(&av[4]));
     vio_le_w32(VBLK + 0x050u, 0u); // QueueNotify
 
-    // Enable Goldfish PIC1 bit 0 (VirtIO-blk ld0 -> MC68030 IPL 2!) to verify live /IPL + /AVEC IACK!
+    // Goldfish PIC1 bit 0 (VirtIO-blk ld0) interrupts the MC68030 at level 2: it waits for that with STOP
     board.cpu_write32(0xFF001010u, 1u); // PIC1 ENABLE bit 0
-
-    int blk_to = 200000;
-    while ((vio_le_r32(VBLK + 0x060u) & 1u) == 0u && blk_to-- > 0) board.run_ticks(32);
-    assert(blk_to > 0 && "VirtIO-blk WRITE timed out!");
+    board.put_code(0x480u, { 0x4E72, 0x2000 });
+    board.cpu->jump(0x480u);
+    int blk_to = 40000000;
+    while (board.sdram.peek_word(0x500u + 4u * 26u) == 0u && blk_to-- > 0) board.cpu->run();
+    assert(blk_to > 0 && "VirtIO-blk WRITE: no interrupt!");
     assert(((~board.dut.cpu_ipl_n) & 7u) == 2u && "Expected MC68030 IPL 2 from Goldfish PIC1 (ld0)!");
-    assert(board.cpu_iack_cycle(2) == M68K_INT_ACK_AUTOVECTOR);
+    assert((vio_le_r32(VBLK + 0x060u) & 1u) == 1u);
     assert(board.cpu_read8(0x00105000u) == 0u); // VBLK_S_OK
     vio_le_w32(VBLK + 0x064u, 1u); // InterruptACK
     board.run_ticks(16);
@@ -1932,59 +1830,12 @@ int main(int argc, char **argv) {
     // ========================================================================
     // PHASE 7: REAL MC68030 Linux 6.12.22 LTS Kernel Boot on rtl/jes16_ecp5_top.v!
     // ========================================================================
-    std::vector<uint8_t> lx_elf;
-    if (read_gzip_file("emulator/web/os/linux-vmlinux.gz", lx_elf)) {
-        assert(lx_elf.size() >= 52u && lx_elf[0] == 0x7Fu && lx_elf[1] == 'E');
-        uint32_t entry   = be32_r(&lx_elf[24]);
-        uint32_t phoff   = be32_r(&lx_elf[28]);
-        uint16_t phentsz = be16_r(&lx_elf[42]);
-        uint16_t phnum   = be16_r(&lx_elf[44]);
-
-        std::fill(board.sdram.mem.begin(), board.sdram.mem.end(), 0u);
-        uint32_t max_end = 0u;
-        for (uint16_t i = 0; i < phnum; i++) {
-            const uint8_t *ph = &lx_elf[phoff + (size_t)i * phentsz];
-            if (be32_r(ph + 0) != 1u) continue;
-            uint32_t off   = be32_r(ph + 4);
-            uint32_t paddr = be32_r(ph + 12);
-            uint32_t fsz   = be32_r(ph + 16);
-            uint32_t msz   = be32_r(ph + 20);
-            board.sdram.poke_bytes(paddr, &lx_elf[off], fsz);
-            if (paddr + msz > max_end) max_end = paddr + msz;
-        }
-        uint32_t bi_addr = (max_end + 1u) & ~1u;
-        uint8_t bi_buf[1024];
-        jes16_boot_params_t bp = {
-            JES16_SDRAM_BASE,
-            JES16_SDRAM_SIZE,
-            FPU_68882,
-            "console=ttyGF0 earlycon=early_gf_tty,0xff008000",
-            0u,
-            0u
-        };
-        size_t bi_len = jes16_build_virt68k_bootinfo(bi_buf, sizeof(bi_buf), &bp);
-        assert(bi_len > 0u);
-        board.sdram.poke_bytes(bi_addr, bi_buf, bi_len);
-
-        // Stage initial SSP/PC vectors at physical SDRAM 0x00000000 & unmap overlay+BootROM via Bank 8 IPC!
-        uint8_t vecs[8];
-        put_be32(&vecs[0], JES16_SDRAM_SIZE - 16u);
-        put_be32(&vecs[4], entry);
-        board.sdram.poke_bytes(0u, vecs, 8u);
-
-        jes16_ipc_set_cpu_hold(&ipc_hal, true);
-        jes16_ipc_set_overlay(&ipc_hal, false, true); // overlay=0, unmap bootrom (expose gfpic4!)
-        jes16_ipc_set_cpu_hold(&ipc_hal, false);
-
-        board.uart.rx_log.clear();
-        board.cpu_halted = false;
-        m68k_pulse_reset();
-        m68k_set_reg(M68K_REG_A0, bi_addr);
-        assert(m68k_get_reg(NULL, M68K_REG_PC) == entry);
-
-        // Run real Linux 6.12.22 LTS on Musashi MC68030+PMMU over the physical ECP5 pins!
+    if (!board.fpu) {
+        std::printf("  [SKIP 7/7] this Linux needs the MC68882\n");
+    } else if (load_linux(board, ipc_hal, "console=ttyGF0 earlycon=early_gf_tty,0xff008000", false)) {
+        // Run real Linux 6.12.22 LTS on the virtual MC68030 and MC68882 over the ECP5's pins!
         for (int iter = 0; iter < 60000; iter++) {
-            board.step_cpu_cycles(500);
+            board.cpu_run(500);
             if (board.uart.rx_log.find("Linux version 6.12.22-jes68k") != std::string::npos) {
                 board.run_ticks(80000); // Drain remainder of banner line over 115200 UART
                 break;
@@ -1993,20 +1844,21 @@ int main(int argc, char **argv) {
         if (board.uart.rx_log.find("Linux version 6.12.22-jes68k") == std::string::npos) {
             std::fprintf(stderr, "[DEBUG Phase 7 UART (%zu B), PC=0x%08X, BERR=%llu]:\n%s\n",
                          board.uart.rx_log.size(), m68k_get_reg(NULL, M68K_REG_PC),
-                         (unsigned long long)board.bus_errors, board.uart.rx_log.c_str());
+                         (unsigned long long)board.cpu->count.berr, board.uart.rx_log.c_str());
         }
         assert(board.uart.rx_log.find("Linux version 6.12.22-jes68k") != std::string::npos &&
                "Linux 6.12.22-jes68k banner not received on real ECP5 ipc_uart_tx!");
-        std::printf("  [PASS 7/7] REAL Linux 6.12.22-jes68k booted through physical MC68030 pins -> Verilated jes16_ecp5_top.v -> AS4C32M16SB -> 115200 UART!\n");
+        std::printf("  [PASS 7/7] Linux 6.12.22-jes68k starts and writes its first line to the 115200 UART (make test-cosim-linux goes on to the shell)\n");
     } else {
         std::printf("  [SKIP 7/7] emulator/web/os/linux-vmlinux.gz not staged (run 'make linux-m68k' to enable)\n");
     }
 
+    if (board.complaints() != 0u) { std::fprintf(stderr, "[FAIL] the board does not keep to the data sheets\n"); return 1; }
     auto elapsed_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count();
     std::printf("==================================================================================\n");
     std::printf("  FULL-BOARD 205-PIN COSIM PASSED in %.2fs (%.2fM 50MHz ticks, %llu CPU R / %llu W,\n",
                 elapsed_s, board.ticks_50m / 1e6,
-                (unsigned long long)board.bus_reads, (unsigned long long)board.bus_writes);
+                (unsigned long long)board.cpu->count.read, (unsigned long long)board.cpu->count.write);
     std::printf("  %llu SDRAM R / %llu W / %u REF, %u SD reads / %u writes, 0 bus conflicts, 0 BERR)\n",
                 (unsigned long long)board.sdram.reads, (unsigned long long)board.sdram.writes,
                 board.sdram.total_refs, board.sdcard.cmd17_reads, board.sdcard.cmd24_writes);

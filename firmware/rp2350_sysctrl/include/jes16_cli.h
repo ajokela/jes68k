@@ -10,7 +10,7 @@
  * Commands:
  *   help                       - Show command list
  *   status                     - Show active mode, FPGA DONE, USB power/fault, BT, CRC32
- *   mode netbsd|mac|genesis|ti - Switch ECP5 bitstream from microSD (/JES16/BIT/<MODE>.BIT)
+ *   mode netbsd|mac|genesis|ti|openbsd - Switch ECP5 bitstream from microSD (/JES16/BIT/<MODE>.BIT)
  *   menu                       - Stop the running system and open the boot menu
  *   usb on|off                 - Manually toggle J_USBA + J_ACC host power
  *   bt status|list|scan|pair|on|off|clear|unpair - Manage built-in RM2 Bluetooth 5.2 (Classic+BLE)

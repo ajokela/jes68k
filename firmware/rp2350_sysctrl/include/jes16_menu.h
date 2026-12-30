@@ -33,6 +33,7 @@
 #define JES16_IPC_CMD_TTY_WRITE     0x07u
 #define JES16_IPC_CMD_HID_INPUT     0x08u
 #define JES16_IPC_CMD_HID_EVENT     0x09u
+#define JES16_IPC_CMD_DISK_AREA     0x0Au
 
 /* Status byte bits returned by JES16_IPC_CMD_STATUS: {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold} */
 #define JES16_IPC_STAT_MAGIC_MASK   0xF0u
@@ -42,6 +43,7 @@
 #define JES16_IPC_STAT_PLL_LOCKED   0x02u
 #define JES16_IPC_STAT_HOLD_ACTIVE  0x01u
 
+#define JES16_MENU_CFG_MAX          4096u /* bytes of MENU.CFG that are read, less one; tools/jes16_sd_builder.py checks it */
 #define JES16_MENU_MAX_ITEMS        16u  /* from the card; one more place is kept for the cartridge in the dock */
 #define JES16_MENU_TITLE_MAX        40u
 #define JES16_MENU_PATH_MAX         48u
@@ -61,11 +63,13 @@ typedef struct {
     char         args[JES16_MENU_ARGS_MAX];
     uint32_t     load_addr;
     uint32_t     bootinfo_addr;
+    uint32_t     seed_addr;       /* 32 random bytes go there at every start; 0 = none */
     jes16_mode_t mode;
     bool         overlay_en;
     bool         unmap_bootrom;
     bool         auto_discovered;
     bool         from_dock;       /* cartridge in the JES-DG64; args = its title */
+    char         disk[JES16_MENU_PATH_MAX]; /* the file on the card that is the system's disk; none = the whole card */
 } jes16_menu_item_t;
 
 typedef enum {
@@ -102,6 +106,9 @@ int     jes16_ipc_read_word(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uin
 /* len bytes from sdram_addr on, both multiples of 4. An FPGA that does not answer reads as FF everywhere. */
 void    jes16_ipc_read_stream(const jes16_ipc_hal_t *ipc, uint32_t sdram_addr, uint8_t *dst, uint32_t len);
 void    jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool bootrom_unmap);
+/* What the system sees of the microSD card as its disk. The CPU has to be held. */
+#define JES16_DISK_WHOLE_CARD 62914560u /* the FPGA knows no card's size: 32 GB */
+void jes16_ipc_set_disk_area(const jes16_ipc_hal_t *ipc, uint32_t first_sector, uint32_t sectors);
 void    jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len);
 void    jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str);
 void    jes16_ipc_send_hid_input(
@@ -153,7 +160,8 @@ int  jes16_menu_prepare_system(jes16_sys_state_t *sys, const jes16_sys_hal_t *sy
 /* Full hardware boot sequence: hold CPU -> stream bitstream/payload/bootinfo -> verify -> release! */
 /* 0 = started. -18, -100 + n: as above. -19 = card does not answer, -20 + n = ROM/kernel, -30 + n = bootinfo
  * (n: -1 not found, -2 read error, -3 SDRAM read back wrong, -4 size not possible, -5 no file in the menu entry,
- *  -6 its save can't be read, -7 not a TI calculator's software, -8 no file for a calculator) */
+ *  -6 its save can't be read, -7 not a TI calculator's software, -8 no file for a calculator,
+ *  -9 the file for its disk is not on the card, -10 it is not in one piece) */
 int jes16_menu_boot_item(
     const jes16_menu_item_t *item,
     jes16_sys_state_t       *sys,

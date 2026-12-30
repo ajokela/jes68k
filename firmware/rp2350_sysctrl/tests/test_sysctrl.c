@@ -89,7 +89,10 @@ static void m_delay_ms(uint32_t ms) { g_m.delay_ms_total += ms; }
 static int  m_validate_sd(jes16_mode_t mode) { (void)mode; return g_m.missing_mode_file ? -13 : 0; }
 static void m_start_core1(void) { g_m.core1_started = true; }
 
+static uint32_t mock_random32(void) { static uint32_t x = 0x2545F491u; x ^= x << 13; x ^= x >> 17; return x ^= x << 5; }
+
 static const jes16_sys_hal_t MOCK_HAL = {
+    .random32                   = mock_random32,
     .set_fpga_prog_n         = m_prog_n,
     .get_fpga_init_n         = m_init_n,
     .get_fpga_done           = m_done,
@@ -270,6 +273,7 @@ typedef struct {
     uint32_t hid_packets;
     uint32_t evt[32];
     uint32_t evt_n;
+    uint32_t area_first, disk_start, disk_secs;
 } vipc_t;
 
 static void vipc_cs(void *ctx, bool act) {
@@ -328,6 +332,11 @@ static void vipc_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
             else if (s->phase == 6u) s->hid_mouse_dx = (int8_t)b;
             else if (s->phase == 7u) { s->hid_mouse_dy = (int8_t)b; s->hid_packets++; }
         }
+        else if (s->cmd == JES16_IPC_CMD_DISK_AREA) {
+            s->w_acc = (s->w_acc << 8) | b;
+            if (s->phase == 4u) s->area_first = s->w_acc;
+            if (s->phase == 8u) { s->disk_start = s->area_first; s->disk_secs = s->w_acc; if (!s->cpu_hold) g_m.contention_detected = true; }
+        }
         else if (s->cmd == JES16_IPC_CMD_HID_EVENT) {
             s->w_acc = (s->w_acc << 8) | b;
             if ((s->phase & 3u) == 0u && s->evt_n < 32u) s->evt[s->evt_n++] = s->w_acc;
@@ -376,7 +385,7 @@ static void test_bt_on_pad(void *ctx, uint8_t player, uint16_t mask) {
 int main(void) {
     jes16_sys_state_t st;
 
-    /* Test 1: Clean boot + load all 4 JES-16 modes from microSD with ZERO bus contention */
+    /* Test 1: Clean boot + load every mode from microSD with ZERO bus contention */
     reset_mock();
     jes16_sys_init(&st, &MOCK_HAL);
     assert(st.usb_power_enabled && g_m.hub_rst_n && !st.usb_fault_latched);
@@ -391,7 +400,7 @@ int main(void) {
         assert(!g_m.contention_detected);
         assert(st.last_bitstream_crc32 != 0u);
     }
-    assert(g_m.flash_writes == 4u);
+    assert(g_m.flash_writes == (uint32_t)JES16_MODE_COUNT);
     assert(g_m.delay_ms_total >= 20u); /* >= 5 ms post-FPGA_DONE por_cnt wait per load! */
     printf("  [PASS] All 4 modes (virt68k, Mac System 7, Genesis, TI-68k) loaded with >=5ms por_cnt wait & 0 contention\n");
 
@@ -403,6 +412,18 @@ int main(void) {
     assert(g_m.flash_writes == 0u);
     assert(!g_m.sd_claimed && !g_m.contention_detected);
     printf("  [PASS] Corrupt bitstream missing ECP5 0xBDB3 sync rejected prior to flash write\n");
+
+    /* OpenBSD has a design of its own. With the wrong mode it would be started on Linux's. */
+    {
+        static jes16_menu_t mm;
+        static const char cfg[] = "[OpenBSD]\nmode=mvme147\nbitstream=/JES16/BIT/MVME147.BIT\nkernel=/OPENBSD/OPENBSD.BIN\n"
+                                  "bootinfo=/OPENBSD/MVMEROM.BIN\nbootinfo_addr=0x02000000\ndisk=/OPENBSD/ROOT.IMG\noverlay=false\n";
+        assert(jes16_menu_parse_cfg(&mm, cfg, sizeof(cfg) - 1u) == 0 && mm.count == 1);
+        assert(mm.items[0].mode == JES16_MODE_MVME147 && mm.items[0].bootinfo_addr == 0x02000000u);
+        assert(strcmp(jes16_mode_sd_path(mm.items[0].mode), mm.items[0].bitstream) == 0);
+        assert(strcmp(jes16_mode_name(JES16_MODE_MVME147), "OpenBSD/mvme68k (MVME147)") == 0);
+        printf("  [PASS] OpenBSD's menu entry loads MVME147.BIT, not VIRT68K.BIT\n");
+    }
 
     /* Test 3: Missing microSD or missing .BIT file handled safely WITHOUT pulling FPGA_PROG_N=0! */
     reset_mock();
@@ -580,7 +601,82 @@ int main(void) {
         assert(memcmp(&vipc.sdram[0x100], kernel, sizeof(kernel)) == 0);
         assert(!vipc.overlay_en && vipc.bootrom_unmap);
         assert(!vipc.cpu_hold && !g_m.sd_claimed && !g_m.contention_detected);
+        assert(vipc.disk_start == 0u && vipc.disk_secs == JES16_DISK_WHOLE_CARD);
+
+        /* 9c. disk=FILE: the system gets the sectors of that file as its disk, and is not started without it */
+        const uint32_t data_lba = 32u + 32u + 2u * 16u;
+        const char *with_disk = "[NetBSD]\nmode=virt68k\nkernel=/JES16/BIT/BRINGUP.BIN\ndisk=/NETBSD/ROOT.IMG\noverlay=false\nunmap_bootrom=true\n";
+        assert(jes16_menu_parse_cfg(&menu, with_disk, strlen(with_disk)) == 0 && strcmp(menu.items[0].disk, "/NETBSD/ROOT.IMG") == 0);
+        assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs2, &loaded_bytes) == -29);
+        assert(vipc.cpu_hold && !g_m.sd_claimed);
+        strcpy(menu.items[0].disk, "/JES16/BIT/BRINGUP.BIN");
+        assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs2, &loaded_bytes) == 0);
+        assert(vipc.disk_start == data_lba + 3u * 4u && vipc.disk_secs == 1u); /* 520 bytes: one whole sector */
+        assert(!vipc.cpu_hold && !g_m.contention_detected);
+        menu.items[0].disk[0] = '\0';                                          /* the whole card again */
+        assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs2, &loaded_bytes) == 0);
+        assert(vipc.disk_start == 0u && vipc.disk_secs == JES16_DISK_WHOLE_CARD);
+
+        /* seed_addr: 32 new random bytes for the kernel at every start, in the 8 longs at that address and nowhere else */
+        const char *with_seed = "[Linux]\nmode=virt68k\nkernel=/JES16/BIT/BRINGUP.BIN\nseed_addr=0x00000400\noverlay=false\n";
+        assert(jes16_menu_parse_cfg(&menu, with_seed, strlen(with_seed)) == 0 && menu.items[0].seed_addr == 0x400u);
+        uint8_t seed[2][32];
+        for (int k = 0; k < 2; k++) {
+            memset(vipc.sdram, 0xDE, sizeof(vipc.sdram));
+            assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs2, &loaded_bytes) == 0);
+            memcpy(seed[k], &vipc.sdram[0x400], 32u);
+            assert(vipc.sdram[0x3FF] == 0xDEu && vipc.sdram[0x420] == 0xDEu);
+            for (int i = 0; i < 32; i += 4) assert(memcmp(&seed[k][i], "\xDE\xDE\xDE\xDE", 4u) != 0);
+        }
+        assert(memcmp(seed[0], seed[1], 32u) != 0);
+        printf("  [PASS] seed_addr in MENU.CFG: the kernel gets new random bytes at every start\n");
+
+        /* A file of 150 clusters, whose table entries lie in two sectors of the FAT: in one piece, then not */
+        static uint8_t big[150u * 2048u];
+        uint8_t *sd3 = (uint8_t *)calloc(1024u, 512u);
+        assert(sd3 != NULL);
+        vdisk_t vd3 = { .img = sd3, .sectors = 1024u };
+        build_virtual_fat32(&vd3, "ROOT    IMG", big, (uint32_t)sizeof(big));
+        jes16_fat32_t fs3;
+        jes16_fat32_file_t f3;
+        uint32_t at = 0u, n = 0u;
+        assert(jes16_fat32_mount(&fs3, vdisk_read_sector, &vd3) == 0 && jes16_fat32_open(&fs3, "/JES16/BIT/ROOT.IMG", &f3) == 0);
+        assert(jes16_fat32_in_one_piece(&fs3, &f3, &at, &n) == 0 && at == data_lba + 3u * 4u && n == 600u);
+        uint8_t *fat3 = &sd3[(32u + 32u) * 512u];
+        for (uint32_t cl = 5u; cl < 155u; cl += 7u) {                          /* any link that leads elsewhere, also the last */
+            uint8_t keep[4];
+            memcpy(keep, &fat3[cl * 4u], 4u);
+            put_le32(&fat3[cl * 4u], cl == 5u ? 0x0FFFFFFFu : 5u);
+            assert(jes16_fat32_in_one_piece(&fs3, &f3, &at, &n) == -2);
+            memcpy(&fat3[cl * 4u], keep, 4u);
+        }
+        assert(jes16_fat32_in_one_piece(&fs3, &f3, &at, &n) == 0);
+        put_le32(&fat3[153u * 4u], 160u);                                       /* its last cluster is somewhere else */
+        assert(jes16_fat32_in_one_piece(&fs3, &f3, &at, &n) == -2);
+        strcpy(menu.items[0].payload, "/JES16/BIT/ROOT.IMG");
+        strcpy(menu.items[0].disk, "/JES16/BIT/ROOT.IMG");
+        assert(jes16_menu_boot_item(&menu.items[0], &st, &MOCK_HAL, &ipc_hal, &fs3, &loaded_bytes) == -30);
+        assert(vipc.cpu_hold && !g_m.sd_claimed);
+
+        /* A menu with all the 16 entries that fit is longer than 2 KB, and the last one has to be there too */
+        static char list[4096];
+        size_t len = 0u;
+        for (int k = 1; k <= 16; k++)
+            len += (size_t)snprintf(list + len, sizeof(list) - len, "[System number %d of the sixteen in this menu]\nmode=virt68k\nbitstream=/JES16/BIT/VIRT68K.BIT\n"
+                                    "kernel=/SYSTEM%02d/KERNEL.BIN\ndisk=/SYSTEM%02d/ROOT.IMG\nseed_addr=0x00369500\noverlay=false\nunmap_bootrom=true\n\n", k, k, k);
+        assert(len > 2048u && len < sizeof(list));
+        memset(sd3, 0, 1024u * 512u);
+        build_virtual_fat32(&vd3, "UNUSED  BIN", (const uint8_t *)list, (uint32_t)len);
+        uint8_t *menu_cfg = &sd3[(data_lba + 1u * 4u) * 512u + 32u];            /* the same file as /JES16/MENU.CFG */
+        memcpy(menu_cfg, &sd3[(data_lba + 2u * 4u) * 512u], 32u);
+        memcpy(menu_cfg, "MENU    CFG", 11u);
+        assert(jes16_fat32_mount(&fs3, vdisk_read_sector, &vd3) == 0);
+        jes16_menu_t long_menu;
+        assert(jes16_menu_load_from_fat32(&long_menu, &fs3) == 0);
+        assert(long_menu.count == 16u && strcmp(long_menu.items[15].disk, "/SYSTEM16/ROOT.IMG") == 0 && long_menu.items[15].unmap_bootrom);
+        free(sd3);
         free(sd2);
+        printf("  [PASS] disk=FILE in MENU.CFG: the system sees only that file of the card, in one piece, or it is not started\n");
         printf("  [PASS] MicroSD Boot Menu (MENU.CFG, FAT32 listdir, ANSI VT100, SPI IPC SDRAM load & verify) verified\n");
     }
 

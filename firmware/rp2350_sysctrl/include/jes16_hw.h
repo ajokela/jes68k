@@ -74,7 +74,8 @@ typedef enum {
     JES16_MODE_MAC_SYSTEM7    = 1,
     JES16_MODE_SEGA_GENESIS   = 2,
     JES16_MODE_TI68K_CAS      = 3,
-    JES16_MODE_COUNT          = 4
+    JES16_MODE_MVME147        = 4,
+    JES16_MODE_COUNT          = 5
 } jes16_mode_t;
 
 typedef struct {
@@ -94,6 +95,7 @@ typedef struct {
     void (*delay_ms)(uint32_t ms);
     /* Optional SD SPI re-init callback invoked after claiming SPI0 (restores 12 MHz & clean card state) */
     int  (*sd_reinit)(void);
+    uint32_t (*random32)(void);     /* from the RP2350's random number generator */
     /* Optional USB-C source-current check (returns true if >= 1.5A wall brick, false on 500mA PC port) */
     bool (*usb_source_allows_host_pwr)(void);
     /* Optional pre-flight SD mount & target bitstream file validator BEFORE pulling FPGA_PROG_N=0 */

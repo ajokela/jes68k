@@ -1007,7 +1007,13 @@ int m68k_execute(int num_cycles)
 			}
 
 			/* Read an instruction and call its handler */
+#if M68K_EXTERNAL_BUS
+			if (m68kx_resume()) { USE_CYCLES(1); continue; }
+#endif
 			REG_IR = m68ki_read_imm_16();
+#if M68K_EXTERNAL_BUS
+			if ((REG_IR & 0xF000) == 0xF000 && (REG_IR & 0x0E00) != 0) m68kx_coprocessor(); else
+#endif
 			m68ki_instruction_jump_table[REG_IR]();
 			USE_CYCLES(CYC_INSTRUCTION[REG_IR]);
 
@@ -1140,6 +1146,9 @@ void m68k_pulse_reset(void)
 	m68ki_cpu.mmu_page_mask = 0xFFFu;
 	for (int i = 0; i < 256; i++) m68ki_cpu.mmu_atc[i].gen = 0u;
 	m68ki_cpu.mmu_atc_gen = 1;
+#if M68K_EXTERNAL_BUS
+	xatc_flush(0, 0, 0, 1);
+#endif
 
 	/* Clear all stop levels and eat up all remaining cycles */
 	CPU_STOPPED = 0;
@@ -1167,10 +1176,16 @@ void m68k_pulse_reset(void)
 #endif /* M68K_EMULATE_PREFETCH */
 
 	/* Read the initial stack pointer and program counter */
+#if M68K_EXTERNAL_BUS
+	REG_SP = m68kx_read(0, 4, 6);
+	REG_PC = m68kx_read(4, 4, 6);
+	m68ki_jump(REG_PC);
+#else
 	m68ki_jump(0);
 	REG_SP = m68ki_read_imm_32();
 	REG_PC = m68ki_read_imm_32();
 	m68ki_jump(REG_PC);
+#endif
 
 	CPU_RUN_MODE = RUN_MODE_NORMAL;
 

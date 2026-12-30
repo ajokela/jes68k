@@ -57,6 +57,7 @@ Fasteners: motherboard `4× M3 × 12 mm`; dock `2× M3 × 12 mm`, `2× M3 × 16 
 make bitstream
 # Produces: build/jes16_virt68k.bit (target: LFE5U-85F caBGA-381, timed for speed grade 6, so it also suits the faster -8; 205/205 LPF pins)
 ```
+That design is for NetBSD, Linux and Win311-030. The older machines have one each, all with the same boot menu in it: `make bitstream-genesis`, `bitstream-ti` and `bitstream-mvme` (OpenBSD).
 
 ### B. `RP2350B` Firmware Images (`.uf2`)
 ```bash
@@ -67,17 +68,19 @@ make firmware
 ```
 
 ### C. Prepare the microSD Card
-Use a card of 32 GB or less, formatted as FAT32 with an MBR partition table.
+Write the whole card. It holds the boot menu, the FPGA designs that are built and the systems you name, and **everything that was on the card is lost.**
 ```bash
-python3 tools/jes16_sd_builder.py --out /Volumes/JES16_SD --cmdline "root=ld0a console=tty0"
-cp build/jes16_virt68k.bit /Volumes/JES16_SD/JES16/BIT/VIRT68K.BIT
+make bitstream bitstream-genesis bitstream-ti bitstream-mvme    # the FPGA designs
+make fetch-netbsd netbsd-disk linux-m68k openbsd-disk win311    # the systems, only once
+python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd,win311 --image build/jes68k_card.img
+# Then write build/jes68k_card.img to the card with Raspberry Pi Imager ("Use custom") or balenaEtcher
 ```
 
-**With Win311-030:** Windows needs a partition of its own on the card, so write the whole card instead. It holds the boot menu, the FPGA design and Windows, and **everything that was on the card is lost.**
+**NetBSD, Linux and OpenBSD have their disk in a file** (`/NETBSD/ROOT.IMG`, `/LINUX/DISK.IMG`, `/OPENBSD/ROOT.IMG`), named by `disk=` in `/JES16/MENU.CFG`. The RP2350B tells the FPGA where that file lies, and the system sees only its sectors. The file has to be in one piece on the card; the boot menu says so if it is not. Linux's disk comes empty: `mkfs.ext2 /dev/vda`, then `mount /dev/vda /mnt`.
+
+**Without Windows** you can also copy the files to a card that is already formatted: 32 GB or less, FAT32 with an MBR partition table.
 ```bash
-make bitstream win311
-python3 tools/jes16_sd_builder.py --image build/jes68k_card.img
-# Then write build/jes68k_card.img to the card with Raspberry Pi Imager ("Use custom") or balenaEtcher
+python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd --out /Volumes/JES16_SD
 ```
 
 ---
@@ -136,5 +139,5 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
    - Measure inside the socket contacts with a thin wire, not at the solder side, because that also finds a missed joint: **`25 MHz`** at `U1` `E1` and `U_FPU` `C2`, **`+5.0 V`** at `U1` `F12` and `H2`. No clock at `E1`, no CPU.
 2. Power OFF completely. Inspect `MC68030RC` PGA-128 pins and align beveled corner **`A1` to Top-Left** (`U1` square gold pad `A1`). Seat gently and evenly into the socket. Leave `U_FPU` empty on the first power-on to verify clean CPU bring-up and auto-`~SENSE` FPU-absent detection.
 3. Power ON and plug a standard Cisco RJ45 console cable into **`J_CON`** (or open the `J_PWR` USB-C CDC console) at **`115200 8N1`**, flow control **none** — zero jumpers required. With everything running, `+5V` at `C_CPU_BULK` must be **`4.75 V`** or more.
-4. Run `/NETBSD/BRINGUP.BIN` first and confirm **`JES-68K M68030 OK`** prints over Goldfish TTY, then boot your `NetBSD/virt68k` `GENERIC` kernel + `/NETBSD/BOOTINFO.BIN` to watch `ld0` (microSD), `vioif0` (`J_ETH`, `PHYAD=0`), and `vioif1` (`J_ETH1`, `PHYAD=1`) attach cleanly!
+4. Choose **First power-on test** in the boot menu and confirm that **`JES-68K M68030 OK`** appears, then choose **NetBSD** to watch `ld0` (microSD), `vioif0` (`J_ETH`, `PHYAD=0`), and `vioif1` (`J_ETH1`, `PHYAD=1`) attach cleanly!
 5. Power OFF, insert your **`MC68881RC` or `MC68882RC`** into `U_FPU` with beveled corner **`A1` at Top-Left** (square gold pad `A1`), power ON, and measure pad 1 of `R_FPU_SENSE`, the left pad of the resistor to the right of `U_FPU`: **`0 V`** with an FPU, `+5 V` without. Then confirm NetBSD reports **`fpu0: mc68881`** or **`mc68882`** hardware FPU!

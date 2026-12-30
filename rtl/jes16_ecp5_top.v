@@ -20,7 +20,19 @@
 // ============================================================================
 `timescale 1ns/1ps
 
+// The FPGA and the simulated board (JES16_SIM_CLOCKS: it brings the PLL's clocks along) have all clocks at their real ratio.
+// Without either, everything runs from clk_50m, which is enough for syntax checks.
+`ifdef SYNTHESIS
+`define JES16_ALL_CLOCKS
+`endif
+`ifdef JES16_SIM_CLOCKS
+`define JES16_ALL_CLOCKS
+`endif
+
 module jes16_ecp5_top (
+`ifdef JES16_SIM_CLOCKS
+    input  wire sim_clk_100m, sim_clk_25m, sim_pll_locked,
+`endif
     // Bank 6: Master 50.000 MHz PCLK (G2) + MC68030 Bidirectional Data Bus D[31:0]
     input  wire clk_50m,
     inout  wire fpga_d0,  fpga_d1,  fpga_d2,  fpga_d3,  fpga_d4,  fpga_d5,  fpga_d6,  fpga_d7,
@@ -136,6 +148,12 @@ module jes16_ecp5_top (
         .PHASELOADREG(1'b1), .PLLWAKESYNC(1'b0), .ENCLKOP(1'b0),
         .LOCK(pll_locked)
     );
+`elsif JES16_SIM_CLOCKS
+    assign clk_sys_50m   = clk_50m;
+    assign clk_bus_100m  = sim_clk_100m;
+    assign clk_pix_25m   = sim_clk_25m;
+    assign clk_tmds_125m = clk_50m;          // only the HDMI encoder's last stage uses it, and the simulation looks at the pixels before that
+    assign pll_locked    = sim_pll_locked;
 `else
     assign clk_sys_50m   = clk_50m;
     assign clk_bus_100m  = clk_50m;
@@ -176,7 +194,7 @@ module jes16_ecp5_top (
     // High during the 2nd 10ns half of each 50MHz cycle (immediately before posedge clk_sys_50m):
     //   - 100MHz -> 50MHz strobes (tty_tx_valid, vio*_cs) are captured EXACTLY ONCE at posedge clk_sys_50m
     //   - 50MHz -> 100MHz pulses (cpu_ack, tty_rx_valid) settle a full 20ns & are sampled EXACTLY ONCE
-`ifdef SYNTHESIS
+`ifdef JES16_ALL_CLOCKS
     reg half_tog_50m;
     always @(posedge clk_sys_50m or negedge sys_rst_n) begin
         if (!sys_rst_n) half_tog_50m <= 1'b0;
@@ -349,6 +367,7 @@ module jes16_ecp5_top (
 
     assign ipc_d1 = ipc_miso_oe ? ipc_miso_o : 1'bZ;
 
+    wire [31:0] disk_start, disk_secs;           // the system's part of the SD card
     jes16_ipc_sdram_loader u_ipc_loader (
         .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
         .ipc_clk(ipc_clk), .ipc_cs_n(ipc_cs_n), .ipc_mosi(ipc_d0),
@@ -361,6 +380,7 @@ module jes16_ecp5_top (
         .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
         .ipc_mouse_btn(ipc_mouse_btn), .ipc_mouse_dx(ipc_mouse_dx),
         .ipc_mouse_dy(ipc_mouse_dy), .ipc_mouse_valid(ipc_mouse_valid), .evt_valid(evt_valid), .evt_data(evt_data),
+        .disk_start(disk_start), .disk_secs(disk_secs),
         .dma_req(ipc_req), .dma_we(ipc_we), .dma_word_addr(ipc_addr),
         .dma_be(ipc_be), .dma_wdata(ipc_wdata), .dma_rdata(sdram_rdata), .dma_ack(ipc_ack)
     );
@@ -442,6 +462,82 @@ module jes16_ecp5_top (
     assign eth_mdio  = 1'bZ;
     assign ipc_irq_n = 1'b1;
     assign led_eth   = 1'b0;
+`elsif JES16_MVME147
+    // ------------------------------------------------------------------------
+    // 5. A Motorola MVME147 around the MC68030, for OpenBSD/mvme68k: serial console, SCSI disk (a file on the microSD card),
+    //    network. Its picture is the text screen.
+    // ------------------------------------------------------------------------
+    wire        op_req, op_write, op_done, op_err, buf_we;
+    wire [31:0] op_lba;
+    wire [8:0]  buf_waddr, buf_raddr;
+    wire [7:0]  buf_wdata, buf_rdata;
+    wire        m0_tx_we, m0_tx_start, m0_tx_busy, m0_rx_rdy, m0_rx_cons;
+    wire [10:0] m0_tx_waddr, m0_tx_len, m0_rx_len, m0_rx_raddr;
+    wire [7:0]  m0_tx_wdata, m0_rx_rdata;
+    wire        console_valid;
+    wire [7:0]  console_data;
+
+    jes16_mvme_core u_mvme (
+        .clk_sys(clk_sys_50m), .clk_bus(clk_bus_100m), .rst_n(sys_rst_n), .rst_bus_n(rst_100m_n), .hold(ipc_cpu_hold), .cpu_rst_n(cpu_sw_rst_n),
+        .cpu_a(fpga_a_bus), .cpu_d_out(fpga_d_in), .cpu_d_in(fpga_d_out), .fpga_d_oe(fpga_d_oe),
+        .cpu_rw(fpga_rw), .cpu_as_n(fpga_as_n), .cpu_ds_n(fpga_ds_n), .cpu_siz({fpga_siz1, fpga_siz0}),
+        .cpu_fc({fpga_fc2, fpga_fc1, fpga_fc0}), .cpu_rmc_n(fpga_rmc_n),
+        .cpu_data_dir(fpga_data_dir), .cpu_data_oe_n(fpga_data_oe_n), .cpu_dsack0_n(fpga_dsack0_n), .cpu_dsack1_n(fpga_dsack1_n),
+        .cpu_berr_n(fpga_berr_n), .cpu_ciin_n(fpga_ciin_n), .cpu_avec_n(fpga_avec_n), .ipl_n(fpga_ipl_n),
+        .cpu_req(cpu_req), .cpu_we(cpu_we), .cpu_word_addr(cpu_addr), .cpu_be(cpu_be), .cpu_wdata(cpu_wdata), .cpu_ack(cpu_ack),
+        .scsi_req(blk_req), .scsi_we(blk_we), .scsi_word_addr(blk_addr), .scsi_be(blk_be), .scsi_wdata(blk_wdata), .scsi_ack(blk_ack),
+        .net_req(net0_req), .net_we(net0_we), .net_word_addr(net0_addr), .net_be(net0_be), .net_wdata(net0_wdata), .net_ack(net0_ack), .sdram_rdata(sdram_rdata),
+        .disk_req(op_req), .disk_write(op_write), .disk_lba(op_lba), .disk_done(op_done), .disk_err(op_err), .disk_ready(sd_ready), .disk_secs(disk_secs),
+        .buf_we(buf_we), .buf_waddr(buf_waddr), .buf_wdata(buf_wdata), .buf_raddr(buf_raddr), .buf_rdata(buf_rdata),
+        .tx_we(m0_tx_we), .tx_waddr(m0_tx_waddr), .tx_wdata(m0_tx_wdata), .tx_start(m0_tx_start), .tx_len(m0_tx_len), .tx_busy(m0_tx_busy),
+        .rx_ready(m0_rx_rdy), .rx_len(m0_rx_len), .rx_raddr(m0_rx_raddr), .rx_rdata(m0_rx_rdata), .rx_consume(m0_rx_cons),
+        .tty_tx_valid(console_valid), .tty_tx_data(console_data), .tty_rx_valid(tty_rx_valid), .tty_rx_data(tty_rx_data)
+    );
+    assign tty_tx_valid = ipc_tty_valid || console_valid;
+    assign tty_tx_data  = ipc_tty_valid ? ipc_tty_data : console_data;
+
+    // The microSD card belongs to the RP2350B while the boot menu is on the screen
+    wire sd_clk_drv, sd_cmd_drv, sd_d3_drv;
+    assign sd_clk = ipc_cpu_hold ? 1'bZ : sd_clk_drv;
+    assign sd_cmd = ipc_cpu_hold ? 1'bZ : sd_cmd_drv;
+    assign sd_d3  = ipc_cpu_hold ? 1'bZ : sd_d3_drv;
+    jes16_sd_spi u_sd (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n && !ipc_cpu_hold), .area_start(disk_start), .area_secs(disk_secs),
+        .op_req(op_req), .op_write(op_write), .op_lba(op_lba), .op_done(op_done), .op_err(op_err),
+        .buf_we(buf_we), .buf_waddr(buf_waddr), .buf_wdata(buf_wdata), .buf_raddr(buf_raddr), .buf_rdata(buf_rdata),
+        .sd_clk(sd_clk_drv), .sd_mosi(sd_cmd_drv), .sd_miso(sd_d0), .sd_cs_n(sd_d3_drv), .sd_cd_n(sd_cd_n),
+        .sd_ready(sd_ready), .sectors_read_cnt(), .sectors_written_cnt()
+    );
+
+    // J_ETH. The second socket is not used: the board that OpenBSD knows had one.
+    wire        eth0_link_up, eth_mdio_o, eth_mdio_oe;
+    wire [1:0]  eth0_txd_bus;
+    assign {eth_txd1, eth_txd0} = eth0_txd_bus;
+    assign eth_mdio = eth_mdio_oe ? eth_mdio_o : 1'bZ;
+    jes16_eth_rmii_mac #(.PHY_ADDR(5'd0), .MDIO_ENABLE(1'b1)) u_eth_mac0 (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n),
+        .eth_rst_n(eth_rst_n), .eth_txen(eth_txen), .eth_txd(eth0_txd_bus),
+        .eth_rxd({eth_rxd1, eth_rxd0}), .eth_crs_dv(eth_crs_dv), .eth_rxer(eth_rxer),
+        .eth_mdc(eth_mdc), .eth_mdio_i(eth_mdio), .eth_mdio_o(eth_mdio_o), .eth_mdio_oe(eth_mdio_oe),
+        .link_up(eth0_link_up), .speed_100(), .full_duplex(), .link_up_phy1(), .speed_100_phy1(), .full_duplex_phy1(), .ext_speed_100(1'b1),
+        .tx_ram_we(m0_tx_we), .tx_ram_waddr(m0_tx_waddr), .tx_ram_wdata(m0_tx_wdata),
+        .tx_start(m0_tx_start), .tx_len(m0_tx_len), .tx_busy(m0_tx_busy),
+        .rx_frame_ready(m0_rx_rdy), .rx_frame_len(m0_rx_len), .rx_ram_raddr(m0_rx_raddr), .rx_ram_rdata(m0_rx_rdata), .rx_consume(m0_rx_cons),
+        .mdio_req(1'b0), .mdio_write(1'b0), .mdio_reg_addr(5'd0), .mdio_wdata(16'h0), .mdio_done(), .mdio_rdata(),
+        .tx_ok_cnt(), .rx_ok_cnt(), .rx_crc_err_cnt(), .rx_drop_cnt()
+    );
+
+    assign cpu_rests      = 1'b0;
+    assign fpga_br_n      = 1'b1;
+    assign cpu_halt_req_n = 1'b1;
+    assign {eth1_txd1, eth1_txd0, eth1_txen} = 3'd0;
+    assign {net1_req, net1_we, net1_addr, net1_be, net1_wdata} = 63'd0;
+    assign {vid_req, vid_urgent, vid_addr} = 27'd0;
+    assign {sys_pic, sys_r, sys_g, sys_b}  = 25'd0;
+    assign {pcm_left, pcm_right} = 32'd0;
+    assign ipc_irq_n = 1'b1;
+    assign led_z80   = 1'b0;
+    assign led_eth   = eth0_link_up | sd_ready;
 `else
     assign cpu_rests = 1'b0;
     // ------------------------------------------------------------------------
@@ -515,7 +611,7 @@ module jes16_ecp5_top (
     assign sd_d3  = ipc_cpu_hold ? 1'bZ : sd_d3_drv;
 
     jes16_virtio_blk_sd u_vio_blk (
-        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n && !ipc_cpu_hold),
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n && !ipc_cpu_hold), .area_start(disk_start), .area_secs(disk_secs),
         .reg_cs(vio0_cs), .reg_we(vio0_we), .reg_addr(vio0_addr), .reg_be(vio0_be),
         .reg_wdata(vio0_wdata), .reg_rdata(vio0_rdata), .irq_out(vio0_irq),
         .dma_req(blk_req), .dma_we(blk_we), .dma_word_addr(blk_addr),

@@ -2,8 +2,8 @@
 
 Started 2026-12-28. The browser emulator runs nine systems. When this plan was written, the board's FPGA design covered
 three of them: Linux, NetBSD and Win311-030. This plan covers the other six. **State:** the Genesis and the TI
-calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`); the other four are not
-started.
+calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`); OpenBSD's chips are built
+and it starts there (`make test-cosim-mvme`); the other three are not started.
 
 ## Rules
 
@@ -15,7 +15,8 @@ started.
 3. **The board does not change.** Every system is a file on the microSD card (`/JES16/BIT/*.BIT`) that the RP2350B
    loads into the FPGA.
 4. **Our own emulator is the reference.** Each chip is written test first and compared with the emulator's version;
-   then the whole system runs in the full-board simulation, with a 68030 model on the real pins.
+   then the whole system runs in the full-board simulation, with a virtual MC68030 and MC68882
+   (`cosim/chips`, test equipment only) in their sockets.
 5. **No borrowed cores.** The project is MIT-licensed, the well-known Genesis and Amiga cores are GPL.
 
 ## What is missing
@@ -24,7 +25,7 @@ started.
 |---|---|---|---|
 | **Sega Genesis** | picture chip (VDP), Z80, YM2612, SN76489, joypad ports, cartridge banks and battery RAM | cartridge from the dock or a file into SDRAM, saves back to the card | large, **runs in simulation** |
 | **TI-89 / TI-92 Plus** | LCD controller with gray levels, key matrix, timers, flash ROM, beeper | a small helper program, because calculator software was written for a 68000; keyboard mapping; what the user archives back to the card | medium, **runs in simulation** |
-| **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C today | medium |
+| **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C | medium, **chips and ROM built** |
 | **Mac IIci (System 7)** | two VIAs/RBV, color table, NCR 5380 SCSI, Z8530, sound chip, ADB keyboard and mouse, clock | your own IIci ROM from the card; picture memory in SDRAM | large |
 | **SunOS (Sun-3/80)** | I/O MMU, ESP SCSI with DMA, two Z8530, LANCE network, clock with NVRAM, black and white picture | boot PROM code for the calls that the emulator answers in C today; 1152x900 has to fit a 640x480 screen | large |
 | **Amiga 3000** | Agnus (copper, blitter, DMA), Denise, Paula, two CIAs, floppy, clock | Kickstart or AROS from the card; exact timing between copper, blitter and CPU | largest |
@@ -49,7 +50,7 @@ them. The emulator can run calculator software in that way too, with the same he
 | Part | File | Test |
 |---|---|---|
 | Picture chip | `rtl/genesis/jes16_gen_vdp.v` | `cosim/genesis/test_vdp.cpp`: every pixel of every line against the emulator, in games and random scenes |
-| Bus of the 68030, shared with the calculators | `rtl/jes16_m68030_port.v` | `cosim/genesis/test_core.cpp`: a 68030 model on the pins |
+| Bus of the 68030, shared with the calculators | `rtl/jes16_m68030_port.v` | `cosim/genesis/test_core.cpp`: the virtual 68030 on the pins |
 | Picture timing, colors | `rtl/genesis/jes16_gen_video.v` | same |
 | Memory map, joypads, transfers | `rtl/genesis/jes16_genesis_core.v` | same: memory map, then whole games, picture by picture |
 | Z80 | `rtl/genesis/jes16_gen_z80.v` | `cosim/genesis/test_z80.cpp` |
@@ -135,6 +136,37 @@ not kept.** Going back to the menu is like taking out all its batteries: whateve
 - Trace mode (single steps for debuggers) and results that the 68000's manual calls undefined were not compared.
 - No link cable: nothing is connected to the calculator's port, except the beeper that games play through it. Its sound comes
   out of the 3.5 mm jack.
+
+## OpenBSD: how it is built
+
+OpenBSD 5.5 for the MVME147, a VMEbus computer by Motorola with a 68030, a 68882 and 32 MB. The FPGA plays that board's other
+chips (`make bitstream-mvme`), and the unchanged kernel runs on the real processor.
+
+| Part | File | Test (`make test-mvme`) |
+|---|---|---|
+| Timers, interrupts, SCSI DMA (PCC) | `rtl/mvme/jes16_mvme_pcc.v` | `cosim/mvme/test_chips.cpp`: random accesses against the emulator |
+| Serial chips (Z8530) | `rtl/jes16_z8530.v` | same |
+| SCSI chip (WD33C93) and the disk behind it | `rtl/mvme/jes16_wd33c93.v`, `rtl/jes16_sd_spi.v` | `cosim/mvme/test_scsi.cpp`: random commands against the emulator |
+| Network chip (LANCE) | `rtl/mvme/jes16_lance.v` | `cosim/mvme/test_lance.cpp`: frames both ways against the emulator |
+| Memory map, clock with NVRAM, reset | `rtl/mvme/jes16_mvme_core.v`, `jes16_mvme_clock.v` | `cosim/mvme/test_core.cpp`: the virtual 68030 on the pins |
+| Boot ROM: the few 147Bug calls that the kernel needs | `boot/mvme147_rom/mvme147_rom.S` | `test_core.cpp boot`: the real kernel to its shell |
+| Whole board: menu, SD card, kernel, network, back to the menu | `rtl/jes16_ecp5_top.v` | `cosim/unix_on_board.h` (`make test-cosim-mvme`) |
+
+- **Its disk** is the file `/OPENBSD/ROOT.IMG` on the card. The chip cannot reach anything else on the card.
+- **Its console** is the text screen, the keyboard and the serial port, like that of Linux.
+- **Its network** is the first Ethernet port. The second one is not used, as the MVME147 had only one.
+- **Its clock** starts at the date on which the card was written, because the JES-68K has no battery.
+- **Its start** takes a while: the old SCSI driver waits about 2.6 seconds for each of the seven addresses without a disk. The
+  emulator shows the same.
+- **The disk is slowed down on purpose.** It takes 100 microseconds to think about a command. When it answered at once, the
+  driver had the whole command behind it before it began to wait, and then waited 2.6 seconds each time for an answer that it
+  had already read. No real disk is that quick.
+- **What the bare chip comparison could not show**, because the emulator's console and disk are quicker than any real ones, and
+  what the whole kernel on the simulated board did show: the serial chip has to report "empty" when the line has taken a byte,
+  not when the byte is written; the disk's bit in the interrupt chip follows the disk chip's pin; and typed characters need a
+  buffer of their own (1024), because the kernel prints a line with its interrupts off. Each has a test of its own now. That the
+  disk's bit follows the pin is a conclusion, not a quotation: Linux's driver for this board never takes the interrupt back in
+  the PCC, so the bit has to go away by itself. The PCC's own manual was not at hand.
 
 ## Back to the menu from a running system
 

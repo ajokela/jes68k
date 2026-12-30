@@ -314,7 +314,7 @@ static void mvme_scc_write(jes16_emu_t *emu, int scc_idx, uint32_t off, uint8_t 
         if (scc_idx == 0 && ch_idx == 0) {
             mvme_tty_tx_byte(emu, val);
         }
-        if (ch->wr[1] & 0x02u) ch->tx_ip = true;
+        ch->tx_ip = (ch->wr[1] & 0x02u) != 0u; /* a new byte takes back the old interrupt */
         jes16_emu_update_irqs(emu);
         return;
     }
@@ -347,16 +347,18 @@ static void mvme_scc_write(jes16_emu_t *emu, int scc_idx, uint32_t off, uint8_t 
             mvme_scc_init_one(scc);
         } else if (rst == 2u) { /* Channel A Reset */
             scc->ch[0].rx_ip = scc->ch[0].tx_ip = scc->ch[0].ext_ip = false;
+            scc->ch[0].rx_head = scc->ch[0].rx_tail = 0u; scc->ch[0].rx_cnt = 0u; /* RR0 bit 0 = 0 after a channel reset */
             scc->ch[0].wr[1] = 0u;
         } else if (rst == 1u) { /* Channel B Reset */
             scc->ch[1].rx_ip = scc->ch[1].tx_ip = scc->ch[1].ext_ip = false;
+            scc->ch[1].rx_head = scc->ch[1].rx_tail = 0u; scc->ch[1].rx_cnt = 0u;
             scc->ch[1].wr[1] = 0u;
         }
     } else if (reg == 8u) {
         if (scc_idx == 0 && ch_idx == 0) {
             mvme_tty_tx_byte(emu, val);
         }
-        if (ch->wr[1] & 0x02u) ch->tx_ip = true;
+        ch->tx_ip = (ch->wr[1] & 0x02u) != 0u;
     }
     jes16_emu_update_irqs(emu);
 }
@@ -654,6 +656,20 @@ static void wd_execute_cdb(jes16_emu_t *emu) {
     uint64_t sectors = (w->target_id == 1 && emu->mvme.sd1_data)
         ? emu->mvme.sd1_sectors
         : (emu->blk.disk_sectors ? emu->blk.disk_sectors : 262144ull);
+
+    /* Sectors behind the end of the disk are refused, not read as zeros */
+    if (op == 0x08u || op == 0x0Au || op == 0x28u || op == 0x2Au) {
+        bool     six = op < 0x20u;
+        uint64_t lba = six ? ((uint32_t)(w->cdb[1] & 0x1Fu) << 16) | ((uint32_t)w->cdb[2] << 8) | w->cdb[3] : be32_r(&w->cdb[2]);
+        uint32_t cnt = six ? (w->cdb[4] ? w->cdb[4] : 256u) : be16_r(&w->cdb[7]);
+        if (lba + cnt > sectors) {
+            w->status_byte = 0x02u; /* CHECK CONDITION */
+            w->sense_key   = 0x05u; /* ILLEGAL REQUEST */
+            w->sense_asc   = 0x21u; /* LOGICAL BLOCK ADDRESS OUT OF RANGE */
+            w->phase       = SCSI_PH_STATUS;
+            return;
+        }
+    }
 
     switch (op) {
         case 0x00u: /* TEST UNIT READY */
@@ -1061,6 +1077,7 @@ static uint8_t mvme_wd_read(jes16_emu_t *emu, uint32_t off) {
     if (r == SBIC_REG_CSR) {
         /* Reading CSR clears SBIC_ASR_INT */
         w->asr &= (uint8_t)~SBIC_ASR_INT;
+        emu->mvme.pcc.sbicirq &= (uint8_t)~PCC_IRQ_INT;       /* the PCC's bit follows the chip's pin: Linux's driver never clears it */
         jes16_emu_update_irqs(emu);
         return w->regs[SBIC_REG_CSR];
     }

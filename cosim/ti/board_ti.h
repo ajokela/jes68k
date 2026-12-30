@@ -81,7 +81,7 @@ static int ti_mount(void *ctx, jes16_fat32_t *fs) {
 
 // what: "own" = our program, pictures and keys; "archive" = the program above; "rom" = any calculator software, named by
 // keyed: does it run for as many pictures as there are in the list?
-// known, keyed: "test_core reference" without any key, and with the key 1 at picture 40 ("archive": at 100 and 200)
+// known, keyed: "reference" without any key, and with the key 1 at picture 40 ("archive": at 100 and 200)
 static int run_ti(const char *what, const char *known_file, const char *keyed_file, const char *picture) {
     const bool own = !std::strcmp(what, "own"), any = !std::strcmp(what, "rom");
     std::vector<uint8_t> software = archive_program();
@@ -90,8 +90,6 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     static Jes16VirtualBoard board;
     g_board = &board;
     g_prog_restarts = true;
-    board.sized.reset(new M68030Pins<Vjes16_board_tb, Jes16VirtualBoard::Tick>(board.dut, { &board }));
-    start_cpu_model();
     auto seconds = [&]() { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count(); };
 
     std::vector<uint64_t> known, keyed;                 // the emulator's pictures
@@ -135,12 +133,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     // The 68030 works until the next picture has left for the HDMI encoder. The board counts them: a calculator that waits
     // for a key sleeps, and that is one access to the bus that can take longer than a picture.
     auto next_picture = [&]() {
-        for (const uint64_t n = board.pictures; board.pictures == n;) {
-            uint64_t t0 = board.ticks_50m;
-            m68k_set_irq((~board.dut.cpu_ipl_n) & 7);
-            int c = m68k_execute(1);
-            while (board.ticks_50m - t0 < 2ull * c) board.tick_50m();
-        }
+        for (const uint64_t n = board.pictures; board.pictures == n;) board.cpu->run();
         return ti_picture(board.picture.data(), own);
     };
     struct Seen { int same; std::set<uint64_t> shown; };
@@ -169,8 +162,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
         menu.selected = own ? 1u : 2u;
         jes16_bootmenu_action(&bm, now_ms, JES16_MENU_ACT_BOOT);
         if (bm.open || !board.dut.cpu_rst_n_pin) return false;
-        m68k_pulse_reset();
-        return true;
+        return board.cpu_starts();
     };
     // Beside the running calculator the firmware sends the keys and looks after the archive, as main_pico.c does
     static bool stop, key, key_sent;
@@ -228,7 +220,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
         WANT(start(), "the boot menu could not start it again: %s", menu.status_msg);
         Seen again = play(30, before);
         WANT(again.same >= 20, "second start: only %d of 30 pictures are the emulator's", again.same);
-        WANT(board.sized->berrs == 0u, "%llu bus errors", (unsigned long long)board.sized->berrs);
+        WANT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
         std::printf("  [PASS] TI calculator on the board: boot menu on HDMI, our program from the SD card in %.1f s of board time, %d of 40 pictures exactly the emulator's (%zu different),\n"
                     "         a key through the RP2350B (%d of 26), back to the boot menu with Ctrl+Alt+Home, second start %d of 30 (%.0fM ticks in %.0f s)\n",
                     load_s, first.same, first.shown.size(), typed.same, again.same, board.ticks_50m / 1e6, seconds());
@@ -243,7 +235,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
         for (int i = 0; i < 900 && bm.saves.dirty; i++) next_picture();     // what it formatted is still on its way to the card
         firmware_off();
         if (picture) save_picture(picture);
-        WANT(board.sized->berrs == 0u, "%llu bus errors", (unsigned long long)board.sized->berrs);
+        WANT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
         WANT(s.same * 2 > (int)known.size() - 60 && s.shown.size() >= 6u && end == known.back(), "%d of %zu pictures are the emulator's, %zu different ones, the last one is%s",
              s.same, known.size() - 60u, s.shown.size(), end == known.back() ? "" : " not");
         WANT(!bm.saves.dirty, "what it archived did not get to the card: %s", menu.status_msg);
@@ -279,7 +271,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     board.scramble_memory();
     WANT(start(), "it does not start again: %s", menu.status_msg);
     WANT(until(twice, 40), "what was archived is not back after the restart");
-    WANT(board.sized->berrs == 0u, "%llu bus errors", (unsigned long long)board.sized->berrs);
+    WANT(board.cpu->count.berr == 0u, "%llu bus errors", (unsigned long long)board.cpu->count.berr);
     std::printf("  [PASS] TI calculator on the board: a .89u file from the SD card (%.1f s), what it archives goes to %s\n"
                 "         while it runs and on the way to the menu, and is back after the next start (%.0fM ticks in %.0f s)\n",
                 load_s, file, board.ticks_50m / 1e6, seconds());

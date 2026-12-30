@@ -12,6 +12,8 @@ static const char *error_text(int rc) {
     case -24:  return "Not a possible size for a Genesis game";
     case -25:  return "No game chosen: put ROM files in /GENESIS";
     case -27:  return "Not the software of a TI calculator";
+    case -29:  return "The file for its disk is not on the microSD card";
+    case -30:  return "Its disk file is in pieces: copy it to an empty card";
     case -28:  return "Put a calculator's ROM dump or .89U file in /TI68K";
     case -26:
     case JES16_DOCK_ERR_SAVE:       return "Its save on the microSD card is not readable";

@@ -102,7 +102,7 @@ module jes16_genesis_core (
         .cpu_siz(cpu_siz), .cpu_fc(cpu_fc), .cpu_rmc_n(cpu_rmc_n), .cpu_data_dir(cpu_data_dir), .cpu_data_oe_n(cpu_data_oe_n),
         .cpu_dsack0_n(cpu_dsack0_n), .cpu_dsack1_n(cpu_dsack1_n), .cpu_berr_n(cpu_berr_n), .cpu_ciin_n(cpu_ciin_n), .cpu_avec_n(cpu_avec_n),
         .c_req(c_req), .c_we(c_we), .c_rmw(c_rmw), .c_addr(c_addr), .c_a31(), .c_fc(), .c_be(c_be), .c_be16(c_be16), .c_wdata(c_wdata),
-        .c_done(c_done), .c_rdata(c_rdata), .c_port16(c_port16),
+        .c_done(c_done), .c_rdata(c_rdata), .c_port16(c_port16), .c_berr(1'b0), .c_a30_24(),
         .iack_req(iack_req), .iack_level(iack_level), .iack_done(iack_done)
     );
 

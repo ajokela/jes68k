@@ -20,6 +20,7 @@ const char *jes16_mode_name(jes16_mode_t mode) {
     case JES16_MODE_MAC_SYSTEM7:    return "Classic Mac System 7/8 (MC68030)";
     case JES16_MODE_SEGA_GENESIS:   return "Sega Genesis / Mega Drive";
     case JES16_MODE_TI68K_CAS:      return "TI-89 / TI-92 Plus CAS";
+    case JES16_MODE_MVME147:        return "OpenBSD/mvme68k (MVME147)";
     default:                        return "Unknown";
     }
 }
@@ -30,6 +31,7 @@ const char *jes16_mode_sd_path(jes16_mode_t mode) {
     case JES16_MODE_MAC_SYSTEM7:    return "/JES16/BIT/MAC68K.BIT";
     case JES16_MODE_SEGA_GENESIS:   return "/JES16/BIT/GENESIS.BIT";
     case JES16_MODE_TI68K_CAS:      return "/JES16/BIT/TI68K.BIT";
+    case JES16_MODE_MVME147:        return "/JES16/BIT/MVME147.BIT";
     default:                        return "/JES16/BIT/VIRT68K.BIT";
     }
 }

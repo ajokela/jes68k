@@ -3242,7 +3242,7 @@ M68KMAKE_OP(cas, 8, ., .)
 	{
 		uint word2 = OPER_I_16();
 		uint ea = M68KMAKE_GET_EA_AY_8;
-		uint dest = m68ki_read_8(ea);
+		uint dest = (m68ki_rmc_on m68ki_read_8(ea));
 		uint* compare = &REG_D[word2 & 7];
 		uint res = dest - MASK_OUT_ABOVE_8(*compare);
 
@@ -3259,6 +3259,7 @@ M68KMAKE_OP(cas, 8, ., .)
 			USE_CYCLES(3);
 			m68ki_write_8(ea, MASK_OUT_ABOVE_8(REG_D[(word2 >> 6) & 7]));
 		}
+		m68ki_rmc(0);
 		return;
 	}
 	m68ki_exception_illegal();
@@ -3271,7 +3272,7 @@ M68KMAKE_OP(cas, 16, ., .)
 	{
 		uint word2 = OPER_I_16();
 		uint ea = M68KMAKE_GET_EA_AY_16;
-		uint dest = m68ki_read_16(ea);
+		uint dest = (m68ki_rmc_on m68ki_read_16(ea));
 		uint* compare = &REG_D[word2 & 7];
 		uint res = dest - MASK_OUT_ABOVE_16(*compare);
 
@@ -3288,6 +3289,7 @@ M68KMAKE_OP(cas, 16, ., .)
 			USE_CYCLES(3);
 			m68ki_write_16(ea, MASK_OUT_ABOVE_16(REG_D[(word2 >> 6) & 7]));
 		}
+		m68ki_rmc(0);
 		return;
 	}
 	m68ki_exception_illegal();
@@ -3300,7 +3302,7 @@ M68KMAKE_OP(cas, 32, ., .)
 	{
 		uint word2 = OPER_I_16();
 		uint ea = M68KMAKE_GET_EA_AY_32;
-		uint dest = m68ki_read_32(ea);
+		uint dest = (m68ki_rmc_on m68ki_read_32(ea));
 		uint* compare = &REG_D[word2 & 7];
 		uint res = dest - *compare;
 
@@ -3317,6 +3319,7 @@ M68KMAKE_OP(cas, 32, ., .)
 			USE_CYCLES(3);
 			m68ki_write_32(ea, REG_D[(word2 >> 6) & 7]);
 		}
+		m68ki_rmc(0);
 		return;
 	}
 	m68ki_exception_illegal();
@@ -3330,7 +3333,7 @@ M68KMAKE_OP(cas2, 16, ., .)
 		uint word2 = OPER_I_32();
 		uint* compare1 = &REG_D[(word2 >> 16) & 7];
 		uint ea1 = REG_DA[(word2 >> 28) & 15];
-		uint dest1 = m68ki_read_16(ea1);
+		uint dest1 = (m68ki_rmc_on m68ki_read_16(ea1));
 		uint res1 = dest1 - MASK_OUT_ABOVE_16(*compare1);
 		uint* compare2 = &REG_D[word2 & 7];
 		uint ea2 = REG_DA[(word2 >> 12) & 15];
@@ -3357,9 +3360,11 @@ M68KMAKE_OP(cas2, 16, ., .)
 				USE_CYCLES(3);
 				m68ki_write_16(ea1, REG_D[(word2 >> 22) & 7]);
 				m68ki_write_16(ea2, REG_D[(word2 >> 6) & 7]);
+				m68ki_rmc(0);
 				return;
 			}
 		}
+		m68ki_rmc(0);
 		*compare1 = BIT_1F(word2) ? (uint)MAKE_INT_16(dest1) : MASK_OUT_BELOW_16(*compare1) | dest1;
 		*compare2 = BIT_F(word2) ? (uint)MAKE_INT_16(dest2) : MASK_OUT_BELOW_16(*compare2) | dest2;
 		return;
@@ -3375,7 +3380,7 @@ M68KMAKE_OP(cas2, 32, ., .)
 		uint word2 = OPER_I_32();
 		uint* compare1 = &REG_D[(word2 >> 16) & 7];
 		uint ea1 = REG_DA[(word2 >> 28) & 15];
-		uint dest1 = m68ki_read_32(ea1);
+		uint dest1 = (m68ki_rmc_on m68ki_read_32(ea1));
 		uint res1 = dest1 - *compare1;
 		uint* compare2 = &REG_D[word2 & 7];
 		uint ea2 = REG_DA[(word2 >> 12) & 15];
@@ -3402,9 +3407,11 @@ M68KMAKE_OP(cas2, 32, ., .)
 				USE_CYCLES(3);
 				m68ki_write_32(ea1, REG_D[(word2 >> 22) & 7]);
 				m68ki_write_32(ea2, REG_D[(word2 >> 6) & 7]);
+				m68ki_rmc(0);
 				return;
 			}
 		}
+		m68ki_rmc(0);
 		*compare1 = dest1;
 		*compare2 = dest2;
 		return;
@@ -6843,6 +6850,7 @@ M68KMAKE_OP(movec, 32, rc, .)
 					{
 						/* Real MC68030UM Fig 6-15: bits 31..14 RAZ; readable bits are WA(13),DBE(12),FD(9),ED(8),IBE(4),FI(1),EI(0) */
 						REG_CACR = REG_DA[(word2 >> 12) & 15] & 0x3313;
+						m68ki_cacr_written(REG_DA[(word2 >> 12) & 15]);
 					}
 					else
 					{
@@ -9276,6 +9284,10 @@ rte_loop:
 				CPU_RUN_MODE = RUN_MODE_NORMAL;
 				return;
 			case 9: /* Coprocessor mid-instruction (10 words) */
+#if M68K_EXTERNAL_BUS
+				m68kx_mid_return();
+				return;
+#endif
 				new_sr = m68ki_pull_16();
 				new_pc = m68ki_pull_32();
 				m68ki_fake_pull_16();	/* format word */
@@ -10160,8 +10172,11 @@ M68KMAKE_OP(tas, 8, ., d)
 M68KMAKE_OP(tas, 8, ., .)
 {
 	uint ea = M68KMAKE_GET_EA_AY_8;
-	uint dst = m68ki_read_8(ea);
+	uint dst;
 	uint allow_writeback;
+
+	m68ki_rmc(1);
+	dst = m68ki_read_8(ea);
 
 	FLAG_Z = dst;
 	FLAG_N = NFLAG_8(dst);
@@ -10175,6 +10190,7 @@ M68KMAKE_OP(tas, 8, ., .)
 	allow_writeback = m68ki_tas_callback();
 
 	if (allow_writeback==1) m68ki_write_8(ea, dst | 0x80);
+	m68ki_rmc(0);
 }
 
 

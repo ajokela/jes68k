@@ -22,6 +22,7 @@
 //   0x08 HID_INPUT    : Rx 7B {pad1_hi, pad1_lo, pad2_hi, pad2_lo, mouse_btn, mouse_dx, mouse_dy}
 //                       Seamless BT 5.2 (Classic+BLE) + USB Gamepad/Mouse hardware bridge!
 //   0x09 HID_EVENT    : Rx N*4B {type[3:0], code[11:0], value[15:0]} -> keyboard/mouse queue at 0xFF00_A028
+//   0x0A DISK_AREA    : Rx 8B big-endian first sector, number of sectors: what the system sees of the SD card
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -63,6 +64,10 @@ module jes16_ipc_sdram_loader (
     output reg         evt_valid,
     output reg  [31:0] evt_data,
 
+    // The part of the SD card that the system sees as its disk: first sector, number of sectors
+    output reg  [31:0] disk_start,
+    output reg  [31:0] disk_secs,
+
     // Dedicated 5th SDRAM Arbiter Port (32-bit Big-Endian)
     output reg         dma_req,
     output reg         dma_we,
@@ -82,7 +87,8 @@ module jes16_ipc_sdram_loader (
         CMD_SET_OVERLAY  = 8'h06,
         CMD_TTY_WRITE    = 8'h07,
         CMD_HID_INPUT    = 8'h08,
-        CMD_HID_EVENT    = 8'h09;
+        CMD_HID_EVENT    = 8'h09,
+        CMD_DISK_AREA    = 8'h0A;
 
     // 2-FF synchronizers + edge detectors for async RP2350B SPI pins
     reg [2:0] sck_s;
@@ -116,6 +122,7 @@ module jes16_ipc_sdram_loader (
     reg        have_cmd;
     reg [2:0]  arg_idx;
     reg [31:0] word_acc;
+    reg [31:0] area_start;     // first half of CMD_DISK_AREA
     reg [26:0] cur_addr;
     reg [31:0] rd_buf;
 
@@ -132,6 +139,7 @@ module jes16_ipc_sdram_loader (
             have_cmd          <= 1'b0;
             arg_idx           <= 3'd0;
             word_acc          <= 32'h0;
+            area_start        <= 32'h0;
             cur_addr          <= 27'h0;
             rd_buf            <= 32'h0;
             cpu_hold_req      <= 1'b0;
@@ -148,6 +156,8 @@ module jes16_ipc_sdram_loader (
             ipc_mouse_valid   <= 1'b0;
             evt_valid         <= 1'b0;
             evt_data          <= 32'h0;
+            disk_start        <= 32'd0;
+            disk_secs         <= 32'd62914560;         // 32 GB
             dma_req           <= 1'b0;
             dma_we            <= 1'b0;
             dma_word_addr     <= 25'h0;
@@ -299,6 +309,16 @@ module jes16_ipc_sdram_loader (
                                         arg_idx   <= 3'd0;
                                     end else begin
                                         arg_idx   <= arg_idx + 3'd1;
+                                    end
+                                end
+
+                                CMD_DISK_AREA: begin
+                                    word_acc <= {word_acc[23:0], rx_byte_now};
+                                    arg_idx  <= arg_idx + 3'd1;
+                                    if (arg_idx == 3'd3) area_start <= {word_acc[23:0], rx_byte_now};
+                                    if (arg_idx == 3'd7) begin
+                                        disk_start <= area_start;
+                                        disk_secs  <= {word_acc[23:0], rx_byte_now};
                                     end
                                 end
 
