@@ -147,8 +147,7 @@ static void sun3x_init_nvram_idprom(jes16_sun3x_t *s) {
     for (int i = 0; i < 15; i++) xsum ^= id[i];
     id[15] = xsum;
 
-    /* Start TOD clock at 1991-06-15 12:00:00 UTC (SunOS 4.1.1 native era, Y2K safe!) */
-    s->unix_time_sec = 676987200ull;
+    s->unix_time_sec = jes16_start_date(676987200ull, false); /* fixed: 1991-06-15 12:00 */
 }
 
 static void sun3x_sync_mk48t02_clock(jes16_sun3x_t *s) {

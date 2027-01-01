@@ -219,6 +219,15 @@ static uint32_t popcount32(uint32_t x) {
     return c;
 }
 
+uint64_t (*jes16_host_clock)(int32_t *utc_offset_sec) = NULL;
+
+uint64_t jes16_start_date(uint64_t fixed, bool local) {
+    int32_t ahead = 0;
+    if (!jes16_host_clock) return fixed;
+    const uint64_t utc = jes16_host_clock(&ahead);
+    return local ? utc + (uint64_t)(int64_t)ahead : utc;
+}
+
 static uint64_t rtc_now_ns(const jes16_emu_t *emu, int idx) {
     return emu->rtc_ns + emu->rtc[idx].time_offset_ns;
 }
@@ -928,10 +937,9 @@ void jes16_emu_reset(jes16_emu_t *emu) {
     emu->sys_halted     = false;
     memset(emu->pic, 0, sizeof(emu->pic));
     memset(emu->rtc, 0, sizeof(emu->rtc));
-    /* Seed TODR RTC to a realistic 2026 Unix epoch (1797850000 s) */
     emu->rtc_ns = 0ull;
     emu->cpu_mult = 1u;
-    emu->rtc[1].time_offset_ns = 1797850000ull * 1000000000ull;
+    emu->rtc[1].time_offset_ns = jes16_start_date(1797850000ull, false) * 1000000000ull; /* fixed: 2026-12-21 */
 
     emu->tty_irq_en = false;
     emu->tty_bare_lf = false;

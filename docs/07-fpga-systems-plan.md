@@ -2,8 +2,8 @@
 
 Started 2026-12-28. The browser emulator runs nine systems. When this plan was written, the board's FPGA design covered
 three of them: Linux, NetBSD and Win311-030. This plan covers the other six. **State:** the Genesis and the TI
-calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`); OpenBSD's chips are built
-and it starts there (`make test-cosim-mvme`); the other three are not started.
+calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`), and so does OpenBSD, up to its
+login (`make test-cosim-mvme`, `make test-cosim-mvme-login`). The Mac IIci is in work; SunOS and the Amiga are not started.
 
 ## Rules
 
@@ -25,8 +25,8 @@ and it starts there (`make test-cosim-mvme`); the other three are not started.
 |---|---|---|---|
 | **Sega Genesis** | picture chip (VDP), Z80, YM2612, SN76489, joypad ports, cartridge banks and battery RAM | cartridge from the dock or a file into SDRAM, saves back to the card | large, **runs in simulation** |
 | **TI-89 / TI-92 Plus** | LCD controller with gray levels, key matrix, timers, flash ROM, beeper | a small helper program, because calculator software was written for a 68000; keyboard mapping; what the user archives back to the card | medium, **runs in simulation** |
-| **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C | medium, **chips and ROM built** |
-| **Mac IIci (System 7)** | two VIAs/RBV, color table, NCR 5380 SCSI, Z8530, sound chip, ADB keyboard and mouse, clock | your own IIci ROM from the card; picture memory in SDRAM | large |
+| **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C | medium, **runs in simulation** |
+| **Mac IIci (System 7)** | VIA, RBV, color table, NCR 5380 SCSI, sound chip, ADB keyboard and mouse, clock with settings memory | your own IIci ROM and System disk from the card; picture memory in SDRAM | large, **in work** |
 | **SunOS (Sun-3/80)** | I/O MMU, ESP SCSI with DMA, two Z8530, LANCE network, clock with NVRAM, black and white picture | boot PROM code for the calls that the emulator answers in C today; 1152x900 has to fit a 640x480 screen | large |
 | **Amiga 3000** | Agnus (copper, blitter, DMA), Denise, Paula, two CIAs, floppy, clock | Kickstart or AROS from the card; exact timing between copper, blitter and CPU | largest |
 
@@ -155,7 +155,8 @@ chips (`make bitstream-mvme`), and the unchanged kernel runs on the real process
 - **Its disk** is the file `/OPENBSD/ROOT.IMG` on the card. The chip cannot reach anything else on the card.
 - **Its console** is the text screen, the keyboard and the serial port, like that of Linux.
 - **Its network** is the first Ethernet port. The second one is not used, as the MVME147 had only one.
-- **Its clock** starts at the date on which the card was written, because the JES-68K has no battery.
+- **Its clock** starts at the date of the clock chip `U_RTC`, which the boot menu puts into memory for the start-up program
+  (`date_addr=`). While nobody has set that chip, it starts at the date on which the card was written.
 - **Its start** takes a while: the old SCSI driver waits about 2.6 seconds for each of the seven addresses without a disk. The
   emulator shows the same.
 - **The disk is slowed down on purpose.** It takes 100 microseconds to think about a command. When it answered at once, the
@@ -167,6 +168,42 @@ chips (`make bitstream-mvme`), and the unchanged kernel runs on the real process
   buffer of their own (1024), because the kernel prints a line with its interrupts off. Each has a test of its own now. That the
   disk's bit follows the pin is a conclusion, not a quotation: Linux's driver for this board never takes the interrupt back in
   the PCC, so the bit has to go away by itself. The PCC's own manual was not at hand.
+
+## Mac IIci: how it is built
+
+System 7.5.5 with Apple's own IIci ROM, both brought by the owner of the machine and never part of this project. Before any
+chip was written, the ROM and the system ran in the emulator with every access to a chip recorded, and with keyboard and mouse
+used only as the board can do it: through the desktop bus. That showed what the software really needs:
+
+| What | What the FPGA does |
+|---|---|
+| **Memory** | 8 MB at 0 (its first 300 KB hold the picture) and 8 MB at `0x04000000`. The ROM tests all of it at every start, warm or cold: 10 s for 16 MB in the emulator, 34 s for 64 MB. The size is a parameter. |
+| **ROM** | 512 KB at `0x40000000`, repeated up to `0x4FFFFFFF`; after a reset also at 0, until the first access to the VIA |
+| **Chips** | `0x50000000` to `0x50FFFFFF`, repeated every 256 KB |
+| **Nobody there** | reads all ones and never ends in a bus error: the ROM looks for expansion cards that way |
+| **Caches** | memory and ROM are cached, chips are not; nothing is cached while the ROM lies at 0. The processor itself moves every byte between disk and memory, so no DMA can leave the caches out of date. |
+| **Interrupts** | level 1 VIA, level 2 RBV, without vectors |
+| **Picture** | 640x480 with 1, 2, 4 or 8 bits per pixel through a color table |
+| **Disk** | NCR 5380 with one disk (ID 0), an image on the microSD card. The software reads and writes long words without asking whether the disk is ready, so the FPGA lets the processor wait until a sector is there. |
+| **Serial chip, floppy** | only the answers of an empty port. With them System 7 looks for a network for some seconds and goes on. |
+| **Sound** | the sound chip with its two 1024-byte buffers and its four wave tables |
+
+**Parts,** in this order; each one is tested against the emulator, then with the virtual 68030 on the pins:
+
+1. Memory map, VIA, RBV, color table and picture, up to the ROM's gray screen
+2. NCR 5380 and the disk behind it, as two modules, because SunOS needs the disk again; up to the desktop
+3. Desktop bus, clock and settings memory
+4. Sound
+5. Whole board: menu, SD card, System 7, mouse, keyboard, a file written and found on the card, back to the menu
+
+**A test for everybody:** Apple's ROM is not ours to pass on, so the public tests use this project's own diagnostic ROM, and the
+ones with Apple's software take `ROM=` and `DISK=`.
+
+**Found in the emulator on the way:** keyboard and mouse answered for each other on the desktop bus. After the first key, System 7
+no longer saw the mouse move, and the first key after each movement was lost. The web page hid the first fault by writing the
+position of the pointer into the memory of the Mac.
+The clock chip ignores bit 4 of a command. The ROM reads the seconds once with and once without that bit and believes them
+only if both agree; the emulator knew only one way, so the Mac always started in 1904.
 
 ## Back to the menu from a running system
 

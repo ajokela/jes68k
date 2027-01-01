@@ -1775,7 +1775,7 @@ void jes16_mvme147_reset(jes16_emu_t *emu) {
     }
 
     m->active        = true;
-    m->unix_time_sec = 1797850000ull; /* 2026-12-21 realistic UTC epoch */
+    m->unix_time_sec = jes16_start_date(1797850000ull, false); /* fixed: 2026-12-21 */
     m->sec_cycles    = 0u;
     m->chunk_budget  = 0u;
 

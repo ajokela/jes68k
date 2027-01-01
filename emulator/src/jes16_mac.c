@@ -29,8 +29,8 @@
  * ============================================================================ */
 static void mac_rtc_init(jes16_mac_rtc_t *r) {
     memset(r, 0, sizeof(*r));
-    /* Seed realistic Mac epoch (seconds since 1904-01-01; 2026 ~ 3,880,678,800) */
-    r->seconds = 3880678800u;
+    /* Seconds since 1904-01-01, local time */
+    r->seconds = (uint32_t)(jes16_start_date(3880678800ull - 2082844800ull, true) + 2082844800ull);
     /* Classic Mac IIci XPRAM defaults (valid magic 0xA8, 32-bit clean, 640x480, SCSI ID 0) */
     r->pram[0x00] = 0xA8u; /* Valid PRAM signature */
     r->pram[0x01] = 0x00u;
@@ -45,11 +45,12 @@ static void mac_rtc_init(jes16_mac_rtc_t *r) {
     r->pram[0x8A] = 0x05u; /* 32-bit Memory Manager enabled */
 }
 
+/* Seconds: z00x0001, z00x0101, z00x1001, z00x1101, where the chip ignores x */
 static uint8_t mac_rtc_read_reg(const jes16_mac_rtc_t *r, uint8_t cmd) {
-    if ((cmd & 0x7Du) == 0x01u) return (uint8_t)(r->seconds & 0xFFu);
-    if ((cmd & 0x7Du) == 0x05u) return (uint8_t)((r->seconds >> 8) & 0xFFu);
-    if ((cmd & 0x7Du) == 0x09u) return (uint8_t)((r->seconds >> 16) & 0xFFu);
-    if ((cmd & 0x7Du) == 0x0Du) return (uint8_t)((r->seconds >> 24) & 0xFFu);
+    if ((cmd & 0x6Fu) == 0x01u) return (uint8_t)(r->seconds & 0xFFu);
+    if ((cmd & 0x6Fu) == 0x05u) return (uint8_t)((r->seconds >> 8) & 0xFFu);
+    if ((cmd & 0x6Fu) == 0x09u) return (uint8_t)((r->seconds >> 16) & 0xFFu);
+    if ((cmd & 0x6Fu) == 0x0Du) return (uint8_t)((r->seconds >> 24) & 0xFFu);
     if (cmd >= 0xA1u && cmd <= 0xBDu) return r->pram[0x10u + ((cmd - 0xA1u) >> 2)];
     if (cmd >= 0xC1u && cmd <= 0xFDu) return r->pram[(cmd - 0xC1u) >> 2];
     return 0u;
@@ -58,10 +59,10 @@ static uint8_t mac_rtc_read_reg(const jes16_mac_rtc_t *r, uint8_t cmd) {
 static void mac_rtc_write_reg(jes16_mac_rtc_t *r, uint8_t cmd, uint8_t val) {
     if (cmd == 0x35u) { r->write_protect = val & 0x80u; return; }
     if (r->write_protect) return;
-    if ((cmd & 0x7Du) == 0x01u) { r->seconds = (r->seconds & 0xFFFFFF00u) | val; return; }
-    if ((cmd & 0x7Du) == 0x05u) { r->seconds = (r->seconds & 0xFFFF00FFu) | ((uint32_t)val << 8); return; }
-    if ((cmd & 0x7Du) == 0x09u) { r->seconds = (r->seconds & 0xFF00FFFFu) | ((uint32_t)val << 16); return; }
-    if ((cmd & 0x7Du) == 0x0Du) { r->seconds = (r->seconds & 0x00FFFFFFu) | ((uint32_t)val << 24); return; }
+    if ((cmd & 0x6Fu) == 0x01u) { r->seconds = (r->seconds & 0xFFFFFF00u) | val; return; }
+    if ((cmd & 0x6Fu) == 0x05u) { r->seconds = (r->seconds & 0xFFFF00FFu) | ((uint32_t)val << 8); return; }
+    if ((cmd & 0x6Fu) == 0x09u) { r->seconds = (r->seconds & 0xFF00FFFFu) | ((uint32_t)val << 16); return; }
+    if ((cmd & 0x6Fu) == 0x0Du) { r->seconds = (r->seconds & 0x00FFFFFFu) | ((uint32_t)val << 24); return; }
     if (cmd >= 0x21u && cmd <= 0x3Du) { r->pram[0x10u + ((cmd - 0x21u) >> 2)] = val; return; }
     if (cmd >= 0x41u && cmd <= 0x7Du) { r->pram[(cmd - 0x41u) >> 2] = val; return; }
 }
@@ -136,6 +137,7 @@ static void adb_reset(jes16_adb_t *a) {
     a->kbd_handler   = 2u; /* Apple Extended Keyboard */
     a->mouse_addr    = 3u;
     a->mouse_handler = 1u; /* 100 dpi Apple Mouse */
+    a->polled        = 3u;
 }
 
 void jes16_mac_adb_key(jes16_mac_t *mac, uint8_t mac_keycode, bool down) {
@@ -228,6 +230,7 @@ static void adb_exec_command(jes16_adb_t *a, uint8_t cmd) {
     }
     if (op == 3u) {
         /* Talk */
+        a->polled = addr;
         if (addr == a->kbd_addr) {
             if (reg == 0u && a->key_cnt > 0u) {
                 a->buf[0] = a->key_q[a->key_head];
@@ -310,6 +313,14 @@ static void adb_update_state(jes16_mac_t *mac, uint8_t new_st) {
             a->sr_delay_cycles = 2000u;
         }
     } else {
+        /* The Mac asked a device and went idle without fetching the answer: it waits for it here, the same way as for
+         * one that comes by itself. Mac OS does this after every service request. */
+        if (!a->sending && a->buf_len > 0u && a->buf_pos == 0u) {
+            mac->via1.sr       = 0xFFu;
+            a->int_line        = false;
+            a->sr_delay_cycles = 2000u;
+            return;
+        }
         /* Idle state (3): remain QUIET (no SR IRQ!) until host key/mouse triggers an autopoll */
         a->buf_pos         = 0u;
         a->buf_len         = 0u;
@@ -991,43 +1002,35 @@ static uint64_t mac_now_cycles(const jes16_emu_t *emu) {
     return emu->total_cycles;
 }
 
+/* n clocks of the 6522 for both timers. Loading takes one clock, then N .. 0 and -1, which sets the flag: N + 2 in all.
+ * Timer 1 loads its latch again after that, if it repeats; otherwise the counters just go on. */
+static void via1_count(jes16_via1_t *v, uint32_t n) {
+    uint32_t left = n;
+    while (left > 0u) {
+        if (v->t1_load) { v->t1_load = false; v->t1c = v->t1l; left--; continue; }
+        if (left <= v->t1c) { v->t1c = (uint16_t)(v->t1c - left); break; }
+        left -= (uint32_t)v->t1c + 1u;
+        v->t1c = 0xFFFFu;
+        if (v->t1_active || (v->acr & 0x40u)) v->ifr |= 0x40u;
+        if (v->acr & 0x40u) {
+            v->t1_load = true;
+            left %= (uint32_t)v->t1l + 2u;
+        } else {
+            v->t1_active = false;
+        }
+    }
+    if (n > 0u && v->t2_load) { v->t2_load = false; n--; }
+    if (v->t2_active && n > v->t2c) { v->t2_active = false; v->ifr |= 0x20u; }
+    v->t2c = (uint16_t)(v->t2c - n);
+}
+
 static void via1_sync_timers(jes16_emu_t *emu) {
     jes16_via1_t *v = &emu->mac.via1;
     uint64_t eclk_now = mac_now_cycles(emu) >> 5; /* 783.36 kHz E-clock (~25 MHz / 32) */
     if (eclk_now <= v->t_last_eclk) return;
     uint64_t delta64 = eclk_now - v->t_last_eclk;
     v->t_last_eclk = eclk_now;
-    uint32_t e_ticks = (delta64 > 0xFFFFFu) ? 0xFFFFFu : (uint32_t)delta64;
-
-    if (v->t1_active) {
-        if (e_ticks >= v->t1c) {
-            v->ifr |= 0x40u;
-            if (v->acr & 0x40u) {
-                uint32_t period = (v->t1l ? (uint32_t)v->t1l : 0x10000u);
-                uint32_t rem = (e_ticks - v->t1c) % period;
-                v->t1c = (uint16_t)(period - rem);
-            } else {
-                v->t1_active = false;
-                v->t1c = (uint16_t)(v->t1c - e_ticks);
-            }
-        } else {
-            v->t1c = (uint16_t)(v->t1c - e_ticks);
-        }
-    } else {
-        v->t1c = (uint16_t)(v->t1c - e_ticks); /* Free-running counter even after one-shot */
-    }
-
-    if (v->t2_active) {
-        if (e_ticks >= v->t2c) {
-            v->ifr |= 0x20u;
-            v->t2_active = false;
-            v->t2c = (uint16_t)(v->t2c - e_ticks);
-        } else {
-            v->t2c = (uint16_t)(v->t2c - e_ticks);
-        }
-    } else {
-        v->t2c = (uint16_t)(v->t2c - e_ticks);
-    }
+    via1_count(v, (delta64 > 0xFFFFFu) ? 0xFFFFFu : (uint32_t)delta64);
 }
 
 static uint8_t via1_read(jes16_emu_t *emu, uint32_t reg) {
@@ -1042,8 +1045,8 @@ static uint8_t via1_read(jes16_emu_t *emu, uint32_t reg) {
     switch (reg & 0x0Fu) {
         case 0x00u: { /* ORB / IRB */
             uint8_t in_bits = v->irb;
-            /* Bit 3 = ADB /INT: driven by state machine during transaction, or !SRQ when Idle */
-            bool line = (mac->adb.state == 3u) ? !adb_has_service_request(&mac->adb) : mac->adb.int_line;
+            /* Bit 3 = ADB /INT: in idle it is also low as soon as any device has something to say */
+            bool line = mac->adb.int_line && !(mac->adb.state == 3u && adb_has_service_request(&mac->adb));
             if (line) in_bits |= 0x08u;
             else      in_bits &= (uint8_t)~0x08u;
             return (uint8_t)((v->orb & v->ddrb) | (in_bits & ~v->ddrb));
@@ -1096,6 +1099,7 @@ static void via1_write(jes16_emu_t *emu, uint32_t reg, uint8_t val) {
             via1_sync_timers(emu);
             v->t1l = (uint16_t)((v->t1l & 0x00FFu) | ((uint16_t)val << 8));
             v->t1c = v->t1l;
+            v->t1_load = true;
             v->t1_active = true;
             v->ifr &= (uint8_t)~0x40u;
             jes16_emu_update_irqs(emu);
@@ -1106,6 +1110,7 @@ static void via1_write(jes16_emu_t *emu, uint32_t reg, uint8_t val) {
             via1_sync_timers(emu);
             v->t2l = (uint16_t)((v->t2l & 0x00FFu) | ((uint16_t)val << 8));
             v->t2c = v->t2l;
+            v->t2_load = true;
             v->t2_active = true;
             v->ifr &= (uint8_t)~0x20u;
             jes16_emu_update_irqs(emu);
@@ -1468,28 +1473,7 @@ void jes16_mac_tick_cycles(jes16_mac_t *mac, uint32_t cpu_cycles) {
         e_ticks = 0u; /* Already synced live inside via1_read/write! */
     }
 
-    if (v->t1_active) {
-        if (e_ticks >= v->t1c) {
-            v->ifr |= 0x40u;
-            if (v->acr & 0x40u) {
-                v->t1c = v->t1l ? v->t1l : 0xFFFFu;
-            } else {
-                v->t1_active = false;
-                v->t1c = 0xFFFFu;
-            }
-        } else {
-            v->t1c = (uint16_t)(v->t1c - e_ticks);
-        }
-    }
-    if (v->t2_active) {
-        if (e_ticks >= v->t2c) {
-            v->ifr |= 0x20u;
-            v->t2_active = false;
-            v->t2c = 0xFFFFu;
-        } else {
-            v->t2c = (uint16_t)(v->t2c - e_ticks);
-        }
-    }
+    via1_count(v, e_ticks);
 }
 
 void jes16_mac_vbl_tick(jes16_mac_t *mac) {
@@ -1500,10 +1484,13 @@ void jes16_mac_vbl_tick(jes16_mac_t *mac) {
 
     /* If ADB is in Idle (state 3) and a key or mouse event arrived, trigger autopoll! */
     if (mac->adb.state == 3u && mac->adb.sr_delay_cycles == 0u && adb_has_service_request(&mac->adb)) {
-        if (mac->adb.mouse_dirty || mac->adb.mouse_dx != 0 || mac->adb.mouse_dy != 0) {
-            adb_exec_command(&mac->adb, (uint8_t)((mac->adb.mouse_addr << 4) | 0x0Cu));
+        jes16_adb_t *a = &mac->adb;
+        const bool mouse = a->mouse_dirty || a->mouse_dx != 0 || a->mouse_dy != 0;
+        if ((a->polled == a->mouse_addr && mouse) || (a->polled == a->kbd_addr && a->key_cnt > 0u)) {
+            adb_exec_command(a, (uint8_t)((a->polled << 4) | 0x0Cu));
         } else {
-            /* Keyboard event: trigger empty autopoll w/ SRQ so Mac OS ADB Manager polls keyboard */
+            /* The device that is asked has nothing to say, but another one has: an empty packet with a service request.
+             * Mac OS takes a packet for the polled device's, so the other one must not answer here; it is asked next. */
             mac->adb.buf_len = 0u;
             mac->adb.buf_pos = 0u;
         }

@@ -298,6 +298,11 @@ bool     jes16_emu_load_netbsd_with_ramdisk(jes16_emu_t *emu,
                                             const uint8_t *elf, size_t elf_len,
                                             const uint8_t *ramdisk, size_t rd_len,
                                             const char *cmdline);
+/* The date the clocks start with at every reset: asked from the host, UTC in seconds since 1970 and how far local time
+ * is ahead of it. NULL: each system's fixed date, so that a run can be repeated. */
+extern uint64_t (*jes16_host_clock)(int32_t *utc_offset_sec);
+uint64_t jes16_start_date(uint64_t fixed, bool local);
+
 /* Win311-030 kernel ELF. unix_ns sets the clock that Windows reads (local wall time). */
 bool     jes16_emu_load_win311(jes16_emu_t *emu, const uint8_t *elf, size_t len, uint64_t unix_ns);
 bool     jes16_emu_attach_disk(jes16_emu_t *emu, const uint8_t *data, size_t len);

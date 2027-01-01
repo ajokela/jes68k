@@ -1713,7 +1713,6 @@ bool jes16_amiga_init(jes16_amiga_t *a) {
     a->ramsey_ctrl = 0x08u; /* 1Mx4 -> 16 MB 32-bit Fast RAM */
     a->ramsey_ver  = 0x0Du; /* Ramsey Rev 04 (A3000) */
     a->rtc_mode    = 0x08u; /* Timer enable */
-    a->rtc_unix_sec = 740000000ull; /* 1993-06-13 (Amiga 3000 / OS 3.1 era) */
     a->df0.mfm_cyl = -1;
     a->df0.mfm_side = -1;
     a->df0.prev_prb = 0xFFu;
@@ -1765,6 +1764,7 @@ void jes16_amiga_reset(jes16_emu_t *emu) {
     a->wd_aux      = 0u;
     memset(a->wd_regs, 0, sizeof(a->wd_regs));
     a->rtc_mode    = 0x08u;
+    a->rtc_unix_sec = jes16_start_date(740000000ull, true); /* fixed: 1993-06-13 */
     a->pal_mode    = false;
     a->lof         = false;
     a->vpos        = 0u;

@@ -23,9 +23,11 @@ extern "C" {
  * ============================================================================ */
 
 #define JES16_MAC_MAX_ROM_SIZE   (1024u * 1024u) /* Up to 1 MB Mac ROM (512 KB IIci typical) */
+#ifndef JES16_MAC_BANKA_SIZE                     /* the board's Mac has 8 + 8 MB, see docs/07-fpga-systems-plan.md */
 #define JES16_MAC_BANKA_SIZE     (16u * 1024u * 1024u)
-#define JES16_MAC_BANKB_BASE     0x04000000u
 #define JES16_MAC_BANKB_SIZE     (48u * 1024u * 1024u)
+#endif
+#define JES16_MAC_BANKB_BASE     0x04000000u
 #define JES16_MAC_AUDIO_FRAMES   4096u
 
 /* Forward declaration of sparse disk backend (reuses VirtIO-blk 512 MB sparse store!) */
@@ -40,6 +42,8 @@ typedef struct {
     uint16_t t2c, t2l;
     bool     t1_active;
     bool     t2_active;
+    bool     t1_load;          /* The next clock loads the counter */
+    bool     t2_load;
     uint64_t t_last_eclk;      /* Cycle-exact VIA1 E-clock (cpu_cycles >> 5) sync point */
     uint8_t  sr;
     uint8_t  acr, pcr;
@@ -66,6 +70,7 @@ typedef struct {
 typedef struct {
     uint8_t  state;            /* Current VIA1 ST1:ST0 state */
     uint8_t  cmd;
+    uint8_t  polled;           /* Address of the last Talk: while the bus is idle, this device is asked again and again */
     uint8_t  buf[8];
     uint8_t  buf_len;
     uint8_t  buf_pos;

@@ -656,6 +656,202 @@ static void test_mac_iici_core(void) {
     printf("  [PASS] Classic Mac IIci MC68030 + RBV 640x480 CLUT + VIA1/ADB + NCR5380 SCSI + ASC verified\n");
 }
 
+/* The timers of the VIA as in the 6522's data sheet: a count of N takes N + 2 clocks, in both timers, and timer 1 repeats at
+   that rate. Both counters go on below zero, however large the steps are in which time passes. */
+static uint8_t mac_clock_chip_read(jes16_emu_t *emu, uint8_t cmd) {
+    const uint32_t orb = 0x50000000u, ddrb = 0x50000400u;
+    uint8_t v = 0u;
+    jes16_mac_write8(emu, ddrb, 0x37u);
+    jes16_mac_write8(emu, orb, 0x34u);                                   /* deselected */
+    for (int i = 7; i >= 0; i--) {
+        const uint8_t d = (uint8_t)(0x30u | ((cmd >> i) & 1u));
+        jes16_mac_write8(emu, orb, d);
+        jes16_mac_write8(emu, orb, d | 2u);
+    }
+    jes16_mac_write8(emu, ddrb, 0x36u);
+    for (int i = 0; i < 8; i++) {
+        jes16_mac_write8(emu, orb, 0x30u);
+        jes16_mac_write8(emu, orb, 0x32u);
+        v = (uint8_t)((v << 1) | (jes16_mac_read8(emu, orb) & 1u));
+    }
+    jes16_mac_write8(emu, orb, 0x34u);
+    return v;
+}
+
+/* The ROM reads the seconds twice and believes them only if both readings agree: once with 0x9D..0x91, once with
+ * 0x8D..0x81. Bit 4 of the command means nothing to the chip. */
+static void test_mac_clock_answers_both_readings(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_mac_selftest(&emu));
+    emu.mac.rtc.seconds = 0xE74E75B2u;
+    for (uint32_t i = 0u; i < 4u; i++) {
+        const uint8_t want = (uint8_t)(0xE74E75B2u >> (8u * i));
+        assert(mac_clock_chip_read(&emu, (uint8_t)(0x81u + 4u * i)) == want);
+        assert(mac_clock_chip_read(&emu, (uint8_t)(0x91u + 4u * i)) == want);
+    }
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Mac clock chip: both ways to read the seconds agree\n");
+}
+
+/* 2027-01-02 03:04:05 UTC, seen from a place seven hours behind: 2027-01-01 20:04:05 there. */
+static uint64_t visitors_clock(int32_t *utc_offset_sec) {
+    *utc_offset_sec = -7 * 3600;
+    return 1798859045ull;
+}
+
+static void bcd_clock(const uint8_t got[7], uint8_t year) {     /* seconds, minutes, hours, day of the week, day, month, year */
+    const uint8_t want[7] = { 0x05u, 0x04u, 0x03u, 7u, 0x02u, 0x01u, year };
+    for (int i = 0; i < 7; i++) assert(got[i] == want[i]);
+}
+
+static void test_every_clock_starts_with_the_visitors_date(void) {
+    jes16_emu_t emu;
+    uint8_t b[13];
+    assert(jes16_emu_init(&emu));
+    jes16_host_clock = visitors_clock;
+
+    jes16_emu_reset(&emu);                                         /* Linux, NetBSD: UTC */
+    const uint32_t lo = jes16_bus_read32(&emu, 0xFF007000u), hi = jes16_bus_read32(&emu, 0xFF007004u);
+    assert((((uint64_t)hi << 32) | lo) / 1000000000ull == 1798859045ull);
+
+    jes16_mvme147_reset(&emu);                                     /* OpenBSD: UTC */
+    for (uint32_t i = 0u; i < 7u; i++) b[i] = jes16_mvme147_read8(&emu, 0xFFFE07F9u + i);
+    bcd_clock(b, 0x27u);
+    emu.mvme.active = false;
+
+    jes16_sun3x_reset(&emu);                                       /* SunOS: UTC, years since 1968 */
+    for (uint32_t i = 0u; i < 7u; i++) b[i] = jes16_sun3x_read8(&emu, 0x640007F9u + i);
+    bcd_clock(b, 0x59u);
+    emu.sun3x.active = false;
+
+    jes16_amiga_reset(&emu);                                       /* Amiga: local time, one digit per register */
+    static const uint8_t amiga[13] = { 5, 0, 4, 0, 0, 2, 5, 1, 0, 1, 0, 7, 2 };
+    for (uint32_t i = 0u; i < 13u; i++) assert(jes16_amiga_read8(&emu, 0x00DC0003u + 4u * i) == amiga[i]);
+
+    jes16_mac_reset(&emu.mac);                                     /* Mac: local time since 1904 */
+    assert(emu.mac.rtc.seconds == 1798859045u - 7u * 3600u + 2082844800u);
+
+    jes16_host_clock = NULL;                                       /* without a visitor the date is fixed */
+    jes16_mac_reset(&emu.mac);
+    assert(emu.mac.rtc.seconds == 3880678800u);
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Every clock starts with the visitor's date: UTC or local time, as each system expects\n");
+}
+
+static void test_mac_via_timers(void) {
+    jes16_emu_t emu;
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_mac_selftest(&emu));
+    for (uint32_t step = 1u; step <= 7u; step += 3u) {
+        for (uint32_t reg = 5u; reg <= 9u; reg += 4u) {
+            const uint8_t flag = reg == 5u ? 0x40u : 0x20u;
+            jes16_mac_write8(&emu, 0x50001600u, 0x40u);                  /* timer 1 repeats, timer 2 cannot */
+            jes16_mac_write8(&emu, 0x50000000u + ((reg - 1u) << 9), 100u);
+            jes16_mac_write8(&emu, 0x50000000u + (reg << 9), 0u);
+            uint32_t t = 0u, seen = 0u, at[4] = { 0u };
+            while (t < 500u) {
+                emu.mac.chunk_start_cycles = emu.total_cycles;
+                jes16_mac_tick_cycles(&emu.mac, 32u * step);
+                emu.total_cycles += 32u * step;
+                t += step;
+                if (jes16_mac_read8(&emu, 0x50001A00u) & flag) {
+                    if (seen < 4u) at[seen] = t;
+                    seen++;
+                    jes16_mac_write8(&emu, 0x50001A00u, flag);
+                }
+            }
+            for (uint32_t i = 0u; i < (reg == 5u ? 4u : 1u); i++) assert(at[i] >= 102u * (i + 1u) && at[i] < 102u * (i + 1u) + step);
+            assert(seen == (reg == 5u ? 4u : 1u));
+            if (reg == 9u) {                                             /* one clock to load, then down */
+                const uint32_t c = jes16_mac_read8(&emu, 0x50001000u) | (uint32_t)jes16_mac_read8(&emu, 0x50001200u) << 8;
+                assert(c == ((101u - t) & 0xFFFFu));
+            }
+        }
+    }
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Mac VIA timers count N + 2 clocks as the 6522 does\n");
+}
+
+/* What the Mac's ROM does with the desktop bus, through the VIA's registers. Returns the number of bytes in the packet. */
+static int adb_packet(jes16_emu_t *emu, uint8_t *buf) {
+    int n = 0;
+    for (int state = 1; n < 8; state ^= 3) {
+        jes16_mac_write8(emu, 0x50000000u, (uint8_t)(0x8Fu | (state << 4)));
+        jes16_mac_tick_cycles(&emu->mac, 4000u);
+        assert(jes16_mac_read8(emu, 0x50001A00u) & 0x04u);
+        if (!(jes16_mac_read8(emu, 0x50000000u) & 0x08u)) break;         /* nothing more */
+        buf[n++] = jes16_mac_read8(emu, 0x50001400u);
+    }
+    (void)jes16_mac_read8(emu, 0x50001400u);
+    jes16_mac_write8(emu, 0x50000000u, 0xBFu);
+    return n;
+}
+
+static int adb_talk(jes16_emu_t *emu, uint8_t cmd, uint8_t *buf) {
+    jes16_mac_write8(emu, 0x50001400u, cmd);
+    jes16_mac_write8(emu, 0x50000000u, 0x8Fu);
+    jes16_mac_tick_cycles(&emu->mac, 4000u);
+    (void)jes16_mac_read8(emu, 0x50001400u);
+    return adb_packet(emu, buf);
+}
+
+/* While nothing happens, the desktop bus asks the device again that the Mac asked last. The Mac takes the answer for that
+   device's: when another one has something to say, the packet stays empty, and the Mac asks around by itself. */
+static void test_mac_adb_who_is_polled(void) {
+    jes16_emu_t emu;
+    uint8_t b[8] = { 0 };
+    assert(jes16_emu_init(&emu));
+    assert(jes16_emu_boot_mac_selftest(&emu));
+    jes16_mac_write8(&emu, 0x50000400u, 0x37u);                          /* direction of the port, as the ROM sets it */
+    jes16_mac_write8(&emu, 0x50000000u, 0xBFu);
+
+    assert(adb_talk(&emu, 0x2Cu, b) == 0);                               /* the keyboard: nothing */
+    jes16_mac_adb_mouse(&emu.mac, 5, 3, -1);
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(jes16_mac_read8(&emu, 0x50001A00u) & 0x04u);
+    assert(adb_packet(&emu, b) == 0);                                    /* the mouse must not speak for the keyboard */
+    assert(adb_talk(&emu, 0x3Cu, b) == 2 && b[0] == 0x83u && b[1] == 0x85u);
+
+    jes16_mac_adb_mouse(&emu.mac, 4, 0, -1);                             /* now the mouse is the one that is asked */
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(adb_packet(&emu, b) == 2 && b[0] == 0x80u && b[1] == 0x84u);
+
+    jes16_mac_adb_key(&emu.mac, 0x00u, true);
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(adb_packet(&emu, b) == 0);
+    assert(adb_talk(&emu, 0x2Cu, b) == 2 && b[0] == 0x00u && b[1] == 0xFFu);
+    jes16_mac_adb_key(&emu.mac, 0x00u, false);
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(adb_packet(&emu, b) == 2 && b[0] == 0x80u && b[1] == 0xFFu);
+
+    /* In normal operation Mac OS asks the next device and goes back to idle at once. The answer has to come there: the
+       first key after every movement of the mouse got lost otherwise. */
+    jes16_mac_adb_mouse(&emu.mac, 1, 0, -1);
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(adb_packet(&emu, b) == 0);
+    assert(adb_talk(&emu, 0x3Cu, b) == 2);
+    jes16_mac_adb_key(&emu.mac, 0x04u, true);
+    jes16_mac_vbl_tick(&emu.mac);
+    assert(adb_packet(&emu, b) == 0);
+    jes16_mac_write8(&emu, 0x50001400u, 0x2Cu);
+    jes16_mac_write8(&emu, 0x50000000u, 0x8Fu);
+    jes16_mac_tick_cycles(&emu.mac, 4000u);
+    (void)jes16_mac_read8(&emu, 0x50001400u);
+    jes16_mac_write8(&emu, 0x50000000u, 0xBFu);
+    assert(!(jes16_mac_read8(&emu, 0x50001A00u) & 0x04u));
+    jes16_mac_tick_cycles(&emu.mac, 4000u);
+    assert(jes16_mac_read8(&emu, 0x50001A00u) & 0x04u);
+    assert(!(jes16_mac_read8(&emu, 0x50000000u) & 0x08u));
+    (void)jes16_mac_read8(&emu, 0x50001400u);
+    assert(adb_packet(&emu, b) == 2 && b[0] == 0x04u && b[1] == 0xFFu);
+    jes16_mac_tick_cycles(&emu.mac, 4000u);
+    assert(!(jes16_mac_read8(&emu, 0x50001A00u) & 0x04u));               /* once, not again and again */
+
+    jes16_emu_destroy(&emu);
+    printf("  [PASS] Mac desktop bus: keyboard and mouse never speak for each other, no key gets lost\n");
+}
+
 /* 8. Our own calculator program on the TI-92 Plus model (the model itself: test_ti68k.c) */
 static void test_ti68k_core(void) {
     jes16_emu_t emu;
@@ -1400,6 +1596,10 @@ int main(void) {
     test_keyboard_and_mouse_queue();
     test_sega_genesis_core();
     test_mac_iici_core();
+    test_mac_adb_who_is_polled();
+    test_mac_via_timers();
+    test_mac_clock_answers_both_readings();
+    test_every_clock_starts_with_the_visitors_date();
     test_ti68k_core();
     test_ti68k_builtin_picture_starts_at_left_edge();
     test_ti68k_builtin_has_no_ti_nameplate();

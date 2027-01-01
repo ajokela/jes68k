@@ -12,6 +12,15 @@ const Mod = await JES16Module();
 assert.equal(Mod._jes16_wasm_init(), 1, "WASM init failed");
 
 // Boot Stage-1 Boot ROM + Stage-2 Monitor across 2 frames & measure speed
+// A system started in the browser shows the visitor's date. Its own clock may run ahead: the test runs it faster than real time.
+const DATE_CMD = "date -u +JES%sJES";
+function checkDate(out, name) {
+  const m = out.match(/JES(\d+)JES/);
+  assert.ok(m, `${name}: no date`);
+  const off = Number(m[1]) - Date.now() / 1000;
+  assert.ok(Math.abs(off) < 1800, `${name}: its clock is ${Math.round(off)} s off`);
+}
+
 const t0 = performance.now();
 Mod._jes16_wasm_step_frame();
 Mod._jes16_wasm_step_frame();
@@ -275,7 +284,7 @@ if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
     const n = Mod._jes16_wasm_drain_tty(outPtr, 4095);
     if (n > 0) lxOut += Buffer.from(Mod.HEAPU8.subarray(outPtr, outPtr + n)).toString("latin1");
     if (lxStage === 0 && lxOut.includes("root@jes68k:~# ")) {
-      for (const ch of "cat /proc/cpuinfo && ifconfig eth0 && ls -l /dev/vda && ping -c 2 -W 2 10.16.0.254 && ping -c 1 -W 2 10.16.1.254 && wget -qO- http://10.16.0.254/ && udhcpc -n -q -i eth0 && ifconfig eth0 && echo LX_\"\"NET_OK\n") {
+      for (const ch of DATE_CMD + " && cat /proc/cpuinfo && ifconfig eth0 && ls -l /dev/vda && ping -c 2 -W 2 10.16.0.254 && ping -c 1 -W 2 10.16.1.254 && wget -qO- http://10.16.0.254/ && udhcpc -n -q -i eth0 && ifconfig eth0 && echo LX_\"\"NET_OK\n") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
       lxStage = 1;
@@ -286,6 +295,7 @@ if (fs.existsSync(lxKernPath) && fs.existsSync(lxRdPath)) {
   const lxDt = ((performance.now() - lxT0) / 1000).toFixed(2);
   const lxTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
   assert.ok(lxOut.includes("Linux version 6.12.22-jes68k"), "Missing Linux 6.12 banner");
+  checkDate(lxOut, "Linux");
   assert.ok(lxOut.includes("virtio_blk virtio0: [vda] 1048576"), "Missing 512 MB VirtIO-blk vda");
   assert.ok(lxOut.includes("CPU:\t\t68030"), "Missing MC68030 /proc/cpuinfo");
   assert.ok(lxOut.includes("MMU:\t\t68030"), "Missing MC68030 MMU in /proc/cpuinfo");
@@ -342,7 +352,7 @@ if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
       for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       nbStage = 1;
     } else if (nbStage === 1 && nbOut.includes("jes68k# ")) {
-      for (const ch of "uname -a && df -h / && ifconfig vioif0 && ping -c 2 -w 2 10.16.0.254 && ping -c 1 -w 2 10.16.1.254 && ftp -o - http://10.16.0.254/ && echo NB_\"\"NET_OK\r") {
+      for (const ch of DATE_CMD + " && uname -a && df -h / && ifconfig vioif0 && ping -c 2 -w 2 10.16.0.254 && ping -c 1 -w 2 10.16.1.254 && ftp -o - http://10.16.0.254/ && echo NB_\"\"NET_OK\r") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
       nbStage = 2;
@@ -355,6 +365,7 @@ if (fs.existsSync(nbKernPath) && fs.existsSync(nbDiskPath)) {
   assert.ok(nbOut.includes("NetBSD 11."), "Missing NetBSD 11 banner");
   assert.ok(nbOut.includes("MC68030+MMU"), "Missing MC68030+MMU probe");
   assert.ok(nbOut.includes("ld0: 512 MB"), "Missing 512 MB VirtIO-blk ld0");
+  checkDate(nbOut, "NetBSD");
   assert.ok(nbOut.includes("vioif0 at virtio1"), "Missing VirtIO-net vioif0");
   assert.ok(nbOut.includes("vioif1 at virtio2"), "Missing VirtIO-net vioif1");
   assert.ok(nbOut.includes("root on ld0a dumps on ld0b"), "Missing ld0a root mount");
@@ -435,7 +446,7 @@ if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
       for (const ch of "root\r") Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       sStage = 1;
     } else if (sStage === 1 && sOut.includes("jes68k-sun380# ")) {
-      for (const ch of "uname -a; /usr/etc/ping -s 10.16.0.254 56 2; echo SUN_'OK'\r") {
+      for (const ch of "date -u; uname -a; /usr/etc/ping -s 10.16.0.254 56 2; echo SUN_'OK'\r") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
       sStage = 2;
@@ -447,6 +458,8 @@ if (fs.existsSync(sunKernPath) && fs.existsSync(sunDiskPath)) {
   const sTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
   assert.equal(sTelem.mode, 4, "Expected Sun-3/80 mode 4");
   assert.ok(sOut.includes("SunOS Release 4.1.1 (GENERIC)"), "Missing SunOS 4.1.1 banner");
+  const sDate = sOut.match(/\w{3} (\w{3} +\d+ \d\d:\d\d:\d\d) GMT (\d{4})/g)?.pop();
+  assert.ok(sDate && Math.abs(Date.parse(sDate) - Date.now()) < 1800e3, `SunOS: its date is ${sDate}`);
   assert.ok(sOut.includes("root on sd0a fstype 4.2"), "Missing sd0a 4.2BSD root mount");
   assert.ok(sOut.includes("SunOS") && sOut.includes("4.1.1 1 sun3x"), "SunOS uname -a failed");
   assert.ok(sOut.includes("2 packets transmitted, 2 packets received, 0% packet loss"), "SunOS le0 ping 10.16.0.254 failed");
@@ -498,7 +511,7 @@ if (fs.existsSync(obKernPath) && fs.existsSync(obDiskPath)) {
       Mod._jes16_wasm_key_byte("\r".charCodeAt(0));
       oStage = 2;
     } else if (oStage === 2 && oOut.includes("\r# ")) {
-      for (const ch of "uname -a && ifconfig le0 && ping -c 2 10.16.0.254 && ftp -o - http://10.16.0.254/ && echo OBSD_\"\"NET_OK\r") {
+      for (const ch of DATE_CMD + " && uname -a && ifconfig le0 && ping -c 2 10.16.0.254 && ftp -o - http://10.16.0.254/ && echo OBSD_\"\"NET_OK\r") {
         Mod._jes16_wasm_key_byte(ch.charCodeAt(0));
       }
       oStage = 3;
@@ -510,6 +523,7 @@ if (fs.existsSync(obKernPath) && fs.existsSync(obDiskPath)) {
   const oTelem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
   assert.equal(oTelem.mode, 6, "Expected MVME147 mode 6");
   assert.ok(oOut.includes("OpenBSD 5.5 (GENERIC)"), "Missing OpenBSD 5.5 GENERIC banner");
+  checkDate(oOut, "OpenBSD");
   assert.ok(oOut.includes("Motorola MVME147: 25MHz MC68030 CPU+MMU, MC68882 FPU"), "Missing MVME147 25MHz MC68030+68882 probe");
   assert.ok(oOut.includes("OpenBSD jes68k.local 5.5") && oOut.includes("mvme68k"), "OpenBSD uname -a failed");
   assert.ok(oOut.includes("2 packets transmitted, 2 packets received, 0.0% packet loss"), "OpenBSD le0 ping 10.16.0.254 failed");

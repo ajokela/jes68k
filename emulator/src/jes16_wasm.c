@@ -13,7 +13,9 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten/emscripten.h>
+#include <emscripten/html5.h>
 #define WASM_EXPORT EMSCRIPTEN_KEEPALIVE
+EM_JS(int, browser_utc_offset_min, (void), { return -new Date().getTimezoneOffset(); });
 #else
 #define WASM_EXPORT
 #endif
@@ -38,6 +40,14 @@ typedef struct {
 } wasm_ipc_ctx_t;
 
 static wasm_ipc_ctx_t g_wasm_ipc_ctx;
+
+#ifdef __EMSCRIPTEN__
+/* The visitor's date, for every system that reads a clock when it starts */
+static uint64_t browser_clock(int32_t *utc_offset_sec) {
+    *utc_offset_sec = browser_utc_offset_min() * 60;
+    return (uint64_t)(emscripten_date_now() / 1000.0);
+}
+#endif
 
 static void wasm_ipc_cs(void *ctx, bool active) {
     wasm_ipc_ctx_t *ic = (wasm_ipc_ctx_t *)ctx;
@@ -184,6 +194,9 @@ WASM_EXPORT int jes16_wasm_init(void) {
         g_wasm_ready = false;
     }
     jes16_hid_kbd_init(&g_wasm_kbd);
+#ifdef __EMSCRIPTEN__
+    jes16_host_clock = browser_clock;
+#endif
     if (!jes16_emu_init(&g_wasm_emu)) return 0;
     g_wasm_ready = true;
     return 1;
