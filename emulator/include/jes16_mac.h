@@ -141,8 +141,9 @@ typedef struct {
     uint8_t            data_buf[65536];
     uint32_t           data_len;
     uint32_t           data_pos;
-    uint64_t           write_lba;
-    uint32_t           write_blocks;
+    uint64_t           lba;            /* The next sector, and how many are still to come after what is in data_buf */
+    uint32_t           blocks_left;
+    uint32_t           write_blocks;   /* Sectors that data_buf is waiting for */
     uint8_t            status_byte;
     uint8_t            msg_byte;
     uint8_t            sense_key;
@@ -164,7 +165,8 @@ typedef struct {
     uint32_t wt_inc[4];
     uint8_t  mode;             /* 0=off, 1=FIFO, 2=wavetable */
     uint8_t  ctrl;
-    uint8_t  volume;
+    uint8_t  volume;           /* Bits 7..5 */
+    int16_t  out_l, out_r;     /* What can be heard until the next sample */
     double   sample_accum;
 
     int16_t  audio_l[JES16_MAC_AUDIO_FRAMES];
@@ -234,6 +236,7 @@ int      jes16_mac_active_ipl(const jes16_mac_t *mac);
 void     jes16_mac_tick_cycles(jes16_mac_t *mac, uint32_t cpu_cycles);
 void     jes16_mac_vbl_tick(jes16_mac_t *mac);
 void     jes16_mac_render_fb(const struct jes16_emu *emu, uint32_t *fb_rgba_640x480);
+void     jes16_mac_asc_step(jes16_mac_t *mac);      /* one sample of the sound chip, 22254.5 times a second */
 void     jes16_mac_tick_audio(jes16_mac_t *mac, uint32_t samples);
 uint32_t jes16_mac_drain_audio_f32(jes16_mac_t *mac, float *out_l, float *out_r, uint32_t max_frames);
 

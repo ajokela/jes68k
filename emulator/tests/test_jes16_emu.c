@@ -652,6 +652,55 @@ static void test_mac_iici_core(void) {
     assert(memcmp(sec0, "JES68K-SDHC-512M", 16u) == 0);
     assert(emu.mac.scsi.sectors_read == 1u);
 
+    /* 300 sectors in one command are 150 KB, written and read back; and an INQUIRY for the first 8 bytes only */
+#define MAC_SCSI_CDB(...) do { static const uint8_t cdb[] = { __VA_ARGS__ }; \
+        jes16_mac_write8(&emu, 0x50010000u, 0x01u); jes16_mac_write8(&emu, 0x50010010u, 0x05u); jes16_mac_write8(&emu, 0x50010010u, 0x00u); \
+        for (uint32_t i = 0u; i < sizeof(cdb); i++) jes16_mac_write8(&emu, 0x50006000u, cdb[i]); } while (0)
+#define MAC_SCSI_END() do { assert(((jes16_mac_read8(&emu, 0x50010040u) >> 2) & 7u) == 3u); assert(jes16_mac_read8(&emu, 0x50006000u) == 0u); (void)jes16_mac_read8(&emu, 0x50006000u); } while (0)
+    MAC_SCSI_CDB(0x2Au, 0u, 0u, 0u, 0x10u, 0u, 0u, 300u >> 8, 300u & 255u, 0u);
+    for (uint32_t i = 0u; i < 300u * 512u; i++) jes16_mac_write8(&emu, 0x50006000u, (uint8_t)(i * 7u + i / 512u));
+    MAC_SCSI_END();
+    MAC_SCSI_CDB(0x28u, 0u, 0u, 0u, 0x10u, 0u, 0u, 300u >> 8, 300u & 255u, 0u);
+    for (uint32_t i = 0u; i < 300u * 512u; i++) assert(jes16_mac_read8(&emu, 0x50006000u) == (uint8_t)(i * 7u + i / 512u));
+    MAC_SCSI_END();
+    /* A bus reset in the middle of a transfer: nothing of it is left for the next command */
+    MAC_SCSI_CDB(0x28u, 0u, 0u, 0u, 0x10u, 0u, 0u, 300u >> 8, 300u & 255u, 0u);
+    (void)jes16_mac_read8(&emu, 0x50006000u);
+    jes16_mac_write8(&emu, 0x50010010u, 0x85u); jes16_mac_write8(&emu, 0x50010000u, 0x01u); /* while the reset lasts, nobody answers a selection */
+    assert(!(jes16_mac_read8(&emu, 0x50010040u) & 0x40u));
+    jes16_mac_write8(&emu, 0x50010010u, 0x00u);
+    MAC_SCSI_CDB(0x12u, 0u, 0u, 0u, 8u, 0u);
+    for (uint32_t i = 0u; i < 8u; i++) assert(jes16_mac_read8(&emu, 0x50006000u) == (uint8_t)"\0\0\1\1\37\0\0\0"[i]);
+    MAC_SCSI_END();
+
+    /* The sound chip's buffers: System 7 writes until the right one is full (bit 3) and goes on when an interrupt says that
+       they are half empty. Without those two, only the first 46 ms of every sound can be heard. */
+    jes16_mac_write8(&emu, 0x50014801u, 0u); jes16_mac_write8(&emu, 0x50014803u, 0x80u); jes16_mac_write8(&emu, 0x50014803u, 0u);
+    jes16_mac_write8(&emu, 0x50014801u, 1u); jes16_mac_write8(&emu, 0x50014806u, 0x60u);
+    jes16_mac_write8(&emu, 0x50026003u, 0x7Fu);
+    assert(jes16_mac_read8(&emu, 0x50014804u) == 0x05u);
+    for (int i = 0; i < 1024; i++) {
+        assert((jes16_mac_read8(&emu, 0x50014804u) & 0x0Au) == 0u);
+        jes16_mac_write8(&emu, 0x50014400u, 0xFFu); jes16_mac_write8(&emu, 0x50014000u, 0x00u);
+    }
+    assert(jes16_mac_read8(&emu, 0x50014804u) == 0x0Au);
+    for (int i = 0; i < 512; i++) jes16_mac_asc_step(&emu.mac);
+    assert(jes16_mac_read8(&emu, 0x50014804u) == 0x00u && !(jes16_mac_read8(&emu, 0x50026003u) & 0x10u));
+    jes16_mac_asc_step(&emu.mac);
+    assert(jes16_mac_read8(&emu, 0x50014804u) == 0x05u && (jes16_mac_read8(&emu, 0x50026003u) & 0x10u));
+    jes16_mac_write8(&emu, 0x50026003u, 0x10u);
+    /* Volume 3 of 7, and the two sides */
+    float snd_l[4096], snd_r[4096]; (void)jes16_mac_drain_audio_f32(&emu.mac, snd_l, snd_r, 4096u);
+    jes16_mac_tick_audio(&emu.mac, 100u); assert(jes16_mac_drain_audio_f32(&emu.mac, snd_l, snd_r, 4096u) == 100u);
+    assert(snd_r[99] == 12573.0f / 32768.0f && snd_l[99] == -12672.0f / 32768.0f);
+    jes16_mac_write8(&emu, 0x50014806u, 0x00u); jes16_mac_tick_audio(&emu.mac, 10u); (void)jes16_mac_drain_audio_f32(&emu.mac, snd_l, snd_r, 4096u);
+    assert(snd_r[9] == 0.0f && snd_l[9] == 0.0f);
+    /* And one more when the last sample has been played: that is how the end of a sound is noticed */
+    assert(!(jes16_mac_read8(&emu, 0x50026003u) & 0x10u));
+    for (int i = 0; i < 1000; i++) jes16_mac_asc_step(&emu.mac);
+    assert(jes16_mac_read8(&emu, 0x50026003u) & 0x10u);
+    jes16_mac_write8(&emu, 0x50026003u, 0x10u); jes16_mac_asc_step(&emu.mac); assert(!(jes16_mac_read8(&emu, 0x50026003u) & 0x10u));
+
     jes16_emu_destroy(&emu);
     printf("  [PASS] Classic Mac IIci MC68030 + RBV 640x480 CLUT + VIA1/ADB + NCR5380 SCSI + ASC verified\n");
 }

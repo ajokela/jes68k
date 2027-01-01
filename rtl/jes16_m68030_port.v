@@ -2,14 +2,15 @@
 // JES-68K: the MC68030's bus pins <-> one simple request at a time
 //
 // Used by the systems whose chips take one access after the other (Genesis, TI
-// calculators, OpenBSD's MVME147). Runs on the 100 MHz bus clock, the system's chips on 50 MHz (same PLL).
+// calculators, OpenBSD's MVME147, Mac). Runs on the 100 MHz bus clock, the system's chips on 50 MHz (same PLL).
 // Handshake with the chips: c_req stays up until c_done, c_done until c_req
 // has gone; address, data and answer stand still meanwhile.
 //
 // Pin timing as in jes16_m68030_virt68k_bridge.v: answers appear registered and
 // vanish with /AS or /DS; the data buffers never change direction while on.
-// Nothing is cached (/CIIN), so that every access is seen and timed here, except below
-// 2^RAM_BITS, if that is given. There c_rdata has to hold the whole long word.
+// Nothing is cached (/CIIN), so that every access is seen and timed here, except where the
+// system says so: cache_ok follows cpu_a without a clock, and is 1 only where memory answers.
+// For a read there, c_rdata has to hold the whole long word.
 //
 // NO_FPU = 1: the software must not see the MC68882. The board selects that chip
 // without asking the FPGA, so its cycles are ended with /BERR at once; the CPU
@@ -20,10 +21,11 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module jes16_m68030_port #(parameter NO_FPU = 0, VECTORS = 0, RAM_BITS = 0) (
+module jes16_m68030_port #(parameter NO_FPU = 0, VECTORS = 0) (
     input  wire        clk,
     input  wire        rst_n,
     input  wire        hold,             // the boot menu holds the CPU
+    input  wire        cache_ok,         // the long word at cpu_a may stay in the CPU's caches
 
     input  wire [31:0] cpu_a,
     input  wire [31:0] cpu_d_out,        // from the CPU
@@ -83,8 +85,7 @@ module jes16_m68030_port #(parameter NO_FPU = 0, VECTORS = 0, RAM_BITS = 0) (
     assign cpu_dsack0_n  = off ? 1'b1 : ds0_r;
     assign cpu_dsack1_n  = off ? 1'b1 : ds1_r;
     assign cpu_berr_n    = no_cop ? 1'b0 : off ? 1'b1 : berr_r;
-    wire cached = (RAM_BITS != 0) && (cpu_a >> RAM_BITS) == 32'd0;
-    assign cpu_ciin_n    = !(!hold && !cpu_as_n && !cpu_space && !cached);
+    assign cpu_ciin_n    = !(!hold && !cpu_as_n && !cpu_space && !cache_ok);
     assign cpu_avec_n    = !(!hold && !cpu_as_n && is_iack && VECTORS == 0);
 
     // Bytes of a 32-bit port from this address on (MC68030 manual, table 7-4)

@@ -71,7 +71,7 @@ emulator/third_party/musashi/m68kops.c: emulator/third_party/musashi/m68k_in.c e
 	cd $(@D) && ./m68kmake
 
 # The boot menu's list, its clock page and the driver of the clock chip
-MENU_SRCS := $(addprefix firmware/rp2350_sysctrl/src/jes16_,menu.c rtc.c clock_edit.c)
+MENU_SRCS := $(addprefix firmware/rp2350_sysctrl/src/jes16_,menu.c rtc.c clock_edit.c mac_boot.c)
 
 EMU_SRCS := \
 	emulator/src/jes16_vt100.c \
@@ -233,6 +233,12 @@ MVME_TOP_RTL := $(MVME_RTL) rtl/jes16_sd_spi.v rtl/jes16_eth_rmii_mac.v
 bitstream-mvme:
 	$(call console_bitstream,mvme147,JES16_MVME147,$(MVME_TOP_RTL))
 
+# The chips of a Macintosh IIci, its SCSI disk on the SD card
+MAC_RTL := $(addprefix rtl/mac/jes16_mac_,core.v via.v rtc.v adb.v keys.v video.v scsi.v asc.v) rtl/jes16_m68030_port.v
+.PHONY: bitstream-mac
+bitstream-mac:
+	$(call console_bitstream,mac68k,JES16_MAC,$(MAC_RTL) rtl/jes16_sd_spi.v)
+
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
@@ -289,10 +295,15 @@ test-fw:
 	  firmware/rp2350_sysctrl/tests/test_ti_keys.c \
 	  -o /tmp/jes16_test_ti_keys && /tmp/jes16_test_ti_keys && rm -f /tmp/jes16_test_ti_keys
 	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include \
-	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c mac_boot.c) \
 	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c emulator/src/jes16_ti68k.c \
 	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/virtual_rtc.c firmware/rp2350_sysctrl/tests/test_ti_system.c \
 	  -o /tmp/jes16_test_ti_system && /tmp/jes16_test_ti_system && rm -f /tmp/jes16_test_ti_system
+	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c mac_boot.c) \
+	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c \
+	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/virtual_rtc.c firmware/rp2350_sysctrl/tests/test_mac_system.c \
+	  -o /tmp/jes16_test_mac_system && /tmp/jes16_test_mac_system && rm -f /tmp/jes16_test_mac_system
 	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
 	  boot/m68k_bootrom/jes16_bootinfo.c \
 	  boot/m68k_bootrom/test_bootinfo.c \
@@ -667,7 +678,7 @@ test-ti-software:
 	done
 	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include -Iemulator/third_party/musashi \
 	  -Iboot/m68k_bootrom -DMUSASHI_CNF=\"jes16_m68kconf.h\" $(EMU_SRCS) $(TI_TMP)/software/*.o \
-	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c mac_boot.c) \
 	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c \
 	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/virtual_rtc.c firmware/rp2350_sysctrl/tests/test_ti_software.c -lm -o $(TI_TMP)/software/test
 	$(TI_TMP)/software/test "$(ROM)" $(TI_TMP)/software

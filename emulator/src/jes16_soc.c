@@ -1445,10 +1445,14 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
     /* Mode 1: Classic Macintosh IIci / System 7 (MC68030 @ 25 MHz, VIA1/RBV/ADB/NCR5380) */
     if (emu->mode == JES16_EMU_MODE_MAC_II && emu->mac.rom_loaded) {
         uint32_t budget = JES16_EMU_CPU_HZ / JES16_EMU_FPS;
-        uint32_t done = 0u;
+        uint32_t done = 0u, heard = 0u;
         while (done < budget && !emu->sys_halted) {
             uint32_t chunk = budget - done;
             if (chunk > 8192u) chunk = 8192u;
+            /* The sound keeps up with the CPU, which has to refill the chip's buffers in time */
+            const uint32_t due = (uint32_t)((uint64_t)(JES16_AUDIO_RATE / JES16_EMU_FPS) * done / budget);
+            jes16_mac_tick_audio(&emu->mac, due - heard);
+            heard = due;
             jes16_emu_update_irqs(emu);
             emu->mac.chunk_start_cycles = emu->total_cycles;
             emu->mac.chunk_budget       = chunk;
@@ -1467,7 +1471,7 @@ void jes16_emu_step_frame(jes16_emu_t *emu) {
         jes16_mac_vbl_tick(&emu->mac);
         jes16_emu_update_irqs(emu);
         jes16_mac_render_fb(emu, emu->vt.fb_rgba);
-        jes16_mac_tick_audio(&emu->mac, JES16_AUDIO_RATE / JES16_EMU_FPS);
+        jes16_mac_tick_audio(&emu->mac, JES16_AUDIO_RATE / JES16_EMU_FPS - heard);
         emu->cpu_idle = false;
         emu->led_mask = 0x03u | emu_bt_led_bit(emu); /* PWR + 68K + BT */
         return;

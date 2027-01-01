@@ -11,10 +11,12 @@
  */
 #define VB_LOW_BYTES  0x20000u
 #define VB_HIGH_BYTES 0x10100u
-#ifdef VB_LARGE /* test_ti_system.c only: too much for the simulated ARM board */
+#ifdef VB_LARGE /* test_ti_system.c and test_mac_system.c only: too much for the simulated ARM board */
 #define VB_WHOLE_BYTES 0x820000u
+#define VB_MAC_BYTES   0x80100u /* from JES16_MAC_ROM_ADDR */
 #else
 #define VB_WHOLE_BYTES 4u
+#define VB_MAC_BYTES   4u
 #endif
 
 typedef struct {
@@ -48,6 +50,7 @@ typedef struct {
     uint32_t link_bytes;     /* over the link to the FPGA */
     uint64_t clock_ns;       /* CMD_SET_CLOCK: the last one, how many, and when */
     uint32_t clocks, clock_ms;
+    uint32_t disk_start, disk_secs, disk_sets; /* CMD_DISK_AREA: the last one, and how many */
     void   (*on_delay)(void); /* time goes by for the FPGA, too */
     /* Card */
     bool     card_in, card_unreadable, card_locked;
@@ -59,6 +62,7 @@ typedef struct {
 
 extern vboard_t vb;
 extern uint8_t  vb_whole[VB_WHOLE_BYTES];
+extern uint8_t  vb_mac[VB_MAC_BYTES];
 extern const jes16_sys_hal_t vb_hal;
 extern const jes16_ipc_hal_t vb_ipc;
 

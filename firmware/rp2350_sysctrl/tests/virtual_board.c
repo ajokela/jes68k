@@ -1,9 +1,11 @@
 #include "virtual_board.h"
+#include "jes16_mac_boot.h"
 #include <assert.h>
 #include <string.h>
 
 vboard_t vb;
 uint8_t  vb_whole[VB_WHOLE_BYTES];
+uint8_t  vb_mac[VB_MAC_BYTES];
 
 /* ------------------------------------------------------------------ microSD: FAT32, one sector per cluster */
 #ifdef VB_LARGE
@@ -144,7 +146,7 @@ static void h_prog(bool high) {
         if (!vb.keeps_sdram) {
             memset(vb.low, 0xA5, sizeof(vb.low));
             memset(vb.high, 0xA5, sizeof(vb.high));
-            if (vb.whole) memset(vb_whole, 0xA5, sizeof(vb_whole));
+            if (vb.whole) { memset(vb_whole, 0xA5, sizeof(vb_whole)); memset(vb_mac, 0xA5, sizeof(vb_mac)); }
         }
         memset(vb.kb_ok, 0, sizeof(vb.kb_ok));
     }
@@ -178,6 +180,7 @@ const jes16_sys_hal_t vb_hal = {
 
 static uint8_t *cell(uint32_t a) {
     a &= ~vb.stuck_low;
+    if (vb.whole && a - JES16_MAC_ROM_ADDR < VB_MAC_BYTES) return &vb_mac[a - JES16_MAC_ROM_ADDR];
     if (vb.whole) return (a < VB_WHOLE_BYTES) ? &vb_whole[a] : NULL;
     if (a < VB_LOW_BYTES) return &vb.low[a];
     if (a >= JES16_GEN_RAM_ADDR && a < JES16_GEN_RAM_ADDR + VB_HIGH_BYTES) return &vb.high[a - JES16_GEN_RAM_ADDR];
@@ -250,6 +253,11 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
         } else if (vb.cmd == JES16_IPC_CMD_HID_EVENT) {
             vb.acc = (vb.acc << 8) | b;
             if ((vb.phase & 3u) == 0u && vb.events < 64u) vb.event[vb.events++] = vb.acc;
+        } else if (vb.cmd == JES16_IPC_CMD_DISK_AREA) {
+            if (!vb.cpu_hold) vb.violations++;
+            vb.acc = (vb.acc << 8) | b;
+            if (vb.phase == 4u) vb.disk_start = vb.acc;
+            if (vb.phase == 8u) { vb.disk_secs = vb.acc; vb.disk_sets++; }
         } else if (vb.cmd == JES16_IPC_CMD_SET_CLOCK) {
             if (!vb.cpu_hold) vb.violations++;
             vb.clock_ns = vb.phase == 1u ? b : (vb.clock_ns << 8) | b;

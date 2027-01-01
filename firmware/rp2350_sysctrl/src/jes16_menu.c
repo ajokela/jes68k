@@ -1,3 +1,4 @@
+#include "jes16_mac_boot.h"
 #include "jes16_menu.h"
 #include "jes16_genesis_boot.h"
 #include "jes16_rtc.h"
@@ -444,7 +445,7 @@ int jes16_menu_load_from_fat32(jes16_menu_t *menu, const jes16_fat32_t *fs) {
 
     /* Auto-discover any additional user ROMs / kernels across canonical microSD folders */
     scan_dir_for_roms(menu, fs, "/NETBSD",  "/JES16/BIT/VIRT68K.BIT", JES16_MODE_NETBSD_VIRT68K, "NetBSD",  0x00000000u);
-    scan_dir_for_roms(menu, fs, "/MAC",     "/JES16/BIT/MAC68K.BIT",  JES16_MODE_MAC_SYSTEM7,    "Mac68k",  0x00400000u);
+    scan_dir_for_roms(menu, fs, "/MAC",     "/JES16/BIT/MAC68K.BIT",  JES16_MODE_MAC_SYSTEM7,    "Mac IIci", 0x00000000u);
     scan_dir_for_roms(menu, fs, "/GENESIS", "/JES16/BIT/GENESIS.BIT", JES16_MODE_SEGA_GENESIS,   "Genesis", 0x00000000u);
     scan_dir_for_roms(menu, fs, "/TI68K",   "/JES16/BIT/TI68K.BIT",   JES16_MODE_TI68K_CAS,      "TI-68k",  0x00000000u);
 
@@ -824,6 +825,7 @@ static void hand_over_date(const jes16_menu_item_t *item, const jes16_sys_hal_t 
     if (rc != JES16_RTC_OK && rc != JES16_RTC_NO_BATTERY) return;
     const uint32_t s = item->clock_local ? jes16_time_local(&t) : t.utc;
     if (item->mode == JES16_MODE_NETBSD_VIRT68K) jes16_ipc_set_clock(ipc, (uint64_t)s * 1000000000u);
+    if (item->mode == JES16_MODE_MAC_SYSTEM7) jes16_ipc_set_clock(ipc, (uint32_t)(jes16_time_local(&t) + 2082844800u)); /* seconds since 1904 */
     if (item->date_addr != 0u) {
         jes16_date_t d;
         jes16_date_from_unix(s, &d);
@@ -848,6 +850,8 @@ int jes16_menu_boot_item(
     if (out_loaded_bytes) *out_loaded_bytes = 0u;
     if (item->mode == JES16_MODE_SEGA_GENESIS && !has_file) return -25; /* a console without a game shows nothing */
     if (item->mode == JES16_MODE_TI68K_CAS && !has_file) return -28;
+    const bool mac = item->mode == JES16_MODE_MAC_SYSTEM7;
+    if (mac && !has_file) return -43;
 
     /* Steps 1 and 2: the right bitstream, then hold the CPU. The Stage-1 monitor alone needs no card: then the design in
      * the flash is taken as it is. */
@@ -866,7 +870,9 @@ int jes16_menu_boot_item(
         /* CRIT-9: Re-initialize SD card in SPI mode & ramp SPI0 to 12 MHz after ECP5 release */
         int rc = (sys_hal->sd_reinit && sys_hal->sd_reinit() != 0) ? -19 : 0;
         uint32_t bytes = 0u;
-        if (rc == 0 && item->disk[0] != '\0') {
+        if (rc == 0 && mac) {
+            rc = jes16_mac_find_disk(fs, item->disk, &disk_start, &disk_secs); /* never the whole card: it might format it */
+        } else if (rc == 0 && item->disk[0] != '\0') {
             jes16_fat32_file_t d;
             rc = jes16_fat32_open(fs, item->disk, &d) != 0 ? -29 : jes16_fat32_in_one_piece(fs, &d, &disk_start, &disk_secs) - 28;
             if (rc == -28) rc = 0;
@@ -876,8 +882,9 @@ int jes16_menu_boot_item(
                 ? load_genesis_file(fs, ipc, item->payload, &bytes)
                 : (item->mode == JES16_MODE_TI68K_CAS)
                 ? jes16_ti_load_file(fs, ipc, item->payload, &bytes)
+                : mac ? jes16_mac_load(fs, ipc, item->payload, &bytes)
                 : stream_fat_file_to_sdram(fs, ipc, item->payload, item->load_addr, &bytes, NULL);
-            if (rc == 0 && item->mode == JES16_MODE_TI68K_CAS && g_ready) rc = g_ready(g_ready_ctx);
+            if (rc == 0 && (item->mode == JES16_MODE_TI68K_CAS || mac) && g_ready) rc = g_ready(g_ready_ctx);
             if (rc != 0) rc -= 20;
         }
         total_loaded += bytes;

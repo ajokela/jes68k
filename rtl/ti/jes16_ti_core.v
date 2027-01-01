@@ -98,7 +98,7 @@ module jes16_ti_core (
     reg         iack_done;
 
     jes16_m68030_port #(.NO_FPU(1)) u_bus (
-        .clk(clk_bus), .rst_n(rst_bus_n), .hold(hold),
+        .clk(clk_bus), .rst_n(rst_bus_n), .hold(hold), .cache_ok(1'b0),
         .cpu_a(cpu_a), .cpu_d_out(cpu_d_out), .cpu_d_in(cpu_d_in), .fpga_d_oe(fpga_d_oe), .cpu_rw(cpu_rw), .cpu_as_n(cpu_as_n), .cpu_ds_n(cpu_ds_n),
         .cpu_siz(cpu_siz), .cpu_fc(cpu_fc), .cpu_rmc_n(cpu_rmc_n), .cpu_data_dir(cpu_data_dir), .cpu_data_oe_n(cpu_data_oe_n),
         .cpu_dsack0_n(cpu_dsack0_n), .cpu_dsack1_n(cpu_dsack1_n), .cpu_berr_n(cpu_berr_n), .cpu_ciin_n(cpu_ciin_n), .cpu_avec_n(cpu_avec_n),

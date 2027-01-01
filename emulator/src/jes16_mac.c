@@ -430,12 +430,52 @@ static void scsi_synth_apm_sector(uint32_t lba, uint64_t hfs_secs, uint8_t *dst)
     }
 }
 
+/* Up to 128 sectors at a time go through data_buf */
+static void scsi_load(jes16_emu_t *emu) {
+    jes16_scsi_t *s = &emu->mac.scsi;
+    const bool raw_hfs = scsi_has_raw_hfs(emu);
+    const uint32_t cnt = s->blocks_left > sizeof(s->data_buf) / 512u ? (uint32_t)(sizeof(s->data_buf) / 512u) : s->blocks_left;
+    for (uint32_t i = 0u; i < cnt; i++) {
+        const uint64_t sec = s->lba + i;
+        uint8_t *dst = s->data_buf + i * 512u;
+        if (raw_hfs && sec < 64ull) scsi_synth_apm_sector((uint32_t)sec, emu->blk.disk_sectors, dst);
+        else if (!jes16_virtio_blk_read_bytes(&emu->blk, (sec - (raw_hfs ? 64ull : 0ull)) * 512ull, dst, 512u)) memset(dst, 0, 512u);
+    }
+    s->sectors_read += cnt;
+    s->lba         += cnt;
+    s->blocks_left -= cnt;
+    s->data_pos     = 0u;
+    s->data_len     = cnt * 512u;
+    s->phase        = SCSI_PHASE_DATA_IN;
+}
+
+static void scsi_wait_for_blocks(jes16_scsi_t *s) {
+    s->write_blocks = s->blocks_left > sizeof(s->data_buf) / 512u ? (uint32_t)(sizeof(s->data_buf) / 512u) : s->blocks_left;
+    s->data_pos     = 0u;
+    s->data_len     = s->write_blocks * 512u;
+    s->phase        = SCSI_PHASE_DATA_OUT;
+}
+
+static void scsi_store(jes16_emu_t *emu) {
+    jes16_scsi_t *s = &emu->mac.scsi;
+    const bool raw_hfs = scsi_has_raw_hfs(emu);
+    for (uint32_t i = 0u; i < s->write_blocks; i++) {
+        const uint64_t sec = s->lba + i;
+        if (raw_hfs && sec < 64ull) continue;                         /* the partition map is not part of the file */
+        (void)jes16_virtio_blk_write_bytes(&emu->blk, (sec - (raw_hfs ? 64ull : 0ull)) * 512ull, s->data_buf + i * 512u, 512u);
+    }
+    s->sectors_written += s->write_blocks;
+    s->lba         += s->write_blocks;
+    s->blocks_left -= s->write_blocks;
+}
+
 static void scsi_execute_cdb(jes16_emu_t *emu) {
     jes16_scsi_t *s = &emu->mac.scsi;
     uint8_t op = s->cdb[0];
     s->cmds_executed++;
     s->data_len    = 0u;
     s->data_pos    = 0u;
+    s->blocks_left = 0u;
     s->status_byte = 0x00u; /* GOOD */
     s->msg_byte    = 0x00u; /* COMMAND COMPLETE */
 
@@ -456,7 +496,7 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
         case 0x03u: { /* REQUEST SENSE */
             uint32_t alloc = s->cdb[4] ? s->cdb[4] : 18u;
             if (alloc > 64u) alloc = 64u;
-            memset(s->data_buf, 0, alloc);
+            memset(s->data_buf, 0, 64u);
             s->data_buf[0]  = 0x70u;
             s->data_buf[2]  = s->sense_key;
             s->data_buf[7]  = 10u;
@@ -471,17 +511,15 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
             uint32_t alloc = s->cdb[4];
             if (alloc == 0u) alloc = 36u;
             if (alloc > 96u) alloc = 96u;
-            memset(s->data_buf, 0, alloc);
-            if (alloc >= 36u) {
-                s->data_buf[0] = 0x00u; /* Direct-access hard disk */
-                s->data_buf[1] = 0x00u; /* Fixed */
-                s->data_buf[2] = 0x01u; /* SCSI-1 */
-                s->data_buf[3] = 0x01u; /* CCS response */
-                s->data_buf[4] = 31u;   /* Additional length */
-                memcpy(s->data_buf + 8,  "QUANTUM ", 8u);
-                memcpy(s->data_buf + 16, "FIREBALL JES-68K", 16u);
-                memcpy(s->data_buf + 32, "1.00", 4u);
-            }
+            memset(s->data_buf, 0, 96u);
+            s->data_buf[0] = 0x00u; /* Direct-access hard disk */
+            s->data_buf[1] = 0x00u; /* Fixed */
+            s->data_buf[2] = 0x01u; /* SCSI-1 */
+            s->data_buf[3] = 0x01u; /* CCS response */
+            s->data_buf[4] = 31u;   /* Additional length */
+            memcpy(s->data_buf + 8,  "QUANTUM ", 8u);
+            memcpy(s->data_buf + 16, "FIREBALL JES-68K", 16u);
+            memcpy(s->data_buf + 32, "1.00", 4u);
             s->data_len = alloc;
             s->phase = SCSI_PHASE_DATA_IN;
             break;
@@ -504,11 +542,11 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
             uint8_t page = s->cdb[2] & 0x3Fu;
             uint32_t alloc = s->cdb[4] ? s->cdb[4] : 36u;
             if (alloc > 128u) alloc = 128u;
-            memset(s->data_buf, 0, alloc);
+            memset(s->data_buf, 0, 128u);
             s->data_buf[0] = (uint8_t)(alloc - 1u);
             s->data_buf[3] = 8u; /* Block descriptor len */
             s->data_buf[9] = 0x02u; /* 512 bytes/block */
-            if (page == 0x30u && alloc >= 36u) {
+            if (page == 0x30u) {
                 s->data_buf[12] = 0x30u;
                 s->data_buf[13] = 22u;
                 memcpy(s->data_buf + 14, "APPLE COMPUTER, INC   ", 22u);
@@ -530,24 +568,10 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
                       ((uint64_t)s->cdb[4] << 8)  | s->cdb[5];
                 cnt = ((uint32_t)s->cdb[7] << 8) | s->cdb[8];
             }
-            if (cnt * 512u > sizeof(s->data_buf)) cnt = (uint32_t)(sizeof(s->data_buf) / 512u);
             if (cnt == 0u) { s->phase = SCSI_PHASE_STATUS; break; }
-            if (raw_hfs) {
-                for (uint32_t i = 0u; i < cnt; i++) {
-                    uint64_t sec = lba + i;
-                    uint8_t *dst = s->data_buf + i * 512u;
-                    if (sec < 64ull) {
-                        scsi_synth_apm_sector((uint32_t)sec, total_secs, dst);
-                    } else if (!jes16_virtio_blk_read_bytes(&emu->blk, (sec - 64ull) * 512ull, dst, 512u)) {
-                        memset(dst, 0, 512u);
-                    }
-                }
-            } else if (!jes16_virtio_blk_read_bytes(&emu->blk, lba * 512ull, s->data_buf, cnt * 512u)) {
-                memset(s->data_buf, 0, cnt * 512u);
-            }
-            s->sectors_read += cnt;
-            s->data_len = cnt * 512u;
-            s->phase = SCSI_PHASE_DATA_IN;
+            s->lba = lba;
+            s->blocks_left = cnt;
+            scsi_load(emu);
             break;
         }
 
@@ -563,13 +587,10 @@ static void scsi_execute_cdb(jes16_emu_t *emu) {
                       ((uint64_t)s->cdb[4] << 8)  | s->cdb[5];
                 cnt = ((uint32_t)s->cdb[7] << 8) | s->cdb[8];
             }
-            if (cnt * 512u > sizeof(s->data_buf)) cnt = (uint32_t)(sizeof(s->data_buf) / 512u);
             if (cnt == 0u) { s->phase = SCSI_PHASE_STATUS; break; }
-            s->write_lba    = lba;
-            s->write_blocks = cnt;
-            s->data_len     = cnt * 512u;
-            s->data_pos     = 0u;
-            s->phase        = SCSI_PHASE_DATA_OUT;
+            s->lba = lba;
+            s->blocks_left = cnt;
+            scsi_wait_for_blocks(s);
             break;
         }
 
@@ -589,7 +610,10 @@ static uint8_t scsi_read_data_byte(jes16_emu_t *emu, bool auto_ack) {
         val = s->data_buf[s->data_pos];
         if (auto_ack) {
             s->data_pos++;
-            if (s->data_pos >= s->data_len) s->phase = SCSI_PHASE_STATUS;
+            if (s->data_pos >= s->data_len) {
+                if (s->blocks_left) scsi_load(emu);
+                else                s->phase = SCSI_PHASE_STATUS;
+            }
         }
     } else if (s->phase == SCSI_PHASE_STATUS) {
         val = s->status_byte;
@@ -615,25 +639,16 @@ static void scsi_write_data_byte(jes16_emu_t *emu, uint8_t val, bool auto_ack) {
     } else if (s->phase == SCSI_PHASE_DATA_OUT) {
         if (s->data_pos < s->data_len) s->data_buf[s->data_pos++] = val;
         if (s->data_pos >= s->data_len) {
-            if (scsi_has_raw_hfs(emu)) {
-                for (uint32_t i = 0u; i < s->write_blocks; i++) {
-                    uint64_t sec = s->write_lba + i;
-                    if (sec >= 64ull) {
-                        (void)jes16_virtio_blk_write_bytes(&emu->blk, (sec - 64ull) * 512ull, s->data_buf + i * 512u, 512u);
-                    }
-                }
-            } else {
-                (void)jes16_virtio_blk_write_bytes(&emu->blk, s->write_lba * 512ull, s->data_buf, s->data_len);
-            }
-            s->sectors_written += s->write_blocks;
-            s->phase = SCSI_PHASE_STATUS;
+            scsi_store(emu);
+            if (s->blocks_left) scsi_wait_for_blocks(s);
+            else                s->phase = SCSI_PHASE_STATUS;
         }
     }
 }
 
 static void ncr5380_check_select(jes16_scsi_t *s) {
     /* Authentic NCR 5380 Selection: SEL asserted, Data Bus driven, not in Arbitration, target ID 0 only */
-    if (!s->bsy && (s->icr & 0x04u) && (s->icr & 0x01u) && !(s->mr2 & 0x01u)) {
+    if (!s->bsy && !(s->icr & 0x80u) && (s->icr & 0x04u) && (s->icr & 0x01u) && !(s->mr2 & 0x01u)) {
         uint8_t target_bits = s->out_data & 0x7Fu; /* Exclude initiator ID 7 (bit 7) */
         if (target_bits == 0x01u) {
             s->bsy       = true;
@@ -765,8 +780,9 @@ static uint8_t asc_read(jes16_asc_t *a, uint32_t off) {
     if (off == 0x801u) return a->mode;
     if (off == 0x802u) return a->ctrl;
     if (off == 0x804u) {
-        /* FIFO IRQ status: report half-empty so Mac Sound Manager feeds audio smoothly */
-        return (a->fa_cnt < 512u ? 0x01u : 0x00u) | (a->fb_cnt < 512u ? 0x04u : 0x00u);
+        /* Left: less than half full, full; right: the same. Software writes until it is full */
+        return (uint8_t)((a->fa_cnt < 512u ? 0x01u : 0u) | (a->fa_cnt == 1024u ? 0x02u : 0u) |
+                         (a->fb_cnt < 512u ? 0x04u : 0u) | (a->fb_cnt == 1024u ? 0x08u : 0u));
     }
     if (off >= 0x800u && off < 0x840u) return a->regs[off - 0x800u];
     return 0u;
@@ -821,50 +837,50 @@ static void asc_write(jes16_asc_t *a, uint32_t off, uint8_t val) {
     }
 }
 
+/* One sample of the sound chip. In FIFO mode it asks for more when a buffer has become less than half full, and once more
+   when the last sample is gone; the flag goes into the RBV. */
+void jes16_mac_asc_step(jes16_mac_t *mac) {
+    jes16_asc_t *a = &mac->asc;
+    int l = 0, r = 0;                                           /* 10 bits, signed */
+    if (a->mode == 1u) {
+        bool wants = false;
+        if (a->fa_cnt > 0u) {
+            l = ((int)a->fifo_a[a->fa_head] - 128) * 4;
+            a->fa_head = (uint16_t)((a->fa_head + 1u) & 1023u); a->fa_cnt--;
+            if (a->fa_cnt == 511u || a->fa_cnt == 0u) wants = true;
+        }
+        r = l;
+        if (a->fb_cnt > 0u) {
+            r = ((int)a->fifo_b[a->fb_head] - 128) * 4;
+            a->fb_head = (uint16_t)((a->fb_head + 1u) & 1023u); a->fb_cnt--;
+            if (a->fb_cnt == 511u || a->fb_cnt == 0u) wants = true;
+        }
+        if (wants) mac->rbv.ifr |= 0x10u;
+    } else if (a->mode == 2u) {
+        /* Four voices, each with its own 512 samples: the startup chime */
+        for (int c = 0; c < 4; c++) {
+            if (a->wt_inc[c] == 0u) continue;
+            a->wt_phase[c] += a->wt_inc[c];
+            const uint32_t idx = (a->wt_phase[c] >> 15) & 0x1FFu;
+            l += (int)((c < 2) ? a->fifo_a[c * 512 + idx] : a->fifo_b[(c - 2) * 512 + idx]) - 128;
+        }
+        r = l;
+    }
+    a->out_l = (int16_t)((l * (a->volume >> 5) * 33) >> 2);
+    a->out_r = (int16_t)((r * (a->volume >> 5) * 33) >> 2);
+}
+
 void jes16_mac_tick_audio(jes16_mac_t *mac, uint32_t samples) {
     jes16_asc_t *a = &mac->asc;
-    /* ASC native rate is 22254.545 Hz -> ~0.504638 ASC ticks per 44.1 kHz output sample */
     for (uint32_t i = 0u; i < samples; i++) {
-        float fl = 0.0f, fr = 0.0f;
         a->sample_accum += 22254.545 / 44100.0;
-        bool step = false;
-        if (a->sample_accum >= 1.0) { a->sample_accum -= 1.0; step = true; }
-
-        if (a->mode == 1u) {
-            /* FIFO Mode (System 7 Sound Manager & Startup Chime!) */
-            uint8_t sl = 0x80u, sr = 0x80u;
-            if (a->fa_cnt > 0u) {
-                sl = a->fifo_a[a->fa_head];
-                if (step) { a->fa_head = (uint16_t)((a->fa_head + 1u) & 1023u); a->fa_cnt--; }
-            }
-            if (a->fb_cnt > 0u) {
-                sr = a->fifo_b[a->fb_head];
-                if (step) { a->fb_head = (uint16_t)((a->fb_head + 1u) & 1023u); a->fb_cnt--; }
-            } else {
-                sr = sl;
-            }
-            fl = ((float)sl - 128.0f) / 128.0f * 0.45f;
-            fr = ((float)sr - 128.0f) / 128.0f * 0.45f;
-        } else if (a->mode == 2u) {
-            /* 4-Channel Wavetable Synthesizer (Classic Mac IIci Startup Chime!) */
-            float mix = 0.0f;
-            for (int c = 0; c < 4; c++) {
-                if (a->wt_inc[c] != 0u) {
-                    if (step) a->wt_phase[c] += a->wt_inc[c];
-                    uint32_t idx = (a->wt_phase[c] >> 15) & 0x1FFu;
-                    uint8_t s8 = (c < 2) ? a->fifo_a[c * 512 + idx] : a->fifo_b[(c - 2) * 512 + idx];
-                    mix += ((float)s8 - 128.0f) / 128.0f * 0.18f;
-                }
-            }
-            fl = fr = mix;
-        }
-
+        if (a->sample_accum >= 1.0) { a->sample_accum -= 1.0; jes16_mac_asc_step(mac); }
         if (a->audio_count == JES16_MAC_AUDIO_FRAMES) {
             a->audio_head = (a->audio_head + 1u) % JES16_MAC_AUDIO_FRAMES;
             a->audio_count--;
         }
-        a->audio_l[a->audio_tail] = (int16_t)(fl * 32767.0f);
-        a->audio_r[a->audio_tail] = (int16_t)(fr * 32767.0f);
+        a->audio_l[a->audio_tail] = a->out_l;
+        a->audio_r[a->audio_tail] = a->out_r;
         a->audio_tail = (a->audio_tail + 1u) % JES16_MAC_AUDIO_FRAMES;
         a->audio_count++;
     }

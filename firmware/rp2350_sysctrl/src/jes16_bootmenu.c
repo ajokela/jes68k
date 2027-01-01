@@ -16,6 +16,9 @@ static const char *error_text(int rc) {
     case -29:  return "The file for its disk is not on the microSD card";
     case -30:  return "Its disk file is in pieces: copy it to an empty card";
     case -28:  return "Put a calculator's ROM dump or .89U file in /TI68K";
+    case -41:  return "Not the ROM of a Macintosh IIci, or damaged";
+    case -42:  return "Its disk image has no partition map: see MAC/README.TXT";
+    case -43:  return "No ROM chosen: put your Mac IIci's in /MAC";
     case -26:
     case JES16_DOCK_ERR_SAVE:       return "Its save on the microSD card is not readable";
     case -23:
@@ -164,9 +167,21 @@ static void store_save(jes16_bootmenu_t *bm, uint32_t now_ms) {
     else bm->saves.retry_ms = 0u; /* the next card gets its chance at once */
 }
 
+/* The CPU is held, so the card is ours */
+static void store_mac_settings(jes16_bootmenu_t *bm) {
+    jes16_fat32_t fs;
+    if (!bm->mac.dirty || !bm->write_sector || !bm->hal->sd_card_present()) return;
+    bm->hal->sd_spi_claim(true);
+    bm->sys->sd_bus_owned_by_rp = true;
+    if (bm->mount(bm->ctx, &fs) == 0) (void)jes16_mac_settings_store(&bm->mac, &fs, bm->write_sector);
+    bm->hal->sd_spi_claim(false);
+    bm->sys->sd_bus_owned_by_rp = false;
+}
+
 /* The game is in SDRAM, the CPU not let go yet */
 static int on_game_ready(void *ctx) {
     jes16_bootmenu_t *bm = (jes16_bootmenu_t *)ctx;
+    if (bm->sys->active_mode == JES16_MODE_MAC_SYSTEM7) { jes16_mac_settings_begin(&bm->mac, bm->ipc); return 0; }
     if (!jes16_saves_begin(&bm->saves, bm->ipc, bm->started_ms)) return 0;
     const int rc = bm->hal->sd_card_present() ? with_card(bm, bm->started_ms, false) : -100;
     if (rc == -100) {
@@ -205,6 +220,8 @@ static void let_it_finish(jes16_bootmenu_t *bm) {
 /* The CPU has just been stopped for good: what is not on the card yet goes there now */
 static void save_the_rest(jes16_bootmenu_t *bm, uint32_t now_ms) {
     uint32_t count = 0u;
+    jes16_mac_settings_look(&bm->mac, bm->ipc);
+    store_mac_settings(bm);
     const bool ti = jes16_saves_count(&bm->saves, bm->ipc, &count);
     if (ti) bm->hal->delay_ms(10u); /* the FPGA finishes a block that is being erased */
     if (ti && jes16_saves_count(&bm->saves, bm->ipc, &count) && count != bm->saves.stored) {
@@ -214,12 +231,13 @@ static void save_the_rest(jes16_bootmenu_t *bm, uint32_t now_ms) {
 }
 
 void jes16_bootmenu_leave_game(jes16_bootmenu_t *bm, uint32_t now_ms) {
-    if (!bm->open && bm->saves.active) {
+    if (!bm->open && (bm->saves.active || bm->mac.active)) {
         let_it_finish(bm);
         if (jes16_ipc_acquire_cpu_hold(bm->ipc, bm->hal->delay_ms, 25u)) save_the_rest(bm, now_ms);
     }
     bm->saves.active = false;
     bm->ti.active    = false;
+    bm->mac.active   = false;
 }
 
 int jes16_bootmenu_open(jes16_bootmenu_t *bm, uint32_t now_ms, bool by_hand) {
@@ -242,10 +260,12 @@ int jes16_bootmenu_open(jes16_bootmenu_t *bm, uint32_t now_ms, bool by_hand) {
     jes16_ipc_send_hid_input(bm->ipc, 0u, 0u, 0u, 0, 0); /* what is held down now is not meant for the next system */
 
     jes16_fat32_t fs;
+    if (was_open && card_in) store_mac_settings(bm);
     if (was_open && card_in && bm->saves.active && bm->saves.dirty) store_save(bm, now_ms); /* another card, another try */
     if (card_in && mount_card(bm, &fs, true) == 0) {
         if (by_hand) bm->menu->countdown_active = false;
-        if (bm->saves.active && bm->saves.dirty) set_message(bm, bm->saves.ti ? "Archive NOT saved: is the card write-protected or full?" : "Game NOT saved: is the microSD card write-protected or full?");
+        if (bm->mac.dirty) set_message(bm, "The Mac's settings are NOT saved: card write-protected or full?");
+        else if (bm->saves.active && bm->saves.dirty) set_message(bm, bm->saves.ti ? "Archive NOT saved: is the card write-protected or full?" : "Game NOT saved: is the microSD card write-protected or full?");
         else if (bm->saves.active && bm->saves.beside) {
             char msg[64];
             snprintf(msg, sizeof(msg), "Other save kept, this one is in %s", strrchr(bm->saves.path, '/') + 1);

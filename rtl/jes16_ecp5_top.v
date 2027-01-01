@@ -465,6 +465,59 @@ module jes16_ecp5_top (
     assign eth_mdio  = 1'bZ;
     assign ipc_irq_n = 1'b1;
     assign led_eth   = 1'b0;
+`elsif JES16_MAC
+    // ------------------------------------------------------------------------
+    // 5. The chips of a Macintosh IIci around the MC68030. Its hard disk is a file on the microSD card, and it has no network.
+    // ------------------------------------------------------------------------
+    wire        op_req, op_write, op_done, op_err, buf_we;
+    wire [31:0] op_lba;
+    wire [8:0]  buf_waddr, buf_raddr;
+    wire [7:0]  buf_wdata, buf_rdata;
+
+    jes16_mac_core u_mac (
+        .clk_sys(clk_sys_50m), .clk_bus(clk_bus_100m), .rst_n(sys_rst_n), .rst_bus_n(rst_100m_n), .hold(ipc_cpu_hold),
+        .clock_set(ipc_clock_set), .clock_seconds(ipc_clock_ns[31:0]),          // the RP2350B sends the Mac's own seconds
+        .evt_valid(evt_valid), .evt_data(evt_data), .pcm_left(pcm_left), .pcm_right(pcm_right),
+        .cpu_a(fpga_a_bus), .cpu_d_out(fpga_d_in), .cpu_d_in(fpga_d_out), .fpga_d_oe(fpga_d_oe),
+        .cpu_rw(fpga_rw), .cpu_as_n(fpga_as_n), .cpu_ds_n(fpga_ds_n), .cpu_siz({fpga_siz1, fpga_siz0}),
+        .cpu_fc({fpga_fc2, fpga_fc1, fpga_fc0}), .cpu_rmc_n(fpga_rmc_n),
+        .cpu_data_dir(fpga_data_dir), .cpu_data_oe_n(fpga_data_oe_n), .cpu_dsack0_n(fpga_dsack0_n), .cpu_dsack1_n(fpga_dsack1_n),
+        .cpu_berr_n(fpga_berr_n), .cpu_ciin_n(fpga_ciin_n), .cpu_avec_n(fpga_avec_n), .ipl_n(fpga_ipl_n),
+        .cpu_req(cpu_req), .cpu_we(cpu_we), .cpu_word_addr(cpu_addr), .cpu_be(cpu_be), .cpu_wdata(cpu_wdata), .cpu_ack(cpu_ack),
+        .vid_req(vid_req), .vid_urgent(vid_urgent), .vid_word_addr(vid_addr), .vid_rvalid(sdram_rvalid), .vid_ack(vid_ack), .sdram_rdata(sdram_rdata),
+        .disk_secs(disk_secs), .disk_req(op_req), .disk_write(op_write), .disk_lba(op_lba), .disk_done(op_done), .disk_err(op_err),
+        .buf_we(buf_we), .buf_waddr(buf_waddr), .buf_wdata(buf_wdata), .buf_raddr(buf_raddr), .buf_rdata(buf_rdata),
+        .pix_x(hdmi_pix_x), .pix_y(hdmi_pix_y), .vid_r(sys_r), .vid_g(sys_g), .vid_b(sys_b)
+    );
+    assign sys_pic = !ipc_cpu_hold;
+
+    // The microSD card belongs to the RP2350B while the boot menu is on the screen
+    wire sd_clk_drv, sd_cmd_drv, sd_d3_drv;
+    assign sd_clk = ipc_cpu_hold ? 1'bZ : sd_clk_drv;
+    assign sd_cmd = ipc_cpu_hold ? 1'bZ : sd_cmd_drv;
+    assign sd_d3  = ipc_cpu_hold ? 1'bZ : sd_d3_drv;
+    jes16_sd_spi u_sd (
+        .clk_50m(clk_sys_50m), .rst_n(sys_rst_n && !ipc_cpu_hold), .area_start(disk_start), .area_secs(disk_secs),
+        .op_req(op_req), .op_write(op_write), .op_lba(op_lba), .op_done(op_done), .op_err(op_err),
+        .buf_we(buf_we), .buf_waddr(buf_waddr), .buf_wdata(buf_wdata), .buf_raddr(buf_raddr), .buf_rdata(buf_rdata),
+        .sd_clk(sd_clk_drv), .sd_mosi(sd_cmd_drv), .sd_miso(sd_d0), .sd_cs_n(sd_d3_drv), .sd_cd_n(sd_cd_n),
+        .sd_ready(sd_ready), .sectors_read_cnt(), .sectors_written_cnt()
+    );
+
+    assign tty_tx_valid   = ipc_tty_valid;
+    assign tty_tx_data    = ipc_tty_data;
+    assign cpu_rests      = 1'b0;
+    assign fpga_br_n      = 1'b1;
+    assign cpu_halt_req_n = 1'b1;
+    assign cpu_sw_rst_n   = 1'b1;
+    assign {blk_req, blk_we, blk_addr, blk_be, blk_wdata}      = 63'd0;
+    assign {net0_req, net0_we, net0_addr, net0_be, net0_wdata} = 63'd0;
+    assign {net1_req, net1_we, net1_addr, net1_be, net1_wdata} = 63'd0;
+    assign {eth_txd1, eth_txd0, eth_txen, eth1_txd1, eth1_txd0, eth1_txen, eth_mdc, eth_rst_n} = 8'd0;
+    assign eth_mdio  = 1'bZ;
+    assign ipc_irq_n = 1'b1;
+    assign led_z80   = 1'b0;
+    assign led_eth   = sd_ready;
 `elsif JES16_MVME147
     // ------------------------------------------------------------------------
     // 5. A Motorola MVME147 around the MC68030, for OpenBSD/mvme68k: serial console, SCSI disk (a file on the microSD card),

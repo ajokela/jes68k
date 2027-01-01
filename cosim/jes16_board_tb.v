@@ -317,6 +317,8 @@ module jes16_board_tb (
     assign mon_sd_ready        = u_dut.sd_ready;
 `ifdef JES16_CONSOLE
     assign {mon_eth0_link_up, mon_eth1_link_up} = 2'b00;
+`elsif JES16_MAC
+    assign {mon_eth0_link_up, mon_eth1_link_up} = 2'b00;
 `elsif JES16_MVME147
     assign {mon_eth0_link_up, mon_eth1_link_up} = {u_dut.eth0_link_up, 1'b0};
 `else

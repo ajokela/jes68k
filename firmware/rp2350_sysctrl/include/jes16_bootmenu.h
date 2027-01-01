@@ -6,6 +6,7 @@
 #include "jes16_hotkey.h"
 #include "jes16_menu.h"
 #include "jes16_saves.h"
+#include "jes16_mac_boot.h"
 #include "jes16_ti.h"
 
 /*
@@ -38,6 +39,7 @@ typedef struct {
     uint32_t         shown_percent;
     jes16_saves_t    saves;                                         /* battery RAM of the game that runs, or ran last */
     uint32_t         started_ms;
+    jes16_mac_settings_t mac;                                       /* of the Macintosh that runs, or ran last */
     jes16_ti_input_t ti;                                            /* .active: keys and gamepads go to a TI calculator */
 } jes16_bootmenu_t;
 
