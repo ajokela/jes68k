@@ -168,6 +168,7 @@ test-emu:
 	  /tmp/jes16_emu_obj/*.o -lm -o /tmp/jes16_test_ti68k && /tmp/jes16_test_ti68k && rm -rf /tmp/jes16_emu_obj /tmp/jes16_test_emu /tmp/jes16_test_ti68k
 	node emulator/tests/test_wasm.mjs
 	python3 tools/jes16_dev_server.py --selftest
+	python3 tools/test_net_relay.py
 
 # Needs Python Playwright and Google Chrome, so it is not part of "make test".
 # If your python3 has no Playwright: make test-page PAGE_PYTHON=/path/to/python3

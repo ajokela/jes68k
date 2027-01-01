@@ -22,6 +22,7 @@ import base64
 import hashlib
 import hmac
 import ipaddress
+import json
 import mimetypes
 import os
 import socket
@@ -29,18 +30,18 @@ import struct
 import sys
 import time
 import urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Any, Coroutine, Optional
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_WEB_DIR = ROOT / "emulator" / "web"
 WS_MAGIC = b"258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
-BLOCKED_PUBLIC_PORTS = frozenset({
-    25, 465, 587,          # SMTP / mail relay abuse
-    135, 137, 138, 139, 445,  # NetBIOS / SMB
-    1433, 1521, 3306, 3389, 5432, 5900, 6379, 9200, 11211, 27017,  # DB / RDP / VNC
-})
+# Public mode: web pages from anywhere, telnet only to the hosts of RelayLimits.telnet_hosts, nothing else
+PUBLIC_WEB_PORTS = frozenset({80, 443})
+TELNET_PORT = 23
 
 _NON_PUBLIC_NETS = (
     ipaddress.IPv4Network("0.0.0.0/8"),
@@ -60,6 +61,31 @@ _NON_PUBLIC_NETS = (
 )
 
 PUBLIC_DNS_SERVERS = ("1.1.1.1", "8.8.8.8")
+WS_MAX_MESSAGE = 65536     # the largest real message is one Ethernet frame
+# Public mode: the other side may take this long to read what it was sent, and a closed connection to deliver the rest
+DRAIN_SECONDS, LINGER_SECONDS = 30.0, 20.0
+
+
+@dataclass(frozen=True)
+class RelayLimits:
+    """What one visitor, and all visitors together, may use in public mode."""
+
+    telnet_hosts: tuple[str, ...] = ()
+    blocked_dests: tuple[str, ...] = ()          # public addresses of the operator's own servers
+    opens_burst: float = 12.0                    # opening the relay itself; the page tries again every 4 s
+    opens_per_second: float = 0.25
+    connects_burst: float = 30.0                 # connections to web sites
+    connects_per_second: float = 2.0
+    lookups_burst: float = 40.0
+    lookups_per_second: float = 4.0
+    pings_burst: float = 10.0
+    pings_per_second: float = 2.0
+    bytes_per_second: int = 262144               # both directions together
+    visitor_bytes_per_day: int = 100_000_000
+    total_bytes_per_day: int = 1_000_000_000
+    visitor_connects_per_day: int = 1000
+    total_connects_per_day: int = 10000
+    state_file: Optional[Path] = None            # today's totals, so that a restart does not reset them
 
 
 def is_public_ipv4(ip_u32: int) -> bool:
@@ -71,6 +97,202 @@ def is_public_ipv4(ip_u32: int) -> bool:
     if not addr.is_global:
         return False
     return not any(addr in net for net in _NON_PUBLIC_NETS)
+
+
+def _utc_day() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+def visitor_key(address: str) -> str:
+    """One visitor: an IPv4 address, or the /56 that a home usually gets with IPv6."""
+    try:
+        ip = ipaddress.ip_address(address.strip().strip("[]"))
+    except ValueError:
+        return "unknown"
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.IPv6Network((ip, 56), strict=False))
+    return str(ip)
+
+
+class TokenBucket:
+    def __init__(self, burst: float, per_second: float) -> None:
+        self.burst, self.per_second = burst, per_second
+        self.tokens, self.at = burst, time.monotonic()
+
+    def _refill(self) -> None:
+        now = time.monotonic()
+        self.tokens = min(self.burst, self.tokens + (now - self.at) * self.per_second)
+        self.at = now
+
+    def take(self) -> bool:
+        self._refill()
+        if self.tokens < 1.0:
+            return False
+        self.tokens -= 1.0
+        return True
+
+    def debt(self, amount: float) -> float:
+        """Takes the amount in any case; returns the seconds until it is paid off."""
+        self._refill()
+        self.tokens -= amount
+        return 0.0 if self.tokens >= 0 or self.per_second <= 0 else -self.tokens / self.per_second
+
+
+class Visitor:
+    """Everything counted per visitor. It outlives the connection, so reconnecting does not reset it."""
+
+    def __init__(self, lim: RelayLimits) -> None:
+        self.opens = TokenBucket(lim.opens_burst, lim.opens_per_second)
+        self.connects = TokenBucket(lim.connects_burst, lim.connects_per_second)
+        self.lookups = TokenBucket(lim.lookups_burst, lim.lookups_per_second)
+        self.pings = TokenBucket(lim.pings_burst, lim.pings_per_second)
+        self.speed = TokenBucket(2.0 * lim.bytes_per_second, lim.bytes_per_second)
+        self.lookups_open = asyncio.Semaphore(3)     # of the 12 threads that all visitors share
+        self.pings_open = asyncio.Semaphore(2)       # of 6
+        self.frames = TokenBucket(1000.0, 500.0)     # tiny frames cost time, not bytes
+        self.waiting = 0                             # lookups and pings that are not finished
+        self.bytes_today = 0
+        self.connects_today = 0
+
+
+class RelayGuard:
+    """Keeps the limits of the public relay."""
+
+    SAVE_EVERY = 5_000_000        # bytes that a sudden stop may forget
+    MAX_WAITING = 64              # unfinished lookups and pings per visitor
+    OVER_LIMIT_SPEED = 2048       # bytes per second that are still read from a visitor whose day is used up
+    MAX_VISITORS = 20000
+
+    def __init__(self, lim: RelayLimits) -> None:
+        self.lim = lim
+        self.day = _utc_day()
+        self.total_bytes = 0
+        self.total_connects = 0
+        self.visitors: dict[str, Visitor] = {}
+        self.blocked = {str_to_ip(x) for x in lim.blocked_dests}
+        self.telnet_ips: set[int] = set()
+        self.named_checked = -1e9
+        self.named_lock = asyncio.Lock()
+        self.saved = (self.day, 0, 0)
+        self.dns_pool = ThreadPoolExecutor(12, "dns")
+        self.ping_pool = ThreadPoolExecutor(6, "ping")
+        self._load()
+
+    # ---- today's amounts ----
+    def _load(self) -> None:
+        if self.lim.state_file is None:
+            return
+        try:
+            d = json.loads(self.lim.state_file.read_text())
+            if d["day"] == self.day:
+                self.total_bytes, self.total_connects = int(d["bytes"]), int(d["connects"])
+                self.saved = (self.day, self.total_bytes, self.total_connects)
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+
+    def save(self) -> None:
+        now = (self.day, self.total_bytes, self.total_connects)
+        if self.lim.state_file is None or now == self.saved:
+            return
+        self.saved = now                  # also if it fails: the next try comes later, not with every frame
+        tmp = self.lim.state_file.with_suffix(".new")
+        try:
+            tmp.write_text(json.dumps({"day": now[0], "bytes": now[1], "connects": now[2]}))
+            tmp.replace(self.lim.state_file)
+        except OSError as e:
+            print(f"  [limit] today's totals not saved: {e}", flush=True)
+
+    def _today(self) -> None:
+        day = _utc_day()
+        if day != self.day:
+            self.day, self.total_bytes, self.total_connects = day, 0, 0
+            self.visitors = {
+                k: v for k, v in self.visitors.items() if time.monotonic() - v.speed.at < 3600.0
+            }
+            for v in self.visitors.values():
+                v.bytes_today = v.connects_today = 0
+
+    def visitor(self, key: str) -> Visitor:
+        self._today()
+        v = self.visitors.get(key)
+        if v is None:
+            if len(self.visitors) >= self.MAX_VISITORS:
+                key = "everyone else"
+                v = self.visitors.get(key)
+            if v is None:
+                v = self.visitors[key] = Visitor(self.lim)
+        return v
+
+    def day_used_up(self, v: Visitor) -> bool:
+        self._today()
+        return (
+            v.bytes_today >= self.lim.visitor_bytes_per_day or self.total_bytes >= self.lim.total_bytes_per_day
+        )
+
+    async def count(self, v: Visitor, nbytes: int, frames: int = 0) -> bool:
+        """Counts what a visitor sends or gets, and slows down to the set speed. False: the day is used up."""
+        self._today()
+        before = self.day_used_up(v)
+        v.bytes_today += nbytes
+        if not before:
+            self.total_bytes += nbytes
+        if self.day != self.saved[0] or self.total_bytes - self.saved[1] > self.SAVE_EVERY:
+            self.save()
+        used_up = self.day_used_up(v)
+        if used_up and not before:
+            who = "all visitors" if self.total_bytes >= self.lim.total_bytes_per_day else "one visitor"
+            print(f"  [limit] today's data is used up for {who}", flush=True)
+        wait = max(v.speed.debt(nbytes), v.frames.debt(frames))
+        if used_up:
+            wait = max(wait, nbytes / self.OVER_LIMIT_SPEED)
+        if wait > 0.002:
+            await asyncio.sleep(min(wait, 40.0))
+        return not used_up
+
+    def may_connect(self, v: Visitor) -> Optional[bool]:
+        """None: too fast. The guest asks again by itself."""
+        if (
+            self.day_used_up(v)
+            or v.connects_today >= self.lim.visitor_connects_per_day
+            or self.total_connects >= self.lim.total_connects_per_day
+        ):
+            return False
+        if not v.connects.take():
+            return None
+        v.connects_today += 1
+        self.total_connects += 1
+        return True
+
+    # ---- where to ----
+    async def dest_allowed(self, dst_ip: int, dport: int) -> bool:
+        if not is_public_ipv4(dst_ip) or dst_ip in self.blocked:
+            return False
+        if dport in PUBLIC_WEB_PORTS:
+            return True
+        return dport == TELNET_PORT and await self._is_telnet_host(dst_ip)
+
+    async def _is_telnet_host(self, dst_ip: int) -> bool:
+        async with self.named_lock:
+            if dst_ip not in self.telnet_ips and time.monotonic() - self.named_checked > 60.0:
+                self.named_checked = time.monotonic()
+                loop = asyncio.get_running_loop()
+                found: set[int] = set()
+                for host in self.lim.telnet_hosts:
+                    try:       # everything else of this visitor waits here as well, so not for long
+                        found.update(
+                            await asyncio.wait_for(
+                                loop.run_in_executor(self.dns_pool, _sync_public_dns_a, host, 1.0), 2.0
+                            )
+                        )
+                    except asyncio.TimeoutError:
+                        pass
+                if found:
+                    self.telnet_ips = found
+                else:
+                    self.named_checked -= 50.0          # try again in 10 s
+        return dst_ip in self.telnet_ips
 
 
 def _skip_dns_name(buf: bytes, pos: int) -> int:
@@ -157,6 +379,14 @@ MIME_OVERRIDES = {
 }
 
 
+def _drop(writer: asyncio.StreamWriter) -> None:
+    """Closes a socket at once, with whatever is still unsent."""
+    try:
+        writer.transport.abort()
+    except Exception:         # Python 3.9 raises if the last data went out after close()
+        pass
+
+
 def inet_csum(data: bytes) -> int:
     if len(data) & 1:
         data = data + b"\x00"
@@ -190,15 +420,20 @@ def seq_le(a: int, b: int) -> bool:
 # ============================================================================
 # RFC 6455 Binary WebSocket Framing Helpers
 # ============================================================================
-async def ws_read_message(reader: asyncio.StreamReader) -> Optional[tuple[int, bytes]]:
+async def ws_read_message(reader: asyncio.StreamReader, count: Any = None) -> Optional[tuple[int, bytes]]:
     """Read one full WebSocket message (handling fragmentation & 7/16/64-bit lengths)."""
+    try:
+        return await _ws_read_message(reader, count)
+    except (asyncio.IncompleteReadError, ConnectionError, OSError):
+        return None
+
+
+async def _ws_read_message(reader: asyncio.StreamReader, count: Any = None) -> Optional[tuple[int, bytes]]:
     chunks: list[bytes] = []
+    total = 0
     msg_op = 0
     while True:
-        try:
-            hdr = await reader.readexactly(2)
-        except (asyncio.IncompleteReadError, ConnectionError, OSError):
-            return None
+        hdr = await reader.readexactly(2)
         b0, b1 = hdr[0], hdr[1]
         fin = (b0 & 0x80) != 0
         opcode = b0 & 0x0F
@@ -208,10 +443,13 @@ async def ws_read_message(reader: asyncio.StreamReader) -> Optional[tuple[int, b
             plen = struct.unpack("!H", await reader.readexactly(2))[0]
         elif plen == 127:
             plen = struct.unpack("!Q", await reader.readexactly(8))[0]
-        if plen > 65536:
+        total += plen
+        if total > WS_MAX_MESSAGE or len(chunks) > 64 or (opcode >= 0x8 and plen > 125):
             return None
         mask_key = await reader.readexactly(4) if masked else None
         payload = await reader.readexactly(plen) if plen else b""
+        if count is not None:
+            await count(plen + 8, 1)
         if mask_key is not None and payload:
             payload = bytes(b ^ mask_key[i & 3] for i, b in enumerate(payload))
         if opcode in (0x8, 0x9, 0xA):
@@ -354,7 +592,9 @@ class TcpFlow:
                 try:
                     assert self.writer is not None
                     self.writer.write(data)
-                    await self.writer.drain()
+                    await asyncio.wait_for(
+                        self.writer.drain(), DRAIN_SECONDS if self.bridge.guard is not None else None
+                    )
                 except Exception:
                     await self.send_tcp(0x14, b"")
                     self.close()
@@ -459,13 +699,24 @@ class TcpFlow:
         finally:
             self.close()
 
-    def _close_socket(self) -> None:
+    def _close_socket(self, at_once: bool = False) -> None:
         if self.writer is not None:
             try:
                 self.writer.close()
+                if at_once:
+                    _drop(self.writer)
+                elif self.bridge.guard is not None:
+                    asyncio.get_running_loop().call_later(LINGER_SECONDS, _drop, self.writer)
             except Exception:
                 pass
             self.writer = None
+
+    def abort(self) -> None:
+        """End the connection at once and tell the guest."""
+        if not self.closed:
+            self._close_socket(at_once=True)
+            self.close()
+            asyncio.create_task(self.send_tcp(0x14, b""))  # RST|ACK
 
     def close(self) -> None:
         if self.closed:
@@ -558,66 +809,40 @@ class GuestNetBridge:
         verbose: bool = False,
         public_relay: bool = False,
         max_flows: int = 64,
-        max_bps: int = 0,
+        guard: Optional[RelayGuard] = None,
+        visitor: Optional[Visitor] = None,
     ) -> None:
         self.writer = writer
         self.verbose = verbose
         self.public_relay = public_relay
         self.max_flows = max_flows
-        self.max_bps = max_bps
+        self.guard = guard
+        self.visitor = visitor
         self.write_lock = asyncio.Lock()
         self.ip_id = 0x2000
         self.closed = False
         self.last_guest_rx = time.monotonic()
+        self.last_heard = time.monotonic()
         self.tcp_flows: dict[tuple[int, int, int, int, int], TcpFlow] = {}
         self.udp_flows: dict[tuple[int, int, int, int, int], UdpProxyProtocol] = {}
-        # Token buckets for public-relay abuse protection (SYN rate & bytes/sec)
-        now = time.monotonic()
-        self._syn_tokens = 25.0
-        self._syn_ts = now
-        self._bw_tokens = float(max_bps * 2) if max_bps > 0 else 0.0
-        self._bw_ts = now
 
-    def _allow_syn(self) -> bool:
-        if not self.public_relay:
-            return True
-        now = time.monotonic()
-        self._syn_tokens = min(25.0, self._syn_tokens + (now - self._syn_ts) * 10.0)
-        self._syn_ts = now
-        if self._syn_tokens < 1.0:
-            return False
-        self._syn_tokens -= 1.0
-        return True
-
-    async def _pace_bw(self, nbytes: int) -> None:
-        if self.max_bps <= 0 or nbytes <= 0:
+    async def _count(self, nbytes: int, frames: int = 0) -> None:
+        """Public mode: count and slow down. Once the day is used up, end what is still running."""
+        if self.guard is None or self.visitor is None:
             return
-        now = time.monotonic()
-        self._bw_tokens = min(float(self.max_bps * 2), self._bw_tokens + (now - self._bw_ts) * self.max_bps)
-        self._bw_ts = now
-        if self._bw_tokens < nbytes:
-            wait_s = min(0.5, (nbytes - self._bw_tokens) / float(self.max_bps))
-            if wait_s > 0.002:
-                await asyncio.sleep(wait_s)
-            now2 = time.monotonic()
-            self._bw_tokens = min(float(self.max_bps * 2), self._bw_tokens + (now2 - self._bw_ts) * self.max_bps)
-            self._bw_ts = now2
-        self._bw_tokens = max(0.0, self._bw_tokens - nbytes)
+        if not await self.guard.count(self.visitor, nbytes, frames):
+            for flow in list(self.tcp_flows.values()):
+                flow.abort()
 
-    def _dest_allowed(self, dst_ip: int, dport: int = 0) -> bool:
-        if not self.public_relay:
-            return True
-        if not is_public_ipv4(dst_ip):
-            return False
-        if dport and dport in BLOCKED_PUBLIC_PORTS:
-            return False
-        return True
+    async def heard(self, nbytes: int, frames: int = 0) -> None:
+        """Something came from the browser, if only the answer to a ping."""
+        self.last_heard = time.monotonic()
+        await self._count(nbytes, frames)
+        self.last_heard = time.monotonic()               # slowing the visitor down is not the browser's silence
 
     async def send_ws_frame(self, opcode: int, payload: bytes) -> None:
         if self.closed:
             return
-        if opcode == 0x2 and self.max_bps > 0:
-            await self._pace_bw(len(payload))
         async with self.write_lock:
             if self.closed:
                 return
@@ -626,6 +851,8 @@ class GuestNetBridge:
                 await self.writer.drain()
             except Exception:
                 self.closed = True
+        if opcode == 0x2:
+            await self._count(len(payload))
 
     async def send_eth(self, nic: int, eth_frame: bytes) -> None:
         if len(eth_frame) < 60:
@@ -708,13 +935,17 @@ class GuestNetBridge:
                 return
             udata = l4[8:ulen]
             if dport == 53:
-                asyncio.create_task(
+                if self.guard is not None and len(udata) > 512:
+                    return
+                self._in_background(
                     self._handle_dns(nic, guest_mac, gw_mac, src_ip, dst_ip, sport, udata)
                 )
             else:
                 await self._handle_udp(nic, guest_mac, gw_mac, src_ip, sport, dst_ip, dport, udata)
         elif proto == 1 and len(l4) >= 8 and l4[0] == 8 and l4[1] == 0:  # ICMP Echo Request
-            asyncio.create_task(
+            if self.guard is not None and len(l4) > 1480:
+                return
+            self._in_background(
                 self._handle_icmp(nic, guest_mac, gw_mac, src_ip, dst_ip, bytes(l4))
             )
         elif proto == 6 and len(l4) >= 20:  # TCP
@@ -726,6 +957,25 @@ class GuestNetBridge:
             await self._handle_tcp(
                 nic, guest_mac, gw_mac, src_ip, sport, dst_ip, dport, seq, ack, flags, win, tdata
             )
+
+    def _in_background(self, job: Coroutine[Any, Any, None]) -> None:
+        """Lookups and pings run beside the rest. Public mode: only so many unfinished ones per visitor."""
+        v = self.visitor
+        if v is None or self.guard is None:
+            asyncio.create_task(job)
+            return
+        if v.waiting >= self.guard.MAX_WAITING:
+            job.close()
+            return
+        v.waiting += 1
+
+        async def run() -> None:
+            try:
+                await job
+            finally:
+                v.waiting -= 1
+
+        asyncio.create_task(run())
 
     async def _handle_dns(
         self,
@@ -758,20 +1008,27 @@ class GuestNetBridge:
         qname = ".".join(labels)
 
         rd_bit = dns[2] & 0x01
+        if self.guard is not None and self.visitor is not None and self.guard.day_used_up(self.visitor):
+            rep = dns[:2] + bytes([0x80 | rd_bit, 0x82]) + struct.pack("!HHHH", 1, 0, 0, 0) + dns[12:q_end]
+            await self.send_udp(nic, guest_mac, gw_mac, dst_ip, src_ip, 53, sport, rep)
+            return
         if qtype == 28:  # AAAA -> empty NOERROR so IPv4 A lookup proceeds immediately
             rep = dns[:2] + bytes([0x80 | rd_bit, 0x80]) + struct.pack("!HHHH", 1, 0, 0, 0) + dns[12:q_end]
             await self.send_udp(nic, guest_mac, gw_mac, dst_ip, src_ip, 53, sport, rep)
+            return
+        if self.visitor is not None and not self.visitor.lookups.take():
             return
 
         ips: list[int] = []
         if qtype == 1 and qclass == 1 and qname:
             try:
                 loop = asyncio.get_running_loop()
-                if self.public_relay:
-                    ips = await asyncio.wait_for(
-                        loop.run_in_executor(None, _sync_public_dns_a, qname, 2.0),
-                        timeout=3.0,
-                    )
+                if self.guard is not None:
+                    assert self.visitor is not None
+                    async with self.visitor.lookups_open:
+                        if self.closed:
+                            return
+                        ips = await loop.run_in_executor(self.guard.dns_pool, _sync_public_dns_a, qname, 2.0)
                 else:
                     infos = await asyncio.wait_for(
                         loop.getaddrinfo(qname, None, family=socket.AF_INET, type=socket.SOCK_STREAM),
@@ -789,7 +1046,7 @@ class GuestNetBridge:
                 ips = []
 
         if self.verbose:
-            print(f"  [net/dns] nic{nic} {qname} (qtype={qtype}) -> {[ip_to_str(x) for x in ips]}")
+            print(f"  [net/dns] nic{nic} {qname!r} (qtype={qtype}) -> {[ip_to_str(x) for x in ips]}")
 
         if ips:
             ans = b"".join(
@@ -813,11 +1070,23 @@ class GuestNetBridge:
         dst_ip: int,
         icmp_req: bytes,
     ) -> None:
-        if not self._dest_allowed(dst_ip):
-            return
+        if self.guard is not None and self.visitor is not None:
+            if (
+                not is_public_ipv4(dst_ip)
+                or dst_ip in self.guard.blocked
+                or not self.visitor.pings.take()
+                or self.guard.day_used_up(self.visitor)
+            ):
+                return
         dst_str = ip_to_str(dst_ip)
         loop = asyncio.get_running_loop()
-        res = await loop.run_in_executor(None, _sync_icmp_echo, dst_str, icmp_req)
+        if self.guard is not None and self.visitor is not None:
+            async with self.visitor.pings_open:
+                if self.closed:
+                    return
+                res = await loop.run_in_executor(self.guard.ping_pool, _sync_icmp_echo, dst_str, icmp_req)
+        else:
+            res = await loop.run_in_executor(None, _sync_icmp_echo, dst_str, icmp_req)
         if res is not None:
             ttl, icmp_rep = res
             if self.verbose:
@@ -843,8 +1112,13 @@ class GuestNetBridge:
         flow = self.tcp_flows.get(key)
         if flow is None:
             if (flags & 0x02) and not (flags & 0x10):  # Pure SYN
-                if not self._dest_allowed(dst_ip, dport) or not self._allow_syn():
-                    # Fail fast with RST|ACK for blocked private/IMDS/SMTP destinations
+                ok: Optional[bool] = True
+                if self.guard is not None and self.visitor is not None:
+                    ok = await self.guard.dest_allowed(dst_ip, dport) and self.guard.may_connect(self.visitor)
+                if ok is None:
+                    return
+                if not ok:
+                    # Fail fast with RST|ACK: not a web page, one of our own networks, or over the limit
                     seg = struct.pack("!HHIIBBHHH", dport, sport, 0, (seq + 1) & 0xFFFFFFFF, 0x50, 0x14, 0, 0, 0)
                     csum = l4_csum(dst_ip, src_ip, 6, seg)
                     seg = seg[:16] + struct.pack("!H", csum) + seg[18:]
@@ -884,8 +1158,8 @@ class GuestNetBridge:
         dport: int,
         data: bytes,
     ) -> None:
-        if not self._dest_allowed(dst_ip, dport):
-            return
+        if self.public_relay:
+            return  # name lookups have their own handler; no other UDP
         key = (nic, src_ip, sport, dst_ip, dport)
         proto = self.udp_flows.get(key)
         if proto is None:
@@ -943,10 +1217,11 @@ class JES16DevServer:
         max_clients: int = 32,
         max_per_ip: int = 4,
         max_flows: int = 64,
-        max_bps: int = 0,
+        limits: Optional[RelayLimits] = None,
         idle_timeout: float = 0.0,
         ws_ping_interval: float = 25.0,
     ) -> None:
+        self.guard = RelayGuard(limits or RelayLimits()) if public_relay else None
         self.web_dir = web_dir.resolve()
         self.verbose = verbose
         self.public_relay = public_relay
@@ -955,19 +1230,16 @@ class JES16DevServer:
         self.max_clients = max_clients
         self.max_per_ip = max_per_ip
         self.max_flows = max_flows
-        self.max_bps = max_bps
         self.idle_timeout = idle_timeout
         self.ws_ping_interval = ws_ping_interval
         self.active_clients = 0
         self.clients_by_ip: dict[str, int] = {}
 
     def _client_ip(self, headers: dict[str, str], writer: asyncio.StreamWriter) -> str:
-        cf_addr = headers.get("cloudfront-viewer-address", "")
-        if cf_addr:
-            return cf_addr.rsplit(":", 1)[0]
+        # CloudFront appends the address it sees; whatever stands before it came from the visitor
         xff = headers.get("x-forwarded-for", "")
         if xff:
-            return xff.split(",", 1)[0].strip()
+            return visitor_key(xff.rsplit(",", 1)[-1])
         peer = writer.get_extra_info("peername")
         return str(peer[0]) if peer else "unknown"
 
@@ -995,7 +1267,8 @@ class JES16DevServer:
         for line in lines[1:]:
             if ":" in line:
                 k, v = line.split(":", 1)
-                headers[k.strip().lower()] = v.strip()
+                k, v = k.strip().lower(), v.strip()
+                headers[k] = f"{headers[k]}, {v}" if k in headers else v
 
         # Lightweight health endpoint (useful for AWS / CloudFront verification)
         if path_only == "/healthz" and method in ("GET", "HEAD"):
@@ -1026,15 +1299,17 @@ class JES16DevServer:
                     writer.close()
                     return
             ws_key = headers.get("sec-websocket-key", "")
-            if not ws_key:
+            if not ws_key or not ws_key.isascii():
                 writer.write(b"HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n")
                 await writer.drain()
                 writer.close()
                 return
             cip = self._client_ip(headers, writer)
-            if self.public_relay and (
+            visitor = self.guard.visitor(cip) if self.guard is not None else None
+            if visitor is not None and (
                 self.active_clients >= self.max_clients
                 or self.clients_by_ip.get(cip, 0) >= self.max_per_ip
+                or not visitor.opens.take()
             ):
                 writer.write(b"HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n")
                 await writer.drain()
@@ -1049,8 +1324,7 @@ class JES16DevServer:
                 "\r\n"
             ).encode("ascii")
             writer.write(resp)
-            await writer.drain()
-            await self._run_ws_bridge(reader, writer, cip)
+            await self._run_ws_bridge(reader, writer, cip, visitor)
             return
 
         # In --public-relay mode, static file serving is disabled completely
@@ -1128,7 +1402,11 @@ class JES16DevServer:
                 pass
 
     async def _run_ws_bridge(
-        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, client_ip: str = "local"
+        self,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+        client_ip: str = "local",
+        visitor: Optional[Visitor] = None,
     ) -> None:
         self.active_clients += 1
         self.clients_by_ip[client_ip] = self.clients_by_ip.get(client_ip, 0) + 1
@@ -1137,7 +1415,8 @@ class JES16DevServer:
             verbose=self.verbose,
             public_relay=self.public_relay,
             max_flows=self.max_flows,
-            max_bps=self.max_bps,
+            guard=self.guard,
+            visitor=visitor,
         )
         if self.verbose:
             print(f"  [ws/net] Browser emulator Ethernet bridge CONNECTED ({client_ip}, active={self.active_clients})", flush=True)
@@ -1146,25 +1425,44 @@ class JES16DevServer:
             try:
                 while not bridge.closed:
                     await asyncio.sleep(self.ws_ping_interval)
+                    if self.guard is not None:
+                        self.guard.save()
                     if bridge.closed:
                         break
                     if self.idle_timeout > 0 and (time.monotonic() - bridge.last_guest_rx) > self.idle_timeout:
-                        await bridge.send_ws_frame(0x8, b"")
+                        try:
+                            await asyncio.wait_for(
+                                bridge.send_ws_frame(0x8, b""), DRAIN_SECONDS if self.guard is not None else None
+                            )
+                        except asyncio.TimeoutError:
+                            _drop(writer)
                         bridge.closed = True
                         try:
                             writer.close()
                         except Exception:
                             pass
                         break
+                    # CloudFront does not say when a page is closed. Two pings without an answer: nobody is there
+                    if self.guard is not None and time.monotonic() - bridge.last_heard > 2 * self.ws_ping_interval:
+                        bridge.closed = True
+                        _drop(writer)
+                        break
                     # RFC 6455 Ping keeps CloudFront 60s origin read timeout alive indefinitely
-                    await bridge.send_ws_frame(0x9, b"jes16")
+                    if self.guard is None:
+                        await bridge.send_ws_frame(0x9, b"jes16")
+                        continue
+                    try:
+                        await asyncio.wait_for(bridge.send_ws_frame(0x9, b"jes16"), DRAIN_SECONDS)
+                    except asyncio.TimeoutError:         # the browser side does not read
+                        bridge.closed = True
+                        _drop(writer)
             except asyncio.CancelledError:
                 pass
 
         ping_task = asyncio.create_task(keepalive_loop()) if self.ws_ping_interval > 0 else None
         try:
             while not bridge.closed:
-                msg = await ws_read_message(reader)
+                msg = await ws_read_message(reader, bridge.heard)
                 if msg is None:
                     break
                 opcode, payload = msg
@@ -1184,6 +1482,8 @@ class JES16DevServer:
             if ping_task is not None:
                 ping_task.cancel()
             bridge.close_all()
+            if self.guard is not None:
+                self.guard.save()
             self.active_clients = max(0, self.active_clients - 1)
             rem = self.clients_by_ip.get(client_ip, 1) - 1
             if rem <= 0:
@@ -1194,6 +1494,8 @@ class JES16DevServer:
                 print(f"  [ws/net] Browser emulator Ethernet bridge DISCONNECTED ({client_ip}, active={self.active_clients})", flush=True)
             try:
                 writer.close()
+                if self.guard is not None:
+                    asyncio.get_running_loop().call_later(LINGER_SECONDS, _drop, writer)
             except Exception:
                 pass
 
@@ -1328,7 +1630,6 @@ async def _run_selftest() -> None:
             allowed_origins={"https://jes68k.jes.quest"},
             relay_secret="selftest-secret-key",
             max_flows=24,
-            max_bps=524288,
             idle_timeout=900.0,
         )
         pub_srv = await asyncio.start_server(pub_srv_obj.handle_client, "127.0.0.1", 0)
@@ -1397,7 +1698,7 @@ async def _serve(
     max_clients: int = 32,
     max_per_ip: int = 4,
     max_flows: int = 64,
-    max_bps: int = 0,
+    limits: Optional[RelayLimits] = None,
     idle_timeout: float = 0.0,
     ws_ping_interval: float = 25.0,
 ) -> None:
@@ -1410,7 +1711,7 @@ async def _serve(
         max_clients=max_clients,
         max_per_ip=max_per_ip,
         max_flows=max_flows,
-        max_bps=max_bps,
+        limits=limits,
         idle_timeout=idle_timeout,
         ws_ping_interval=ws_ping_interval,
     )
@@ -1428,25 +1729,38 @@ def main() -> int:
     ap.add_argument("--dir", type=Path, default=DEFAULT_WEB_DIR)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--selftest", action="store_true")
-    ap.add_argument("--public-relay", action="store_true", help="Enable hardened public relay mode (no static files, public IPv4 only, direct 1.1.1.1 DNS, port/rate limits)")
+    ap.add_argument("--public-relay", action="store_true", help="Relay for a public site: no static files, only web pages, name lookups and ping, with the limits of RelayLimits")
     ap.add_argument("--allowed-origin", action="append", default=[], help="Allowed WebSocket Origin header (repeatable)")
     ap.add_argument("--relay-secret", default="", help="Required X-JES16-Relay-Key header value (or JES16_RELAY_SECRET env)")
     ap.add_argument("--max-clients", type=int, default=32)
     ap.add_argument("--max-per-ip", type=int, default=4)
-    ap.add_argument("--max-flows", type=int, default=0, help="Max concurrent TCP/UDP flows per client (default 24 public, 64 local)")
-    ap.add_argument("--max-bps", type=int, default=-1, help="Max bytes/sec per client (default 524288 public, 0 unlimited local)")
+    ap.add_argument("--max-flows", type=int, default=0, help="Max concurrent TCP/UDP flows per client (default 16 public, 64 local)")
+    ap.add_argument("--telnet-host", action="append", default=[], help="Public mode: a host that telnet may reach (repeatable)")
+    ap.add_argument("--blocked-dest", action="append", default=[], help="Public mode: a public IPv4 address that stays out of reach, such as one of your own servers (repeatable)")
+    ap.add_argument("--visitor-mb-per-day", type=int, default=100, help="Public mode: megabytes per visitor and day")
+    ap.add_argument("--total-mb-per-day", type=int, default=1000, help="Public mode: megabytes per day for all visitors together")
+    ap.add_argument("--state-file", type=Path, default=None, help="Public mode: keeps today's totals over a restart")
     ap.add_argument("--idle-timeout", type=float, default=-1.0, help="Disconnect idle WS clients after N seconds (default 900 public, 0 local)")
-    ap.add_argument("--ws-ping", type=float, default=25.0, help="WebSocket keepalive Ping interval in seconds")
+    ap.add_argument("--ws-ping", type=float, default=-1.0, help="WebSocket keepalive Ping interval in seconds (default 10 public, 25 local)")
     args = ap.parse_args()
 
     if args.selftest:
         asyncio.run(_run_selftest())
         return 0
     secret = args.relay_secret or os.environ.get("JES16_RELAY_SECRET", "")
+    if args.public_relay and not secret and args.host not in ("127.0.0.1", "::1", "localhost"):
+        ap.error("--public-relay needs JES16_RELAY_SECRET: without it, whoever reaches the port could claim any address")
     origins = {o.strip() for item in args.allowed_origin for o in item.split(",") if o.strip()}
-    max_flows = args.max_flows if args.max_flows > 0 else (24 if args.public_relay else 64)
-    max_bps = args.max_bps if args.max_bps >= 0 else (524288 if args.public_relay else 0)
+    max_flows = args.max_flows if args.max_flows > 0 else (16 if args.public_relay else 64)
+    limits = RelayLimits(
+        telnet_hosts=tuple(args.telnet_host),
+        blocked_dests=tuple(args.blocked_dest),
+        visitor_bytes_per_day=args.visitor_mb_per_day * 1_000_000,
+        total_bytes_per_day=args.total_mb_per_day * 1_000_000,
+        state_file=args.state_file,
+    )
     idle_to = args.idle_timeout if args.idle_timeout >= 0 else (900.0 if args.public_relay else 0.0)
+    ws_ping = args.ws_ping if args.ws_ping >= 0 else (10.0 if args.public_relay else 25.0)
     try:
         asyncio.run(
             _serve(
@@ -1460,9 +1774,9 @@ def main() -> int:
                 max_clients=args.max_clients,
                 max_per_ip=args.max_per_ip,
                 max_flows=max_flows,
-                max_bps=max_bps,
+                limits=limits,
                 idle_timeout=idle_to,
-                ws_ping_interval=args.ws_ping,
+                ws_ping_interval=ws_ping,
             )
         )
     except KeyboardInterrupt:
