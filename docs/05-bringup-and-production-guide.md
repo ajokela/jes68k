@@ -79,7 +79,7 @@ python3 tools/jes68k_sd_builder.py --systems netbsd,linux,openbsd,win311 --image
 
 **NetBSD, Linux and OpenBSD have their disk in a file** (`/NETBSD/ROOT.IMG`, `/LINUX/DISK.IMG`, `/OPENBSD/ROOT.IMG`), named by `disk=` in `/JES68K/MENU.CFG`. The RP2350B tells the FPGA where that file lies, and the system sees only its sectors. The file has to be in one piece on the card; the boot menu says so if it is not. Linux's disk comes empty: `mkfs.ext2 /dev/vda`, then `mount /dev/vda /mnt`.
 
-**A Macintosh** needs your own IIci ROM and System 7 disk in `emulator/web/os` (`mac-iici.rom`, `system7-world.dsk.gz`); then add `mac` to `--systems`. Its disk is `/MAC/MACHD0.IMG`.
+**A Macintosh** needs your own IIci ROM and System 7 disk in `emulator/web/os` (`mac-iici.rom`, `mac-system753.dsk.gz`; `tools/build_mac_system_disk.py` makes the disk from a plain HFS image, without a partition map, of an English System 7.5.3); then add `mac` to `--systems`. Its disk is `/MAC/MACHD0.IMG`.
 
 **The date** comes from the clock chip, not from the card. Two more lines in `MENU.CFG` belong to it: `clock=local` for a system that expects local time instead of UTC (Windows), and `date_addr=` for one that reads the date from memory (OpenBSD). The card tool writes both.
 

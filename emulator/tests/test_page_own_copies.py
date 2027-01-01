@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The public page does not include Apple's Mac ROM and System 7 or Sun's SunOS. This test opens the page in Chrome with
-those files missing, as on the live site, and checks that a visitor is told so and can start both with their own copies.
+"""Sun's SunOS is not on the public page, and neither SunOS nor Apple's Mac ROM and System 7 are in the project's files. This
+test opens the page in Chrome with all of them missing, and checks that a visitor is told so and can start both with their
+own copies. (test_page_mac.py looks at the page with the Mac's files, as it is on the public site.)
 
     python3 emulator/tests/test_page_own_copies.py [notice|privacy|sun|mac] [--shots DIR]
 
@@ -20,7 +21,7 @@ from page_run import finish, playwright
 
 WEB = Path(__file__).resolve().parents[1] / "web"
 OS = WEB / "os"
-BLOCKED = ["mac-iici.rom", "system7-world.dsk.gz", "sunos411-vmunix.gz", "sunos411-root.img.gz"]
+BLOCKED = ["mac-iici.rom", "mac-system753.dsk.gz", "sunos411-vmunix.gz", "sunos411-root.img.gz"]
 
 PARTS = ("notice", "privacy", "sun", "mac")
 
@@ -61,6 +62,7 @@ def notice(page, url, shot):
     assert "not included" in page.inner_text("#macGuide")
     page.wait_for_timeout(2500)
     assert "System 7.5 Ready" not in page.inner_text("#focusHint"), "the self-test must not pass itself off as System 7"
+    assert page.is_hidden("#macApple"), "nothing of Apple's is running"
     shot("mac_notice")
 
 
@@ -95,7 +97,7 @@ def sun(page, url, shot):
 def mac(page, url, shot):
     with tempfile.TemporaryDirectory() as d:
         disk = Path(d) / "my-system7.dsk"
-        with gzip.open(OS / "system7-world.dsk.gz") as a, open(disk, "wb") as b:
+        with gzip.open(OS / "mac-system753.dsk.gz") as a, open(disk, "wb") as b:
             shutil.copyfileobj(a, b, 1 << 20)
         page.goto(url + "/?boot=mac")
         page.wait_for_selector("#macGuide", state="visible", timeout=15000)

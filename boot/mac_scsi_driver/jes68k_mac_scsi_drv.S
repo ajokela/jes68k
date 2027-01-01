@@ -226,8 +226,16 @@ drvr_ctl:
     beq.s   ctl_ok
     cmpi.w  #23, %d1                    /* ReturnDriveInfo */
     beq.s   ctl_drvinfo
-    moveq   #-17, %d0                   /* controlErr (uses default Mac HD icon!) */
+    cmpi.w  #21, %d1                    /* ReturnDriveIcon: the picture of the drive */
+    beq.s   ctl_icon
+    cmpi.w  #22, %d1                    /* ReturnMediaIcon: the picture of the disk in it */
+    beq.s   ctl_icon
+    moveq   #-17, %d0                   /* controlErr */
     bra.s   ctl_done
+ctl_icon:                               /* without an answer the Finder shows the disk as a document */
+    pea     g_icon(%pc)
+    move.l  (%sp)+, 0x1C(%a0)           /* csParam = pointer to picture, mask, text */
+    bra.s   ctl_ok
 ctl_drvinfo:
     move.l  #0x00000401, 0x1C(%a0)      /* Internal fixed SCSI drive */
 ctl_ok:
@@ -275,3 +283,73 @@ g_part_count: .long 0
 g_scsi_id:    .word 0
 g_pad:        .word 0
 g_drvq_ptr:   .long 0
+
+    /* A hard disk, 32 x 32 points, drawn for this project; then its mask, and the text "Where" in the Finder's Get Info */
+g_icon:
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x0FFFFFF0                  /* ....########################.... */
+    .long   0x10000008                  /* ...#........................#... */
+    .long   0x20000004                  /* ..#..........................#.. */
+    .long   0x40000002                  /* .#............................#. */
+    .long   0xFFFFFFFF                  /* ################################ */
+    .long   0x80000001                  /* #..............................# */
+    .long   0x80000001                  /* #..............................# */
+    .long   0x9FFFFE01                  /* #..####################........# */
+    .long   0x90000201                  /* #..#..................#........# */
+    .long   0x9FFFFE31                  /* #..####################...##...# */
+    .long   0x80000031                  /* #.........................##...# */
+    .long   0x80000001                  /* #..............................# */
+    .long   0x80000001                  /* #..............................# */
+    .long   0xFFFFFFFF                  /* ################################ */
+    .long   0x3C00003C                  /* ..####....................####.. */
+    .long   0x3C00003C                  /* ..####....................####.. */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000                  /* ................................ */
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x0FFFFFF0
+    .long   0x1FFFFFF8
+    .long   0x3FFFFFFC
+    .long   0x7FFFFFFE
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0xFFFFFFFF
+    .long   0x3C00003C
+    .long   0x3C00003C
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .long   0x00000000
+    .byte   12
+    .ascii  "JES-68K SCSI"
+    .align  2

@@ -169,6 +169,7 @@ test-emu:
 	node emulator/tests/test_wasm.mjs
 	python3 tools/jes68k_dev_server.py --selftest
 	python3 tools/test_net_relay.py
+	python3 tools/test_mac_system_disk.py
 
 # Needs Python Playwright and Google Chrome, so it is not part of "make test".
 # If your python3 has no Playwright: make test-page PAGE_PYTHON=/path/to/python3
@@ -242,6 +243,7 @@ bitstream-mac:
 test-page:
 	$(PAGE_PYTHON) emulator/tests/test_page_look.py
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
+	$(PAGE_PYTHON) emulator/tests/test_page_mac.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311_own_programs.py
 	$(PAGE_PYTHON) emulator/tests/test_page_ti.py $(if $(TI_ROM),--rom $(TI_ROM))
@@ -691,6 +693,7 @@ mac-core:
 
 # The last check: a disk made by the card builder is, byte for byte, the one our emulator shows to the Mac
 test-mac: mac-core
+	python3 tools/build_mac_driver.py --check
 	@echo "--- The chips of a Macintosh IIci for the FPGA against our emulator ---"
 	@cd $(MAC_TMP) && p=""; for s in 1 2 3; do t_chips/Vmac_chips_tb 100000 $$s & p="$$p $$!"; t_scsi/Vjes68k_mac_scsi 300 $$s & p="$$p $$!"; t_asc/Vjes68k_mac_asc 1500 $$s & p="$$p $$!"; done; \
 	  t_keys/Vjes68k_mac_keys & p="$$p $$!"; for t in "bus 20000" irq disk sound keys "picture 1" "picture 2" "picture 4" "picture 8"; do t_core/Vjes68k_mac_core $$t & p="$$p $$!"; done; \

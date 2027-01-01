@@ -172,7 +172,7 @@ chips (`make bitstream-mvme`), and the unchanged kernel runs on the real process
 
 ## Mac IIci: how it is built
 
-System 7.5.5 with Apple's own IIci ROM, both brought by the owner of the machine and never part of this project. Before any
+System 7.5.3 with Apple's own IIci ROM, both brought by the owner of the machine and never part of this repository. Before any
 chip was written, the ROM and the system ran in the emulator with every access to a chip recorded, and with keyboard and mouse
 used only as the board can do it: through the desktop bus. That showed what the software really needs:
 
@@ -202,7 +202,7 @@ used only as the board can do it: through the desktop bus. That showed what the 
 **Size.** The bitstream (`make bitstream-mac`), with menu, SD card and picture output, uses about 9 percent of the FPGA's logic and
 16 of its 208 block RAMs. Its 50 MHz part would run at 64 MHz.
 
-**A test for everybody:** Apple's ROM is not ours to pass on, so the public tests use this project's own diagnostic ROM. With your
+**A test for everybody:** Apple's ROM is not in this repository, so the public tests use this project's own diagnostic ROM. With your
 own ROM and disk in `emulator/web/os`, `make test-cosim-mac-card` starts System 7 on the simulated board and leaves pictures of it.
 
 **System 7** went from the boot menu to its desktop on the simulated board (4,200 pictures, about 70 seconds of board time), with the

@@ -142,6 +142,12 @@ WASM_EXPORT int jes68k_wasm_menu_enter(int countdown_sec) {
     return (int)g_wasm_menu.count;
 }
 
+/* The boot menu stays when the emulator can't use a file */
+static int leave_menu(bool started) {
+    if (started) g_wasm_menu_active = false;
+    return started ? 1 : 0;
+}
+
 WASM_EXPORT void jes68k_wasm_menu_exit(void) {
     g_wasm_menu_active = false;
 }
@@ -296,26 +302,23 @@ WASM_EXPORT void jes68k_wasm_load_day1_rom(void) {
 
 WASM_EXPORT int jes68k_wasm_load_elf(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 52u) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_load_elf32_m68k(&g_wasm_emu, buf, len, "root=ld0a console=tty0") ? 1 : 0;
+    return leave_menu(jes68k_emu_load_elf32_m68k(&g_wasm_emu, buf, len, "root=ld0a console=tty0"));
 }
 
 WASM_EXPORT int jes68k_wasm_load_netbsd(const uint8_t *elf, uint32_t elf_len,
                                        const uint8_t *rd, uint32_t rd_len) {
     if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
-    g_wasm_menu_active = false;
     const char *cmd = (rd && rd_len > 0u) ? "root=md0a console=tty0" : "root=ld0a console=tty0";
-    return jes68k_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd) ? 1 : 0;
+    return leave_menu(jes68k_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd));
 }
 
 WASM_EXPORT int jes68k_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
                                       const uint8_t *rd, uint32_t rd_len) {
     if (!g_wasm_ready || !elf || elf_len < 52u) return 0;
-    g_wasm_menu_active = false;
     const char *cmd = (rd && rd_len > 0u)
         ? "console=ttyGF0 earlycon=early_gf_tty,0xff008000 rdinit=/init"
         : "root=/dev/vda rw console=ttyGF0 earlycon=early_gf_tty,0xff008000";
-    if (!jes68k_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd)) return 0;
+    if (!leave_menu(jes68k_emu_load_netbsd_with_ramdisk(&g_wasm_emu, elf, elf_len, rd, rd_len, cmd))) return 0;
     g_wasm_emu.tty_bare_lf = true; /* the goldfish console driver sends LF without CR */
     return 1;
 }
@@ -323,8 +326,7 @@ WASM_EXPORT int jes68k_wasm_load_linux(const uint8_t *elf, uint32_t elf_len,
 /* Win311-030 (clean-room Windows 3.11 for the 68030). unix_ms: the visitor's local time */
 WASM_EXPORT int jes68k_wasm_load_win311(const uint8_t *elf, uint32_t len, double unix_ms) {
     if (!g_wasm_ready || !elf || len < 52u || !(unix_ms >= 0.0 && unix_ms < 1.8e13)) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_load_win311(&g_wasm_emu, elf, len, (uint64_t)unix_ms * 1000000ull) ? 1 : 0;
+    return leave_menu(jes68k_emu_load_win311(&g_wasm_emu, elf, len, (uint64_t)unix_ms * 1000000ull));
 }
 
 /* evdev: Linux key code, as in the event queue */
@@ -376,14 +378,12 @@ WASM_EXPORT int jes68k_wasm_load_disk(const uint8_t *buf, uint32_t len) {
 /* Sega Genesis / Mega Drive Mode WASM Hooks */
 WASM_EXPORT int jes68k_wasm_boot_genesis_demo(void) {
     if (!g_wasm_ready) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_boot_genesis_demo(&g_wasm_emu) ? 1 : 0;
+    return leave_menu(jes68k_emu_boot_genesis_demo(&g_wasm_emu));
 }
 
 WASM_EXPORT int jes68k_wasm_boot_genesis_rom(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 512u) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_boot_genesis_rom(&g_wasm_emu, buf, len) ? 1 : 0;
+    return leave_menu(jes68k_emu_boot_genesis_rom(&g_wasm_emu, buf, len));
 }
 
 WASM_EXPORT void jes68k_wasm_genesis_pad(int port, uint32_t buttons) {
@@ -394,14 +394,12 @@ WASM_EXPORT void jes68k_wasm_genesis_pad(int port, uint32_t buttons) {
 /* Classic Macintosh IIci / System 7 Mode WASM Hooks */
 WASM_EXPORT int jes68k_wasm_boot_mac_selftest(void) {
     if (!g_wasm_ready) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_boot_mac_selftest(&g_wasm_emu) ? 1 : 0;
+    return leave_menu(jes68k_emu_boot_mac_selftest(&g_wasm_emu));
 }
 
 WASM_EXPORT int jes68k_wasm_boot_mac_rom(const uint8_t *buf, uint32_t len) {
     if (!g_wasm_ready || !buf || len < 65536u) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_emu_boot_mac_rom(&g_wasm_emu, buf, len, "User Mac IIci ROM") ? 1 : 0;
+    return leave_menu(jes68k_emu_boot_mac_rom(&g_wasm_emu, buf, len, "Macintosh IIci ROM"));
 }
 
 WASM_EXPORT void jes68k_wasm_mac_adb_key(uint8_t keycode, int down) {
@@ -450,18 +448,16 @@ WASM_EXPORT void jes68k_wasm_ti68k_type(int id, int key, int mods, int down) {
 
 WASM_EXPORT int jes68k_wasm_boot_ti68k_builtin(void) {
     if (!g_wasm_ready) return 0;
-    g_wasm_menu_active = false;
     const bool ok = jes68k_emu_boot_ti68k_builtin(&g_wasm_emu);
     ti_keys_reset();
-    return ok ? 1 : 0;
+    return leave_menu(ok);
 }
 
 WASM_EXPORT int jes68k_wasm_boot_ti68k_rom(const uint8_t *buf, uint32_t len, int is_ti89_hint) {
     if (!g_wasm_ready || !buf || len < 1024u) return 0;
-    g_wasm_menu_active = false;
     const bool ok = jes68k_emu_boot_ti68k_rom(&g_wasm_emu, buf, len, is_ti89_hint ? "user_ti89.tib" : "user_ti92p.rom");
     ti_keys_reset();
-    return ok ? 1 : 0;
+    return leave_menu(ok);
 }
 
 WASM_EXPORT void jes68k_wasm_ti68k_clear_keys(void) {
@@ -473,15 +469,13 @@ WASM_EXPORT void jes68k_wasm_ti68k_clear_keys(void) {
 /* Sun-3/80 ("Hydra", sun3x) Mode WASM Hooks (SunOS 4.1.1 + Clean-Room OpenMON / User PROM) */
 WASM_EXPORT int jes68k_wasm_load_sun3x_kernel(const uint8_t *aout, uint32_t len, int single_user) {
     if (!g_wasm_ready || !aout || len < 32u) return 0;
-    g_wasm_menu_active = false;
     const char *args = single_user ? "sd(0,0,0)vmunix -s" : "sd(0,0,0)vmunix";
-    return jes68k_sun3x_boot_kernel(&g_wasm_emu, aout, len, args) ? 1 : 0;
+    return leave_menu(jes68k_sun3x_boot_kernel(&g_wasm_emu, aout, len, args));
 }
 
 WASM_EXPORT int jes68k_wasm_load_sun3x_prom(const uint8_t *prom, uint32_t len) {
     if (!g_wasm_ready || !prom || len < 65536u || len > JES68K_SUN3X_PROM_SIZE) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_sun3x_load_prom(&g_wasm_emu, prom, len) ? 1 : 0;
+    return leave_menu(jes68k_sun3x_load_prom(&g_wasm_emu, prom, len));
 }
 
 WASM_EXPORT void jes68k_wasm_sun3x_set_video(int show_bwtwo) {
@@ -492,17 +486,15 @@ WASM_EXPORT void jes68k_wasm_sun3x_set_video(int show_bwtwo) {
 /* Motorola MVME147 (mvme68k) Mode WASM Hooks (OpenBSD 5.5 + 147Bug + PCC + WD33C93B + LANCE le0) */
 WASM_EXPORT int jes68k_wasm_load_mvme147_kernel(const uint8_t *elf, uint32_t len, int single_user) {
     if (!g_wasm_ready || !elf || len < 52u) return 0;
-    g_wasm_menu_active = false;
-    return jes68k_mvme147_boot_elf(&g_wasm_emu, elf, len, single_user ? 0x02u : 0u) ? 1 : 0;
+    return leave_menu(jes68k_mvme147_boot_elf(&g_wasm_emu, elf, len, single_user ? 0x02u : 0u));
 }
 
 /* Commodore Amiga 3000 (ECS + AROS / Kickstart 2.04/3.1 + DF0 .ADF) WASM Hooks */
 WASM_EXPORT int jes68k_wasm_boot_amiga_rom(const uint8_t *rom, uint32_t rom_len,
                                           const uint8_t *ext, uint32_t ext_len) {
     if (!g_wasm_ready || !rom || (rom_len != 262144u && rom_len != 524288u)) return 0;
-    g_wasm_menu_active = false;
     const char *lbl = (ext && ext_len > 0u) ? "Amiga 3000 (AROS m68k ECS)" : "Amiga 3000 Kickstart ROM";
-    return jes68k_emu_boot_amiga_rom(&g_wasm_emu, rom, rom_len, ext, ext_len, lbl) ? 1 : 0;
+    return leave_menu(jes68k_emu_boot_amiga_rom(&g_wasm_emu, rom, rom_len, ext, ext_len, lbl));
 }
 
 WASM_EXPORT int jes68k_wasm_amiga_insert_adf(const uint8_t *adf, uint32_t len) {

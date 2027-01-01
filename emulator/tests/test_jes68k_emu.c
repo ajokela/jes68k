@@ -3,6 +3,7 @@
  * Executes real Motorola MC68030 machine code on Musashi v4.60 against the exact
  * JES-68K hardware map and verifies parity with rtl/ Verilog testbenches.
  */
+#include "jes68k_mac_scsi_drv.h"
 #include "jes68k_emu.h"
 #include "jes68k_bootinfo.h"
 #include "m68k.h"
@@ -713,6 +714,34 @@ static void test_mac_iici_core(void) {
     for (int i = 0; i < 1000; i++) jes68k_mac_asc_step(&emu.mac);
     assert(jes68k_mac_read8(&emu, 0x50026003u) & 0x10u);
     jes68k_mac_write8(&emu, 0x50026003u, 0x10u); jes68k_mac_asc_step(&emu.mac); assert(!(jes68k_mac_read8(&emu, 0x50026003u) & 0x10u));
+
+    /* Our disk driver. The Finder asks it for the disk's picture (control codes 21 and 22): without one, every disk that has
+       no picture of its own looks like a document */
+    const uint32_t drv = 0x00120000u, pb = 0x00130000u, back = 0x00131000u;
+    for (uint32_t i = 0u; i < sizeof(JES68K_MAC_SCSI_DRV); i++) jes68k_mac_write8(&emu, drv + i, JES68K_MAC_SCSI_DRV[i]);
+    uint32_t hdr = 0u;
+    while (memcmp(JES68K_MAC_SCSI_DRV + hdr + 18u, "\013.JES68KSCSI", 12u)) hdr++;
+    for (uint16_t code = 21u; code <= 22u; code++) {
+        for (uint32_t i = 0u; i < 64u; i += 4u) jes68k_mac_write32(&emu, pb + i, 0u);
+        jes68k_mac_write16(&emu, pb + 0x06u, 0xA204u); /* _Control, immediate */
+        jes68k_mac_write16(&emu, pb + 0x1Au, code);
+        jes68k_mac_write16(&emu, back, 0x60FEu);
+        jes68k_mac_write32(&emu, 0x00138000u, back);
+        m68k_set_reg(M68K_REG_SR, 0x2700u); m68k_set_reg(M68K_REG_SP, 0x00138000u);
+        m68k_set_reg(M68K_REG_A0, pb); m68k_set_reg(M68K_REG_A1, 0x00132000u); m68k_set_reg(M68K_REG_A2, 0x12345678u);
+        m68k_set_reg(M68K_REG_PC, drv + hdr + jes68k_mac_read16(&emu, drv + hdr + 12u));
+        m68k_execute(2000);
+        assert(m68k_get_reg(NULL, M68K_REG_PC) == back && m68k_get_reg(NULL, M68K_REG_A1) == 0x00132000u && m68k_get_reg(NULL, M68K_REG_A2) == 0x12345678u);
+        assert(jes68k_mac_read16(&emu, pb + 0x10u) == 0u);
+        const uint32_t icon = jes68k_mac_read32(&emu, pb + 0x1Cu);
+        assert(icon >= drv && icon + 257u <= drv + sizeof(JES68K_MAC_SCSI_DRV));
+        uint32_t drawn = 0u;
+        for (uint32_t i = 0u; i < 128u; i += 4u) { /* a picture, its mask, and where the disk is */
+            const uint32_t line = jes68k_mac_read32(&emu, icon + i);
+            drawn |= line; assert((line & ~jes68k_mac_read32(&emu, icon + 128u + i)) == 0u);
+        }
+        assert(drawn && jes68k_mac_read8(&emu, icon + 256u) && icon + 257u + jes68k_mac_read8(&emu, icon + 256u) <= drv + sizeof(JES68K_MAC_SCSI_DRV));
+    }
 
     jes68k_emu_destroy(&emu);
     printf("  [PASS] Classic Mac IIci MC68030 + RBV 640x480 CLUT + VIA1/ADB + NCR5380 SCSI + ASC verified\n");

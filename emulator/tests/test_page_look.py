@@ -104,7 +104,7 @@ def frame(page, url, shot):
     for part in ("header", "footer"):
         for a in page.locator(f"{part} a").all():
             href = a.get_attribute("href")
-            assert href.startswith(("https://", "#")), f"{href} does not exist on this host"
+            assert href.startswith(("https://", "#", "mailto:legal@")), f"{href} does not exist on this host"
             assert href.startswith("#") or a.get_attribute("target") == "_blank", f"{href} ends the running machine"
     assert "Barlow Condensed" in page.evaluate("getComputedStyle(document.querySelector('h1')).fontFamily")
     # Nobody else learns of the visit: the page loads everything, the fonts too, from its own host.

@@ -469,6 +469,7 @@
   .site-footer .family-links a { color: var(--ink-light); }
   .tech-note { margin: 0 0 18px; max-width: 92ch; line-height: 1.7; }
   .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .footer-bottom a[href^="mailto"] { text-transform: none; }
 
   @media (min-width: 881px) and (max-width: 1130px) {
     .header-inner { gap: 12px; }
@@ -723,7 +724,7 @@
         <button class="tactile" id="btnMacLoadDisk">Attach Sys 7 .hda/.dsk</button>
         <button class="tactile" id="btnMacSelfTest">Self-Test Desktop</button>
         <input type="file" id="macRomInput" accept=".rom,.ROM,.bin" hidden />
-        <input type="file" id="macDiskInput" accept=".hda,.dsk,.img,.hfv,.scsi" hidden />
+        <input type="file" id="macDiskInput" accept=".hda,.dsk,.img,.hfv,.scsi,.gz" hidden />
       </div>
       <!-- Quick TI-89 / TI-92 Plus Calculator Bar -->
       <div class="cmd-bar" id="cmdBarTI" style="display:none;">
@@ -813,15 +814,24 @@
         <input type="file" id="winFolderInput" webkitdirectory hidden />
       </div>
       <div class="amiga-guide" id="macGuide" style="display:none;">
-        <div class="amiga-guide-hdr">
-          <span>Mac System 7: bring your own copy</span>
-          <span class="pill">Stays in Your Browser &middot; Never Uploaded</span>
+        <div id="macApple">
+          <div>The Macintosh IIci ROM and System 7.5.3 are Apple's software. This site is not affiliated with, sponsored by or approved by Apple. Macintosh is a trademark of Apple Inc. If you hold rights to something here and want it taken down, write to <a href="mailto:legal@tinymachines.io" target="_blank" rel="noopener">legal@tinymachines.io</a>.</div>
+          <div>Runs in our emulator. The real board is designed, but not built yet.</div>
+          <div class="amiga-guide-note">
+            <span id="macSiteDisk">The disk that comes with this page holds only what belongs to Apple's System 7.5.3, no other programs.</span> To start from a System 7 disk image of your own, click <strong>Attach Sys 7 .hda/.dsk</strong> above. Your files stay in your browser. What you save on the Mac is gone when you start it again from this page, start another system or leave this page.
+          </div>
         </div>
-        <div>The Mac ROM and System 7 are Apple's software, so they are <strong>not included</strong> on this site. The screen above shows our own self-test. With your own copies, System 7 runs here:</div>
-        <ol>
-          <li>Click <strong>Attach Sys 7 .hda/.dsk</strong> above and choose your System 7 disk image.</li>
-          <li>Click <strong>Load Mac IIci .rom</strong> above and choose your 512 KB Mac IIci ROM.</li>
-        </ol>
+        <div id="macMissing">
+          <div class="amiga-guide-hdr">
+            <span>Mac System 7: bring your own copy</span>
+            <span class="pill">Stays in Your Browser &middot; Never Uploaded</span>
+          </div>
+          <div>The Mac ROM and System 7 are Apple's software, so they are <strong>not included</strong> in this copy of our project. The screen above shows our own self-test. With your own copies, System 7 runs here:</div>
+          <ol>
+            <li>Click <strong>Attach Sys 7 .hda/.dsk</strong> above and choose your System 7 disk image.</li>
+            <li>Click <strong>Load Mac IIci .rom</strong> above and choose your 512 KB Mac IIci ROM.</li>
+          </ol>
+        </div>
       </div>
       <div class="amiga-guide" id="amigaGuide" style="display:none;">
         <div class="amiga-guide-hdr">
@@ -873,7 +883,7 @@
           <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Sun-3/80 (MC68030 + MC68882 + ESP100 SCSI + LANCE le0). SunOS is not included: bring your own copy"><span class="ico" aria-hidden="true">&#9728;</span>SunOS 4.1.1 (3/80)</button>
           <button class="tactile openbsd" id="btnOpenBSD" data-target="openbsd" title="Boot real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B SCSI + LANCE le0)"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="10.2" y1="6.3" x2="10.2" y2="2.6"/><line x1="6.0" y1="7.8" x2="3.6" y2="5.1"/><line x1="14.2" y1="7.8" x2="16.4" y2="5.1"/><line x1="10.2" y1="18.7" x2="10.2" y2="22.0"/><line x1="6.0" y1="17.2" x2="3.6" y2="19.9"/><line x1="14.2" y1="17.2" x2="16.4" y2="19.9"/><line x1="3.8" y1="10.6" x2="1.5" y2="9.4"/><line x1="3.8" y1="14.6" x2="1.5" y2="15.8"/></g><ellipse cx="10.2" cy="12.5" rx="6.6" ry="5.9" fill="currentColor"/><path d="M16.1,12.5 L22.6,8.0 L21.0,12.5 L22.6,17.0 Z" fill="currentColor"/><circle cx="7.4" cy="10.8" r="1.55" fill="#7c5204"/><circle cx="7.0" cy="10.4" r="0.55" fill="#ffffff"/><path d="M4.2,13.8 Q5.6,14.8 7.0,13.9" fill="none" stroke="#7c5204" stroke-width="1.3" stroke-linecap="round"/></svg></span>OpenBSD 5.5 (147)</button>
           <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)"><span class="ico" aria-hidden="true">&#10003;</span>Amiga 3000 (ECS)</button>
-          <button class="tactile macii" id="btnMacII" data-target="mac" title="Classic Macintosh IIci: our self-test, or System 7 with your own Mac ROM and disk (not included)"><span class="ico" aria-hidden="true">&#63743;</span>Mac IIci / Sys 7</button>
+          <button class="tactile macii" id="btnMacII" data-target="mac" title="Boot Apple's System 7.5.3 on a Macintosh IIci (MC68030 + MC68882 + NCR5380 SCSI + ADB)"><span class="ico" aria-hidden="true">&#63743;</span>Mac IIci / Sys 7</button>
           <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)"><span class="ico" aria-hidden="true">&#9654;</span>Sega Genesis</button>
           <button class="tactile ti68k" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)"><span class="ico" aria-hidden="true">&#8862;</span>Calculator</button>
           <button class="tactile win311" id="btnWin311" data-target="win311" title="Boot Win311-030: a clean-room Windows 3.11 written for the MC68030 + MC68882, with Program Manager, Solitaire, Paintbrush and a DOS prompt"><span class="ico" aria-hidden="true">&#8862;</span>Win311-030</button>
@@ -954,7 +964,7 @@
     </p>
     <div class="footer-bottom">
       <span>Joki Entertainment Systems &middot; JES-68K live WebAssembly console</span>
-      <span><a href="https://jes.quest/jes68k/" target="_blank" rel="noopener">Overview</a> &middot; <a href="https://jes.quest/jes68k/hardware/" target="_blank" rel="noopener">Hardware</a> &middot; <a href="https://jes.quest/jes68k/manual/" target="_blank" rel="noopener">Manual</a> &middot; <a href="#privacyNote">Your data</a></span>
+      <span><a href="https://jes.quest/jes68k/" target="_blank" rel="noopener">Overview</a> &middot; <a href="https://jes.quest/jes68k/hardware/" target="_blank" rel="noopener">Hardware</a> &middot; <a href="https://jes.quest/jes68k/manual/" target="_blank" rel="noopener">Manual</a> &middot; <a href="#privacyNote">Your data</a> &middot; Rights and takedown requests: <a href="mailto:legal@tinymachines.io" target="_blank" rel="noopener">legal@tinymachines.io</a></span>
     </div>
   </div>
 </footer>
@@ -982,6 +992,16 @@
 
   const hex32 = (v) => "0x" + (v >>> 0).toString(16).toUpperCase().padStart(8, "0");
   const hex16 = (v) => "0x" + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, "0");
+
+  /* A click while the emulator is still downloading counts as soon as it is here */
+  let early = null;
+  const keepClick = (e) => {
+    const button = e.target.closest("button");
+    if (!button || button.id === "navToggle") return;
+    early = button;
+    focusHint.textContent = dasmBox.textContent = "Loading the emulator. Your choice starts when it is here.";
+  };
+  document.addEventListener("click", keepClick);
 
   const Mod = await JES68KModule();
   if (!Mod._jes68k_wasm_init()) {
@@ -1117,6 +1137,8 @@
 
   function setBootKind(kind) {
     bootKind = kind;
+    macStart = null; /* set by bootMac() */
+    if (standsStill()) blankDisk(); /* this system brings no disk, and half of another one's is no use to it */
     cmdBarMenu.style.display    = (kind === "menu") ? "flex" : "none";
     cmdBarMon.style.display     = (kind === "mon") ? "flex" : "none";
     cmdBarNetBSD.style.display  = (kind === "netbsd_disk") ? "flex" : "none";
@@ -1129,7 +1151,7 @@
     cmdBarOpenBSD.style.display = (kind === "openbsd") ? "flex" : "none";
     cmdBarAmiga.style.display   = (kind === "amiga") ? "flex" : "none";
     amigaGuide.style.display    = (kind === "amiga") ? "block" : "none";
-    macGuide.style.display      = "none"; /* shown by startMacSelfTest() */
+    macGuide.style.display      = "none"; /* shown by showMacGuide() */
     sunGuide.style.display      = "none"; /* shown by showSunGuide() */
     win311Guide.style.display   = (kind === "win311") ? "block" : "none";
     ti68kKeypadPanel.classList.toggle("visible", kind === "ti68k");
@@ -1156,18 +1178,85 @@
     Mod._free(ptr);
   }
 
-  function enterBootMenu() {
-    macAutoBootTurbo = false;
+  /* A start: a system that is being loaded, or one that runs at once. A newer choice ends the older start: its downloads stop, its
+     buttons work again, it gives up at its next check(), and its errors no longer matter. A file from the visitor counts as a start
+     only if the emulator can use it, so an unusable one changes nothing. */
+  let startNo = 0;
+  let startNow = null;    /* the start that is still loading */
+  let diskWhole = true;   /* false while a disk is being written, and after that was broken off */
+  let told = "", hintBefore = "";
+  /* A system must not write to the disk that is being copied in for the next one, so it stands still from then on */
+  const standsStill = () => !diskWhole && !["menu", "genesis", "ti68k", "amiga"].includes(bootKind); /* these don't use the disk */
+  class Superseded extends Error {}
+  function newStart(what = "", ...buttons) {
+    const n = ++startNo, loads = new AbortController();
+    if (startNow) startNow.end();
+    else if (focusHint.textContent !== told) hintBefore = focusHint.textContent;
+    buttons.forEach((b) => { b.disabled = true; });
+    const start = {
+      what,
+      load: (url, options) => fetch(url, { ...options, signal: loads.signal }),
+      newest: () => n === startNo,
+      check() { if (n !== startNo) throw new Superseded(); },
+      failed(err, text) {
+        if (n !== startNo) return;
+        console.warn(text, err);
+        if (standsStill()) showBootMenu(); /* its disk is gone */
+        tell(text);
+      },
+      end() {
+        if (startNow !== start) return;
+        startNow = null;
+        loads.abort();
+        buttons.forEach((b) => { b.disabled = false; });
+      },
+    };
+    startNow = what ? start : null;
+    return start;
+  }
+  const loading = (what) => startNow !== null && startNow.what === what;
+
+  /* What a start is doing, in every place where the page says so */
+  function say(text) {
+    statusOverride = text;
+    dasmBox.textContent = text;
+    focusHint.textContent = text;
+    setMenuStatus(text);
+  }
+  /* Something went wrong. A system that goes on running gets its own text back after a while. */
+  function tell(text) {
+    if (!startNow && focusHint.textContent !== told) hintBefore = focusHint.textContent;
+    told = text;
+    say(text);
+    if (bootKind !== "menu") setTimeout(() => {
+      if (told !== text || statusOverride !== text) return;
+      statusOverride = told = "";
+      if (focusHint.textContent === text) focusHint.textContent = hintBefore;
+    }, 8000);
+  }
+  /* A file button: the same file can be chosen again */
+  const onFile = (input, take) => input.addEventListener("change", () => {
+    const file = input.files[0];
+    input.value = "";
+    if (file) take(file);
+  });
+
+  function showBootMenu() {
     statusOverride = "";
     setTurbo(false);
     Mod._jes68k_wasm_menu_enter(0);
     setBootKind("menu");
     focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
+  }
+
+  function enterBootMenu() {
+    newStart();
+    showBootMenu();
     focusScreen();
   }
 
   function startMonitor() {
-    macAutoBootTurbo = false;
+    newStart();
     statusOverride = "";
     setTurbo(false);
     Mod._jes68k_wasm_reset();
@@ -1856,8 +1945,8 @@
 
   // Fetch & gunzip small blob using native Chrome DecompressionStream. The browser keeps these files for a day but asks each
   // time whether there is a newer one, so that an updated emulator never meets an older system.
-  async function fetchGunzip(url) {
-    const resp = await fetch(url, { cache: "no-cache" });
+  async function fetchGunzip(url, get) { /* get: the start's load(), or fetch */
+    const resp = await get(url, { cache: "no-cache" });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching ${url}`);
     return gunzip(resp.body);
   }
@@ -1866,54 +1955,94 @@
     return new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   }
 
-  // Stream a gzipped disk image straight into sparse 64 KB paged VirtIO-blk ld0 (only 64 KB temp buffer!)
-  async function streamGunzipToSparseDisk(stream, totalSectors, onProgress) {
-    if (!Mod._jes68k_wasm_disk_init_sparse(totalSectors)) {
-      throw new Error("Failed to initialize 512 MB sparse ld0 disk");
-    }
-    const reader = stream.pipeThrough(new DecompressionStream("gzip")).getReader();
-    const totalBytes = totalSectors * 512;
-    const tmpPtr = Mod._malloc(65536);
-    let byteOff = 0n;
+  /* The emulated hard disk. It is sparse, 64 KB pages, so a big one needs little memory. */
+  const diskHead = new Uint8Array(1026); /* its first bytes, which say what kind of disk it is */
+  function freshDisk(sectors) {
+    if (!Mod._jes68k_wasm_disk_init_sparse(sectors)) throw new Error("the disk is too large");
+    macDisk = null;
+    diskWhole = false;
+    diskHead.fill(0);
+  }
+  function blankDisk(sectors = 2048) {
+    freshDisk(sectors);
+    diskWhole = true;
+  }
+  function diskWriter() {
+    const CHUNK = 65536, ptr = Mod._malloc(CHUNK);
+    let at = 0;
+    return {
+      write(data) {
+        if (at < diskHead.length) diskHead.set(data.subarray(0, diskHead.length - at), at);
+        for (let pos = 0; pos < data.length; pos += CHUNK) {
+          const part = data.subarray(pos, pos + CHUNK);
+          Mod.HEAPU8.set(part, ptr);
+          if (!Mod._jes68k_wasm_disk_write_chunk(at >>> 0, Math.floor(at / 0x100000000), ptr, part.length)) throw new Error(`the disk can't be written at ${at}`);
+          at += part.length;
+        }
+        return at;
+      },
+      free: () => Mod._free(ptr),
+    };
+  }
+
+  /* A gzipped disk image, straight from the download (or the visitor's file) onto the disk */
+  async function streamGunzipToSparseDisk(start, stream, totalSectors, onProgress) {
+    start.check();
+    freshDisk(totalSectors);
+    const reader = stream.pipeThrough(new DecompressionStream("gzip")).getReader(), disk = diskWriter();
+    let bytes = 0;
     try {
       while (true) {
         const { done, value } = await reader.read();
+        start.check(); /* the disk belongs to the newer start now */
         if (done) break;
-        let pos = 0;
-        while (pos < value.length) {
-          const take = Math.min(65536, value.length - pos);
-          Mod.HEAPU8.set(value.subarray(pos, pos + take), tmpPtr);
-          const lo = Number(byteOff & 0xFFFFFFFFn);
-          const hi = Number(byteOff >> 32n);
-          if (!Mod._jes68k_wasm_disk_write_chunk(lo, hi, tmpPtr, take)) {
-            throw new Error(`Sparse ld0 write failed @ ${byteOff}`);
-          }
-          byteOff += BigInt(take);
-          pos += take;
-        }
-        if (onProgress) onProgress(Math.min(100, Math.floor((Number(byteOff) / totalBytes) * 100)));
+        bytes = disk.write(value);
+        onProgress(Math.min(100, Math.floor((bytes / (totalSectors * 512)) * 100)));
+      }
+    } catch (err) {
+      reader.cancel().catch(() => {});
+      throw err;
+    } finally {
+      disk.free();
+    }
+    diskWhole = true;
+    return bytes;
+  }
+
+  /* An unpacked image of the visitor's, in pieces of 1 MB */
+  async function streamRawFileToSparseDisk(start, file, onProgress) {
+    freshDisk(Math.max(2048, Math.ceil(file.size / 512)));
+    const CHUNK = 1024 * 1024, disk = diskWriter();
+    try {
+      for (let at = 0; at < file.size; at += CHUNK) {
+        const part = new Uint8Array(await file.slice(at, at + CHUNK).arrayBuffer());
+        start.check();
+        disk.write(part);
+        onProgress(Math.min(100, Math.round(((at + part.length) / file.size) * 100)));
       }
     } finally {
-      Mod._free(tmpPtr);
+      disk.free();
     }
-    return Number(byteOff);
+    diskWhole = true;
+    return file.size;
   }
 
   // 1. One-click Boot Pre-Installed 512 MB NetBSD/virt68k 11.1_STABLE (root=ld0a, full OS!)
   async function startNetBSD() {
-    btnNetBSD.disabled = true;
-    btnNetBSDInst.disabled = true;
+    if (loading("netbsd")) return;
+    const start = newStart("netbsd", btnNetBSD);
     statusOverride = "Fetching NetBSD 11.1_STABLE kernel + 512 MB FFSv2 root disk...";
     dasmBox.textContent = statusOverride;
     setMenuStatus("Loading NetBSD 11.1_STABLE kernel + 512 MB ld0...");
     focusHint.textContent = "Streaming NetBSD 11 root disk into 512 MB sparse ld0...";
     try {
       const [kernel, diskResp] = await Promise.all([
-        fetchGunzip("os/netbsd-GENERIC.gz"),
-        fetch("os/netbsd-root.img.gz"),
+        fetchGunzip("os/netbsd-GENERIC.gz", start.load),
+        start.load("os/netbsd-root.img.gz"),
       ]);
+      start.check();
       if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/netbsd-root.img.gz (run 'make netbsd-disk')`);
-      await streamGunzipToSparseDisk(diskResp.body, 512 * 2048, (pct) => {
+      await streamGunzipToSparseDisk(start, diskResp.body, 512 * 2048, (pct) => {
         statusOverride = `Streaming 512 MB NetBSD 11 root disk into sparse ld0: ${pct}%`;
         dasmBox.textContent = statusOverride;
         setMenuStatus(`Streaming NetBSD 11.1_STABLE root disk: ${pct}%`);
@@ -1929,28 +2058,25 @@
       focusHint.textContent = "Booting NetBSD 11.1_STABLE off 512 MB ld0a...";
       focusScreen();
     } catch (err) {
-      statusOverride = `NetBSD boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
-      setMenuStatus(statusOverride);
+      start.failed(err, `NetBSD boot error: ${err.message}`);
     } finally {
-      btnNetBSD.disabled = false;
-      btnNetBSDInst.disabled = false;
+      start.end();
     }
   }
   btnNetBSD.addEventListener("click", startNetBSD);
 
   // 2. One-click Boot Official NetBSD 11 Installer (sysinst) with blank 512 MB sparse ld0!
   btnNetBSDInst.addEventListener("click", async () => {
-    btnNetBSD.disabled = true;
-    btnNetBSDInst.disabled = true;
+    const start = newStart("netbsd_inst", btnNetBSDInst);
     statusOverride = "Fetching NetBSD 11.1_STABLE installer + creating blank 512 MB ld0...";
     dasmBox.textContent = statusOverride;
     try {
-      Mod._jes68k_wasm_disk_init_sparse(512 * 2048); /* Fresh blank 512 MB microSD for sysinst! */
       const [kernel, ramdisk] = await Promise.all([
-        fetchGunzip("os/netbsd-GENERIC.gz"),
-        fetchGunzip("os/inst-ramdisk.fs.gz"),
+        fetchGunzip("os/netbsd-GENERIC.gz", start.load),
+        fetchGunzip("os/inst-ramdisk.fs.gz", start.load),
       ]);
+      start.check();
+      blankDisk(512 * 2048); /* Fresh blank 512 MB microSD for sysinst! */
       const kPtr = Mod._malloc(kernel.length);
       const rPtr = Mod._malloc(ramdisk.length);
       Mod.HEAPU8.set(kernel, kPtr);
@@ -1964,30 +2090,28 @@
       statusOverride = "";
       focusScreen();
     } catch (err) {
-      statusOverride = `Installer boot error: ${err.message} (run 'make fetch-netbsd')`;
-      dasmBox.textContent = statusOverride;
+      start.failed(err, `Installer boot error: ${err.message} (run 'make fetch-netbsd')`);
     } finally {
-      btnNetBSD.disabled = false;
-      btnNetBSDInst.disabled = false;
+      start.end();
     }
   });
 
   // 2b. One-click Boot Pure MC68030 Linux 6.12.22 LTS + Static BusyBox 1.36.1!
   async function startLinux() {
-    btnNetBSD.disabled = true;
-    btnNetBSDInst.disabled = true;
-    btnLinux.disabled = true;
+    if (loading("linux")) return;
+    const start = newStart("linux", btnLinux);
     statusOverride = "Fetching MC68030 Linux 6.12.22 LTS kernel + BusyBox initramfs...";
     dasmBox.textContent = statusOverride;
     setMenuStatus("Loading Linux 6.12.22 LTS kernel + BusyBox initramfs...");
     focusHint.textContent = "Loading Linux 6.12 LTS (MC68030 + PMMU + MC68882)...";
     try {
       const [kernel, initrdResp] = await Promise.all([
-        fetchGunzip("os/linux-vmlinux.gz"),
-        fetch("os/linux-initrd.cpio.gz"),
+        fetchGunzip("os/linux-vmlinux.gz", start.load),
+        start.load("os/linux-initrd.cpio.gz"),
       ]);
       if (!initrdResp.ok) throw new Error(`HTTP ${initrdResp.status} fetching os/linux-initrd.cpio.gz (run 'make linux-m68k')`);
       const initrd = new Uint8Array(await initrdResp.arrayBuffer());
+      start.check();
       const kPtr = Mod._malloc(kernel.length);
       const rPtr = Mod._malloc(initrd.length);
       Mod.HEAPU8.set(kernel, kPtr);
@@ -2002,32 +2126,30 @@
       focusHint.textContent = "Booting Linux 6.12.22-jes68k (MC68030 + PMMU + 68882)...";
       focusScreen();
     } catch (err) {
-      statusOverride = `Linux boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
-      setMenuStatus(statusOverride);
+      start.failed(err, `Linux boot error: ${err.message}`);
     } finally {
-      btnNetBSD.disabled = false;
-      btnNetBSDInst.disabled = false;
-      btnLinux.disabled = false;
+      start.end();
     }
   }
   btnLinux.addEventListener("click", startLinux);
 
   // 2b2. Win311-030: clean-room Windows 3.11 for the 68030 (virtio graphics, keyboard and tablet of the emulator)
   async function startWin311(run = "") {
-    const btn = document.getElementById("btnWin311");
-    btn.disabled = true;
+    const start = newStart("win311", document.getElementById("btnWin311"));
     statusOverride = "Fetching Win311-030...";
     dasmBox.textContent = statusOverride;
     setMenuStatus("Loading Win311-030...");
     focusHint.textContent = "Loading Win311-030...";
     try {
-      const [kernel, ours] = await Promise.all([fetchGunzip("os/win311.elf.gz"), fetchGunzip("os/win311-disk.img.gz")]);
+      const [kernel, ours] = await Promise.all([fetchGunzip("os/win311.elf.gz", start.load), fetchGunzip("os/win311-disk.img.gz", start.load)]);
+      start.check();
       const disk = winOwn.size ? winDiskWithOwn(ours, winOwn, run) : ours;
       const kPtr = Mod._malloc(kernel.length);
       const dPtr = Mod._malloc(disk.length);
       Mod.HEAPU8.set(kernel, kPtr);
       Mod.HEAPU8.set(disk, dPtr);
+      macDisk = null;
+      diskWhole = true;
       const localMs = Date.now() - new Date().getTimezoneOffset() * 60000; /* Windows keeps local time */
       const ok = Mod._jes68k_wasm_load_disk(dPtr, disk.length) && Mod._jes68k_wasm_load_win311(kPtr, kernel.length, localMs);
       Mod._free(dPtr);
@@ -2041,11 +2163,9 @@
       focusHint.textContent = "Booting Win311-030 (about 4 seconds)...";
       focusScreen();
     } catch (err) {
-      statusOverride = `Win311-030 boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
-      setMenuStatus(statusOverride);
+      start.failed(err, `Win311-030 boot error: ${err.message}`);
     } finally {
-      btn.disabled = false;
+      start.end();
     }
   }
   document.getElementById("btnWin311").addEventListener("click", () => startWin311());
@@ -2184,6 +2304,7 @@
 
   async function addWinPrograms(picked) { /* [{ path, file }] */
     if (!picked.length) return;
+    const before = startNo;
     const notes = [], fresh = [];
     try {
       let list = [];
@@ -2193,7 +2314,7 @@
         if (!/\.zip$/i.test(path)) list.push({ path, data });
         else list = list.concat(await unzip(data).catch((err) => { throw new Error(`Couldn't open ${file.name}: ${err.message}.`); }));
       }
-      const base = await fetchGunzip("os/win311-disk.img.gz");
+      const base = await fetchGunzip("os/win311-disk.img.gz", fetch); /* not a start yet */
       const ours = new Set([...winFolder(readFat16(base)).map((n) => winEntryName(n.entry)), "PROGMAN.EXE"]);
       const own = new Map(winOwn), seen = new Set(), kept = [], twice = [];
       for (const { path, data } of list) {
@@ -2220,6 +2341,7 @@
       winOwn = own;
       showWinOwn(notes);
       const programs = of("windows");
+      if (startNo !== before) return; /* the visitor has chosen something else meanwhile. Windows gets the files at its next start. */
       await startWin311(programs.length === 1 ? programs[0] : "");
     } catch (err) {
       showWinOwn([err.message]);
@@ -2280,31 +2402,32 @@
 
   // 2c. One-click Boot Real SunOS 4.1.1 (sun3x) on Sun-3/80 "Hydra" (MC68030 + MC68882 + ESP100 + LANCE le0!)
   async function startSunOS411() {
-    btnSun3x.disabled = true;
+    if (loading("sunos")) return;
+    const start = newStart("sunos", btnSun3x);
     statusOverride = "Fetching SunOS 4.1.1 (sun3x) vmunix + 68.5 MB SCSI root disk...";
     dasmBox.textContent = statusOverride;
     setMenuStatus("Loading SunOS 4.1.1 vmunix + SCSI root disk...");
     focusHint.textContent = "Streaming SunOS 4.1.1 root disk into sparse ESP100 SCSI sd0...";
     try {
       /* SunOS is not part of the public site: without the two files the visitor is asked for their own copy */
-      const kernelResp = await fetch("os/sunos411-vmunix.gz");
-      const diskResp = kernelResp.ok ? await fetch("os/sunos411-root.img.gz") : null;
+      const kernelResp = await start.load("os/sunos411-vmunix.gz");
+      const diskResp = kernelResp.ok ? await start.load("os/sunos411-root.img.gz") : null;
+      start.check();
       if (!diskResp || !diskResp.ok) {
         showSunGuide();
         return;
       }
       const kernel = await gunzip(kernelResp.body);
-      await streamGunzipToSparseDisk(diskResp.body, 274 * 512, (pct) => {
+      await streamGunzipToSparseDisk(start, diskResp.body, 274 * 512, (pct) => {
         statusOverride = `Streaming 68.5 MB SunOS 4.1.1 root disk into SCSI sd0: ${pct}%`;
         dasmBox.textContent = statusOverride;
         setMenuStatus(`Streaming SunOS 4.1.1 SCSI root disk: ${pct}%`);
       });
       bootSunKernel(kernel);
     } catch (err) {
-      statusOverride = `SunOS 4.1.1 boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
+      start.failed(err, `SunOS 4.1.1 boot error: ${err.message}`);
     } finally {
-      btnSun3x.disabled = false;
+      start.end();
     }
   }
 
@@ -2314,6 +2437,7 @@
     const ok = Mod._jes68k_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
     Mod._free(kPtr);
     if (!ok) throw new Error("this is not a SunOS 4.1.1 kernel for the Sun-3/80");
+    newStart();
     sunShowBwtwo = false;
     Mod._jes68k_wasm_sun3x_set_video(0);
     btnSunVideo.classList.remove("active");
@@ -2340,32 +2464,22 @@
 
   btnSunLoadDisk.addEventListener("click", () => sunDiskInput.click());
   btnSunLoadKernel.addEventListener("click", () => sunKernelInput.click());
-  sunDiskInput.addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  onFile(sunDiskInput, async (file) => {
     btnSunLoadKernel.disabled = true;
-    try {
-      await handleFile(file);
-      btnSunLoadKernel.disabled = false;
-      focusHint.textContent = `Attached ${file.name} · Now load the SunOS kernel (vmunix)`;
-    } catch (err) {
-      statusOverride = `Could not read ${file.name}: ${err.message}`;
-      focusHint.textContent = statusOverride;
-    }
-    e.target.value = "";
+    if (!await attachOwnDisk(file, false)) return;
+    btnSunLoadKernel.disabled = false;
+    focusHint.textContent = `Attached ${file.name} · Now load the SunOS kernel (vmunix)`;
   });
-  sunKernelInput.addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+  onFile(sunKernelInput, async (file) => {
     try {
       const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
       const packed = head[0] === 0x1f && head[1] === 0x8b;
-      bootSunKernel(packed ? await gunzip(file.stream()) : new Uint8Array(await file.arrayBuffer()));
+      const kernel = packed ? await gunzip(file.stream()) : new Uint8Array(await file.arrayBuffer());
+      if (!diskWhole) throw new Error("its disk is not complete, attach it again");
+      bootSunKernel(kernel);
     } catch (err) {
-      statusOverride = `Could not start ${file.name}: ${err.message}`;
-      focusHint.textContent = statusOverride;
+      tell(`Could not start ${file.name}: ${err.message}`);
     }
-    e.target.value = "";
   });
   btnSun3x.addEventListener("click", startSunOS411);
   btnSunVideo.addEventListener("click", () => {
@@ -2376,7 +2490,7 @@
   });
   const sunPromInput = document.getElementById("sunPromInput");
   document.getElementById("btnSunLoadProm").addEventListener("click", () => sunPromInput.click());
-  sunPromInput.addEventListener("change", (e) => { if (e.target.files[0]) loadSun3xPromFile(e.target.files[0]); });
+  onFile(sunPromInput, loadSun3xPromFile);
 
   async function loadSun3xPromFile(file) {
     const arr = new Uint8Array(await file.arrayBuffer());
@@ -2385,30 +2499,33 @@
     const ok = Mod._jes68k_wasm_load_sun3x_prom(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
+      newStart();
       setBootKind("sun3x");
       setTurbo(true);
       statusOverride = "";
       focusHint.textContent = `Booting Sun-3/80 PROM: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
       focusScreen();
     } else {
-      statusOverride = `Invalid Sun-3/80 PROM (expect 64–128 KB): ${file.name}`;
+      tell(`Invalid Sun-3/80 PROM (expect 64–128 KB): ${file.name}`);
     }
   }
 
   // 2c-bis. One-click Boot Real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B + LANCE le0!)
   async function startOpenBSD55() {
-    btnOpenBSD.disabled = true;
+    if (loading("openbsd")) return;
+    const start = newStart("openbsd", btnOpenBSD);
     statusOverride = "Fetching OpenBSD 5.5 (mvme68k) GENERIC bsd + 256 MB SCSI root disk...";
     dasmBox.textContent = statusOverride;
     setMenuStatus("Loading OpenBSD 5.5 GENERIC kernel + 256 MB sd0...");
     focusHint.textContent = "Streaming OpenBSD 5.5 root disk into sparse WD33C93B SCSI sd0...";
     try {
       const [kernel, diskResp] = await Promise.all([
-        fetchGunzip("os/openbsd55-bsd.gz"),
-        fetch("os/openbsd55-root.img.gz"),
+        fetchGunzip("os/openbsd55-bsd.gz", start.load),
+        start.load("os/openbsd55-root.img.gz"),
       ]);
+      start.check();
       if (!diskResp.ok) throw new Error(`HTTP ${diskResp.status} fetching os/openbsd55-root.img.gz (run 'make openbsd-disk')`);
-      await streamGunzipToSparseDisk(diskResp.body, 524288, (pct) => {
+      await streamGunzipToSparseDisk(start, diskResp.body, 524288, (pct) => {
         statusOverride = `Streaming 256 MB OpenBSD 5.5 root disk into SCSI sd0: ${pct}%`;
         dasmBox.textContent = statusOverride;
         setMenuStatus(`Streaming OpenBSD 5.5 SCSI root disk: ${pct}%`);
@@ -2424,17 +2541,16 @@
       focusHint.textContent = "Booting OpenBSD 5.5 (GENERIC) on Motorola MVME147...";
       focusScreen();
     } catch (err) {
-      statusOverride = `OpenBSD 5.5 boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
-      setMenuStatus(statusOverride);
+      start.failed(err, `OpenBSD 5.5 boot error: ${err.message}`);
     } finally {
-      btnOpenBSD.disabled = false;
+      start.end();
     }
   }
   btnOpenBSD.addEventListener("click", startOpenBSD55);
 
   // 3. One-click Boot Playable Sega Genesis Mode (Open-Source Homebrew Carts + Built-In 68000 Demo + Local ROM Drop!)
   function startGenesisDemo() {
+    newStart();
     ensureAudio(true);
     statusOverride = "";
     setTurbo(false);
@@ -2445,13 +2561,14 @@
     }
   }
   async function loadStagedGenesisRom(url, label) {
+    const start = newStart("genesis", btnGenesis);
     ensureAudio(true);
-    btnGenesis.disabled = true;
     statusOverride = `Fetching Genesis cart: ${label}...`;
     dasmBox.textContent = statusOverride;
     setMenuStatus(`Loading Sega Genesis cart: ${label}...`);
     try {
-      const arr = url.endsWith(".gz") ? await fetchGunzip(url) : new Uint8Array(await (await fetch(url)).arrayBuffer());
+      const arr = url.endsWith(".gz") ? await fetchGunzip(url, start.load) : new Uint8Array(await (await start.load(url)).arrayBuffer());
+      start.check();
       const ptr = Mod._malloc(arr.length);
       Mod.HEAPU8.set(arr, ptr);
       const ok = Mod._jes68k_wasm_boot_genesis_rom(ptr, arr.length);
@@ -2462,10 +2579,10 @@
       statusOverride = "";
       focusHint.textContent = `${label} · Arrows=D-Pad · Z/X/C=A/B/C · Q/E/R=Z/Y/X · Enter=Start`;
       focusScreen();
-    } catch (_) {
-      startGenesisDemo();
+    } catch (err) {
+      if (start.newest()) startGenesisDemo();
     } finally {
-      btnGenesis.disabled = false;
+      start.end();
     }
   }
   function startGenesisDefault() {
@@ -2480,7 +2597,7 @@
   });
   const genFileInput = document.getElementById("genFileInput");
   document.getElementById("btnGenLoadCart").addEventListener("click", () => genFileInput.click());
-  genFileInput.addEventListener("change", (e) => { if (e.target.files[0]) loadGenesisFile(e.target.files[0]); });
+  onFile(genFileInput, loadGenesisFile);
 
   async function loadGenesisFile(file) {
     ensureAudio(true);
@@ -2496,13 +2613,14 @@
     const ok = Mod._jes68k_wasm_boot_genesis_rom(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
+      newStart();
       setTurbo(false);
       setBootKind("genesis");
       statusOverride = "";
       focusHint.textContent = `Playing Genesis Cart: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
       focusScreen();
     } else {
-      statusOverride = `Invalid Genesis cart: ${file.name}`;
+      tell(`Invalid Genesis cart: ${file.name}`);
     }
   }
 
@@ -2538,8 +2656,8 @@
   }
 
   async function startAmiga3000(earlyStartup, withBootFloppy = true, forceAros = false) {
+    const start = newStart("amiga", btnAmiga);
     ensureAudio(true);
-    btnAmiga.disabled = true;
     if (amigaEarlyReleaseTimer) { clearTimeout(amigaEarlyReleaseTimer); amigaEarlyReleaseTimer = null; }
     statusOverride = "Checking Amiga 3000 Kickstart ROM & Workbench floppy...";
     dasmBox.textContent = statusOverride;
@@ -2548,30 +2666,32 @@
     try {
       let rom = null, ext = null, bootAdf = null, isWb31 = false;
       if (!forceAros) {
-        const kResp = await fetch("os/amiga-a3000-kick31.rom").catch(() => null);
+        const kResp = await start.load("os/amiga-a3000-kick31.rom").catch(() => null);
         if (kResp && kResp.ok) {
           rom = new Uint8Array(await kResp.arrayBuffer());
           isWb31 = true;
           if (withBootFloppy && !earlyStartup) {
-            const wbResp = await fetch("os/amiga-wb31.adf").catch(() => null);
+            const wbResp = await start.load("os/amiga-wb31.adf").catch(() => null);
             if (wbResp && wbResp.ok) bootAdf = new Uint8Array(await wbResp.arrayBuffer());
           }
         }
       }
       if (!rom) {
+        start.check();
         statusOverride = withBootFloppy
           ? "Fetching AROS m68k Kickstart ROM + Boot Floppy (DF0: .adf)..."
           : "Fetching open-source AROS m68k Kickstart ROM (512 KB + 512 KB Ext)...";
         dasmBox.textContent = statusOverride;
         const fetches = [
-          fetchGunzip("os/amiga_aros_rom.bin.gz"),
-          fetchGunzip("os/amiga_aros_ext.bin.gz"),
+          fetchGunzip("os/amiga_aros_rom.bin.gz", start.load),
+          fetchGunzip("os/amiga_aros_ext.bin.gz", start.load),
         ];
         if (withBootFloppy && !earlyStartup) {
-          fetches.push(fetchGunzip("os/amiga_aros_boot.adf.gz").catch(() => null));
+          fetches.push(fetchGunzip("os/amiga_aros_boot.adf.gz", start.load).catch(() => null));
         }
         [rom, ext, bootAdf] = await Promise.all(fetches);
       }
+      start.check();
       const rPtr = Mod._malloc(rom.length);
       Mod.HEAPU8.set(rom, rPtr);
       let ePtr = 0, eLen = 0;
@@ -2611,11 +2731,9 @@
       }
       focusScreen();
     } catch (err) {
-      statusOverride = `Amiga 3000 boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
-      setMenuStatus(statusOverride);
+      start.failed(err, `Amiga 3000 boot error: ${err.message}`);
     } finally {
-      btnAmiga.disabled = false;
+      start.end();
     }
   }
 
@@ -2624,8 +2742,7 @@
     const raw = new Uint8Array(await file.arrayBuffer());
     const arr = maybeDecryptCloantoRom(raw);
     if (!arr) {
-      statusOverride = `Encrypted Cloanto ROM (${file.name}) — drop rom.key first, then drop the .rom again!`;
-      dasmBox.textContent = statusOverride;
+      tell(`Encrypted Cloanto ROM (${file.name}) — drop rom.key first, then drop the .rom again!`);
       return;
     }
     const ptr = Mod._malloc(arr.length);
@@ -2634,14 +2751,14 @@
     const ok = Mod._jes68k_wasm_boot_amiga_rom(ptr, arr.length, 0, 0);
     Mod._free(ptr);
     if (ok) {
+      newStart();
       setTurbo(false);
       setBootKind("amiga");
       statusOverride = "";
       focusHint.textContent = `Booting Amiga 3000 Kickstart: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
       focusScreen();
     } else {
-      statusOverride = `Invalid Amiga Kickstart ROM (must be 256 KB or 512 KB): ${file.name}`;
-      dasmBox.textContent = statusOverride;
+      tell(`Invalid Amiga Kickstart ROM (must be 256 KB or 512 KB): ${file.name}`);
     }
   }
 
@@ -2656,6 +2773,7 @@
     }
     if (bootKind !== "amiga") {
       await startAmiga3000(false, false);
+      if (bootKind !== "amiga") return; /* something else was chosen meanwhile, or there is no ROM */
     }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
@@ -2666,8 +2784,7 @@
       focusHint.textContent = `DF0: Inserted ${file.name} (${(arr.length / 1024).toFixed(0)} KB) — Booting via Paula MFM DMA!`;
       focusScreen();
     } else {
-      statusOverride = `Invalid .ADF floppy image: ${file.name}`;
-      dasmBox.textContent = statusOverride;
+      tell(`Invalid .ADF floppy image: ${file.name}`);
     }
   }
 
@@ -2695,97 +2812,181 @@
     focusHint.textContent = "DF0: Floppy ejected";
     focusScreen();
   });
-  amigaKeyInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaKeyFile(e.target.files[0]); });
-  amigaRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaRomFile(e.target.files[0]); });
-  amigaAdfInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaAdfFile(e.target.files[0]); });
+  onFile(amigaKeyInput, loadAmigaKeyFile);
+  onFile(amigaRomInput, loadAmigaRomFile);
+  onFile(amigaAdfInput, loadAmigaAdfFile);
 
-  // 4. One-click Boot Classic Macintosh IIci / System 7.5 (auto-loads staged os/mac-iici.rom + os/system7-world.dsk.gz, falls back to open-source Self-Test ROM)
-  let macAutoBootTurbo = false;
-  let macLastScsiRd = 0;
-  let macIdleScsiTicks = 0;
+  // 4. Macintosh IIci with Apple's ROM and System 7.5.3 (os/mac-iici.rom + os/mac-system753.dsk.gz), or our own self-test without them
+  let macRom = null;            /* { bytes, name }: the last one used, to start from another disk. name "" = this site's */
+  let macDisk = null;           /* "" = this site's System 7, a file name = the visitor's, null = no Mac disk attached */
+  let macWanted = false;        /* the Mac starts as soon as the visitor's disk is attached */
+  let macFilesMissing = false;  /* this copy of the project comes without Apple's files */
+  let macStart = null;          /* the start that is being watched, see watchMacStart() */
+
+  function showMacGuide(part) { /* "macApple": whose software is running; "macMissing": how to start it with own copies */
+    for (const id of ["macApple", "macMissing"]) document.getElementById(id).style.display = (id === part) ? "block" : "none";
+    document.getElementById("macSiteDisk").style.display = macDisk === "" ? "inline" : "none";
+    macGuide.style.display = "block";
+  }
+
+  function bootMac(rom) { /* from the disk that is attached */
+    const ptr = Mod._malloc(rom.bytes.length);
+    Mod.HEAPU8.set(rom.bytes, ptr);
+    const ok = Mod._jes68k_wasm_boot_mac_rom(ptr, rom.bytes.length);
+    Mod._free(ptr);
+    if (!ok) throw new Error("the emulator rejected the ROM");
+    macRom = rom;
+    statusOverride = "";
+    setTurbo(false);
+    setBootKind("mac");
+    if (macRom.name === "" || macDisk === "") showMacGuide("macApple");
+    const what = macDisk === "" ? "System 7.5" : macDisk || macRom.name || "Mac IIci";
+    macStart = { what, state: "booting", fast: true, reads: 0, readsAt: 0, postEnd: 0, base: 0 };
+    focusHint.textContent = `Booting Mac IIci + ${what}...`;
+    focusScreen();
+  }
+
+  /* Called 6 times a second. The start runs fast, after the chime, until the desktop is there: then the disk has been quiet for 6 s
+     of the Mac's own time (during the start: 2 s at most). A Mac without a System to start from hardly reads, but never stops trying. */
+  function watchMacStart(t) {
+    const s = macStart;
+    if (Mod._jes68k_wasm_mac_in_post()) { /* also after Restart inside the Mac */
+      s.state = "booting";
+      s.postEnd = s.readsAt = t.cycles;
+      s.reads = s.base = t.mac_scsi_rd;
+    }
+    if (s.state === "booting") {
+      if (s.fast && !turboMode && t.cycles > 15e6) setTurbo(true);
+      const few = t.mac_scsi_rd - s.base < 300;
+      if (t.mac_scsi_rd !== s.reads) {
+        s.reads = t.mac_scsi_rd;
+        s.readsAt = t.cycles;
+      }
+      if (few && t.cycles - s.postEnd > 600e6) s.state = "nothing"; /* also without any memory test */
+      else if (!few && t.cycles - s.readsAt > 150e6) s.state = "ready";
+      else if (!few && t.cycles - s.postEnd > 9000e6) s.state = "busy"; /* a long start of its own: let it go on at normal speed */
+      if (s.state !== "booting") {
+        if (s.fast) setTurbo(false);
+        s.fast = false;
+      }
+    }
+    if (Mod._jes68k_wasm_mac_in_post()) return `Mac IIci POST: Testing 64 MB RAM (${effMhz.toFixed(0)} MHz fast-forward)...`;
+    if (s.state === "booting") return `Booting ${s.what} (${effMhz.toFixed(0)} MHz · SCSI R${t.mac_scsi_rd})...`;
+    if (s.state === "nothing") {
+      if (!s.postEnd) return `${macRom.name} does not start a Mac IIci`;
+      if (macDisk === null) return "The Mac has no disk · " + (macFilesMissing ? "Attach a System 7 disk of your own" : "Click Mac IIci / Sys 7 for System 7.5.3, or attach a disk of your own");
+      return `The Mac finds no System to start from on ${s.what}`;
+    }
+    return `Mac IIci / ${s.what} ${s.state === "ready" ? "Ready" : "running"} (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · Move/Click Mouse & Type (ADB)`;
+  }
 
   function startMacSelfTest() {
+    newStart();
     ensureAudio(true);
-    macAutoBootTurbo = false;
     statusOverride = "";
     setTurbo(false);
     if (Mod._jes68k_wasm_boot_mac_selftest()) {
       setBootKind("mac");
-      macGuide.style.display = "block";
-      focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB) · Drop 512KB .rom + Sys 7 .hda/.dsk";
+      if (macFilesMissing) showMacGuide("macMissing");
+      focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB)" + (macFilesMissing ? " · Drop 512KB .rom + Sys 7 .hda/.dsk" : "");
       focusScreen();
     }
   }
 
-  async function startMacSystem7() {
+  const isMissing = (answer) => answer.status === 403 || answer.status === 404;
+
+  async function startMacSystem7(ownRom = null) { /* this site's System 7, always from a fresh disk, with its ROM or the visitor's */
+    if (!ownRom && loading("mac")) return;
+    const start = newStart("mac", btnMacII);
     ensureAudio(true);
-    btnMacII.disabled = true;
-    macAutoBootTurbo = false;
-    macLastScsiRd = 0;
-    macIdleScsiTicks = 0;
-    setTurbo(false);
     try {
-      statusOverride = "Checking staged Mac IIci ROM & System 7.5 disk...";
-      dasmBox.textContent = statusOverride;
-      const romResp = await fetch("os/mac-iici.rom");
-      const dskResp = await fetch("os/system7-world.dsk.gz");
-      if (!romResp.ok || !dskResp.ok) {
-        statusOverride = "";
-        startMacSelfTest();
-        return;
+      say("Loading the Mac IIci ROM...");
+      const [rom, disk] = await Promise.all([ownRom ? null : start.load("os/mac-iici.rom"), start.load("os/mac-system753.dsk.gz")]);
+      start.check();
+      const answers = [rom, disk].filter((a) => a);
+      if (answers.some(isMissing)) {
+        macFilesMissing = true;
+        btnMacII.title = "Macintosh IIci (MC68030 + MC68882 + NCR5380 SCSI + ADB): our self-test, or System 7 with your own copies";
+        if (!ownRom) return startMacSelfTest();
+        blankDisk(); /* what is there now is only half a disk */
+        return bootMac(ownRom);
       }
-      const romArr = new Uint8Array(await romResp.arrayBuffer());
-      statusOverride = "Streaming System 7.5 disk image (224 MB sparse SCSI ID 0)...";
-      focusHint.textContent = statusOverride;
-      setMenuStatus("Streaming Mac System 7.5 SCSI disk...");
-      await streamGunzipToSparseDisk(dskResp.body, 458752, (pct) => {
-        dasmBox.textContent = `Loading System 7.5 (SCSI ID 0): ${pct}%`;
-        focusHint.textContent = `Loading System 7.5 disk into sparse SCSI ID 0: ${pct}%`;
-        setMenuStatus(`Streaming Mac System 7.5 SCSI disk: ${pct}%`);
-      });
-      const ptr = Mod._malloc(romArr.length);
-      Mod.HEAPU8.set(romArr, ptr);
-      const ok = Mod._jes68k_wasm_boot_mac_rom(ptr, romArr.length);
-      Mod._free(ptr);
-      if (!ok) throw new Error("Failed to boot Mac IIci ROM");
-      statusOverride = "";
-      macAutoBootTurbo = true; /* Fast-forwards POST & System 7.5 startup after chime, then returns to 1x on Finder! */
-      setBootKind("mac");
-      focusHint.textContent = "Booting Mac IIci + System 7.5 (System 7 World)...";
-      focusScreen();
+      const bad = answers.find((a) => !a.ok);
+      if (bad) throw new Error(`HTTP ${bad.status}`);
+      macFilesMissing = false;
+      const bytes = ownRom ? null : new Uint8Array(await rom.arrayBuffer());
+      await streamGunzipToSparseDisk(start, disk.body, 458752, (pct) => say(`Loading System 7.5: ${pct}%`));
+      macDisk = "";
+      bootMac(ownRom || { bytes, name: "" });
     } catch (err) {
-      statusOverride = `Mac IIci boot error: ${err.message}`;
-      dasmBox.textContent = statusOverride;
+      start.failed(err, "System 7 could not be loaded. Click Mac IIci / Sys 7 again.");
     } finally {
-      btnMacII.disabled = false;
+      start.end();
     }
   }
 
-  btnMacII.addEventListener("click", startMacSystem7);
+  /* A disk of the visitor's. A Mac that runs, is loading or belongs to this disk starts from it, with the ROM it has or this site's. */
+  async function attachOwnDisk(file, forMac = null) { /* forMac: null = find out */
+    macWanted = forMac !== null ? forMac : bootKind === "mac" || loading("mac") || (loading("own disk") && macWanted);
+    const start = newStart("own disk");
+    try {
+      const magic = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+      start.check();
+      const progress = (pct) => say(`Loading ${file.name}: ${pct}%`);
+      const bytes = (magic[0] === 0x1f && magic[1] === 0x8b)
+        ? await streamGunzipToSparseDisk(start, file.stream(), 512 * 2048, progress)
+        : await streamRawFileToSparseDisk(start, file, progress);
+      macDisk = file.name;
+      const text = (at) => String.fromCharCode(diskHead[at], diskHead[at + 1]);
+      const ofMac = text(1024) === "BD" || text(1024) === "H+" || (text(0) === "ER" && text(512) === "PM"); /* HFS, HFS+, partitioned */
+      const attached = `Attached ${file.name} (${(bytes / (1024 * 1024)).toFixed(1)} MB)`;
+      say(attached);
+      statusOverride = "";
+      if (!macWanted && !(ofMac && forMac === null)) return true;
+      let rom = macRom;
+      if (!rom) {
+        const answer = await start.load("os/mac-iici.rom");
+        start.check();
+        if (isMissing(answer)) {
+          macFilesMissing = true;
+          focusHint.textContent = `${attached} · Now choose your Mac IIci ROM (.rom) in the slot below`;
+          return true;
+        }
+        if (!answer.ok) throw new Error(`the Mac's ROM could not be loaded (HTTP ${answer.status})`);
+        rom = { bytes: new Uint8Array(await answer.arrayBuffer()), name: "" };
+        start.check();
+      }
+      bootMac(rom);
+      return true;
+    } catch (err) {
+      start.failed(err, `Could not start from ${file.name}: ${err.message}`);
+      return false;
+    } finally {
+      start.end();
+    }
+  }
+
+  btnMacII.addEventListener("click", () => startMacSystem7());
   document.getElementById("btnMacSelfTest").addEventListener("click", startMacSelfTest);
   const macRomInput = document.getElementById("macRomInput");
   const macDiskInput = document.getElementById("macDiskInput");
   document.getElementById("btnMacLoadRom").addEventListener("click", () => macRomInput.click());
   document.getElementById("btnMacLoadDisk").addEventListener("click", () => macDiskInput.click());
-  macRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadMacRomFile(e.target.files[0]); });
-  macDiskInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+  onFile(macRomInput, loadMacRomFile);
+  onFile(macDiskInput, (file) => { if (/\.rom$/i.test(file.name)) takeFile(file); else attachOwnDisk(file, true); });
 
   async function loadMacRomFile(file) {
     ensureAudio(true);
-    const arr = new Uint8Array(await file.arrayBuffer());
-    const ptr = Mod._malloc(arr.length);
-    Mod.HEAPU8.set(arr, ptr);
-    const ok = Mod._jes68k_wasm_boot_mac_rom(ptr, arr.length);
-    Mod._free(ptr);
-    if (ok) {
-      setTurbo(false);
-      setBootKind("mac");
-      statusOverride = "";
-      focusHint.textContent = `Booting Mac IIci ROM: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
-      focusScreen();
-    } else {
-      statusOverride = `Invalid Mac ROM (<64 KB): ${file.name}`;
+    const own = { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name };
+    if (own.bytes.length < 65536 || own.bytes.length > 1048576) return tell(`${file.name} is not a Mac ROM (64 KB to 1 MB)`);
+    macRom = own;
+    if (loading("own disk")) { /* it starts from that disk, with this ROM */
+      macWanted = true;
+      return;
     }
+    if (loading("mac") || macDisk === "" || !diskWhole) return startMacSystem7(own); /* the running Mac has used its disk, so take a fresh one */
+    newStart();
+    bootMac(own);
   }
 
   // Dual-100M Ethernet Host WebSocket NAT Bridge (/net) + Gateway / Patch Cable Mode Toggle
@@ -2870,7 +3071,7 @@
   connectNetBridge();
 
   // Buttons
-  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); focusScreen(); });
+  btnTurbo.addEventListener("click", () => { if (macStart) macStart.fast = false; setTurbo(!turboMode); focusScreen(); });
   document.getElementById("btnReset").addEventListener("click", enterBootMenu);
   document.getElementById("btnBootMenu").addEventListener("click", enterBootMenu);
   document.getElementById("btnMenuUp").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x41]); focusScreen(); });
@@ -2879,10 +3080,12 @@
   document.getElementById("btnMenuRescan").addEventListener("click", () => { feedMenuBytes([0x72]); focusScreen(); });
   document.getElementById("btnMenuMon").addEventListener("click", startMonitor);
   document.getElementById("btnDay1").addEventListener("click", () => {
+    newStart();
     statusOverride = "";
     setBootKind("mon");
     setTurbo(false);
     Mod._jes68k_wasm_load_day1_rom();
+    focusHint.textContent = "Day-1 MC68030 bring-up ROM";
   });
   document.getElementById("btnScan").addEventListener("click", (e) => {
     const sl = document.getElementById("scanlines");
@@ -2904,6 +3107,7 @@
   document.getElementById("btnMon").addEventListener("click", startMonitor);
   // 5. One-click Boot TI-89 / TI-92 Plus / Voyage 200 Mode (Built-In MC68000 Calc/Graph/CAS + .tib/.89u/.9xu/.rom!)
   function startTIBuiltin() {
+    newStart();
     ensureAudio(true);
     statusOverride = "";
     setTurbo(false);
@@ -2918,7 +3122,7 @@
   document.getElementById("btnTIBuiltin").addEventListener("click", startTIBuiltin);
   const tiRomInput = document.getElementById("tiRomInput");
   document.getElementById("btnTILoadRom").addEventListener("click", () => tiRomInput.click());
-  tiRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadTIRomFile(e.target.files[0]); });
+  onFile(tiRomInput, loadTIRomFile);
 
   async function loadTIRomFile(file) {
     ensureAudio(true);
@@ -2929,6 +3133,7 @@
     const ok = Mod._jes68k_wasm_boot_ti68k_rom(ptr, arr.length, is89);
     Mod._free(ptr);
     if (ok) {
+      newStart();
       setTurbo(false);
       setBootKind("ti68k");
       setTIProgram(false);
@@ -2936,7 +3141,7 @@
       focusHint.textContent = `${file.name} · its first start takes about 15 seconds`;
       focusScreen();
     } else {
-      statusOverride = `Invalid TI-68k ROM: ${file.name}`;
+      tell(`Invalid TI-68k ROM: ${file.name}`);
     }
   }
 
@@ -2962,32 +3167,6 @@
     btn.addEventListener("pointercancel", unpress);
     btn.addEventListener("pointerleave", unpress);
   });
-
-  // Stream raw (uncompressed) large disk image (.dsk/.hda/.hfv/.img) in 1 MB chunks into sparse 64 KB disk
-  async function streamRawFileToSparseDisk(file, onProgress) {
-    const sectors = Math.max(2048, Math.ceil(file.size / 512));
-    if (!Mod._jes68k_wasm_disk_init_sparse(sectors)) {
-      throw new Error(`Failed to init sparse disk (${sectors} sectors)`);
-    }
-    const CHUNK = 1024 * 1024;
-    const ptr = Mod._malloc(CHUNK);
-    let offset = 0;
-    try {
-      while (offset < file.size) {
-        const end = Math.min(offset + CHUNK, file.size);
-        const slice = new Uint8Array(await file.slice(offset, end).arrayBuffer());
-        Mod.HEAPU8.set(slice, ptr);
-        const offLo = offset >>> 0;
-        const offHi = Math.floor(offset / 0x100000000) >>> 0;
-        Mod._jes68k_wasm_disk_write_chunk(offLo, offHi, ptr, slice.length);
-        offset = end;
-        if (onProgress) onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
-      }
-    } finally {
-      Mod._free(ptr);
-    }
-    return offset;
-  }
 
   // Universal Smart File Loader (Amiga ROM/ADF/rom.key, Genesis carts, Mac IIci ROMs, Sys 7 .hda/.dsk, ELF32 kernels, microSD .img/.img.gz)
   async function handleFile(file) {
@@ -3023,25 +3202,8 @@
       }
       return;
     }
-    if (lower.endsWith(".img.gz") || lower.endsWith(".fs.gz")) {
-      statusOverride = `Streaming compressed microSD ${file.name}...`;
-      const bytes = await streamGunzipToSparseDisk(file.stream(), 512 * 2048, (pct) => {
-        dasmBox.textContent = `Loading ${file.name}: ${pct}%`;
-      });
-      statusOverride = "";
-      dasmBox.textContent = `Attached sparse ld0 / SCSI 0: ${file.name} (${(bytes / (1024 * 1024)).toFixed(0)} MB)`;
-      return;
-    }
-    if (lower.endsWith(".dsk") || lower.endsWith(".hda") || lower.endsWith(".hfv") || lower.endsWith(".img") || file.size > 8 * 1024 * 1024) {
-      statusOverride = `Streaming disk ${file.name}...`;
-      const bytes = await streamRawFileToSparseDisk(file, (pct) => {
-        dasmBox.textContent = `Loading ${file.name}: ${pct}%`;
-        focusHint.textContent = `Loading ${file.name} into sparse SCSI 0 / ld0 (${pct}%)...`;
-      });
-      statusOverride = "";
-      const mb = (bytes / (1024 * 1024)).toFixed(1);
-      dasmBox.textContent = `Attached SCSI ID 0 / ld0: ${file.name} (${mb} MB)`;
-      focusHint.textContent = `Attached ${file.name} (${mb} MB) on SCSI ID 0! Load Mac IIci .ROM or wait for boot.`;
+    if (/\.(img|fs|dsk|hda|hfv|scsi)(\.gz)?$/.test(lower) || file.size > 8 * 1024 * 1024) {
+      await attachOwnDisk(file);
       return;
     }
     const arr = new Uint8Array(await file.arrayBuffer());
@@ -3054,32 +3216,44 @@
       await loadGenesisFile(file);
       return;
     }
+    const raw = lower.endsWith(".bin") && arr.length <= 524288;
+    if (!isElf && !raw) {
+      if (arr.length < 512) tell(`${file.name} is too small for a disk`);
+      else await attachOwnDisk(file);
+      return;
+    }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
     if (isElf) {
       const ok = Mod._jes68k_wasm_load_elf(ptr, arr.length);
-      if (ok) setBootKind("mon");
-      dasmBox.textContent = ok ? `Loaded ELF32 m68k: ${file.name} (${arr.length} B)` : `Invalid m68k ELF: ${file.name}`;
-    } else if (lower.endsWith(".bin") && arr.length <= 524288) {
-      Mod._jes68k_wasm_load_raw(0, ptr, arr.length, 1);
-      dasmBox.textContent = `Loaded raw ROM @ 0x0: ${file.name} (${arr.length} B)`;
+      if (ok) {
+        newStart();
+        statusOverride = "";
+        setBootKind("mon");
+        dasmBox.textContent = focusHint.textContent = `Loaded ELF32 m68k: ${file.name} (${arr.length} B)`;
+      } else tell(`Invalid m68k ELF: ${file.name}`);
     } else {
-      const ok = Mod._jes68k_wasm_load_disk(ptr, arr.length);
-      dasmBox.textContent = ok ? `Attached ld0 / Mac SCSI ID 0: ${file.name} (${(arr.length/(1024*1024)).toFixed(1)} MB)` : `Disk too small (<512 B)`;
+      newStart();
+      statusOverride = "";
+      Mod._jes68k_wasm_menu_exit();
+      setBootKind("mon");
+      Mod._jes68k_wasm_load_raw(0, ptr, arr.length, 1);
+      dasmBox.textContent = focusHint.textContent = `Loaded raw ROM @ 0x0: ${file.name} (${arr.length} B)`;
     }
     Mod._free(ptr);
   }
 
   const fileInput = document.getElementById("fileInput");
   const dropZone = document.getElementById("dropZone");
-  fileInput.addEventListener("change", (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); });
+  const takeFile = (file) => handleFile(file).catch((err) => tell(`Could not read ${file.name}: ${err.message}`));
+  onFile(fileInput, takeFile);
   dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("drag"); });
   dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag"));
   dropZone.addEventListener("drop", (e) => {
     e.preventDefault();
     dropZone.classList.remove("drag");
     if (bootKind === "win311") droppedFiles(e).then(addWinPrograms);
-    else if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    else if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]);
   });
 
   // Exact 60 Hz fixed-timestep animation loop (1.0x speed on 60/120 ProMotion/144/240 Hz displays!) + 6 Hz telemetry
@@ -3101,7 +3275,9 @@
       (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && bootKind !== "win311" && !Mod._jes68k_wasm_is_halted());
 
     let stepped = false;
-    if (isTurboStep) {
+    if (standsStill()) {
+      frameAccumMs = 0;
+    } else if (isTurboStep) {
       frameAccumMs = 0;
       if (bootKind === "mac") {
         const inPost = !!Mod._jes68k_wasm_mac_in_post();
@@ -3204,28 +3380,11 @@
           focusHint.textContent = `Booting OpenBSD 5.5 on MVME147 (${effMhz.toFixed(0)} MHz · sd0 R${t.blk_rd})...`;
         }
       } else if (bootKind === "mac") {
-        if (macAutoBootTurbo) {
-          /* Wait ~15M cycles (~0.6s) so authentic 1x Startup Chime plays cleanly, then accelerate until Finder loads! */
-          if (!turboMode && t.cycles > 15e6) setTurbo(true);
-          if (t.mac_scsi_rd >= 4400) {
-            if (t.mac_scsi_rd === macLastScsiRd) {
-              macIdleScsiTicks++;
-              if (macIdleScsiTicks >= 4) {
-                macAutoBootTurbo = false;
-                setTurbo(false);
-              }
-            } else {
-              macIdleScsiTicks = 0;
-            }
-          }
-          macLastScsiRd = t.mac_scsi_rd;
-        }
-        if (Mod._jes68k_wasm_mac_in_post()) {
+        if (macStart) {
+          const text = watchMacStart(t);
+          if (!statusOverride) focusHint.textContent = text;
+        } else if (Mod._jes68k_wasm_mac_in_post()) {
           focusHint.textContent = `Mac IIci POST: Testing 64 MB RAM (${effMhz.toFixed(0)} MHz fast-forward)...`;
-        } else if (macAutoBootTurbo && t.mac_loaded) {
-          focusHint.textContent = `Booting System 7.5 (${effMhz.toFixed(0)} MHz · SCSI R${t.mac_scsi_rd}) — Finder ready soon...`;
-        } else if (t.mac_loaded && !statusOverride && !t.mac_label.includes("Self-Test")) {
-          focusHint.textContent = `Mac IIci / System 7.5 Ready (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · Move/Click Mouse & Type (ADB)`;
         }
       }
 
@@ -3322,8 +3481,10 @@
   requestAnimationFrame(tick);
   focusScreen();
 
+  document.removeEventListener("click", keepClick);
   const urlBoot = (new URLSearchParams(window.location.search).get("boot") || "").trim().toLowerCase();
-  if (urlBoot && urlBoot !== "menu") {
+  if (early) early.click();
+  else if (urlBoot && urlBoot !== "menu") {
     const aliasMap = { win: "win311", windows: "win311", netbsd: "netbsd_disk", sunos: "sun3x", sun: "sun3x", mvme147: "openbsd", ti: "ti68k", ti92: "ti68k", monitor: "mon" };
     const target = aliasMap[urlBoot] || urlBoot;
     const btn = document.querySelector(`#launcherGrid button[data-target="${CSS.escape(target)}"]`);

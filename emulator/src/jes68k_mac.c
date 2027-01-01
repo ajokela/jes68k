@@ -1723,8 +1723,8 @@ bool jes68k_mac_load_selftest_rom(jes68k_mac_t *mac) {
     strcpy((char *)rom + OFF_STRS + 0x1E0u, "Video: Mac IIci RBV + Ariel CLUT @ 640x480 8-bit QuickDraw");
     strcpy((char *)rom + OFF_STRS + 0x240u, "SCSI ID 0 INQUIRY (NCR5380): ");
     strcpy((char *)rom + OFF_STRS + 0x2A0u, "ADB Mouse & Keyboard Live! Move pointer or type below:");
-    strcpy((char *)rom + OFF_STRS + 0x300u, "To boot real System 7: drag & drop your 512 KB Mac IIci");
-    strcpy((char *)rom + OFF_STRS + 0x360u, ".rom file + a System 7 .hda / .dsk SCSI hard disk image!");
+    strcpy((char *)rom + OFF_STRS + 0x300u, "System 7 needs a 512 KB Mac IIci ROM (.rom)");
+    strcpy((char *)rom + OFF_STRS + 0x360u, "and a System 7 hard disk image (.hda / .dsk).");
 
     /* === Assemble MC68030 Diagnostic ROM Code === */
     mac_asm_t a = { rom, 0x0040u };

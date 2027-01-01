@@ -38,7 +38,13 @@ roms/
 *.key
 *.dsk
 *.hda
+*.hfv
 *.img
+*.dsk.gz
+*.hda.gz
+*.hfv.gz
+*.img.gz
+*.rom.gz
 *.gen
 *.smd
 *.89u

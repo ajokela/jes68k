@@ -514,7 +514,7 @@ SYSTEM_FILES = {                                           # in emulator/web/os,
     "linux": ("linux-vmlinux.gz", "linux-initrd.cpio.gz", "make linux-m68k"),
     "win311": ("win311.elf.gz", "win311-disk.img.gz", "make win311"),
     "openbsd": ("openbsd55-bsd.gz", "openbsd55-root.img.gz", "make openbsd-disk"),
-    "mac": ("mac-iici.rom", "system7-world.dsk.gz", ""),   # Apple's: everyone needs their own copies
+    "mac": ("mac-iici.rom", "mac-system753.dsk.gz", ""),   # Apple's: everyone needs their own copies
 }
 
 
