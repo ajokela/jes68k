@@ -1285,7 +1285,7 @@ class JES68KDevServer:
         # WebSocket Upgrade on /net
         if path_only == "/net" and headers.get("upgrade", "").lower() == "websocket":
             if self.relay_secret:
-                got_secret = headers.get("x-jes16-relay-key", "")
+                got_secret = headers.get("x-jes68k-relay-key", "")
                 if not hmac.compare_digest(got_secret, self.relay_secret):
                     writer.write(b"HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n")
                     await writer.drain()
@@ -1538,7 +1538,7 @@ async def _run_selftest() -> None:
         await w.drain()
         resp = await r.read()
         w.close()
-        assert b"200 OK" in resp and (b"MODEL JES-68K" in resp), "HTTP index.html serve failed"
+        assert b"200 OK" in resp and (b"<title>JES-68K" in resp), "HTTP index.html serve failed"
 
         # 2. Verify WebSocket /net handshake + DNS + TCP NAT over raw Ethernet frames!
         r, w = await asyncio.open_connection("127.0.0.1", port)
@@ -1652,7 +1652,7 @@ async def _run_selftest() -> None:
             r, w = await asyncio.open_connection("127.0.0.1", pub_port)
             w.write(
                 f"GET /net HTTP/1.1\r\nHost: 127.0.0.1:{pub_port}\r\n"
-                f"Origin: https://evil.example\r\nX-JES16-Relay-Key: selftest-secret-key\r\n"
+                f"Origin: https://evil.example\r\nX-JES68K-Relay-Key: selftest-secret-key\r\n"
                 f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {ws_key}\r\n\r\n".encode("ascii")
             )
             await w.drain()
@@ -1663,7 +1663,7 @@ async def _run_selftest() -> None:
             r, w = await asyncio.open_connection("127.0.0.1", pub_port)
             w.write(
                 f"GET /net HTTP/1.1\r\nHost: 127.0.0.1:{pub_port}\r\n"
-                f"Origin: https://jes68k.jes.quest\r\nX-JES16-Relay-Key: selftest-secret-key\r\n"
+                f"Origin: https://jes68k.jes.quest\r\nX-JES68K-Relay-Key: selftest-secret-key\r\n"
                 f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {ws_key}\r\n\r\n".encode("ascii")
             )
             await w.drain()
@@ -1731,7 +1731,7 @@ def main() -> int:
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--public-relay", action="store_true", help="Relay for a public site: no static files, only web pages, name lookups and ping, with the limits of RelayLimits")
     ap.add_argument("--allowed-origin", action="append", default=[], help="Allowed WebSocket Origin header (repeatable)")
-    ap.add_argument("--relay-secret", default="", help="Required X-JES16-Relay-Key header value (or JES68K_RELAY_SECRET env)")
+    ap.add_argument("--relay-secret", default="", help="Required X-JES68K-Relay-Key header value (or JES68K_RELAY_SECRET env)")
     ap.add_argument("--max-clients", type=int, default=32)
     ap.add_argument("--max-per-ip", type=int, default=4)
     ap.add_argument("--max-flows", type=int, default=0, help="Max concurrent TCP/UDP flows per client (default 16 public, 64 local)")
