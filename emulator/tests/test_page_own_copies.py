@@ -2,7 +2,7 @@
 """The public page does not include Apple's Mac ROM and System 7 or Sun's SunOS. This test opens the page in Chrome with
 those files missing, as on the live site, and checks that a visitor is told so and can start both with their own copies.
 
-    python3 emulator/tests/test_page_own_copies.py [notice|sun|mac] [--shots DIR]
+    python3 emulator/tests/test_page_own_copies.py [notice|privacy|sun|mac] [--shots DIR]
 
 Needs Python Playwright and Google Chrome. The "sun" and "mac" parts need your own files in emulator/web/os/ and are
 skipped without them.
@@ -21,6 +21,8 @@ from page_run import finish, playwright
 WEB = Path(__file__).resolve().parents[1] / "web"
 OS = WEB / "os"
 BLOCKED = ["mac-iici.rom", "system7-world.dsk.gz", "sunos411-vmunix.gz", "sunos411-root.img.gz"]
+
+PARTS = ("notice", "privacy", "sun", "mac")
 
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
@@ -62,6 +64,23 @@ def notice(page, url, shot):
     shot("mac_notice")
 
 
+def privacy(page, url, shot):
+    """The page connects to the relay by itself, so what is logged has to be said without a click, with every system."""
+    for name, size in (("desktop", (1400, 1000)), ("phone", (390, 844))):
+        page.set_viewport_size({"width": size[0], "height": size[1]})
+        for start in ("", "/?boot=linux"):                          # the boot menu, and a running system
+            page.goto(url + start)
+            page.wait_for_selector("#privacyNote", state="visible", timeout=5000)
+            text = " ".join(page.inner_text("#privacyNote").split())
+            for fact in ("as soon as it opens", "IP address", "website names", "servers", "deletes those entries after 30 days", "400 days", "not uploaded"):
+                assert fact in text, f"{name}: '{fact}' is missing"
+            page.wait_for_timeout(2500)
+            box = page.locator("#privacyNote").bounding_box()
+            assert box["x"] >= 0 and box["x"] + box["width"] <= size[0], f"{name} {start}: the text runs out of the page"
+            page.locator("#privacyNote").scroll_into_view_if_needed()
+            shot(f"privacy_{name}{'_linux' if start else '_menu'}")
+
+
 def sun(page, url, shot):
     page.goto(url + "/?boot=sun3x")
     page.wait_for_selector("#sunGuide", state="visible", timeout=15000)
@@ -91,10 +110,10 @@ def mac(page, url, shot):
 def main():
     args = sys.argv[1:]
     shots = Path(args[args.index("--shots") + 1]) if "--shots" in args else None
-    names = [a for a in args if a in ("notice", "sun", "mac")] or ["notice", "sun", "mac"]
+    names = [a for a in args if a in PARTS] or list(PARTS)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=str(WEB)))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    need = {"notice": [], "sun": BLOCKED[2:], "mac": BLOCKED[:2]}
+    need = {"notice": [], "privacy": [], "sun": BLOCKED[2:], "mac": BLOCKED[:2]}
     with playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         for n in names:
