@@ -75,7 +75,7 @@ module tb_jes16_hdmi_vt100;
         .fpga_dsack0_n(fpga_dsack0_n), .fpga_dsack1_n(fpga_dsack1_n), .fpga_berr_n(fpga_berr_n),
         .fpga_ciin_n(), .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
         .cpu_sw_rst_n(), .fpga_cpu_rst_in_n(1'b1),
-        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0),
+        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0), .ipc_clock_set(1'b0), .ipc_clock_ns(64'd0),
         .mem_req(mem_req), .mem_we(mem_we), .mem_word_addr(mem_word_addr),
         .mem_be(mem_be), .mem_wdata(mem_wdata), .mem_rdata(mem_rdata), .mem_ack(mem_ack),
         .ext_irq_in({7'd0, tty_irq}),

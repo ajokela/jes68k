@@ -8667,15 +8667,15 @@
   },
   "57": {
    "datasheet_name": "GPIO46_ADC6",
-   "net": "",
+   "net": "RTC_SDA",
    "verdict": "ok",
-   "why": "GPIO46 is unused by the firmware and left open."
+   "why": "GPIO46 = I2C1 SDA (function table of the RP2350 datasheet), to the clock chip U_RTC.4 with 10K to its supply."
   },
   "58": {
    "datasheet_name": "GPIO47_ADC7",
-   "net": "",
+   "net": "RTC_SCL",
    "verdict": "ok",
-   "why": "GPIO47 is unused by the firmware and left open."
+   "why": "GPIO47 = I2C1 SCL (function table of the RP2350 datasheet), to the clock chip U_RTC.3 with 10K to its supply."
   },
   "59": {
    "datasheet_name": "ADC_AVDD",
@@ -9840,6 +9840,70 @@
    "net": "LS_ADDR_OE_N",
    "verdict": "ok",
    "why": "Collector pulls the four enable pins of U_LS3 and U_LS4 (10K to +3V3) below 0.2 V when the transistor is on."
+  }
+ },
+ "U_RTC": {
+  "1": {
+   "datasheet_name": "CLKOUT",
+   "net": "",
+   "verdict": "ok",
+   "why": "Push-pull output, not needed, left open. It runs at 32.768 kHz as delivered (p.9); the firmware may switch it off."
+  },
+  "2": {
+   "datasheet_name": "INT#",
+   "net": "",
+   "verdict": "ok",
+   "why": "Open-drain output, not needed; may stay open when it is not used (p.103)."
+  },
+  "3": {
+   "datasheet_name": "SCL",
+   "net": "RTC_SCL",
+   "verdict": "ok",
+   "why": "Clock input from GPIO47 (I2C1 SCL), 10K to the chip's own supply RTC_VDD, so it is never above VDD + 0.3 V (p.96)."
+  },
+  "4": {
+   "datasheet_name": "SDA",
+   "net": "RTC_SDA",
+   "verdict": "ok",
+   "why": "Data to and from GPIO46 (I2C1 SDA), 10K to RTC_VDD. The chip sinks 3 mA at 0.4 V, this pull-up needs 0.33 mA."
+  },
+  "5": {
+   "datasheet_name": "VSS",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Ground pin on GND."
+  },
+  "6": {
+   "datasheet_name": "VBACKUP",
+   "net": "RTC_VBACKUP",
+   "verdict": "ok",
+   "why": "3 V cell through 1K, inside the 100 to 1000 ohm the manual asks for with a cell that cannot be charged, and 100 nF at the pin (p.104). The switch to the cell is off as delivered: the firmware must turn it on (register 37h, p.39)."
+  },
+  "7": {
+   "datasheet_name": "VDD",
+   "net": "RTC_VDD",
+   "verdict": "ok",
+   "why": "+3V3 through 470 ohm with 22 uF and 100 nF: the voltage rises by about 0.3 V/ms, 0.1 to 1 V/ms are allowed at the first power-on (p.101), and falls slower than 2.2 V/ms (p.100)."
+  },
+  "8": {
+   "datasheet_name": "EVI",
+   "net": "RTC_EVI",
+   "verdict": "ok",
+   "why": "Unused input, must not float: 10K to GND as on p.103."
+  }
+ },
+ "J_BAT": {
+  "1": {
+   "datasheet_name": "+",
+   "net": "RTC_BAT_P",
+   "verdict": "ok",
+   "why": "Plus of the CR2032, only to R_RTC_BAT. This is the end with the chamfered corner and the + mark in the maker's top view."
+  },
+  "2": {
+   "datasheet_name": "-",
+   "net": "GND",
+   "verdict": "ok",
+   "why": "Minus of the cell, the long spring under it, on GND."
   }
  }
 }

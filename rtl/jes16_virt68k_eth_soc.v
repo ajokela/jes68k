@@ -195,7 +195,7 @@ module jes16_virt68k_eth_soc #(
         .fpga_cpu_rst_in_n(1'b1),
         .ipc_overlay_set(1'b0),
         .ipc_overlay_val(1'b1),
-        .ipc_bootrom_unmap(1'b0),
+        .ipc_bootrom_unmap(1'b0), .ipc_clock_set(1'b0), .ipc_clock_ns(64'd0),
         .mem_req(cpu_mem_req),
         .mem_we(cpu_mem_we),
         .mem_word_addr(cpu_mem_addr),

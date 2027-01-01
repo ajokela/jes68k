@@ -8,7 +8,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 
 ### A. Model JES-68K Rev 0.1 Motherboard (6-Layer Standard FR4)
 - **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
-- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`350` BOM parts / `340` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `114/114` hardware audit & `0` DRC errors/warnings)
+- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`360` BOM parts / `350` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `115/115` hardware audit & `0` DRC errors/warnings)
 - **1:1 Printable Fit-Check PDF:** `hardware/fab/jes16_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
 - **PCB Settings:**
   - Dimensions: `150.0 × 128.0 mm`
@@ -22,6 +22,7 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 - **Parts you solder yourself (marked `DNP` in the BOM), only these two sockets:**
   - `U1`: 128-pin `13×13` `2.54 mm` PGA socket (Mill-Max or machined-pin PGA-128 socket) for physical **Motorola `MC68030RC`** (`25`, `33`, `40`, or `50 MHz` — **verify `A1` beveled corner faces Top-Left!**)
   - `U_FPU`: 68-pin `10×10` `2.54 mm` PGA socket (optional — leaving `U_FPU` empty works automatically via `~SENSE` auto-`~BERR`!) for physical **Motorola `MC68881RC` or `MC68882RC`** FPU, rated for at least `25 MHz`, best `MC68882RC33` (**verify `A1` beveled corner faces Top-Left!**)
+- **You also buy one `CR2032` cell** for the clock. It is not part of the order and only clips into `J_BAT`, **plus side up**. The holder sits beside the microSD card and can only be reached with the case open, so put the cell in before you close it (stage 2).
 - **Through-hole parts that PCBWay fits (marked `THT`, `POP` in the BOM):** `J_ETH`, `J_ETH1` (`HR911105A` ×2), `J_CON` (`54602-908LF` Cisco RS-232 RJ45), `J_USBA` (`UJ2-ADH-1-TH`), `J_JTAG` (`2×5`), `J_SWD` (`1×4`), `J_UART` (`1×4`), `J_BOOT` (`1×2`)
 
 ### B. `JES-DG64` Rev 0.1 Sega Genesis 64-Pin USB-C Dock (4-Layer Standard FR4)
@@ -78,6 +79,8 @@ python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd,win311 --image 
 
 **NetBSD, Linux and OpenBSD have their disk in a file** (`/NETBSD/ROOT.IMG`, `/LINUX/DISK.IMG`, `/OPENBSD/ROOT.IMG`), named by `disk=` in `/JES16/MENU.CFG`. The RP2350B tells the FPGA where that file lies, and the system sees only its sectors. The file has to be in one piece on the card; the boot menu says so if it is not. Linux's disk comes empty: `mkfs.ext2 /dev/vda`, then `mount /dev/vda /mnt`.
 
+**The date** comes from the clock chip, not from the card. Two more lines in `MENU.CFG` belong to it: `clock=local` for a system that expects local time instead of UTC (Windows), and `date_addr=` for one that reads the date from memory (OpenBSD). The card tool writes both.
+
 **Without Windows** you can also copy the files to a card that is already formatted: 32 GB or less, FAT32 with an MBR partition table.
 ```bash
 python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd --out /Volumes/JES16_SD
@@ -108,6 +111,10 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
 ### Stage 2 — `RP2350B` Enumeration & Flash
 1. With only this one board connected, and CPU, FPU and cartridge out, connect `J_PWR` to host USB (short `J_BOOT` jumper if reflashing an already-programmed `U_FL_RP`); verify `RP2350B` enumerates as `RP2350` mass-storage UF2 bootloader (or probe SWD via `J_SWD`).
 2. Copy `build/jes16_sysctrl.uf2`; confirm dual USB-CDC serial ports enumerate cleanly. The first is the console, the second the command line of the system controller. With a source of `1.5 A` or more, or after `usb on` there, the hub `FE1.1s` (`U_HUB`) and the ports `J_USBA` / `J_ACC` come up without tripping `USB_FLG_N`.
+3. **Clock and battery.** Do this without the cell first, then with it, on the second serial port:
+   - Without a cell type `clock`. **`clock=not set`** is right. `ERR` with "the clock chip does not answer" means a fault at `U_RTC` or its two lines.
+   - Switch off, clip the `CR2032` into `J_BAT`, **plus side up**, switch on, and set the clock with the date, the time and your distance from UTC, for example `clock 2026-12-29 21:45 -06:00`. The answer has to end in **`(battery switch on)`**.
+   - Unplug `J_PWR` for ten minutes and plug it in again. `clock` must show the right time. If it says `not set`, measure the cell (`3.0 V` or more) and whether it sits the right way up, before you suspect the board.
 
 ### Stage 3 — Lattice ECP5-85F JTAG IDCODE & Bitstream Bring-Up
 1. Attach a Lattice/FTDI JTAG probe to `J_JTAG` **with single wires as in [`JTAG.md`](../JTAG.md), never with a 2×5 plug: it would short `+3V3`** (`openFPGALoader -c ft2232 --detect`) and verify `LFE5U-85F` IDCODE **`0x41113043`**.

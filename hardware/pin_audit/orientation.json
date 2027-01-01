@@ -5828,5 +5828,69 @@
    ]
   },
   "confidence": "high"
+ },
+ "RV-3028-C7_TA_QC": {
+  "refs": [
+   "MB:U_RTC"
+  ],
+  "source": "Micro Crystal RV-3028-C7 Application Manual Rev. 1.4, November 2021: pinout top view page 9, recommended solder pad layout page 107",
+  "drawing_view": "top",
+  "converted": "Numbers from the top view on page 9, positions from the solder pad layout on page 107, y turned to point down. The numbered package drawing on page 107 is a bottom view and was not used for the positions.",
+  "pads": {
+   "1": [
+    -1.35,
+    0.6
+   ],
+   "2": [
+    -0.45,
+    0.6
+   ],
+   "3": [
+    0.45,
+    0.6
+   ],
+   "4": [
+    1.35,
+    0.6
+   ],
+   "5": [
+    1.35,
+    -0.6
+   ],
+   "6": [
+    0.45,
+    -0.6
+   ],
+   "7": [
+    -0.45,
+    -0.6
+   ],
+   "8": [
+    -1.35,
+    -0.6
+   ]
+  },
+  "notes": "Pin 1 is bottom-left with the marking upright, not top-left. Pins run counter-clockwise from there. The solder pad layout has no numbers, but its dashed outline shows the pin 1 chamfer and the dot at bottom left, which agrees with page 9; the bottom view mirrored gives the same order. Pads 0.5 x 0.8 mm.",
+  "confidence": "high"
+ },
+ "1060TR": {
+  "refs": [
+   "MB:J_BAT"
+  ],
+  "source": "Keystone Electronics catalogue M60 page 4, surface mount holder 1060 / 1060TR: top view, section view and Pad Layout",
+  "drawing_view": "top",
+  "converted": "None needed. Pad distance from the Pad Layout (1.154 in = 29.3 mm centre to centre); the ends were told apart by the marks in the top view. Pin numbers are our own: 1 = +, 2 = -.",
+  "pads": {
+   "1": [
+    14.65,
+    0.0
+   ],
+   "2": [
+    -14.65,
+    0.0
+   ]
+  },
+  "notes": "With + on the right: the + end carries the only chamfered corner (upper right, near x +11, y -8) and the '+' mark (lower right, about x +9.6, y +6.3). The '-' mark is upper left (about x -9.6, y -6.4, looks like a vertical bar). Mark positions are measured from the drawing, not dimensioned. The Pad Layout itself shows no polarity. Pads 2.6 min x 3.6 mm. The two pads are symmetrical, so only the polarity marks can show a holder that was turned round.",
+  "confidence": "high"
  }
 }

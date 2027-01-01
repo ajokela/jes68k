@@ -91,6 +91,17 @@ static bool rest_of_card_is(const std::vector<uint8_t> &card, const std::vector<
     return card.size() == before.size() && b <= card.size() && std::equal(card.begin(), card.begin() + a, before.begin()) && std::equal(card.begin() + b, card.end(), before.begin() + b);
 }
 
+// `date` against the clock chip, which has been without power for three days
+#define WANT_DATE(system) do { \
+        board.uart.send_str("date +NOW%s\n"); \
+        WANT(con.until("NOW1", 30), system " does not tell the time"); \
+        WANT(con.until("\n", 5), system " does not tell the time"); \
+        const size_t now_at = board.uart.rx_log.rfind("NOW1"); \
+        const long long its = std::atoll(board.uart.rx_log.c_str() + now_at + 3), want_s = rtc_now(); \
+        WANT(its >= want_s - 3 && its <= want_s + 3, system "'s clock says %lld, the clock chip %lld", its, want_s); \
+        std::printf("  its clock: %lld, the clock chip: %lld (seconds since 1970)\n", its, want_s); \
+    } while (0)
+
 static int run_linux(const char *card_file) {
     Jes16VirtualBoard board;
     Console con{ board };
@@ -106,6 +117,7 @@ static int run_linux(const char *card_file) {
     WANT(con.until("Linux version 6.12.22-jes68k", 5), "it does not start");
     WANT(con.until("Try: ping", 60), "no shell");
     const double prompt_s = con.board_s();
+    WANT_DATE("Linux");
     // 256 KB from the start of the card to 4 MB and back out of the card's own answer, not out of Linux's memory
     board.uart.send_str("dd if=/dev/vda of=/dev/vda bs=32k count=8 seek=128 conv=notrunc,fsync 2>/dev/null; echo 3 >/proc/sys/vm/drop_caches; echo COPIED$((6*7))\n");
     WANT(con.until("COPIED42", 30), "the copy on the card does not end");
@@ -172,6 +184,7 @@ static int run_netbsd(const char *card_file) {
     const double login_s = con.board_s();
     board.uart.send_str("root\n");
     WANT(con.until("jes68k# ", 120), "NetBSD lets nobody in");
+    WANT_DATE("NetBSD");
     char want[32]; std::snprintf(want, sizeof want, "%u 262144", posix_cksum(first.data(), first.size()));
     board.uart.send_str("dd if=/dev/rld0b bs=32k skip=64 count=8 2>/dev/null | cksum\n");
     WANT(con.until(want, 60), "NetBSD reads something else than what is on the card (%s)", want);
@@ -229,12 +242,13 @@ static int run_openbsd(const char *card_file, bool single_user) {
     }
     WANT(con.until("READY42", 60), "the shell does not answer");
     const double ready_s = con.board_s();
+    WANT_DATE("OpenBSD");
     board.uart.send_str("ping -c 3 10.16.0.254; ping -c 2 -s 1400 10.16.0.254; echo PINGED$((6*7))\n");
     WANT(con.until("3 packets transmitted, 3 packets received", 60), "ping: %u frames, %u bad ones, %u ARP, %u pings arrived", peer->frames, peer->bad, peer->arps, peer->pings);
     WANT(con.until("2 packets transmitted, 2 packets received", 60), "long pings: %u frames, %u bad ones", peer->frames, peer->bad);
     WANT(peer->pings == 5u && peer->bad == 0u, "%u pings, %u bad frames", peer->pings, peer->bad);
     WANT(con.until("PINGED42", 30), "ping does not end");
-    board.uart.send_str("dd if=/bsd of=/copy bs=32k count=8 2>/dev/null; sync; dd if=/bsd bs=32k count=8 2>/dev/null | cmp - /copy && echo SAME$((6*7)); date\n");
+    board.uart.send_str("dd if=/bsd of=/copy bs=32k count=8 2>/dev/null; sync; dd if=/bsd bs=32k count=8 2>/dev/null | cmp - /copy && echo SAME$((6*7))\n");
     WANT(con.until("SAME42", 90), "a copied file is not the same");
     board.uart.send_str("halt\n");
     WANT(con.until("System halted. Press any key to reboot", 200), "it does not halt");
@@ -271,4 +285,5 @@ static int run_openbsd(const char *card_file, bool single_user) {
                 con.seconds(), stale, (unsigned long long)c.berr);
     return 0;
 }
+#undef WANT_DATE
 #undef WANT

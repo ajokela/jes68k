@@ -355,6 +355,8 @@ module jes16_ecp5_top (
     // ------------------------------------------------------------------------
     wire       ipc_miso_o, ipc_miso_oe;
     wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
+    wire        ipc_clock_set;                   // the date from the clock chip, before the CPU starts
+    wire [63:0] ipc_clock_ns;
     wire       ipc_tty_valid;
     wire [7:0] ipc_tty_data;
     wire [11:0] ipc_pad1_state, ipc_pad2_state;
@@ -374,6 +376,7 @@ module jes16_ecp5_top (
         .ipc_miso(ipc_miso_o), .ipc_miso_oe(ipc_miso_oe),
         .sd_ready(sd_ready), .sdram_init_done(sdram_init_done), .pll_locked(pll_locked),
         .cpu_hold_req(ipc_cpu_hold),
+        .ipc_clock_set(ipc_clock_set), .ipc_clock_ns(ipc_clock_ns),
         .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
         .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
@@ -581,6 +584,7 @@ module jes16_ecp5_top (
         .fpga_ciin_n(fpga_ciin_n),
         .fpga_ipl_n(fpga_ipl_n), .fpga_br_n(fpga_br_n), .fpga_cpu_halt_n(cpu_halt_req_n),
         .fpga_avec_n(fpga_avec_n), .cpu_sw_rst_n(cpu_sw_rst_n), .fpga_cpu_rst_in_n(fpga_cpu_rst_n),
+        .ipc_clock_set(ipc_clock_set), .ipc_clock_ns(ipc_clock_ns),
         .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
         .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .mem_req(cpu_req), .mem_we(cpu_we), .mem_word_addr(cpu_addr), .mem_be(cpu_be),

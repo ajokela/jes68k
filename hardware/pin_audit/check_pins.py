@@ -67,7 +67,8 @@ ORIGIN = {"MB": (25.0, 168.0), "DG": (40.0, 118.0)}
 RAILS = {
     "MB": {"VBUS_RAW": 5.0, "+5V": 5.0, "+5V_HDMI": 5.0, "VBUS_ACC": 5.0, "VBUS_UA1": 5.0, "VBUS_UA2": 5.0,
            "+3V3": 3.3, "+3V3_ETH": 3.3, "+3V3_ANA": 3.3, "RP_VREG_AVDD": 3.3, "HUB_VD33": 3.3,
-           "+2V5": 2.5, "HUB_VD18": 1.8, "+1V1": 1.1, "RP_DVDD": 1.1, "ETH_VDDCR": 1.2, "ETH1_VDDCR": 1.2},
+           "+2V5": 2.5, "HUB_VD18": 1.8, "+1V1": 1.1, "RP_DVDD": 1.1, "ETH_VDDCR": 1.2, "ETH1_VDDCR": 1.2,
+           "RTC_VDD": 3.3, "RTC_VBACKUP": 3.0},
     "DG": {"+5V_VBUS": 5.0, "+5V_CART": 5.0, "+3V3": 3.3, "VREG_AVDD": 3.3, "+1V1": 1.1},
 }
 

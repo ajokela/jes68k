@@ -1,0 +1,68 @@
+{
+ "mpn": "1060TR",
+ "manufacturer": "Keystone Electronics Corp.",
+ "description": "Low-profile surface mount holder for one 20 mm coin cell (CR2025 / CR2032), polarized, vertical entry, on tape and reel",
+ "mpn_check": "FOUND. Catalogue page 4, table of the surface mount 2025 / 2032 holder: CAT. NO. BULK '1060', ON TAPE & REEL '1060TR', battery reference 'CR2025, DL2032'. Same part, only the packing differs: 500 pieces per reel, tape 44 mm wide with 24 mm pitch.",
+ "package": "Surface mount holder with 2 solder tails, body 28.4 x 16.0 mm, 31.9 mm over the tails",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "Thru-Hole (THM) & Surface Mount (SMT) Coin Cell Holders, catalogue page 4 (corrected issue, height 5.5 mm)",
+   "doc_no": "Catalogue page 4",
+   "rev_date": "no revision printed; PDF created 4 November 2013",
+   "url": "https://datasheet.octopart.com/1060-Keystone-datasheet-20871701.pdf",
+   "page": "p4, middle left: photos, top view, section view, Pad Layout, order table; middle right: sister part 1059 with polarity in its Mounting Detail"
+  },
+  {
+   "title": "Keystone Electronics Catalog M60 P4 (earlier issue, 3 pages)",
+   "doc_no": "Catalogue M60, page 4",
+   "rev_date": "PDF created 27 December 2011, modified 27 July 2012",
+   "url": "http://beta.keyelco.com/userAssets/file/M60p4-6-7.pdf",
+   "page": "PDF page 1 = catalogue page 4, same drawings; PDF pages 2 and 3 are retainers and do not cover this part"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "+",
+   "type": "passive",
+   "function": "Positive contact: short contact at the end with the '+' mark and the chamfered corner; touches the rim of the cell near its top",
+   "requirement": "This is the positive pole of the cell (p4, top view). Pad at least 2.6 x 3.6 mm (p4, Pad Layout). Keystone gives no electrical rule. From the RV-3028-C7 manual, not from Keystone: 100 to 1000 Ohm in series between this pole and VBACKUP, and no charging current into a primary cell (its p104)."
+  },
+  {
+   "num": "2",
+   "name": "-",
+   "type": "passive",
+   "function": "Negative contact: long forked spring at the end with the '-' mark; presses against the underside of the cell",
+   "requirement": "This is the negative pole of the cell (p4, top view). Pad at least 2.6 x 3.6 mm (p4, Pad Layout). Keystone gives no electrical rule. From the RV-3028-C7 manual, not from Keystone: the negative pole goes to VSS (its p104)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Component side, as drawn on p4 with the '+' end on the RIGHT: + (pin 1) right, - (pin 2) left. The body has ONE chamfered corner, at the '+' end, upper right. The '+' mark is in the lower right corner and the '-' mark in the upper left corner (drawn turned by 90 degrees, so it looks like a vertical bar). The other three corners are square.",
+ "geometry": {
+  "pitch_mm": 29.3,
+  "body_mm": [
+   28.4,
+   16.0
+  ],
+  "lead_span_mm": 31.9,
+  "recommended_land": "p4 Pad Layout: 2 pads, 2.6 mm min (along the long axis) x 3.6 mm, centre to centre 29.3 mm (1.154 in). Pad centres in mm (x right, y up, component side, + on the right): 1 (+14.65,0), 2 (-14.65,0). Outer edges at +/-15.95, which equals the 31.9 mm over the tails. Optional adhesive zone 11.0 x 7.0 mm in the middle between the pads; it is not a solder pad. Main body without the contact ends: 22.0 x 16.0 mm."
+ },
+ "limits": {
+  "height": "5.5 mm above the board (0.217 in, p4)",
+  "cells": "One cell. Table: CR2025, DL2032; heading: 2025 / 2032",
+  "cell_side_up": "Positive side (flat can with the '+') up, negative side down on the long spring",
+  "entry": "Vertical (p4): the cell goes in from above",
+  "temperature": "-50 to +145 C (p4, general notes)",
+  "material": "Contacts phosphor bronze 0.15 mm, gold flash; base glass filled LCP, UL 94V-0 (p4)"
+ },
+ "uncertainties": [
+  "The maker does not number the two contacts. Here pin 1 = positive (+) and pin 2 = negative (-); this numbering is our own.",
+  "The Pad Layout drawing carries no polarity. The polarity comes from the '+' and '-' marks in the top view beside it. The through-hole sister 1059 has the same top view and its Mounting Detail prints '-' at the left and '+' at the right, which agrees.",
+  "No sentence says which side of the cell faces up. It follows from the photo (the '+' is visible on the upper face of the fitted cell) and from the section view (the '-' spring lies under the cell, the '+' contact sits high at the rim).",
+  "Height: the 2011/2012 issue prints .217 [3.5], the later one .217 [5.5]. 0.217 in is 5.5 mm, so 3.5 is a misprint.",
+  "The battery table names CR2025 and DL2032. The spelling CR2032 is not printed for this part; only the heading '2025 / 2032 cell' covers it.",
+  "No tolerances, current rating, contact resistance, reflow profile or keep-out area are given on the page.",
+  "The page shows one chamfered corner, not two. Size of the chamfer and position of the marks are not dimensioned."
+ ]
+}

@@ -24,6 +24,7 @@
 #include "jes16_hotkey.h"
 #include "jes16_sdspi.h"
 #include "jes16_menu.h"
+#include "jes16_rtc.h"
 #include "jes16_w25q.h"
 
 #include "pico/stdlib.h"
@@ -33,6 +34,7 @@
 #include "hardware/adc.h"
 #include "hardware/clocks.h"
 #include "hardware/gpio.h"
+#include "hardware/i2c.h"
 #include "hardware/spi.h"
 #include "hardware/uart.h"
 #include "pio_usb.h"
@@ -192,6 +194,34 @@ static void hw_sd_spi_claim(bool claim) {
     }
 }
 
+/* U_RTC on I2C1. Its pull-ups go to its own slow supply, so the RP2350's stay off. 100 kHz: 10K pull-ups.
+ * A transfer that fails resets the controller: after a time-out it would still be in the middle of it. */
+#define RTC_ADDR 0x52u
+
+static void rtc_bus_init(void) {
+    i2c_init(i2c1, 100 * 1000);
+    gpio_set_function(JES16_PIN_RTC_SDA, GPIO_FUNC_I2C);
+    gpio_set_function(JES16_PIN_RTC_SCL, GPIO_FUNC_I2C);
+    gpio_disable_pulls(JES16_PIN_RTC_SDA);
+    gpio_disable_pulls(JES16_PIN_RTC_SCL);
+}
+
+static bool rtc_done(bool ok) {
+    if (!ok) rtc_bus_init();
+    return ok;
+}
+
+static bool hw_rtc_read(uint8_t reg, uint8_t *data, uint32_t n) {
+    return rtc_done(i2c_write_timeout_us(i2c1, RTC_ADDR, &reg, 1u, true, 2000u) == 1 && i2c_read_timeout_us(i2c1, RTC_ADDR, data, n, false, 5000u) == (int)n);
+}
+
+static bool hw_rtc_write(uint8_t reg, const uint8_t *data, uint32_t n) {
+    uint8_t b[16] = { reg };
+    if (n >= sizeof(b)) return false;
+    memcpy(b + 1, data, n);
+    return rtc_done(i2c_write_timeout_us(i2c1, RTC_ADDR, b, n + 1u, false, 5000u) == (int)(n + 1u));
+}
+
 static int  hw_validate_sd_bitstream(jes16_mode_t mode);
 static void hw_start_usb_host_core(void);
 
@@ -210,6 +240,8 @@ static const jes16_sys_hal_t g_hal = {
     .delay_ms                   = hw_delay_ms,
     .sd_reinit                  = hw_sd_reinit,
     .random32                   = get_rand_32,
+    .rtc_read                   = hw_rtc_read,
+    .rtc_write                  = hw_rtc_write,
     .usb_source_allows_host_pwr = hw_usb_source_allows_host_pwr,
     .validate_sd_bitstream      = hw_validate_sd_bitstream,
     .start_usb_host_core        = hw_start_usb_host_core,
@@ -726,6 +758,12 @@ int main(void) {
         (void)jes16_sys_load_mode_from_sd(&g_state, &g_hal, JES16_MODE_NETBSD_VIRT68K);
         sleep_ms(120);
     }
+    /* The clock chip: its battery switch is off as delivered. It resets its own bus interface after 0.95 s, so a transfer that
+     * was cut off by a reset of this controller is over by the time this gives up. */
+    rtc_bus_init();
+    const int rtc = jes16_rtc_start(&g_hal);
+    dbg_uart_puts(rtc == JES16_RTC_OK ? "[JES-68K] Clock chip ready\r\n" :
+                  rtc == JES16_RTC_NO_CHIP ? "[JES-68K] Clock chip does not answer\r\n" : "[JES-68K] Clock chip: battery switch does not turn on\r\n");
     enter_microsd_boot_menu();
 
     char cli_line[96];

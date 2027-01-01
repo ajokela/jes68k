@@ -43,6 +43,8 @@ set(JES16_SYSCTRL_SRCS
     src/jes16_bt.c
     src/jes16_bt_cyw43.c
     src/jes16_menu.c
+    src/jes16_rtc.c
+    src/jes16_clock_edit.c
     src/jes16_hotkey.c
     src/jes16_dock.c
     src/jes16_bootmenu.c

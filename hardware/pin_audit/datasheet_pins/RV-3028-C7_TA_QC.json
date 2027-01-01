@@ -1,0 +1,115 @@
+{
+ "mpn": "RV-3028-C7 TA QC",
+ "manufacturer": "Micro Crystal AG",
+ "description": "Extreme low power real-time clock module with built-in 32.768 kHz crystal, I2C bus, backup supply input with switchover, trickle charger, interrupt and clock outputs",
+ "mpn_check": "FOUND. Application Manual Rev. 1.4, 1.3 Ordering Information, p7. The only full code printed is the example 'RV-3028-C7 TA QC' (with gaps, no hyphens between the parts). TA (Standard) = -40 to +85 C is the only temperature code. QC (Standard) = Commercial Grade, QA = Automotive Grade AEC-Q200. 'RV-3028-C7 TA QA' is composed from that table, it is not printed. The manual gives no reel or packing suffix (p7, p115). Top marking '3028' plus a date code (p108).",
+ "package": "C7: SON-8 (DFN-8) ceramic with metal lid, 3.2 x 1.5 x 0.8 mm max, no exposed pad (p107, p112)",
+ "source_kind": "primary",
+ "sources": [
+  {
+   "title": "RV-3028-C7 Application Manual, Extreme Low Power Real-Time Clock Module with I2C-Bus Interface",
+   "doc_no": "RV-3028-C7 Application Manual (package drawing RV-3028-C7_Pack-drw_20180208)",
+   "rev_date": "Rev. 1.4, November 2021",
+   "url": "https://www.microcrystal.com/fileadmin/Media/Products/RTC/App.Manual/RV-3028-C7_App-Manual.pdf",
+   "page": "p7 ordering; p9 pinout (top view) and pin description; p10 protection diagram; p39 register 37h; p44-48 reset, switchover, trickle charger; p57 EEPROM write conditions; p93 I2C address; p96 absolute maximum; p97-98 operating parameters; p100-101 slew rates and power-on; p102 I2C timing; p103-106 application circuits; p107 dimensions and solder pads; p108 marking; p112-113 package, soldering; p115 reel"
+  }
+ ],
+ "pins": [
+  {
+   "num": "1",
+   "name": "CLKOUT",
+   "type": "output",
+   "function": "Clock output, push-pull; 32.768 kHz by default, other frequencies or the countdown timer interrupt selectable",
+   "requirement": "Push-pull output (p9), so it must not be tied to a supply, to ground or to another output (our conclusion, not a sentence in the manual). Switched ON with 32.768 kHz as delivered (p9, p49), and always drives 32.768 kHz for the first 66 ms or so after power-on whatever the settings (p101). LOW when disabled and in the backup power state (p9, p45). If not used, switch it off by software to save current: CLKOE = 0 and CLKF = 0, or FD = 111 (p103, p104). The manual does not say in words what to do with the unused pin; p103 to p106 draw it without any termination. High 2.7 V min at -1 mA, low 0.3 V max at 1 mA, VDD 3.0 V (p98). Absolute maximum -0.3 V to VDD +0.3 V, +/-10 mA (p96)."
+  },
+  {
+   "num": "2",
+   "name": "INT#",
+   "type": "open_drain",
+   "function": "Interrupt output, open drain, active LOW; keeps working on the backup supply",
+   "requirement": "Needs a pull-up resistor when used (p9, p106); may be left open when not used (p103). The pull-up may go to VBACKUP if the signal has to work while VDD is off (p104, p105). No resistor value is given. Low level 0.4 V max at 3 mA with VDD 3.0 V, 0.3 V max at 3 mA with VDD 5.0 V (p98). Absolute maximum for output pins -0.3 V to VDD +0.3 V, +/-10 mA (p96); see uncertainties. All interrupt sources are disabled as delivered (p103)."
+  },
+  {
+   "num": "3",
+   "name": "SCL",
+   "type": "input",
+   "function": "I2C serial clock input; disabled in the backup power state",
+   "requirement": "Needs a pull-up resistor (p9), and it goes to VDD (p103 to p106). Clock up to 400 kHz only with VDD 2.0 V or more, up to 100 kHz with VDD 1.2 V or more (p97, p102). High 0.8 VDD min, low 0.2 VDD max (p98). Rise time 300 ns max at 400 kHz, 1000 ns max at 100 kHz (p102). No resistor value is required; 2.2 kOhm appears only as a test condition (p97 note 3). Absolute maximum -0.3 V to VDD +0.3 V, +/-10 mA (p96). A transfer must finish within 950 ms or the bus interface resets itself (p102)."
+  },
+  {
+   "num": "4",
+   "name": "SDA",
+   "type": "open_drain",
+   "function": "I2C serial data input and output, open drain; high impedance in the backup power state",
+   "requirement": "Needs a pull-up resistor (p9), and it goes to VDD (p103 to p106). 400 kHz only with VDD 2.0 V or more, 100 kHz with VDD 1.2 V or more (p97, p102). High 0.8 VDD min, low 0.2 VDD max (p98). Drives 0.4 V max at 3 mA with VDD 3.0 V (p98). Rise time 300 ns max at 400 kHz (p102). No resistor value is required; 2.2 kOhm appears only as a test condition (p97 note 3). Absolute maximum -0.3 V to VDD +0.3 V, +/-10 mA (p96)."
+  },
+  {
+   "num": "5",
+   "name": "VSS",
+   "type": "ground",
+   "function": "Ground",
+   "requirement": "Connect to ground (p9). The metal lid of the package is connected to this pin (p107). Thermal relief is recommended where a pad joins a copper plane (p107)."
+  },
+  {
+   "num": "6",
+   "name": "VBACKUP",
+   "type": "power_in",
+   "function": "Backup supply input, 1.1 V to 5.5 V; also the output of the built-in trickle charger when that is enabled",
+   "requirement": "Must not float (p103, p106). Not used: tie to VSS through 10 kOhm (p9, p46, p103). Range 1.1 V to 5.5 V (p97). With a battery that cannot be recharged: 100 to 1000 Ohm in series between battery and pin, 100 nF ceramic to VSS close to the device on the pin side of that resistor, and the trickle charger must stay disabled (p104). The trickle charger is off as delivered: TCE = 0 in register 37h (p39, p48). Switchover is DISABLED as delivered (BSM = 00, p39, p45), so the battery does nothing until software sets it and stores it in the EEPROM (p104). For a primary battery the manual uses level switching, BSM = 11 (p104), which needs VBACKUP above the threshold of 1.8 / 2.0 / 2.2 V min/typ/max (p47, p98). Direct switching is not recommended with VDD 3.3 V and VBACKUP 3.0 V or more (p46). No absolute maximum is printed for this pin (p96)."
+  },
+  {
+   "num": "7",
+   "name": "VDD",
+   "type": "power_in",
+   "function": "Main supply input",
+   "requirement": "1.1 to 5.5 V for timekeeping, 1.2 to 5.5 V for I2C at 100 kHz, 2.0 to 5.5 V for I2C at 400 kHz (p97, p102). Absolute maximum -0.3 to 6.0 V (p96). 100 nF ceramic to VSS close to the device (p103, p104). Rising slew rate at the first power-on: 0.1 V/ms min, 1 V/ms max (p101). Later: rising 2.5 V/ms max from 1.1 to 3.6 V and 3.8 V/ms max from 3.6 to 5.5 V, falling 2.2 V/ms max (p100); see uncertainties. At least 1.5 V while the EEPROM is written (p57, p98). The oscillator needs 1.3 V to start (p100, p101)."
+  },
+  {
+   "num": "8",
+   "name": "EVI",
+   "type": "input",
+   "function": "External event input for interrupt and time stamp; stays active on the backup supply",
+   "requirement": "Must not be left floating, also when not used (p9, p103). Use a resistor to VSS (10 kOhm, p103, p104, p106), or to VDD when a low level is the event (10 kOhm, p105). High 0.8 VDD min, low 0.2 VDD max (p98). Absolute maximum -0.3 V to VDD +0.3 V, +/-10 mA (p96)."
+  }
+ ],
+ "exposed_pad": null,
+ "pin_order_top_view": "Top view as drawn on p9, marking '3028' upright: pin 1 is BOTTOM-LEFT (dot beside it), then 2, 3, 4 to the right along the bottom row; pin 5 is TOP-RIGHT, then 6, 7, 8 to the left along the top row. Numbers run counter-clockwise. The numbered package drawing on p107 is a BOTTOM view (1 to 4 in the top row, left to right) and must not be used as a land pattern. The land pattern beside it has no numbers, but shows the pin 1 chamfer and the dot at bottom left, which agrees with p9.",
+ "geometry": {
+  "pitch_mm": 0.9,
+  "body_mm": [
+   3.2,
+   1.5
+  ],
+  "lead_span_mm": 0,
+  "recommended_land": "p107: 8 pads, each 0.5 (along the row) x 0.8 mm, pitch 0.9, gap between the rows 0.4, overall 3.2 x 2.0. Pad centres in mm (x right, y up, top view, pin 1 bottom-left): 1 (-1.35,-0.60), 2 (-0.45,-0.60), 3 (+0.45,-0.60), 4 (+1.35,-0.60), 5 (+1.35,+0.60), 6 (+0.45,+0.60), 7 (-0.45,+0.60), 8 (-1.35,+0.60). Terminals on the part: 0.4 x 0.5 mm. Tolerance +/-0.1 unless specified."
+ },
+ "limits": {
+  "vdd_operating": "1.1 to 5.5 V timekeeping, 1.2 to 5.5 V with I2C at 100 kHz, 2.0 to 5.5 V with I2C at 400 kHz (p97)",
+  "vdd_abs_max": "-0.3 to 6.0 V (p96)",
+  "vbackup_operating": "1.1 to 5.5 V (p97)",
+  "pin_abs_max": "-0.3 V to VDD +0.3 V on input and output pins; +/-10 mA input and output current (p96)",
+  "vdd_slew_first_power_on": "0.1 V/ms min, 1 V/ms max (p101). Calculated from that: a 3.3 V rail should take 3.3 ms to 33 ms to come up",
+  "vdd_slew_later": "rising 2.5 V/ms max (1.1 to 3.6 V) and 3.8 V/ms max (3.6 to 5.5 V); falling 2.2 V/ms max (p100)",
+  "i2c_address": "7-bit 1010010b; write byte A4h, read byte A5h (p93). Converted: 7-bit address 0x52",
+  "i2c_clock": "400 kHz max with VDD 2.0 V or more, 100 kHz max with VDD 1.2 V or more (p102)",
+  "logic_levels": "high 0.8 VDD min, low 0.2 VDD max for SCL, SDA and EVI (p98)",
+  "open_drain_low_level": "INT and SDA: 0.4 V max at 3 mA with VDD 3.0 V (p98)",
+  "switchover": "Disabled as delivered. Register 37h BSM: 00 and 10 off, 01 direct, 11 level (p39, p45). Level threshold 1.8 / 2.0 / 2.2 V (p98). FEDE should always be 1, the delivered setting (p39, p45)",
+  "register_37h": "Bit 7 holds the lowest bit of the factory calibration: keep it when changing the other bits (p39)",
+  "trickle_charger": "Off as delivered. When on: from VDD through a Schottky diode (0.25 V typ) and 3, 5, 9 or 15 kOhm to VBACKUP (p48, p98). Must stay off with a primary battery (p104)",
+  "supply_current": "45 nA typ, 60 nA max at 3.0 V and 25 C with switchover off; 115 nA typ, 180 nA max from VBACKUP in level switching mode at 3.0 V (p97)",
+  "temperature": "-40 to +85 C operating (p96)",
+  "esd": "HBM +/-2000 V, CDM +/-500 V (p96)",
+  "soldering": "Peak 260 C, 20 to 40 s within 5 C of the peak (p113). Hot air for rework at 270 C; the lid seal melts at 280 C (p114). Avoid ultrasonic cleaning (p114)"
+ },
+ "uncertainties": [
+  "VDD slew rate: p100 and p101 print maximum values of 1 to 3.8 V/ms, but p39 and p45 say that edges of 7 V/ms or more are detected correctly for the switchover when FEDE = 1. The manual does not say what happens above the printed maximum.",
+  "INT pull-up to VBACKUP: p104 and p105 allow it while VDD is off, but the table on p96 limits output pins to VDD +0.3 V. The protection diagram on p10 shows a diode up to VDD only on CLKOUT, not on INT, SCL, SDA or EVI, so nothing there conducts into VDD.",
+  "VBACKUP has no line of its own in the absolute maximum table (p96); only the operating range of 1.1 to 5.5 V is known.",
+  "SCL is a plain input on p9, but the notes on p103 to p106 call both SCL and SDA open-drain.",
+  "The manual never gives a distance for the 100 nF capacitors, only that they belong close to the device (p103 to p106).",
+  "Maximum reflow temperature is 265 C on p96 and 260 C on p113. The lower value is used above.",
+  "Longer order codes that distributors print (with reel or quantity suffixes, or with hyphens) are not confirmed by this manual.",
+  "The manual writes INT with a bar over it; it is written INT# here."
+ ]
+}

@@ -55,6 +55,8 @@ module jes16_m68030_virt68k_bridge #(
     input  wire        fpga_cpu_rst_in_n,  // Samples open-drain /RESET pin (MC68030 RESET instr!)
 
     // RP2350B IPC Boot-Menu Overlay Control
+    input  wire        ipc_clock_set,       // the time from the controller, nanoseconds since 1970, for both Goldfish clocks
+    input  wire [63:0] ipc_clock_ns,
     input  wire        ipc_overlay_set,
     input  wire        ipc_overlay_val,
     input  wire        ipc_bootrom_unmap,
@@ -516,6 +518,12 @@ module jes16_m68030_virt68k_bridge #(
 
             if (sw_rst_cnt != 13'd0)
                 sw_rst_cnt <= sw_rst_cnt - 13'd1;
+
+            // The CPU is held meanwhile, and that has disarmed the alarms
+            if (ipc_clock_set && p_tick) begin
+                rtc0_now <= ipc_clock_ns;
+                rtc1_now <= ipc_clock_ns;
+            end
 
             // RP2350B IPC Boot-Menu override for reset overlay / Boot ROM mapping
             if (ipc_overlay_set && p_tick) begin

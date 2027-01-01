@@ -1,6 +1,7 @@
 #ifndef JES16_MENU_H
 #define JES16_MENU_H
 
+#include "jes16_clock_edit.h"
 #include "jes16_fat32.h"
 #include "jes16_genesis_header.h"
 #include "jes16_hw.h"
@@ -22,6 +23,8 @@
  *   0x07 CMD_TTY_WRITE    -> injects ANSI/VT100 menu straight onto HDMI + UART!
  *   0x08 CMD_HID_INPUT    -> state of two gamepads and a mouse
  *   0x09 CMD_HID_EVENT    -> N*4B keyboard/mouse events for the queue at 0xFF00_A028
+ *   0x0A CMD_DISK_AREA    -> first sector and number of sectors of the system's disk
+ *   0x0B CMD_SET_CLOCK    -> 8 bytes, big-endian: nanoseconds since 1970 for the clocks at 0xFF00_6000 and 0xFF00_7000
  */
 
 #define JES16_IPC_CMD_STATUS        0x01u
@@ -34,6 +37,7 @@
 #define JES16_IPC_CMD_HID_INPUT     0x08u
 #define JES16_IPC_CMD_HID_EVENT     0x09u
 #define JES16_IPC_CMD_DISK_AREA     0x0Au
+#define JES16_IPC_CMD_SET_CLOCK     0x0Bu
 
 /* Status byte bits returned by JES16_IPC_CMD_STATUS: {4'hA, sd_ready, sdram_init_done, pll_locked, cpu_hold} */
 #define JES16_IPC_STAT_MAGIC_MASK   0xF0u
@@ -64,6 +68,8 @@ typedef struct {
     uint32_t     load_addr;
     uint32_t     bootinfo_addr;
     uint32_t     seed_addr;       /* 32 random bytes go there at every start; 0 = none */
+    uint32_t     date_addr;       /* 8 bytes: seconds, minutes, hours, weekday, day, month, year in BCD, 0; for OpenBSD's ROM. 0 = none */
+    bool         clock_local;     /* the system keeps local time (Windows), not UTC */
     jes16_mode_t mode;
     bool         overlay_en;
     bool         unmap_bootrom;
@@ -78,7 +84,9 @@ typedef enum {
     JES16_MENU_ACT_BOOT    = 2,
     JES16_MENU_ACT_RESCAN  = 3,
     JES16_MENU_ACT_MONITOR = 4,
-    JES16_MENU_ACT_BT_PAIR = 5
+    JES16_MENU_ACT_BT_PAIR = 5,
+    JES16_MENU_ACT_CLOCK   = 6,   /* open the page "Set the clock" */
+    JES16_MENU_ACT_CLOCK_SET = 7  /* take what was set there */
 } jes16_menu_action_t;
 
 typedef struct {
@@ -90,6 +98,8 @@ typedef struct {
     bool              countdown_active;
     uint8_t           esc_state; /* 0=normal, 1=got ESC, 2=got ESC[ */
     char              status_msg[64];
+    char              clock[96];     /* line 4 of the screen; jes16_bootmenu.c writes it. Empty = no clock (web page) */
+    jes16_clock_edit_t edit;         /* .open: this page is shown instead of the list, and gets the keys */
 } jes16_menu_t;
 
 /* Low-level RP2350B <-> ECP5 SPI IPC protocol helpers */
@@ -109,6 +119,8 @@ void    jes16_ipc_set_overlay(const jes16_ipc_hal_t *ipc, bool overlay_en, bool 
 /* What the system sees of the microSD card as its disk. The CPU has to be held. */
 #define JES16_DISK_WHOLE_CARD 62914560u /* the FPGA knows no card's size: 32 GB */
 void jes16_ipc_set_disk_area(const jes16_ipc_hal_t *ipc, uint32_t first_sector, uint32_t sectors);
+/* The time for the system's own clock, in nanoseconds since 1970. The CPU has to be held. */
+void    jes16_ipc_set_clock(const jes16_ipc_hal_t *ipc, uint64_t ns);
 void    jes16_ipc_tty_write(const jes16_ipc_hal_t *ipc, const char *data, uint32_t len);
 void    jes16_ipc_tty_puts(const jes16_ipc_hal_t *ipc, const char *str);
 void    jes16_ipc_send_hid_input(
@@ -140,6 +152,7 @@ void jes16_menu_set_dock_cart(jes16_menu_t *menu, const char *title); /* last en
 
 /* On-screen ANSI/VT100 rendering & interactive key / Bluetooth gamepad handling */
 void                jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc);
+void                jes16_menu_render_clock(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc); /* its line only */
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch);
 jes16_menu_action_t jes16_menu_handle_gamepad(jes16_menu_t *menu, uint16_t pad_mask, uint16_t prev_mask);
 jes16_menu_action_t jes16_menu_tick_1s(jes16_menu_t *menu);

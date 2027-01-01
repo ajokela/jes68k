@@ -13,6 +13,7 @@ for every JES-16 Rev 0.1 custom/unmodeled KiCad 10 footprint:
   - U_ETH*  : Microchip LAN8720A QFN-24 (4x4 mm)
   - U_AMP   : TI TPA6132A2RTE WQFN-16 (3x3 mm)
   - Y1, Y4  : Abracon ASE 3.2x2.5 mm 50MHz crystal oscillator
+  - U_RTC   : Micro Crystal RV-3028-C7 clock (1.5x3.2x0.8 mm)
 
 KiCad VRML 2.0 conventions:
   - 1 VRML unit = 2.54 mm (0.1 inch)
@@ -410,6 +411,19 @@ def build_oscillator_3225():
     return v.save("Oscillator_ASE_3225.wrl")
 
 
+def build_rtc_c7():
+    """Micro Crystal RV-3028-C7: 1.5 x 3.2 x 0.8 mm ceramic body with a metal lid and four contacts on each long side."""
+    v = VRMLBuilder()
+    v.box_pcb(-0.75, -1.60, 0.02, 0.75, 1.60, 0.62, "osc_ceramic")
+    v.box_pcb(-0.62, -1.47, 0.60, 0.62, 1.47, 0.80, "silver_metal")
+    v.cyl_z_pcb(-0.42, -1.27, 0.78, 0.82, 0.12, "epoxy_dark")
+    for i in range(4):
+        y = -1.35 + 0.90 * i
+        v.box_pcb(-0.77, y - 0.25, 0.0, -0.20, y + 0.25, 0.30, "gold_pin")
+        v.box_pcb(0.20, y - 0.25, 0.0, 0.77, y + 0.25, 0.30, "gold_pin")
+    return v.save("RV3028_C7_SON8.wrl")
+
+
 def build_rm2_module():
     """
     Raspberry Pi Radio Module 2 (RM2 / RMC20452T, Infineon CYW43439 Wi-Fi + BT 5.2 Classic/BLE).
@@ -462,6 +476,7 @@ def main():
         build_usba_stacked(),
         build_audio_jack(),
         build_oscillator_3225(),
+        build_rtc_c7(),
         build_rm2_module(),
     ]
     print(f"Generated {len(paths)} VRML 2.0 3D models in {OUT_DIR}:")

@@ -1,7 +1,73 @@
 #include "jes16_cli.h"
+#include "jes16_rtc.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
+
+/* A number of up to max_digits digits, and the character behind it if there has to be one */
+static bool number(const char **p, uint32_t max_digits, char behind, uint32_t *v) {
+    uint32_t n = 0u;
+    for (*v = 0u; n < max_digits && isdigit((unsigned char)**p); n++) *v = *v * 10u + (uint32_t)(*(*p)++ - '0');
+    if (n == 0u || (behind && **p != behind)) return false;
+    if (behind) (*p)++;
+    return true;
+}
+
+static void blanks(const char **p) { while (**p == ' ' || **p == '\t') (*p)++; }
+
+/* "2026-12-29 21:45[:07] [-06:00]", local time; without a zone t->zone stays */
+static bool parse_time(const char *p, jes16_time_t *t) {
+    uint32_t y, mo, d, h, mi, s = 0u, zh, zm = 0u;
+    if (!number(&p, 4u, '-', &y) || !number(&p, 2u, '-', &mo) || !number(&p, 2u, ' ', &d)) return false;
+    blanks(&p);
+    if (!number(&p, 2u, ':', &h) || !number(&p, 2u, '\0', &mi)) return false;
+    if (*p == ':') { p++; if (!number(&p, 2u, '\0', &s)) return false; }
+    if (*p != '\0' && *p != ' ' && *p != '\t') return false;
+    blanks(&p);
+    if (*p == '+' || *p == '-') {
+        const int32_t sign = *p++ == '-' ? -1 : 1;
+        if (!number(&p, 2u, '\0', &zh)) return false;
+        if (*p == ':') { p++; if (!number(&p, 2u, '\0', &zm)) return false; }
+        const int32_t zone = sign * (int32_t)(60u * zh + zm);
+        if (zm % 15u != 0u || zm > 45u || zone < JES16_ZONE_MIN || zone > JES16_ZONE_MAX) return false;
+        t->zone = (int16_t)zone;
+    }
+    blanks(&p);
+    if (*p != '\0' || y < JES16_RTC_FIRST_YEAR || y > JES16_RTC_LAST_YEAR || mo < 1u || mo > 12u || d < 1u || d > jes16_days_in_month((uint16_t)y, (uint8_t)mo) ||
+        h > 23u || mi > 59u || s > 59u) return false;
+    const jes16_date_t date = { .year = (uint16_t)y, .month = (uint8_t)mo, .day = (uint8_t)d, .hour = (uint8_t)h, .minute = (uint8_t)mi, .second = (uint8_t)s };
+    t->utc = jes16_date_to_unix(&date) - (uint32_t)(60 * (int32_t)t->zone);
+    return true;
+}
+
+static int clock_command(const jes16_sys_hal_t *hal, const char *arg, char *resp, size_t resp_cap) {
+    jes16_time_t t = { 0u, 0 };
+    blanks(&arg);
+    int rc = jes16_rtc_get(hal, &t);
+    if (*arg != '\0' && rc != JES16_RTC_NO_CHIP) {
+        if (!parse_time(arg, &t)) {
+            snprintf(resp, resp_cap, "ERR use: clock 2026-12-29 21:45[:07] [-06:00]  (local time, time zone)\r\n");
+            return -2;
+        }
+        rc = jes16_rtc_set(hal, &t);
+    }
+    if (rc == JES16_RTC_NO_CHIP) {
+        snprintf(resp, resp_cap, "ERR the clock chip does not answer\r\n");
+        return -1;
+    }
+    if (rc == JES16_RTC_NOT_SET) {
+        snprintf(resp, resp_cap, "clock=not set (clock 2026-12-29 21:45 -06:00 sets it; is there a battery in the holder?)\r\n");
+        return 0;
+    }
+    jes16_date_t d;
+    const unsigned away = (unsigned)(t.zone < 0 ? -t.zone : t.zone);
+    jes16_date_from_unix(jes16_time_local(&t), &d);
+    snprintf(resp, resp_cap, "clock=%04u-%02u-%02u %02u:%02u:%02u UTC%c%02u:%02u (battery switch %s)\r\n", (unsigned)d.year, (unsigned)d.month, (unsigned)d.day,
+             (unsigned)d.hour, (unsigned)d.minute, (unsigned)d.second, t.zone < 0 ? '-' : '+', away / 60u, away % 60u,
+             rc == JES16_RTC_OK ? "on" : "OFF: the time is lost without power");
+    return 0;
+}
 
 int jes16_cli_exec(
     jes16_sys_state_t      *st,
@@ -32,9 +98,14 @@ int jes16_cli_exec_ext(
             "  status                       - Board, FPGA, USB & Bluetooth status\r\n"
             "  mode netbsd|mac|genesis|ti|openbsd - Load ECP5 bitstream from microSD\r\n"
             "  menu                         - Stop the running system and open the boot menu\r\n"
+            "  clock [2026-12-29 21:45 -06:00] - Show or set date and time\r\n"
             "  usb on|off                   - Toggle J_USBA/J_ACC 5V host power\r\n"
             "  bt status|list|scan|pair|on|off|clear|unpair - Built-in RM2 BT 5.2 (Classic+BLE)\r\n");
         return 0;
+    }
+
+    if (strncmp(line, "clock", 5u) == 0 && (line[5] == '\0' || line[5] == ' ' || line[5] == '\t')) {
+        return clock_command(hal, line + 5, resp, resp_cap);
     }
 
     if (strncmp(line, "status", 6u) == 0) {

@@ -1,5 +1,6 @@
 #include "jes16_menu.h"
 #include "jes16_genesis_boot.h"
+#include "jes16_rtc.h"
 #include "jes16_ti.h"
 #include "jes16_hid_kbd.h"
 
@@ -119,6 +120,15 @@ void jes16_ipc_set_disk_area(const jes16_ipc_hal_t *ipc, uint32_t first_sector, 
         (uint8_t)(first_sector >> 24), (uint8_t)(first_sector >> 16), (uint8_t)(first_sector >> 8), (uint8_t)first_sector,
         (uint8_t)(sectors >> 24), (uint8_t)(sectors >> 16), (uint8_t)(sectors >> 8), (uint8_t)sectors
     };
+    ipc->cs_set(ipc->ctx, true);
+    ipc->spi_txrx(ipc->ctx, tx, NULL, sizeof(tx));
+    ipc->cs_set(ipc->ctx, false);
+}
+
+void jes16_ipc_set_clock(const jes16_ipc_hal_t *ipc, uint64_t ns) {
+    if (!ipc || !ipc->cs_set || !ipc->spi_txrx) return;
+    uint8_t tx[9] = { JES16_IPC_CMD_SET_CLOCK };
+    for (uint32_t i = 0u; i < 8u; i++) tx[1u + i] = (uint8_t)(ns >> (56u - 8u * i));
     ipc->cs_set(ipc->ctx, true);
     ipc->spi_txrx(ipc->ctx, tx, NULL, sizeof(tx));
     ipc->cs_set(ipc->ctx, false);
@@ -348,6 +358,10 @@ int jes16_menu_parse_cfg(jes16_menu_t *menu, const char *cfg_text, size_t len) {
                 cur->bootinfo_addr = parse_u32(val);
             } else if (ci_eq(key, "seed_addr")) {
                 cur->seed_addr = parse_u32(val);
+            } else if (ci_eq(key, "date_addr")) {
+                cur->date_addr = parse_u32(val);
+            } else if (ci_eq(key, "clock")) {
+                cur->clock_local = ci_eq(val, "local");
             } else if (ci_eq(key, "disk")) {
                 copy_str(cur->disk, sizeof(cur->disk), val);
             } else if (ci_eq(key, "overlay")) {
@@ -466,15 +480,35 @@ void jes16_menu_set_dock_cart(jes16_menu_t *menu, const char *title) {
  * 3. ANSI/VT100 On-Screen Boot Menu Renderer & Interactive Key FSM
  * ========================================================================= */
 
+#define CLOCK_ROW 4
+
+void jes16_menu_render_clock(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
+    char line[128];
+    if (!menu || !ipc) return;
+    snprintf(line, sizeof(line), "\x1B[%d;1H   %s\x1B[K\x1B[30;1H", CLOCK_ROW, menu->clock);
+    jes16_ipc_tty_puts(ipc, line);
+}
+
 void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
     if (!menu || !ipc) return;
-    char line[128];
+    char line[160];
 
     /* Keep every line <= 79 printable chars so 80-col VT100 never auto-wraps before CRLF */
     jes16_ipc_tty_puts(ipc, "\x1B[0m\x1B[2J\x1B[H");
     jes16_ipc_tty_puts(ipc, "\x1B[1;36m =============================================================================\r\n");
     jes16_ipc_tty_puts(ipc, "   MODEL JES-68K    |  MC68030RC + MC68882 + ECP5-85F  |  MicroSD Boot Menu\r\n");
-    jes16_ipc_tty_puts(ipc, " =============================================================================\x1B[0m\r\n\r\n");
+    jes16_ipc_tty_puts(ipc, " =============================================================================\x1B[0m\r\n");
+    if (menu->edit.open) {
+        const char *s;
+        jes16_ipc_tty_puts(ipc, "\r\n");
+        for (uint32_t n = 0u; (s = jes16_clock_edit_line(&menu->edit, n, line, sizeof(line))) != NULL; n++) jes16_ipc_tty_puts(ipc, s);
+        return;
+    }
+    if (menu->clock[0]) { /* CLOCK_ROW */
+        snprintf(line, sizeof(line), "   %s\r\n", menu->clock);
+        jes16_ipc_tty_puts(ipc, line);
+    }
+    jes16_ipc_tty_puts(ipc, "\r\n");
 
     for (uint32_t i = 0u; i < menu->count; i++) {
         const jes16_menu_item_t *it = &menu->items[i];
@@ -495,69 +529,82 @@ void jes16_menu_render(const jes16_menu_t *menu, const jes16_ipc_hal_t *ipc) {
         snprintf(line, sizeof(line), "  \x1B[1;32m%s\x1B[0m\r\n", menu->status_msg);
     }
     jes16_ipc_tty_puts(ipc, line);
-    jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down or BT D-Pad = Select | Enter/A = Boot | B = BT Pair\r\n");
+    jes16_ipc_tty_puts(ipc, "\r\n\x1B[37m  Controls : Up/Down = Select | Enter/A = Boot | B = BT Pair");
+    jes16_ipc_tty_puts(ipc, menu->clock[0] ? " | T/X = Clock\r\n" : "\r\n");
     jes16_ipc_tty_puts(ipc, "  Hardware : MC68030RC 25MHz | MC68882 FPU | 128MB SDRAM | Dual 100M | BT 5.2\r\n");
     jes16_ipc_tty_puts(ipc, "  Wireless : Built-In RM2 BT Classic+BLE (Keyboards, Mice & Game Controllers)\x1B[0m\r\n");
+}
+
+/* ANSI sequences ESC [ A to D are the arrows. -1 = nothing yet, or nothing known */
+static int decode_key(jes16_menu_t *menu, uint8_t ch) {
+    if (menu->esc_state == 1u) {
+        menu->esc_state = (ch == '[') ? 2u : 0u;
+        return -1;
+    }
+    if (menu->esc_state == 2u) {
+        menu->esc_state = 0u;
+        return ch == 'A' ? JES16_KEY_UP : ch == 'B' ? JES16_KEY_DOWN : ch == 'C' ? JES16_KEY_RIGHT : ch == 'D' ? JES16_KEY_LEFT : -1;
+    }
+    if (ch == 0x1Bu) {
+        menu->esc_state = 1u;
+        return -1;
+    }
+    return ch;
+}
+
+static jes16_menu_action_t edit_key(jes16_menu_t *menu, int key) {
+    switch (jes16_clock_edit_key(&menu->edit, key)) {
+    case JES16_EDIT_SAVE:   return JES16_MENU_ACT_CLOCK_SET;
+    case JES16_EDIT_BACK:   menu->edit.open = false; return JES16_MENU_ACT_REDRAW;
+    case JES16_EDIT_REDRAW: return JES16_MENU_ACT_REDRAW;
+    default:                return JES16_MENU_ACT_NONE;
+    }
 }
 
 jes16_menu_action_t jes16_menu_handle_byte(jes16_menu_t *menu, uint8_t ch) {
     if (!menu) return JES16_MENU_ACT_NONE;
     menu->countdown_active = false;
-
-    /* ANSI CSI Escape Sequence FSM (Up = ESC[A, Down = ESC[B) */
-    if (menu->esc_state == 1u) {
-        menu->esc_state = (ch == '[') ? 2u : 0u;
-        return JES16_MENU_ACT_NONE;
-    }
-    if (menu->esc_state == 2u) {
-        menu->esc_state = 0u;
-        if (menu->count == 0u) return JES16_MENU_ACT_NONE;
-        if (ch == 'A') {
-            menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
-            return JES16_MENU_ACT_REDRAW;
-        }
-        if (ch == 'B') {
-            menu->selected = (menu->selected + 1u) % menu->count;
-            return JES16_MENU_ACT_REDRAW;
-        }
-        return JES16_MENU_ACT_NONE;
-    }
-    if (ch == 0x1Bu) {
-        menu->esc_state = 1u;
-        return JES16_MENU_ACT_NONE;
-    }
+    const int key = decode_key(menu, ch);
+    if (key < 0) return JES16_MENU_ACT_NONE;
+    if (menu->edit.open) return edit_key(menu, key);
 
     /* These work without an entry too: no card in the slot */
-    if (ch == 'r' || ch == 'R') return JES16_MENU_ACT_RESCAN;
-    if (ch == 'm' || ch == 'M') return JES16_MENU_ACT_MONITOR;
-    if (ch == 'b' || ch == 'B') return JES16_MENU_ACT_BT_PAIR;
+    if (key == 'r' || key == 'R') return JES16_MENU_ACT_RESCAN;
+    if (key == 'm' || key == 'M') return JES16_MENU_ACT_MONITOR;
+    if (key == 'b' || key == 'B') return JES16_MENU_ACT_BT_PAIR;
+    if (key == 't' || key == 'T') return JES16_MENU_ACT_CLOCK;
     if (menu->count == 0u) return JES16_MENU_ACT_NONE;
 
-    if (ch == '\r' || ch == '\n') {
-        return JES16_MENU_ACT_BOOT;
-    }
-    if (ch == 'k' || ch == 'K') {
+    if (key == '\r' || key == '\n') return JES16_MENU_ACT_BOOT;
+    if (key == JES16_KEY_UP || key == 'k' || key == 'K') {
         menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
         return JES16_MENU_ACT_REDRAW;
     }
-    if (ch == 'j' || ch == 'J') {
+    if (key == JES16_KEY_DOWN || key == 'j' || key == 'J') {
         menu->selected = (menu->selected + 1u) % menu->count;
         return JES16_MENU_ACT_REDRAW;
     }
-    if (ch >= '1' && ch <= '9') {
-        uint32_t idx = (uint32_t)(ch - '1');
-        if (idx < menu->count) {
-            menu->selected = idx;
-            return JES16_MENU_ACT_BOOT;
-        }
+    if (key >= '1' && key <= '9' && (uint32_t)(key - '1') < menu->count) {
+        menu->selected = (uint32_t)(key - '1');
+        return JES16_MENU_ACT_BOOT;
     }
     return JES16_MENU_ACT_NONE;
 }
 
 jes16_menu_action_t jes16_menu_handle_gamepad(jes16_menu_t *menu, uint16_t pad_mask, uint16_t prev_mask) {
-    if (!menu || menu->count == 0u) return JES16_MENU_ACT_NONE;
+    if (!menu) return JES16_MENU_ACT_NONE;
     uint16_t newly = (uint16_t)(pad_mask & (uint16_t)~prev_mask);
     if (newly == 0u) return JES16_MENU_ACT_NONE;
+    if (menu->edit.open) {
+        return edit_key(menu, (newly & (1u << 0)) ? JES16_KEY_UP : (newly & (1u << 1)) ? JES16_KEY_DOWN : (newly & (1u << 2)) ? JES16_KEY_LEFT :
+                              (newly & (1u << 3)) ? JES16_KEY_RIGHT : (newly & ((1u << 4) | (1u << 5) | (1u << 7))) ? '\r' :
+                              (newly & ((1u << 6) | (1u << 10))) ? 'T' : 0);
+    }
+    if (newly & (1u << 10)) { /* X */
+        menu->countdown_active = false;
+        return JES16_MENU_ACT_CLOCK;
+    }
+    if (menu->count == 0u) return JES16_MENU_ACT_NONE;
     menu->countdown_active = false;
     if (newly & (1u << 0)) { /* Up */
         menu->selected = (menu->selected == 0u) ? (menu->count - 1u) : (menu->selected - 1u);
@@ -770,6 +817,23 @@ int jes16_menu_prepare_system(
     return prepare_system(sys, sys_hal, ipc, mode, false);
 }
 
+/* The date from U_RTC. If it is not set, the system starts with whatever it takes for the date without a clock. */
+static void hand_over_date(const jes16_menu_item_t *item, const jes16_sys_hal_t *sys_hal, const jes16_ipc_hal_t *ipc) {
+    jes16_time_t t;
+    const int rc = jes16_rtc_get(sys_hal, &t);
+    if (rc != JES16_RTC_OK && rc != JES16_RTC_NO_BATTERY) return;
+    const uint32_t s = item->clock_local ? jes16_time_local(&t) : t.utc;
+    if (item->mode == JES16_MODE_NETBSD_VIRT68K) jes16_ipc_set_clock(ipc, (uint64_t)s * 1000000000u);
+    if (item->date_addr != 0u) {
+        jes16_date_t d;
+        jes16_date_from_unix(s, &d);
+        uint8_t b[8] = { d.second, d.minute, d.hour, (uint8_t)(d.weekday + 1u), d.day, d.month, (uint8_t)(d.year % 100u), 0u };
+        for (uint32_t i = 0u; i < sizeof(b); i++) b[i] = (uint8_t)((b[i] / 10u) << 4 | b[i] % 10u);
+        jes16_ipc_set_addr(ipc, item->date_addr);
+        jes16_ipc_write_stream(ipc, b, sizeof(b));
+    }
+}
+
 int jes16_menu_boot_item(
     const jes16_menu_item_t *item,
     jes16_sys_state_t       *sys,
@@ -845,6 +909,7 @@ int jes16_menu_boot_item(
     }
 
     jes16_ipc_set_disk_area(ipc, disk_start, disk_secs);
+    hand_over_date(item, sys_hal, ipc);
 
     /* Step 4: Configure reset overlay & Boot ROM mapping before waking MC68030! */
     jes16_ipc_set_overlay(ipc, item->overlay_en, item->unmap_bootrom);

@@ -1,4 +1,5 @@
 #include "jes16_bootmenu.h"
+#include "jes16_rtc.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -38,6 +39,49 @@ static const char *error_text(int rc) {
 static void set_message(jes16_bootmenu_t *bm, const char *text) {
     snprintf(bm->menu->status_msg, sizeof(bm->menu->status_msg), "%s", text);
     bm->menu->countdown_active = false;
+}
+
+/* ---- the clock ---- */
+
+/* Its line on the screen; true = it has changed */
+static bool look_at_clock(jes16_bootmenu_t *bm) {
+    jes16_time_t t;
+    char line[sizeof(bm->menu->clock)], text[48];
+    const int rc = jes16_rtc_get(bm->hal, &t);
+    if (rc == JES16_RTC_NO_CHIP) {
+        snprintf(line, sizeof(line), "Clock: its chip does not answer");
+    } else if (rc == JES16_RTC_NOT_SET) {
+        snprintf(line, sizeof(line), "Clock: not set, press T");
+    } else {
+        jes16_time_text(&t, text, sizeof(text));
+        snprintf(line, sizeof(line), "Clock: %s%s", text, rc == JES16_RTC_NO_BATTERY ? ", lost when switched off" : "");
+    }
+    if (strcmp(line, bm->menu->clock) == 0) return false;
+    memcpy(bm->menu->clock, line, sizeof(line));
+    return true;
+}
+
+static void show(jes16_bootmenu_t *bm) {
+    (void)look_at_clock(bm);
+    jes16_menu_render(bm->menu, bm->ipc);
+}
+
+static void open_clock_page(jes16_bootmenu_t *bm) {
+    jes16_time_t t;
+    const int rc = jes16_rtc_get(bm->hal, &t);
+    if (rc != JES16_RTC_NO_CHIP) jes16_clock_edit_open(&bm->menu->edit, rc == JES16_RTC_NOT_SET ? NULL : &t);
+    show(bm);
+}
+
+static void set_clock(jes16_bootmenu_t *bm) {
+    jes16_time_t t;
+    bool only_zone;
+    if (!bm->menu->edit.open) return;
+    jes16_clock_edit_result(&bm->menu->edit, &t, &only_zone);
+    if (only_zone) (void)jes16_rtc_set_zone(bm->hal, t.zone);
+    else (void)jes16_rtc_set(bm->hal, &t);
+    bm->menu->edit.open = false;
+    show(bm); /* the clock's line tells what came of it */
 }
 
 /* The CPU is held, so the FPGA has let go of the card */
@@ -226,7 +270,7 @@ int jes16_bootmenu_open(jes16_bootmenu_t *bm, uint32_t now_ms, bool by_hand) {
     bm->tick_ms = now_ms;
     bm->dock_ms = now_ms;
     bm->open    = true;
-    jes16_menu_render(bm->menu, bm->ipc);
+    show(bm);
     return 0;
 }
 
@@ -270,15 +314,19 @@ static void start_item(jes16_bootmenu_t *bm, uint32_t now_ms, const jes16_menu_i
     char msg[64];
     snprintf(msg, sizeof(msg), "%s (%d)", error_text(rc), rc);
     set_message(bm, msg);
-    jes16_menu_render(bm->menu, bm->ipc);
+    show(bm);
 }
 
 void jes16_bootmenu_action(jes16_bootmenu_t *bm, uint32_t now_ms, jes16_menu_action_t act) {
     if (!bm->open) return;
     if (act == JES16_MENU_ACT_REDRAW) {
-        jes16_menu_render(bm->menu, bm->ipc);
+        show(bm);
     } else if (act == JES16_MENU_ACT_RESCAN) {
         (void)jes16_bootmenu_open(bm, now_ms, true);
+    } else if (act == JES16_MENU_ACT_CLOCK) {
+        open_clock_page(bm);
+    } else if (act == JES16_MENU_ACT_CLOCK_SET) {
+        set_clock(bm);
     } else if (act == JES16_MENU_ACT_MONITOR) {
         const jes16_menu_item_t monitor = {
             .title = "Stage-1 MC68030 Boot Monitor", .mode = JES16_MODE_NETBSD_VIRT68K, .overlay_en = true
@@ -299,7 +347,7 @@ static void poll_dock(jes16_bootmenu_t *bm, uint32_t now_ms) {
         if (bm->cart.title[0] != '\0') {
             bm->cart.title[0] = '\0';
             jes16_menu_set_dock_cart(bm->menu, NULL);
-            jes16_menu_render(bm->menu, bm->ipc);
+            show(bm);
         }
         bm->dock_seen = 0u;
         return;
@@ -315,7 +363,7 @@ static void poll_dock(jes16_bootmenu_t *bm, uint32_t now_ms) {
         snprintf(msg, sizeof(msg), "%s (%d)", error_text(rc), rc);
         snprintf(bm->menu->status_msg, sizeof(bm->menu->status_msg), "%s", msg);
     }
-    jes16_menu_render(bm->menu, bm->ipc);
+    show(bm);
 }
 
 void jes16_bootmenu_poll(jes16_bootmenu_t *bm, uint32_t now_ms) {
@@ -327,6 +375,8 @@ void jes16_bootmenu_poll(jes16_bootmenu_t *bm, uint32_t now_ms) {
     poll_dock(bm, now_ms);
     if (now_ms - bm->tick_ms >= 1000u) {
         bm->tick_ms = now_ms;
-        jes16_bootmenu_action(bm, now_ms, jes16_menu_tick_1s(bm->menu));
+        const jes16_menu_action_t act = jes16_menu_tick_1s(bm->menu);
+        if (act != JES16_MENU_ACT_NONE) jes16_bootmenu_action(bm, now_ms, act);
+        else if (!bm->menu->edit.open && look_at_clock(bm)) jes16_menu_render_clock(bm->menu, bm->ipc);
     }
 }

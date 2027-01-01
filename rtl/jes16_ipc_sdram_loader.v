@@ -23,6 +23,7 @@
 //                       Seamless BT 5.2 (Classic+BLE) + USB Gamepad/Mouse hardware bridge!
 //   0x09 HID_EVENT    : Rx N*4B {type[3:0], code[11:0], value[15:0]} -> keyboard/mouse queue at 0xFF00_A028
 //   0x0A DISK_AREA    : Rx 8B big-endian first sector, number of sectors: what the system sees of the SD card
+//   0x0B SET_CLOCK    : Rx 8B big-endian nanoseconds since 1970, for the system's clock
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -44,6 +45,8 @@ module jes16_ipc_sdram_loader (
 
     // Control outputs to SoC top / MC68030 Bridge
     output reg         cpu_hold_req,       // 1 = Hold MC68030 /RESET + /HALT & release microSD to RP2350B
+    output reg         ipc_clock_set,      // 1-cycle strobe: the time is in ipc_clock_ns now
+    output wire [63:0] ipc_clock_ns,
     output reg         ipc_overlay_set,    // 1-cycle strobe to update bridge overlay/bootrom
     output reg         ipc_overlay_val,    // Desired rom_overlay (0=boot preloaded SDRAM, 1=Boot ROM)
     output reg         ipc_bootrom_unmap,  // Desired bootrom_mapped=0 (expose gfpic4 for NetBSD/Linux)
@@ -88,7 +91,8 @@ module jes16_ipc_sdram_loader (
         CMD_TTY_WRITE    = 8'h07,
         CMD_HID_INPUT    = 8'h08,
         CMD_HID_EVENT    = 8'h09,
-        CMD_DISK_AREA    = 8'h0A;
+        CMD_DISK_AREA    = 8'h0A,
+        CMD_SET_CLOCK    = 8'h0B;
 
     // 2-FF synchronizers + edge detectors for async RP2350B SPI pins
     reg [2:0] sck_s;
@@ -122,7 +126,8 @@ module jes16_ipc_sdram_loader (
     reg        have_cmd;
     reg [2:0]  arg_idx;
     reg [31:0] word_acc;
-    reg [31:0] area_start;     // first half of CMD_DISK_AREA
+    reg [31:0] area_start;     // first half of CMD_DISK_AREA and CMD_SET_CLOCK
+    assign     ipc_clock_ns = {area_start, word_acc};
     reg [26:0] cur_addr;
     reg [31:0] rd_buf;
 
@@ -143,6 +148,7 @@ module jes16_ipc_sdram_loader (
             cur_addr          <= 27'h0;
             rd_buf            <= 32'h0;
             cpu_hold_req      <= 1'b0;
+            ipc_clock_set     <= 1'b0;
             ipc_overlay_set   <= 1'b0;
             ipc_overlay_val   <= 1'b1;
             ipc_bootrom_unmap <= 1'b0;
@@ -164,6 +170,7 @@ module jes16_ipc_sdram_loader (
             dma_be            <= 4'hF;
             dma_wdata         <= 32'h0;
         end else begin
+            ipc_clock_set   <= 1'b0;
             ipc_overlay_set <= 1'b0;
             ipc_tty_valid   <= 1'b0;
             ipc_mouse_valid <= 1'b0;
@@ -320,6 +327,13 @@ module jes16_ipc_sdram_loader (
                                         disk_start <= area_start;
                                         disk_secs  <= {word_acc[23:0], rx_byte_now};
                                     end
+                                end
+
+                                CMD_SET_CLOCK: begin
+                                    word_acc <= {word_acc[23:0], rx_byte_now};
+                                    arg_idx  <= arg_idx + 3'd1;
+                                    if (arg_idx == 3'd3) area_start <= {word_acc[23:0], rx_byte_now};
+                                    if (arg_idx == 3'd7) ipc_clock_set <= 1'b1;
                                 end
 
                                 default: ;

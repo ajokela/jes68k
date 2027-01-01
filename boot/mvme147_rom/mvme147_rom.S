@@ -35,7 +35,7 @@ start:	move.w	#0x2700,%sr
 	lea	hello(%pc),%a0
 	bsr	print
 
-	lea	NVRAM+0x7F0,%a0			| the clock has no battery: it starts at the date on the card
+	lea	NVRAM+0x7F0,%a0			| the boot menu has put the date there, seconds to year
 	lea	CLOCK,%a1
 	move.b	#0x80,(%a1)+
 	moveq	#6,%d0

@@ -44,7 +44,8 @@ flowchart TB
   end
 
   subgraph FRONT["Front Panel & System Management (Bottom Edge, y = BY1)"]
-    RP["RP2350B (QFN-80) System Controller\nFPGA Bitstream Loader, PIO-USB Host,\nEDID/DDC, Console UART, RTC"]
+    RP["RP2350B (QFN-80) System Controller\nFPGA Bitstream Loader, PIO-USB Host,\nEDID/DDC, Console UART"]
+    RTC["U_RTC RV-3028-C7 Clock\n+ CR2032 in J_BAT"]
     HUB["FE1.1s (SSOP-28)\n4-Port USB 2.0 Hub"]
     SD["Hirose DM3AT microSD\n(4-Bit SDIO directly to FPGA)"]
     LEDS["Front Light-Pipes & Tactile Switches\nPWR / 68K / Z80 / LAN + RST / MODE"]
@@ -62,6 +63,7 @@ flowchart TB
   HUB --> JACC
   USBPWR <--> RP
   RP --> LEDS
+  RP <--> RTC
 ```
 
 ---
@@ -145,6 +147,11 @@ Total User I/Os on `caBGA-381`: **205** (used: **205 / 205**). Every bus exits t
 | **Bank 3 (`PR`)** | Right-Bottom (`L..U, 16..20`) | `+3V3` | 33 / 33 | **128 MB SDRAM** (`SDRAM_DQ[31:9]` = 23) + **microSD 4-bit SDIO** (`SD_CLK`, `SD_CMD`, `SD_D[3:0]`, `SD_CD_N` = 7) + **3× Front Status LEDs** (`LED_68K`, `LED_Z80`, `LED_ETH` = 3) |
 | **Bank 8 (`PB`)** | Bottom-Left (`R..Y, 1..3`) | `+3V3` | 13 / 13 | **SPI Config Flash `W25Q128`** (`R2` CSSPIN, `W2` MOSI, `V2` MISO, `Y2` WPn, `W1` HOLDn = 5) + **`RP2350B` Fast QSPI IPC** (`IPC_CLK`, `IPC_CS_N`, `IPC_D[3:0]`, `IPC_IRQ_N`, `UART_TX` = 8) |
 | **Dedicated** | Bottom-Left (`R4..Y3`) | `+3V3`/`+2V5` | — | `CCLK` (`U3`), `~PROGRAM` (`W3`), `~INIT` (`V3`), `DONE` (`Y3`), `CFG[2:0]` (`R4/T4/U4` = Master SPI `010`), JTAG (`T5/R5/V4/U5`) |
+
+---
+
+### Clock with Battery (`U_RTC`, `J_BAT`)
+The `RP2350B` keeps the date in a **Micro Crystal `RV-3028-C7`** on `I2C1` (`GPIO46` = `SDA`, `GPIO47` = `SCL`, address `0x52`). While the board is off, a **`CR2032`** in the holder `J_BAT` (`1060TR`, plus side up) supplies it through `1 kΩ`. `R_RTC_VDD` (`470 Ω`) and `C_RTC_VDD` (`22 µF`) slow the chip's own supply `RTC_VDD` down to about `0.3 V/ms`, because its manual allows at most `1 V/ms` at the first power-on. Both I²C pull-ups (`10 kΩ`) go to `RTC_VDD`, never to `+3V3`. The chip is delivered with its battery switch-over turned off; the firmware turns it on.
 
 ---
 

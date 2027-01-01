@@ -69,6 +69,10 @@
 #define JES16_PIN_PWR_CC1       42u  /* ADC2: <0.7V=500mA PC debug, 0.7..1.3V=1.5A, >1.3V=3.0A */
 #define JES16_PIN_PWR_CC2       43u  /* ADC3: paired USB-C CC sense */
 
+/* Battery-backed clock U_RTC (Micro Crystal RV-3028-C7) on I2C1. Not on I2C0: that bus leaves the board in the HDMI cable. */
+#define JES16_PIN_RTC_SDA       46u  /* I2C1 SDA, 10K to RTC_VDD */
+#define JES16_PIN_RTC_SCL       47u  /* I2C1 SCL, 10K to RTC_VDD */
+
 typedef enum {
     JES16_MODE_NETBSD_VIRT68K = 0,
     JES16_MODE_MAC_SYSTEM7    = 1,
@@ -96,6 +100,9 @@ typedef struct {
     /* Optional SD SPI re-init callback invoked after claiming SPI0 (restores 12 MHz & clean card state) */
     int  (*sd_reinit)(void);
     uint32_t (*random32)(void);     /* from the RP2350's random number generator */
+    /* Optional: registers of the clock chip U_RTC, one I2C transfer each. false = it does not answer. Used by jes16_rtc.c */
+    bool (*rtc_read)(uint8_t reg, uint8_t *data, uint32_t n);
+    bool (*rtc_write)(uint8_t reg, const uint8_t *data, uint32_t n);
     /* Optional USB-C source-current check (returns true if >= 1.5A wall brick, false on 500mA PC port) */
     bool (*usb_source_allows_host_pwr)(void);
     /* Optional pre-flight SD mount & target bitstream file validator BEFORE pulling FPGA_PROG_N=0 */

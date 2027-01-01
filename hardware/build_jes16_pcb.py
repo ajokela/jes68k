@@ -351,7 +351,7 @@ class JES16BoardBuilder:
         fab_ref_prefixes = (
             "C_0", "C_1", "R_0", "R_Array", "L_0", "Fuse_1812", "SOT-23", "SOT-323", "TSOT-23", "D_SOD-123", "LED_0603",
             "Crystal_", "Oscillator_", "L_Bourns", "L_Cenker", "SSOP-28", "SOIC-8",
-            "TSSOP-48", "TSOP-II-54", "USB_C_Receptacle", "Jack_3.5mm", "QFN-80",
+            "TSSOP-48", "TSOP-II-54", "USB_C_Receptacle", "Jack_3.5mm", "QFN-80", "MicroCrystal_C7",
         )
         if name.startswith(fab_ref_prefixes):
             ref_f.SetLayer(pcbnew.F_Fab)
@@ -839,6 +839,7 @@ class JES16BoardBuilder:
             ("NetBSD | Linux | MacOS | Amiga | Genesis", 46.0, 157.5, 0.80),
             ("https://tinycomputers.io/", 46.5, 159.5, 0.90),
             ("128MB 32-BIT SDRAM", 147.0, 81.4, 0.95),
+            ("CLOCK BATTERY: CR2032, + SIDE UP", 157.0, 145.6, 0.80),
             ("PWR  68K  Z80  LAN", 63.5, BY1 - 1.3, 0.80),
             ("BT", 95.0, BY1 - 1.3, 0.80),
         ]
@@ -1881,8 +1882,10 @@ class JES16BoardBuilder:
             # so cold-socket USB-C 3A supplies see 1.62V valid vRd (NEVER clamped to 0.60V vRa!)
             "53": "PWR_CC1_ADC", "54": "PWR_CC2_ADC",
         }
+        # Battery-backed clock on I2C1 (GPIO46 = SDA, GPIO47 = SCL). I2C0 is taken by the HDMI cable's DDC lines.
+        rp_map.update({"57": "RTC_SDA", "58": "RTC_SCL"})
         # Remaining unused RP2350B GPIOs explicitly NC
-        for p in ["55", "56", "57", "58"]:
+        for p in ["55", "56"]:
             rp_map[p] = "NC"
         self.wire("U_RP", rp_map)
 
@@ -2024,6 +2027,34 @@ class JES16BoardBuilder:
         self.add_res("R_BT_ON_PD", "10K",   119.8, 149.2, "BT_WL_ON",  "GND")
         self.add_res("R_BT_IRQ",   "4.7K",  123.5, 149.2, "BT_WL_IRQ", "BT_WL_DIO")
         self.add_res("R_BT_DO",    "470R",  130.6, 155.5, "BT_WL_DO",  "BT_WL_DIO", rot=270.0)
+
+        # ---------------------------------------------------------------------
+        # 9. A CLOCK THAT KEEPS THE DATE WHILE THE POWER IS OFF
+        #    The controller reads U_RTC over I2C1 and hands the date to every system. A CR2032 in J_BAT feeds it without power.
+        #    The chip is delivered with its switch to the battery turned off: the firmware must turn it on once, or J_BAT does nothing!
+        #    1K between cell and chip, 100 nF at both supply pins and a resistor on EVI, as its manual asks (rev. 1.4, chapter 7).
+        #    Its supply may rise by 1 V/ms at most at first power-on and fall by 2.2 V/ms. +3V3 promises neither, so 470 ohm and
+        #    22 uF slow it down to about 0.4 V/ms. SDA and SCL must not be above that supply, so their pull-ups sit on it too, not on +3V3.
+        #    Pad 1 of the holder is plus. The cell is not part of the order: it goes in by hand, plus side up.
+        # ---------------------------------------------------------------------
+        self.add_fp(
+            "U_RTC", "Package_SON.pretty", "MicroCrystal_C7_SON-8_1.5x3.2mm_P0.9mm", 136.9, 132.0, 0.0,
+            val="RV-3028-C7", mpn="RV-3028-C7 TA QC", desc="Real-Time Clock with Battery Switchover, I2C, crystal inside. NO-SUB",
+        )
+        self.wire("U_RTC", {"1": "NC", "2": "NC", "3": "RTC_SCL", "4": "RTC_SDA", "5": "GND", "6": "RTC_VBACKUP", "7": "RTC_VDD", "8": "RTC_EVI"})
+        self.add_fp(
+            "J_BAT", "Battery.pretty", "BatteryHolder_Keystone_1060_1x2032", 157.0, 134.0, 0.0,
+            val="CR2032", mpn="1060TR", desc="Coin Cell Holder CR2032, SMT (Keystone). The cell itself is not part of the order",
+        )
+        self.wire("J_BAT", {"1": "RTC_BAT_P", "2": "GND"})
+        self.add_res("R_RTC_VDD", "470R",  139.3, 122.6, "+3V3",        "RTC_VDD", rot=270.0)
+        self.add_cap("C_RTC_VDD", "22uF",  139.3, 126.4, "RTC_VDD",     "GND", rot=270.0, pkg="0805")
+        self.add_cap("C_RTC",     "100nF", 139.3, 130.5, "RTC_VDD",     "GND", rot=90.0)
+        self.add_cap("C_RTC_BAT", "100nF", 139.3, 133.5, "RTC_VBACKUP", "GND", rot=270.0)
+        self.add_res("R_RTC_BAT", "1K",    139.3, 136.7, "RTC_BAT_P",   "RTC_VBACKUP", rot=90.0)
+        self.add_res("R_RTC_EVI", "10K",   137.55, 128.4, "RTC_EVI",    "GND",  rot=90.0)
+        self.add_res("R_RTC_SCL", "10K",   135.0, 136.5, "RTC_SCL",     "RTC_VDD", rot=270.0)
+        self.add_res("R_RTC_SDA", "10K",   136.9, 136.5, "RTC_SDA",     "RTC_VDD", rot=270.0)
 
         # Names in the assembly drawing that would lie on a neighbour if they stayed where KiCad puts them
         for ref, nx, ny, angle, size in [
@@ -3220,25 +3251,32 @@ class JES16BoardBuilder:
                     for ix in range(-24, 25)
                     for iy in range(-24, 25)
                 ]
+                # Every candidate lies within 1.5 mm. Asking KiCad once for what is near saves minutes over asking for each candidate.
+                near_vias = [(ox, oy) for ox, oy, ov in ((to_mm(o.GetPosition().x), to_mm(o.GetPosition().y), o) for o in vias)
+                             if abs(ox - vx) < 2.5 and abs(oy - vy) < 2.5 and ov != v]
+                near_tracks = []
+                for ot in tracks:
+                    ax, ay = to_mm(ot.GetStart().x), to_mm(ot.GetStart().y)
+                    bx, by = to_mm(ot.GetEnd().x), to_mm(ot.GetEnd().y)
+                    if min(ax, bx) - 2.5 > vx or max(ax, bx) + 2.5 < vx or min(ay, by) - 2.5 > vy or max(ay, by) + 2.5 < vy:
+                        continue
+                    if ot.GetNetname() != vnet:
+                        near_tracks.append((ax, ay, bx, by, to_mm(ot.GetWidth())))
                 for cx_n, cy_n in cands:
                     if not same_pad_hits and math.hypot(cx_n - vx, cy_n - vy) > 0.14:
                         continue
-                    if any(ov != v and math.hypot(cx_n - to_mm(ov.GetPosition().x), cy_n - to_mm(ov.GetPosition().y)) < 0.505 for ov in vias):
+                    if any(math.hypot(cx_n - ox, cy_n - oy) < 0.505 for ox, oy in near_vias):
                         continue
                     if any(pn == vnet and math.hypot(cx_n - px, cy_n - py) < pmr + vr - 0.035 for px, py, pn, pmr in u2_pads):
                         continue
                     hit_trk = False
-                    for ot in tracks:
-                        if ot.GetNetname() == vnet:
-                            continue
-                        ax, ay = to_mm(ot.GetStart().x), to_mm(ot.GetStart().y)
-                        bx, by = to_mm(ot.GetEnd().x), to_mm(ot.GetEnd().y)
+                    for ax, ay, bx, by, t_width in near_tracks:
                         if min(ax, bx) - 0.4 > cx_n or max(ax, bx) + 0.4 < cx_n or min(ay, by) - 0.4 > cy_n or max(ay, by) + 0.4 < cy_n:
                             continue
                         dx_t, dy_t = bx - ax, by - ay
                         l2 = dx_t * dx_t + dy_t * dy_t
                         u_p = max(0.0, min(1.0, ((cx_n - ax) * dx_t + (cy_n - ay) * dy_t) / l2)) if l2 > 1e-9 else 0.0
-                        min_d_trk = vr + 0.5 * to_mm(ot.GetWidth()) + 0.102
+                        min_d_trk = vr + 0.5 * t_width + 0.102
                         if math.hypot(cx_n - (ax + u_p * dx_t), cy_n - (ay + u_p * dy_t)) < min_d_trk:
                             hit_trk = True
                             break
@@ -3655,6 +3693,40 @@ class JES16BoardBuilder:
         link("+3V3", 0.11, pad_xy("U_LS3", "31"), (76.95, 98.25), (77.10, 98.40), (77.10, 98.70), (77.60, 99.20))
         link("+3V3", 0.30, pad_xy("C_LS2A", "1"), (73.30, 88.50), via=(73.30, 88.50))
 
+        # 16. The clock with its battery. SDA and SCL leave U_RP to the east and cross to U_RTC on B.Cu, south of J_SWD's pins.
+        rtc = {n: pad_xy("U_RTC", n) for n in "12345678"}
+        link("RTC_SDA", 0.11, pad_xy("U_RP", "57"), (117.42, 129.40), (117.82, 129.80), via=(117.82, 129.80))
+        link("RTC_SCL", 0.11, pad_xy("U_RP", "58"), (117.57, 129.00), (117.82, 128.75), via=(117.82, 128.75))
+        for net_name, pts in [
+            ("RTC_SDA", [(117.82, 129.80), (118.57, 129.05), (126.00, 129.05), (130.90, 133.95), (135.50, 133.95)]),
+            ("RTC_SCL", [(117.82, 128.75), (118.02, 128.55), (126.21, 128.55), (131.06, 133.40), (134.40, 133.40)]),
+        ]:
+            add_poly_mm(pts, net_name, 0.16, pcbnew.B_Cu)
+        add_via(135.50, 133.95, "RTC_SDA", dia=0.40, drill=0.20)
+        add_via(134.40, 133.40, "RTC_SCL", dia=0.40, drill=0.20)
+        link("RTC_SDA", 0.16, (135.50, 133.95), (135.65, 134.10), (136.15, 134.10), (rtc["4"][0], 134.00), rtc["4"])
+        link("RTC_SDA", 0.16, (136.15, 134.10), (136.90, 134.85), pad_xy("R_RTC_SDA", "1"))
+        link("RTC_SCL", 0.16, rtc["3"], (135.30, rtc["3"][1]), (135.00, rtc["3"][1] + 0.30), (135.00, 133.40), pad_xy("R_RTC_SCL", "1"))
+        link("RTC_SCL", 0.16, (134.40, 133.40), (135.00, 133.40))
+        link("RTC_EVI", 0.16, rtc["8"], pad_xy("R_RTC_EVI", "1"))
+        link("RTC_VBACKUP", 0.25, rtc["6"], (139.10, rtc["6"][1]), pad_xy("C_RTC_BAT", "1"))
+        link("RTC_VBACKUP", 0.25, (138.50, rtc["6"][1]), (138.50, 135.05), pad_xy("R_RTC_BAT", "2"))
+        link("RTC_BAT_P", 0.25, pad_xy("R_RTC_BAT", "1"), (141.20, 137.525), (142.35, 136.375), pad_xy("J_BAT", "1"))
+        link("RTC_VDD", 0.25, rtc["7"], (139.05, rtc["7"][1]), pad_xy("C_RTC", "1"), (140.05, 131.275), (140.35, 130.975), (140.35, 125.75),
+             (140.05, 125.45), pad_xy("C_RTC_VDD", "1"), pad_xy("R_RTC_VDD", "2"))
+        link("+3V3", 0.30, pad_xy("R_RTC_VDD", "1"), (138.20, 121.775), via=(138.20, 121.775))
+        link("RTC_VDD", 0.25, pad_xy("R_RTC_SCL", "2"), pad_xy("R_RTC_SDA", "2"))
+        add_via(135.95, 137.325, "RTC_VDD", dia=0.40, drill=0.20)
+        add_via(140.35, 130.60, "RTC_VDD", dia=0.40, drill=0.20)
+        add_poly_mm([(140.35, 130.60), (141.20, 131.45), (141.20, 136.60), (140.475, 137.325), (135.95, 137.325)], "RTC_VDD", 0.25, pcbnew.B_Cu)
+        link("GND", 0.30, rtc["5"], (rtc["5"][0], 134.35), via=(rtc["5"][0], 134.35))
+        link("GND", 0.30, pad_xy("C_RTC", "2"), pad_xy("C_RTC_VDD", "2"))
+        add_via(139.30, 128.75, "GND", dia=0.40, drill=0.20)
+        link("GND", 0.30, pad_xy("C_RTC_BAT", "2"), (140.25, 134.275), via=(140.25, 134.275))
+        link("GND", 0.30, pad_xy("R_RTC_EVI", "2"), (137.55, 126.85), via=(137.55, 126.85))
+        for vx in (170.85, 172.45):
+            link("GND", 0.50, pad_xy("J_BAT", "2"), (vx, 134.00), (vx, 131.55), via=(vx, 131.55))
+
     def add_6layer_planes(self, include_bottom_power_pours: bool = False):
         """
         High-density 6-layer BGA stackup (4 signal layers + 2 dedicated solid reference planes):
@@ -3983,6 +4055,7 @@ class JES16BoardBuilder:
             "U_AMP":   "TPA6132A2_WQFN16.wrl",
             "Y1":      "Oscillator_ASE_3225.wrl",
             "Y4":      "Oscillator_ASE_3225.wrl",
+            "U_RTC":   "RV3028_C7_SON8.wrl",
         }
         models_dir = os.path.join(OUT_DIR, "models3d")
         attached = 0

@@ -9,6 +9,10 @@
 >
 > **28 December 2026: the motherboard has 128 MB of memory instead of 64 MB** (section 1.6). Two order codes, one line of print and the
 > order files changed, the copper did not. `make test-hw`: 114 PASSED, 0 FAILED. Pin check: PASS. **A BOM that names W9825G6KH-6 is the old one.**
+>
+> **29 December 2026: the motherboard has a clock with a battery** (section 1.7), so it keeps the date while the power is off. Ten parts and
+> their copper are new, everything else stayed where it was. `make test-hw`: 115 PASSED, 0 FAILED. Pin check: PASS. **A BOM without U_RTC and
+> J_BAT is the old one.** You buy the cell yourself: one CR2032.
 
 "Motherboard" is JES-68K / JES-16, "dock" is JES-DG64. Nothing was measured on hardware. Line numbers are those of 25 December, except
 in 1.1, which describes the dock as it was at commit `adb336c`.
@@ -31,7 +35,7 @@ in 1.1, which describes the dock as it was at commit `adb336c`.
    connectors. For the dock also do the cartridge test in 1.1.
 3. **Order** with the ZIP, the `_bom.csv` and the `_cpl.csv` from `hardware/fab/pcbway/` and from `hardware/cart_dock_genesis/fab/pcbway/`,
    and with the settings and texts of section 4. Two things in PCBWay's viewer show that you uploaded the new ZIPs: the print at the
-   dock's slot reads `B1 LEFT -> B32 RIGHT`, and on the motherboard the print above the two memory chips reads `128MB 32-BIT SDRAM`. (The dock's drawing still says 2026-12-23. That is all right, the print
+   dock's slot reads `B1 LEFT -> B32 RIGHT`, and on the motherboard there is a battery holder with the print `CLOCK BATTERY: CR2032, + SIDE UP`. (The dock's drawing still says 2026-12-23. That is all right, the print
    at the slot is what counts.) When PCBWay sends the placement drawing, compare it with section 2 of `PRE_ORDER_CHECKS.md` before you say yes.
 4. **When the motherboards are here,** do stages 1 to 3 of `docs/05` while both socket places are still empty, stages 1 and 2 within 5 working
    days: that is PCBWay's limit for complaints. **If a value is wrong, change nothing.** Send PCBWay the value and photos. You need a
@@ -43,10 +47,10 @@ in 1.1, which describes the dock as it was at commit `adb336c`.
 
 **If you change something later:** change the build script, then run, in this order, `make pcb`, `make fab`, `make test-hw` and the pin check.
 `make test-hw` compares the ZIPs with the boards, so it fails until `make fab` has run, even if you only saved a board in KiCad or installed a
-new KiCad. `make pcb` rebuilds **both** boards and writes both BOMs and placement files, so never edit those by hand. It can take half an
-hour: the motherboard alone took up to 19 minutes on a busy computer. The copper changes of 3.2 are in the script and in `jes16_rev01.ses`,
+new KiCad. `make pcb` rebuilds **both** boards and writes both BOMs and placement files, so never edit those by hand. It takes a few
+minutes. The copper changes of 3.2 are in the script and in `jes16_rev01.ses`,
 so they survive. A new order code must also go into the list `VERIFIED_MPN_FOOTPRINT` in `verify_all_ics.py`. Order only if `make test-hw`
-says `114 PASSED, 0 FAILED` and `python3 hardware/pin_audit/check_pins.py` says `PASS`. After a change of the FPGA code in `rtl/` also run
+says `115 PASSED, 0 FAILED` and `python3 hardware/pin_audit/check_pins.py` says `PASS`. After a change of the FPGA code in `rtl/` also run
 `make test-rtl`: `make test-hw` only reads the lines of the CPU clock pin, `make test-rtl` simulates the whole FPGA with them.
 
 ## 1. Must be settled before ordering
@@ -161,6 +165,25 @@ June 2024): no difference. The extra memory is reached through address line A9, 
 - **Heat:** at most 0.43 W per chip; it may have 1 W.
 - **FPGA code:** the datasheet (page 23) wants CKE low until the clock has run for 200 us. `rtl/jes16_sdram_ctrl.v` has to do that; the board itself holds CKE low until the FPGA is loaded.
 
+### 1.7 Motherboard: a clock with a battery (done on 29 December)
+
+Without it every system started with a wrong date. Everything is on the top side and fitted by PCBWay, except the cell: **buy one CR2032 and
+clip it into J_BAT, plus side up**, before you close the case.
+
+- **Parts:** U_RTC, Micro Crystal **RV-3028-C7 TA QC** (shops write it with hyphens, for example RV-3028-C7-32.768KHZ-1PPM-TA-QC; TA QC are
+  the temperature range and the quality grade), and J_BAT, Keystone **1060TR** (1060 is the same holder without the reel). With them come
+  C_RTC, C_RTC_VDD, C_RTC_BAT, R_RTC_VDD, R_RTC_BAT, R_RTC_EVI, R_RTC_SDA and R_RTC_SCL, all values that were in the BOM already.
+- **Wiring:** two lines to the RP2350B, GPIO46 (SDA) and GPIO47 (SCL). They were free. The FPGA and its pins are untouched.
+- **R_RTC_VDD and C_RTC_VDD:** the chip's supply may rise by at most 1 V/ms when it first gets power and fall by at most 2.2 V/ms (manual rev.
+  1.4, pages 100 and 101). 470 ohm and 22 uF make that about 0.3 V/ms. The pull-ups of both lines hang on this slowed supply, because the
+  pins must never be more than 0.3 V above it.
+- **The chip ignores the battery until the firmware tells it not to** (register 37h, delivered as "off"). A board with a dead battery
+  function therefore needs new firmware first, not a repair.
+- **Checked:** pin table and holder drawing taken from the makers' documents without seeing the board, then compared. The two ends of the holder
+  look alike to the check, so its plus was compared by eye: chamfered corner and + mark at pad 1, as on the print. KiCad's rule check: 0
+  errors, 0 open connections. Compared with the old board only the two free pins of the RP2350B changed, all else is added.
+- **Life of the cell:** the chip draws at most 0.18 uA from it. A CR2032 holds about 220 mAh, so age empties it long before the clock does.
+
 ## 2. BOM and print: what changed, and what you still have to buy
 
 All changes are in the scripts, in both BOMs and in the list of `verify_all_ics.py`. The rows in bold are yours.
@@ -271,7 +294,7 @@ sentence in the text below is what counts.
 
 **Assembly:** "Combo" if you send U2 or U_AMP yourself, otherwise "Turnkey"; top side; 1 or 2 boards in the first run; sensitive
 components: yes; alternatives made in China: no; depanel: yes; "Number of X-ray test": as many as boards assembled.
-Motherboard 86 unique parts, 340 SMD, 20 BGA/QFP, 8 through-hole. Dock 29, 65, 7, 1. Parts marked DNP are not counted.
+Motherboard 88 unique parts, 350 SMD, 20 BGA/QFP, 8 through-hole. Dock 29, 65, 7, 1. Parts marked DNP are not counted.
 Under BGA/QFP PCBWay counts chips with more than 16 pins, and SMD connectors and modules with more than 10.
 
 The texts fit PCBWay's limits (600, 600 and 500 characters).
@@ -291,7 +314,7 @@ Machine placed, SAC305, top side only. Fit the 8 THT parts marked POP (not in th
 Motherboard, sensitive components:
 
 ```
-LFE5U-85F (U2): MSL 3, bake before placement if the dry pack was opened. SC1510-A4 (U_RP): MSL not published, treat as MSL 3. SJ-3523-SMT (J_AUDIO): dry it if out of its bag for more than 6 hours. DM3AT-SF-PEJM5 (J_SD): max 250 C, no board washing, no immersion. EVQ-P7A01P (SW_RST, SW_MODE) and RMC20452T (U_BT): no board washing. Reflow peak at U2 235-245 C, 60-90 s above 217 C.
+LFE5U-85F (U2): MSL 3, bake before placement if the dry pack was opened. SC1510-A4 (U_RP): MSL not published, treat as MSL 3. SJ-3523-SMT (J_AUDIO): dry it if out of its bag for more than 6 hours. DM3AT-SF-PEJM5 (J_SD): max 250 C, no board washing, no immersion. EVQ-P7A01P (SW_RST, SW_MODE) and RMC20452T (U_BT): no board washing. RV-3028-C7 (U_RTC): crystal inside, no ultrasonic cleaning. Reflow peak at U2 235-245 C, 60-90 s above 217 C.
 ```
 
 Dock, "Other special request":

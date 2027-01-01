@@ -5,8 +5,8 @@
     128.0
   ],
   "layers": 6,
-  "component_count": 354,
-  "net_count": 489,
+  "component_count": 364,
+  "net_count": 495,
   "fpga_io_used": 205,
   "fpga_lpf": [
     {
@@ -5282,6 +5282,126 @@
       "mount": "SMT",
       "x": 130.6,
       "y": 155.5,
+      "rot": 270.0
+    },
+    {
+      "ref": "U_RTC",
+      "value": "RV-3028-C7",
+      "footprint": "MicroCrystal_C7_SON-8_1.5x3.2mm_P0.9mm",
+      "mpn": "RV-3028-C7 TA QC",
+      "description": "Real-Time Clock with Battery Switchover, I2C, crystal inside. NO-SUB",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 136.9,
+      "y": 132.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "J_BAT",
+      "value": "CR2032",
+      "footprint": "BatteryHolder_Keystone_1060_1x2032",
+      "mpn": "1060TR",
+      "description": "Coin Cell Holder CR2032, SMT (Keystone). The cell itself is not part of the order",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 157.0,
+      "y": 134.0,
+      "rot": 0.0
+    },
+    {
+      "ref": "R_RTC_VDD",
+      "value": "470R",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-07470RL",
+      "description": "Resistor 470R 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 139.3,
+      "y": 122.6,
+      "rot": 270.0
+    },
+    {
+      "ref": "C_RTC_VDD",
+      "value": "22uF",
+      "footprint": "C_0805_2012Metric",
+      "mpn": "GRM21BR61C226ME44L",
+      "description": "Capacitor 22uF 0805 or any 22uF X5R 0805, 16 V or more",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 139.3,
+      "y": 126.4,
+      "rot": 270.0
+    },
+    {
+      "ref": "C_RTC",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 139.3,
+      "y": 130.5,
+      "rot": 90.0
+    },
+    {
+      "ref": "C_RTC_BAT",
+      "value": "100nF",
+      "footprint": "C_0603_1608Metric",
+      "mpn": "GRM188R71H104KA93D",
+      "description": "Capacitor 100nF 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 139.3,
+      "y": 133.5,
+      "rot": 270.0
+    },
+    {
+      "ref": "R_RTC_BAT",
+      "value": "1K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-071KL",
+      "description": "Resistor 1K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 139.3,
+      "y": 136.7,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_RTC_EVI",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 137.55,
+      "y": 128.4,
+      "rot": 90.0
+    },
+    {
+      "ref": "R_RTC_SCL",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 135.0,
+      "y": 136.5,
+      "rot": 270.0
+    },
+    {
+      "ref": "R_RTC_SDA",
+      "value": "10K",
+      "footprint": "R_0603_1608Metric",
+      "mpn": "RC0603FR-0710KL",
+      "description": "Resistor 10K 1% 0603",
+      "dnp": "POP",
+      "mount": "SMT",
+      "x": 136.9,
+      "y": 136.5,
       "rot": 270.0
     }
   ]

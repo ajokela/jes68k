@@ -3,6 +3,7 @@
 
 #include "jes16_genesis_boot.h"
 #include "jes16_menu.h"
+#include "virtual_rtc.h"
 
 /*
  * What the system controller sees of the board, for test_dock_client.c and test_boot_menu.c: the FPGA with its
@@ -45,6 +46,8 @@ typedef struct {
     bool     whole;          /* vb_whole[] is the SDRAM instead */
     uint32_t event[64], events; /* CMD_HID_EVENT since events was set to 0 */
     uint32_t link_bytes;     /* over the link to the FPGA */
+    uint64_t clock_ns;       /* CMD_SET_CLOCK: the last one, how many, and when */
+    uint32_t clocks, clock_ms;
     void   (*on_delay)(void); /* time goes by for the FPGA, too */
     /* Card */
     bool     card_in, card_unreadable, card_locked;
@@ -75,5 +78,6 @@ void     vb_card_fill(uint32_t clusters);                           /* so many c
 
 int test_dock_client_main(void);
 int test_boot_menu_main(void);
+int test_clock_menu_main(void);
 
 #endif /* VIRTUAL_BOARD_H */

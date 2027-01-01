@@ -135,10 +135,10 @@ def menu_cfg(systems: dict, bitstreams=("VIRT68K", "GENESIS", "TI68K")) -> str:
         entries.append("[Linux 6.12]\n" + virt + "kernel=/LINUX/LINUX.BIN\ndisk=/LINUX/DISK.IMG\n"
                        f"seed_addr=0x{systems['linux']:08X}\n" + flags)
     if "win311" in systems:
-        entries.append("[Win311-030 (Windows 3.11, 68030)]\n" + virt + "kernel=/WIN311/WIN311.BIN\n" + flags)
+        entries.append("[Win311-030 (Windows 3.11, 68030)]\n" + virt + "kernel=/WIN311/WIN311.BIN\nclock=local\n" + flags)
     if "openbsd" in systems and "MVME147" in bitstreams:
         entries.append("[OpenBSD 5.5 (login: root)]\nmode=mvme147\nbitstream=/JES16/BIT/MVME147.BIT\nkernel=/OPENBSD/OPENBSD.BIN\n"
-                       "bootinfo=/OPENBSD/MVMEROM.BIN\nbootinfo_addr=0x02000000\ndisk=/OPENBSD/ROOT.IMG\noverlay=false\n")
+                       "bootinfo=/OPENBSD/MVMEROM.BIN\nbootinfo_addr=0x02000000\ndate_addr=0x020017F0\ndisk=/OPENBSD/ROOT.IMG\noverlay=false\n")
     if "GENESIS" in bitstreams:
         entries.append("[Sega Genesis / Mega Drive Mode]\nmode=genesis\nbitstream=/JES16/BIT/GENESIS.BIT\noverlay=false\n")
     if "TI68K" in bitstreams:
@@ -146,7 +146,7 @@ def menu_cfg(systems: dict, bitstreams=("VIRT68K", "GENESIS", "TI68K")) -> str:
     entries.append("[First power-on test: one line of text]\n" + virt + "kernel=/NETBSD/BRINGUP.BIN\n" + flags)
     entries.append("[JES-68K Stage-1 Interactive Monitor]\nmode=virt68k\noverlay=true\nunmap_bootrom=false\n")
     return ("# JES-68K boot menu, read by the RP2350B (jes16_menu.c). disk= is the file that the system sees as its disk: it has\n"
-            "# to be in one piece on the card. Without it the system sees the whole card.\n"
+            "# to be in one piece on the card. Without it the system sees the whole card. clock=local: it keeps local time, not UTC.\n"
             "default=0\ntimeout=5\n\n" + "\n".join(entries))
 
 
@@ -328,7 +328,8 @@ def system_image(elf: bytes, cmdline: str, ramdisk: bytes = b"") -> tuple:
 def openbsd_files(elf: bytes, howto: int = 0, date: time.struct_time = None) -> tuple:
     """
     OpenBSD/mvme68k: its kernel with zeros for its .bss, and the MVME147's ROM and NVRAM (boot/mvme147_rom) with the kernel's
-    start address, boothowto (2 = single user) and the date, from which the clock runs: the board has no battery.
+    start address, boothowto (2 = single user) and a date for its clock: the boot menu writes that of the clock chip over it
+    (date_addr), so it only counts while nobody has set that one.
     """
     img, end = load_elf(elf)
     img.extend(bytes(end + -end % 4 - len(img)))
@@ -601,10 +602,11 @@ def run_selftest():
     assert rom[0x400:0x404] == b"BDID" and rom[0x17F0:0x17F7] == bytes([0x58, 0x59, 0x23, 0x03, 0x29, 0x02, 0x28])   # a Tuesday
     everything = menu_cfg({"linux": 0x5B5100, "netbsd": 0x369500, "win311": 0, "openbsd": 0}, {"VIRT68K", "GENESIS", "TI68K", "MVME147"})
     assert ("mode=mvme147\nbitstream=/JES16/BIT/MVME147.BIT\nkernel=/OPENBSD/OPENBSD.BIN\nbootinfo=/OPENBSD/MVMEROM.BIN\n"
-            "bootinfo_addr=0x02000000\ndisk=/OPENBSD/ROOT.IMG\n") in everything
+            "bootinfo_addr=0x02000000\ndate_addr=0x020017F0\ndisk=/OPENBSD/ROOT.IMG\n") in everything
     assert "OPENBSD" not in menu_cfg({"openbsd": 0}, {"VIRT68K"}), "without its bitstream it cannot start"
     assert "kernel=/NETBSD/NETBSD.BIN\ndisk=/NETBSD/ROOT.IMG\nseed_addr=0x00369500\n" in everything
-    assert "kernel=/LINUX/LINUX.BIN\ndisk=/LINUX/DISK.IMG\nseed_addr=0x005B5100\n" in everything and "kernel=/WIN311/WIN311.BIN" in everything
+    assert "kernel=/LINUX/LINUX.BIN\ndisk=/LINUX/DISK.IMG\nseed_addr=0x005B5100\n" in everything and "kernel=/WIN311/WIN311.BIN\nclock=local\n" in everything
+    assert everything.count("\nclock=local\n") == 1, "Unix keeps UTC"
     assert len(everything) < 4096, "longer than the RP2350B reads (JES16_MENU_CFG_MAX)"
     assert all(len(l) <= 41 for l in everything.split("\n") if l.startswith("["))
     print("  [PASS] jes16_sd_builder.py NetBSD/virt68k bootinfo, MC68030 ROM, FAT32 image & SD layout self-tests passed!")

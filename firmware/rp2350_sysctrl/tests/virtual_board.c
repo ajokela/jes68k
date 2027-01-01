@@ -153,7 +153,7 @@ static void h_prog(bool high) {
 static bool h_yes(void)        { return true; }
 static bool h_card(void)       { return vb.card_in; }
 static void h_ignore(bool on)  { (void)on; }
-static void h_delay(uint32_t ms) { vb.now_ms += ms; if (vb.on_delay) vb.on_delay(); }
+static void h_delay(uint32_t ms) { vb.now_ms += ms; vrtc_pass(ms); if (vb.on_delay) vb.on_delay(); }
 static void h_claim(bool claim) {
     if (claim && vb.prog_n && !(answers() && (vb.cpu_hold || vb.running_mode == JES16_MODE_SEGA_GENESIS || vb.running_mode == JES16_MODE_TI68K_CAS))) vb.violations++;
     vb.sd_claimed = claim;
@@ -173,6 +173,7 @@ const jes16_sys_hal_t vb_hal = {
     .set_fpga_prog_n = h_prog, .get_fpga_init_n = h_yes, .get_fpga_done = h_yes, .sd_spi_claim = h_claim,
     .sd_card_present = h_card, .stream_sd_to_flash = h_stream, .set_usb_host_pwr = h_ignore, .get_usb_fault_n = h_yes,
     .set_hub_reset_n = h_ignore, .delay_ms = h_delay, .sd_reinit = h_reinit, .validate_sd_bitstream = h_validate,
+    .rtc_read = vrtc_read, .rtc_write = vrtc_write,
 };
 
 static uint8_t *cell(uint32_t a) {
@@ -249,6 +250,10 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
         } else if (vb.cmd == JES16_IPC_CMD_HID_EVENT) {
             vb.acc = (vb.acc << 8) | b;
             if ((vb.phase & 3u) == 0u && vb.events < 64u) vb.event[vb.events++] = vb.acc;
+        } else if (vb.cmd == JES16_IPC_CMD_SET_CLOCK) {
+            if (!vb.cpu_hold) vb.violations++;
+            vb.clock_ns = vb.phase == 1u ? b : (vb.clock_ns << 8) | b;
+            if (vb.phase == 8u) { vb.clocks++; vb.clock_ms = vb.now_ms; }
         } else if (vb.cmd == JES16_IPC_CMD_HID_INPUT) {
             if (vb.phase == 1u) vb.pads[0] = (uint16_t)(b << 8);
             if (vb.phase == 2u) vb.pads[0] |= b;
@@ -274,6 +279,7 @@ void vb_reset(jes16_mode_t running) {
     vb.flash_mode    = running;
     vb.running_mode  = running;
     vb.card_in       = true;
+    vrtc_reset();
     g_sectors        = 1024u;
     vb_card_clear();
 }

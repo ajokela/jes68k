@@ -38,6 +38,8 @@ Between phases 4 and 5 the 68030 runs small programs of its own: locked cycles (
 
 Both start as they will on the real board: from the boot menu of an SD card that `tools/jes16_sd_builder.py --systems` wrote, loaded by the RP2350B's firmware. Each takes half an hour or more.
 
+**The date** comes from a virtual clock chip (`firmware/rp2350_sysctrl/tests/virtual_rtc.c`), which has been set and has then lived on its battery for three days. Linux, NetBSD, OpenBSD and Win311-030 all have to show its time.
+
 - **Linux** goes to its shell. The test then types commands: random data written to the disk and compared, a new file system with a file that is still there after mounting it again, and ARP requests from one network port to the other.
 - **NetBSD** goes to its login, mounts its root file system from the card, reads it and copies a file, which the test then looks for in the card's own bytes.
 - **Each system sees one file of the card as its disk.** At the end the test compares the rest of the card with what it was before: not a byte of it may have changed.

@@ -89,6 +89,7 @@ RP2350_MUX_NOTES = {
     36: "GPIO SD_CD_N", 37: "RM2 WL_ON/BT_ON", 38: "RM2 gSPI DIO/IRQ",
     39: "RM2 gSPI SCLK", 40: "RM2 gSPI CS_N", 41: "GPIO LED_BT (Blue)",
     42: "ADC2 PWR_CC1_ADC (47K)", 43: "ADC3 PWR_CC2_ADC (47K)",
+    46: "I2C1_SDA (U_RTC clock)", 47: "I2C1_SCL (U_RTC clock)",
 }
 
 
@@ -419,6 +420,7 @@ def build_page_1(data) -> str:
         ["HUB_VD33", "3.30 V", "100mA", "U_HUB Int. LDO",   "C_HUB_33.1",       "FE1.1s Internal 3.3V from +5V (Pin 20)"],
         ["HUB_VD18", "1.80 V", "100mA", "U_HUB Int. LDO",   "C_HUB_18.1",       "FE1.1s Internal 1.8V Core (Pins 12 & 28)"],
         ["AMP_HPVDD","+3.3/-3","Int.",  "U_AMP Charge Pump","C_AMP_HPVDD.1",    "INTERNAL ONLY (2.2uF to GND; NEVER tie VDD!)"],
+        ["RTC_VBACKUP","3.0 V","<1uA",  "J_BAT CR2032",     "C_RTC_BAT.1",      "U_RTC clock while the power is off; R_RTC_BAT 1K"],
         ["HDMI_ESD_V","Float", "ESD",   "PRTR5V0U4D x3",    "C_ESD_H0/H1/H2",   "100nF Floating-VCC clamps (0 back-power!)"],
     ]
     s += table(34, 442, [74, 48, 42, 98, 96, 224],
@@ -921,8 +923,8 @@ def build_page_5(data) -> str:
         rp_rows.append([f"GPIO{g:02d}", f"p{pnum}", net, mux, dest_str])
     s += table(34, 88, [46, 30, 108, 134, 154],
                ["GPIO", "Pin", "PCB Net Name", "RP2350 Hardware Mux", "Destination(s)"],
-               rp_rows, row_h=11.8, font_sz=6.6, mono_cols={0, 1, 2, 4})
-    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC: GPIO24,25,27,44..47 | RM2 BT5.2: G37..40 (gSPI+470R R_BT_DO/4.7K IRQ) | USB-C CC ADC: G42/43 (2x47K)</text>')
+               rp_rows, row_h=11.3, font_sz=6.6, mono_cols={0, 1, 2, 4})
+    s.append('<text x="34" y="605" font-size="6.8" class="mono" fill="#4B5563">Spare NC: GPIO24,25,27,44,45 | RM2 BT5.2: G37..40 (gSPI+470R R_BT_DO/4.7K IRQ) | USB-C CC ADC: G42/43 (2x47K)</text>')
     s.append('<text x="34" y="616" font-size="6.8" class="mono" fill="#4B5563">Native USB: p66/67 (27R R_RP_U1/U2 -&gt; J_PWR) | QSPI Flash: p70..75 (U_FL_RP + J_BOOT 1K) | EP p81: 4x GND vias</text>')
 
     # 2. Bottom Left: Debug, Recovery & Front-Panel Headers
@@ -997,6 +999,7 @@ def build_page_5(data) -> str:
         "J_AUDIO": ("#B45309", "#FDE68A"), "J_HDMI": ("#15803D", "#BBF7D0"),
         "J_SD": ("#374151", "#F3F4F6"), "J_JTAG": ("#1D4ED8", "#DBEAFE"),
         "J_SWD": ("#6D28D9", "#EDE9FE"), "J_UART": ("#0F766E", "#CCFBF1"),
+        "J_BAT": ("#374151", "#FDE68A"), "U_RTC": ("#B45309", "#FEF08A"),
         "J_BOOT": ("#B91C1C", "#FEE2E2"), "Y1": ("#B45309", "#FEF08A"),
         "Y4": ("#B45309", "#FEF08A"), "U_KEEPCLK": ("#B45309", "#FEF08A"),
         "L1": ("#991B1B", "#FDBA74"), "L2": ("#991B1B", "#FDBA74"),
@@ -1033,6 +1036,7 @@ def build_page_5(data) -> str:
         ("J_AUDIO", "AUD", 6.0), ("J_HDMI", "HDMI", 6.4),
         ("J_SD", "microSD", 6.8), ("J_JTAG", "JTAG", 6.0), ("J_SWD", "SWD", 5.8),
         ("J_UART", "UART", 5.8), ("J_BOOT", "BOOT", 5.8),
+        ("J_BAT", "J_BAT: CR2032\n+ side up", 6.8), ("U_RTC", "RTC", 5.0),
         ("SW_RST", "RST", 6.0), ("SW_MODE", "MODE", 6.0),
     ]
     for ref, lbl, fsz in label_specs:

@@ -69,6 +69,11 @@ module tb_jes16_bridge;
         if (jdev_we && jdev_be == 4'hF) jdev_reg[jdev_addr[5:2]] <= jdev_wdata;
     end
 
+    reg         clock_set = 1'b0;
+    reg  [63:0] clock_ns  = 64'd0;
+    reg  [31:0] hi;
+    integer     k;
+
     jes16_m68030_virt68k_bridge dut (
         .clk_50m         (clk_50m),
         .clk_periph_tick (1'b1),
@@ -99,6 +104,8 @@ module tb_jes16_bridge;
         .ipc_overlay_set (1'b0),
         .ipc_overlay_val (1'b1),
         .ipc_bootrom_unmap(1'b0),
+        .ipc_clock_set   (clock_set),
+        .ipc_clock_ns    (clock_ns),
         .mem_req         (mem_req),
         .mem_we          (mem_we),
         .mem_word_addr   (mem_word_addr),
@@ -433,6 +440,21 @@ module tb_jes16_bridge;
         if (tty_cnt !== 2 || tty_buf[0] !== 8'h4E || tty_buf[1] !== 8'h42) $fatal(1);
         $display("  [PASS] NetBSD/virt68k 2x Goldfish RTCs (hardclock alarm IPL 6) & TTY console TX verified");
 
+        // 4b. The time from the controller, set while the CPU is held: both clocks have it, go on with a carry into the upper
+        // half, and no alarm that a system left behind goes off when the time jumps
+        cpu_isolate = 1'b1; repeat (3) @(posedge clk_50m);
+        clock_ns = 64'h18F5_DC6B_FFFF_FFF0; clock_set = 1'b1; @(posedge clk_50m); #1;
+        clock_set = 1'b0; clock_ns = 64'hDEAD_BEEF_DEAD_BEEF;
+        repeat (3) @(posedge clk_50m);
+        cpu_isolate = 1'b0; repeat (3) @(posedge clk_50m);
+        for (k = 0; k < 2; k = k + 1) begin
+            cpu_read(32'hFF00_6000 + (k << 12), 2'b00, v1, berr);
+            cpu_read(32'hFF00_6004 + (k << 12), 2'b00, hi, berr);
+            if (hi !== 32'h18F5_DC6C || v1 > 32'd4000) begin $display("FAIL gfrtc%0d after the time was set: %h_%h", k, hi, v1); $fatal(1); end
+        end
+        if (fpga_ipl_n[2:1] === 2'b00) begin $display("FAIL alarm after the time was set"); $fatal(1); end
+        $display("  [PASS] Time from the controller goes into both Goldfish clocks");
+
         // 5. Unmapped Address -> MC68030 /BERR
         cpu_read(32'h8000_0000, 2'b00, v1, berr);
         if (!berr) begin $display("FAIL expected /BERR on unmapped address"); $fatal(1); end
@@ -512,7 +534,7 @@ module tb_jes16_bridge;
         .fpga_dsack0_n(s100_ds0), .fpga_dsack1_n(s100_ds1), .fpga_berr_n(s100_berr),
         .fpga_ciin_n(), .fpga_ipl_n(), .fpga_br_n(), .fpga_cpu_halt_n(), .fpga_avec_n(),
         .cpu_sw_rst_n(), .fpga_cpu_rst_in_n(1'b1),
-        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0),
+        .ipc_overlay_set(1'b0), .ipc_overlay_val(1'b1), .ipc_bootrom_unmap(1'b0), .ipc_clock_set(1'b0), .ipc_clock_ns(64'd0),
         .mem_req(s100_mreq), .mem_we(s100_mwe), .mem_word_addr(s100_maddr),
         .mem_be(s100_mbe), .mem_wdata(s100_mwdata), .mem_rdata(s100_mrdata), .mem_ack(s100_mack),
         .ext_irq_in(8'h0), .tty_tx_valid(), .tty_tx_data(), .tty_tx_busy(1'b0),

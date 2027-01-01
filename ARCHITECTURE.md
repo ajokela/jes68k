@@ -106,7 +106,7 @@ The mainboard (`hardware/jes16_rev01.kicad_pcb`, generated programmatically by [
 | Parameter | Specification |
 |---|---|
 | **Dimensions** | `150.0 × 128.0 mm`, `1.6 mm` FR-4, `3.0 mm` corner radius, 4× M3 mounting holes (`H1..H4` at `5.5 mm` corner insets) |
-| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`350` BOM parts / `340` POP SMT, `489` nets, `0` non-EP via-in-SMD-pad, `114/114` automated audit) |
+| **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`360` BOM parts / `350` POP SMT, `495` nets, `0` non-EP via-in-SMD-pad, `115/115` automated audit) |
 | **ECP5 User I/O Allocation** | `205 / 205` pins 100% locked across 7 banks (`hardware/jes16_rev01.lpf` & `hardware/jes16_rev01_pinout.json`) |
 | **RF Keepout Zone** | All 6 copper layers cleared underneath the Raspberry Pi RM2 PCB antenna tip while preserving a solid GND return under the shielded `CYW43439` RF can |
 
@@ -266,8 +266,8 @@ The primary native hardware map achieves **100% binary parity with upstream `Net
 | `0xFF00_3000 – 0xFF00_3FFF` | 4 KB | Goldfish PIC #3 (`gfpic3`) | Routes to `MC68030` **IPL 4** |
 | `0xFF00_4000 – 0xFF00_4FFF` | 4 KB | Stage-1 Boot ROM / `gfpic4` | Mapped to 4 KB `jes16_bootrom` at reset; exposes `gfpic4` (**IPL 5**) once `CTRL_UNMAP_BOOTROM` is written |
 | `0xFF00_5000 – 0xFF00_5FFF` | 4 KB | Goldfish PIC #5 (`gfpic5`) | Routes to `MC68030` **IPL 6** (IRQ 0 = `gfrtc0` timer, IRQ 1 = `gfrtc1` TODR) |
-| `0xFF00_6000 – 0xFF00_6FFF` | 4 KB | Goldfish RTC #0 (`gfrtc0`) | Monotonic 64-bit nanosecond system clock + 32+32 pipelined alarm comparator |
-| `0xFF00_7000 – 0xFF00_7FFF` | 4 KB | Goldfish RTC #1 (`gfrtc1`) | Wall-clock time-of-day register (TODR) |
+| `0xFF00_6000 – 0xFF00_6FFF` | 4 KB | Goldfish RTC #0 (`gfrtc0`) | 64-bit nanosecond system clock + 32+32 pipelined alarm comparator. The boot menu sets it to the date, like `gfrtc1`; Win311-030 reads its date here |
+| `0xFF00_7000 – 0xFF00_7FFF` | 4 KB | Goldfish RTC #1 (`gfrtc1`) | Date and time in nanoseconds since 1970 (TODR), set by the boot menu from the battery-backed clock chip `U_RTC`; Linux and NetBSD read it when they start |
 | `0xFF00_8000 – 0xFF00_8FFF` | 4 KB | Goldfish TTY (`gftty0`) | Full-duplex DMA TX + 64-byte RX FIFO → mirrored to HDMI VT100, Cisco RS-232, and RP2350B USB/BT console |
 | `0xFF00_9000 – 0xFF00_9FFF` | 4 KB | System Control (`virtctrl0`) | Board ID (`0x4A16_01xx`), overlay/bootrom control, soft reset (`128`-cycle `/RESET` pulse), halt |
 | `0xFF00_A000 – 0xFF00_AFFF` | 4 KB | Graphics screen + input queue | `640×480` true color from SDRAM to HDMI; keyboard and mouse events (section 5.3) |
@@ -323,7 +323,7 @@ The **RP2350B (QFN-80)** runs bare-metal Pico SDK C11 firmware ([`firmware/rp235
 
 ### 6.2 SPI Mode-0 IPC Protocol (`rtl/jes16_ipc_sdram_loader.v`)
 
-The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootinfo structs directly into the 128 MB SDRAM over a 10-command SPI Mode-0 protocol:
+The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootinfo structs directly into the 128 MB SDRAM over an 11-command SPI Mode-0 protocol:
 
 | Opcode | Command | Function |
 |---|---|---|
@@ -337,6 +337,7 @@ The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootin
 | `0x08` | `CMD_HID_INPUT` | Pushes atomic 5-byte unified wireless+wired HID snapshots (`pad1[11:0]`, `pad2[11:0]`, `mouse_dx`, `mouse_dy`, `mouse_btn`) directly into FPGA hardware registers |
 | `0x09` | `CMD_HID_EVENT` | Puts one 32-bit keyboard or mouse event into the queue that graphical systems read (section 5.3) |
 | `0x0A` | `CMD_DISK_AREA` | Which sectors of the microSD card the system gets as its disk (first sector, number of sectors). The FPGA refuses everything outside them, so a system cannot damage the boot menu or another system's disk |
+| `0x0B` | `CMD_SET_CLOCK` | Date and time for both Goldfish clocks: 8 bytes, big-endian, nanoseconds since 1970. Only while the `68030` is held |
 
 ### 6.3 First-Class Built-In Bluetooth 5.2 Architecture (`jes16_bt.h` / `jes16_bt_cyw43.c`)
 
@@ -409,6 +410,21 @@ sequenceDiagram
 ```
 
 **Back to the menu from a running system:** `Ctrl`+`Alt`+`Home` on a keyboard for one second, `Home` on a gamepad for two seconds, or the front `SW_MODE` button. The RP2350B handles all three itself, so they work whatever the running system does. It holds the `68030`, takes the microSD card back and shows the menu; a Genesis game's battery RAM goes to the card first. If the next system needs another bitstream, loading it takes about seven seconds.
+
+### 6.4 The Date
+
+The clock chip `U_RTC` with its coin cell keeps UTC and the time zone (`firmware/rp2350_sysctrl/src/jes16_rtc.c`). The boot menu shows the date; `T` on a keyboard or `X` on a gamepad opens the page that sets it. The command line on the second serial port of `J_PWR` does the same: `clock`, `clock 2026-12-29 21:45 -06:00`. Just before it starts a system, the menu passes the date on:
+
+| System | How the date gets there | Which time |
+|---|---|---|
+| Linux, NetBSD | `CMD_SET_CLOCK` into the Goldfish clocks | UTC |
+| Win311-030 | the same, with `clock=local` in `MENU.CFG` | local time |
+| OpenBSD | `date_addr=` in `MENU.CFG`: eight bytes in memory, from which the MVME147's start-up program sets its clock | UTC |
+| Genesis, TI calculators | not at all: the Genesis has no clock, and TI's own software sets the calculator's clock to zero at every cold start | |
+
+- **While nobody has set the clock,** or if the chip does not answer, nothing is passed on. OpenBSD then starts at the date on which the card was written, the others at 1970 or what they find on their disk.
+- **It goes one way.** A date that is set inside a running system lasts until that system ends; the clock chip keeps its own.
+- **Summer time** is a change of the zone, by hand.
 
 ---
 

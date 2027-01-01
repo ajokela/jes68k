@@ -9,6 +9,7 @@
 //   0x06 CMD_SET_OVERLAY  (controls rom_overlay & bootrom_unmap for direct OS boot!)
 //   0x07 CMD_TTY_WRITE    (injects ANSI/VT100 boot menu bytes directly onto HDMI!)
 //   0x0A CMD_DISK_AREA    (which sectors of the card the system sees as its disk)
+//   0x0B CMD_SET_CLOCK    (nanoseconds since 1970 for the system's clock)
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -24,6 +25,11 @@ module tb_jes16_ipc_loader;
 
     wire       cpu_hold_req;
     wire       ipc_overlay_set, ipc_overlay_val, ipc_bootrom_unmap;
+    wire        ipc_clock_set;
+    wire [63:0] ipc_clock_ns;
+    integer     clock_n = 0;
+    reg  [63:0] clock_got = 64'd0;
+    always @(posedge clk_50m) if (ipc_clock_set) begin clock_n = clock_n + 1; clock_got = ipc_clock_ns; end
     wire       ipc_tty_valid;
     wire [7:0] ipc_tty_data;
     wire [11:0] ipc_pad1_state, ipc_pad2_state;
@@ -52,6 +58,7 @@ module tb_jes16_ipc_loader;
         .sd_ready(1'b1), .sdram_init_done(1'b1), .pll_locked(1'b1),
         .cpu_hold_req(cpu_hold_req),
         .ipc_overlay_set(ipc_overlay_set), .ipc_overlay_val(ipc_overlay_val),
+        .ipc_clock_set(ipc_clock_set), .ipc_clock_ns(ipc_clock_ns),
         .ipc_bootrom_unmap(ipc_bootrom_unmap),
         .ipc_tty_valid(ipc_tty_valid), .ipc_tty_data(ipc_tty_data),
         .ipc_pad1_state(ipc_pad1_state), .ipc_pad2_state(ipc_pad2_state),
@@ -266,6 +273,20 @@ module tb_jes16_ipc_loader;
         if (disk_start !== 32'h0002_0801 || disk_secs !== 32'h0010_0003) begin
             $display("  [FAIL] CMD_DISK_AREA: %h, %h", disk_start, disk_secs); errors = errors + 1;
         end else $display("  [PASS] IPC CMD_DISK_AREA sets start and size of the disk in one step");
+
+        // 8. CMD_SET_CLOCK (0x0B): one strobe, one clock long, with all 64 bits; a torn command sets nothing
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h0B, r0);
+        spi_xfer(8'h18, r0); spi_xfer(8'hF5, r0); spi_xfer(8'hDC, r0); spi_xfer(8'h6B, r0); spi_xfer(8'h01, r0); spi_xfer(8'h23, r0); spi_xfer(8'h45, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        if (clock_n !== 0) begin $display("  [FAIL] a torn CMD_SET_CLOCK sets the clock"); errors = errors + 1; end
+        ipc_cs_n = 1'b0; #100;
+        spi_xfer(8'h0B, r0);
+        spi_xfer(8'h18, r0); spi_xfer(8'hF5, r0); spi_xfer(8'hDC, r0); spi_xfer(8'h6B, r0); spi_xfer(8'h89, r0); spi_xfer(8'hAB, r0); spi_xfer(8'hCD, r0); spi_xfer(8'hEF, r0);
+        #100; ipc_cs_n = 1'b1; #200;
+        if (clock_n !== 1 || clock_got !== 64'h18F5_DC6B_89AB_CDEF || disk_start !== 32'h0002_0801 || disk_secs !== 32'h0010_0003) begin
+            $display("  [FAIL] CMD_SET_CLOCK: %0d times, %h (disk %h, %h)", clock_n, clock_got, disk_start, disk_secs); errors = errors + 1;
+        end else $display("  [PASS] IPC CMD_SET_CLOCK hands over the time once, and only when it is complete");
 
         if (errors == 0) begin
             $display("ALL JES-16 RP2350B <-> ECP5 IPC SDRAM LOADER TESTS PASSED!");

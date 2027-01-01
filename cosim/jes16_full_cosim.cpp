@@ -34,7 +34,9 @@ extern "C" {
 #include "jes16_hw.h"
 #include "jes16_sdspi.h"
 #include "jes16_menu.h"
+#include "jes16_rtc.h"
 #include "jes16_w25q.h"
+#include "../firmware/rp2350_sysctrl/tests/virtual_rtc.h"
 }
 
 #include <zlib.h>
@@ -1187,6 +1189,13 @@ static void hal_sys_set_prog_n(bool high) {
 // ============================================================================
 static uint32_t hal_sys_random32(void) { static uint32_t x = 0x9E3779B9u; x ^= x << 13; x ^= x >> 17; return x ^= x << 5; }
 
+// The clock chip U_RTC (firmware/rp2350_sysctrl/tests/virtual_rtc.c), which goes with the board's time
+static uint64_t g_rtc_ticks = 0;
+static void rtc_goes_on() { const uint64_t ms = (g_board->ticks_50m - g_rtc_ticks) / 50000u; g_rtc_ticks += ms * 50000u; vrtc_pass((uint32_t)ms); }
+static bool hal_sys_rtc_read(uint8_t reg, uint8_t *data, uint32_t n) { rtc_goes_on(); return vrtc_read(reg, data, n); }
+static bool hal_sys_rtc_write(uint8_t reg, const uint8_t *data, uint32_t n) { rtc_goes_on(); return vrtc_write(reg, data, n); }
+static uint32_t rtc_now() { rtc_goes_on(); return vrtc.unix_s; }
+
 // Switches the board on with this card in it and starts a system from its boot menu, with the RP2350B's own code. Where the
 // file that the system gets as its disk begins, and how long it is, in sectors. Returns "" or what went wrong.
 static std::string start_from_card(Jes16VirtualBoard &board, const char *card, const char *entry, uint32_t *disk = nullptr, uint32_t *disk_len = nullptr,
@@ -1201,8 +1210,20 @@ static std::string start_from_card(Jes16VirtualBoard &board, const char *card, c
     const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
     const jes16_sys_hal_t sys_hal = {
         hal_sys_set_prog_n, hal_sys_get_init_n, hal_sys_get_done, hal_sys_sd_claim, hal_sys_sd_present, NULL, NULL,
-        hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms, NULL, hal_sys_random32
+        hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms, NULL, hal_sys_random32,
+        hal_sys_rtc_read, hal_sys_rtc_write
     };
+    // Its clock was set on 30 December 2026 in Chicago; then the board had no power for three days
+    g_rtc_ticks = board.ticks_50m;
+    vrtc_reset();
+    const jes16_time_t set = { 1798602300u, -360 };
+    jes16_sys_hal_t desk = sys_hal;
+    desk.delay_ms = [](uint32_t ms) { vrtc_pass(ms); };
+    if (jes16_rtc_start(&desk) != JES16_RTC_OK || jes16_rtc_set(&desk, &set) != JES16_RTC_OK) return "the clock chip can't be set";
+    vrtc_power(false);
+    vrtc_pass(3u * 86400000u);
+    vrtc_power(true);
+    vrtc_pass(300u);
     jes16_ipc_set_cpu_hold(&ipc, true);
     board.rp_sd_claim(true);
     if (board.rp_sd_init() != 0) return "the SD card does not answer";
@@ -1311,6 +1332,15 @@ static int run_win311(const char *card, const char *picture) {
 
     EXPECT(run_until("DESKTOP_READY", 40000), "no desktop, PC=0x%08X, %.0fM ticks", m68k_get_reg(NULL, M68K_REG_PC), board.ticks_50m / 1e6);
     double ready_s = board.ticks_50m / 50e6;
+    {   // Its clock runs in local time, six hours behind the chip's
+        unsigned y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
+        const size_t at = board.uart.rx_log.find("Goldfish RTC online: ");
+        EXPECT(at != std::string::npos && std::sscanf(board.uart.rx_log.c_str() + at + 21, "%u-%u-%u %u:%u:%u", &y, &mo, &d, &h, &mi, &s) == 6, "it does not say what time it is");
+        const jes16_date_t date = { (uint16_t)y, (uint8_t)mo, (uint8_t)d, (uint8_t)h, (uint8_t)mi, (uint8_t)s, 0 };
+        const int64_t late = (int64_t)rtc_now() - 21600 - (int64_t)jes16_date_to_unix(&date);
+        EXPECT(late >= 0 && late <= (int64_t)ready_s + 1, "its clock is %lld s behind (%04u-%02u-%02u %02u:%02u:%02u)", (long long)late, y, mo, d, h, mi, s);
+        std::printf("  its clock: %04u-%02u-%02u %02u:%02u:%02u, local time of the clock chip\n", y, mo, d, h, mi, s);
+    }
     run_ms(100);
     EXPECT((board.cpu_read32(VIO + 4u) & 1u) == 1u, "graphics are not switched on");
     uint32_t bad = picture_errors();

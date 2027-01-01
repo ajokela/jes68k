@@ -2383,5 +2383,77 @@
   "value": "1uF",
   "verdict": "ok",
   "why": "1 uF at the base of Q_LSOE: with R_LSOE_B it delays the switching on of U_LS3 and U_LS4 until the FPGA core has had its +1V1 for 3 to 12 ms. The CPU is still held in reset then."
+ },
+ "R_RTC_VDD": {
+  "nets": [
+   "+3V3",
+   "RTC_VDD"
+  ],
+  "value": "470R",
+  "verdict": "ok",
+  "why": "470 ohm and 22 uF: 10 ms time constant, so the clock chip's supply rises and falls at about 0.3 V/ms, inside its limits. The chip and both pull-ups need less than 1 mA, a drop of 0.3 V at most."
+ },
+ "C_RTC_VDD": {
+  "nets": [
+   "GND",
+   "RTC_VDD"
+  ],
+  "value": "22uF",
+  "verdict": "ok",
+  "why": "Slows the supply of the clock chip together with R_RTC_VDD. Even at half its value under voltage the rise stays below the 1 V/ms limit."
+ },
+ "C_RTC": {
+  "nets": [
+   "GND",
+   "RTC_VDD"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the VDD pin of the clock chip, as in the maker's circuit (p.104)."
+ },
+ "C_RTC_BAT": {
+  "nets": [
+   "GND",
+   "RTC_VBACKUP"
+  ],
+  "value": "100nF",
+  "verdict": "ok",
+  "why": "100 nF at the VBACKUP pin of the clock chip, as in the maker's circuit (p.104)."
+ },
+ "R_RTC_BAT": {
+  "nets": [
+   "RTC_BAT_P",
+   "RTC_VBACKUP"
+  ],
+  "value": "1K",
+  "verdict": "ok",
+  "why": "1K between the cell and the clock chip, the upper end of the 100 to 1000 ohm in the manual (p.104). Its 180 nA drop less than 1 mV."
+ },
+ "R_RTC_EVI": {
+  "nets": [
+   "GND",
+   "RTC_EVI"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Holds the unused event input low, 10K as in the maker's circuit (p.103)."
+ },
+ "R_RTC_SDA": {
+  "nets": [
+   "RTC_SDA",
+   "RTC_VDD"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Pull-up of the clock chip's data line, to the chip's own supply. 10K is enough for 100 kHz on a line this short."
+ },
+ "R_RTC_SCL": {
+  "nets": [
+   "RTC_SCL",
+   "RTC_VDD"
+  ],
+  "value": "10K",
+  "verdict": "ok",
+  "why": "Pull-up of the clock chip's clock line, to the chip's own supply. 10K is enough for 100 kHz on a line this short."
  }
 }

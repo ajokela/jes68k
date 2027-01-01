@@ -115,6 +115,8 @@ VERIFIED_MPN_FOOTPRINT = {
     "AP2112K-3.3TRG1": "SOT-23-5",
     "AP2171WG-7": "SOT-23-5",
     "AP2151WG-7": "SOT-23-5",
+    "RV-3028-C7 TA QC": "MicroCrystal_C7_SON-8_1.5x3.2mm_P0.9mm",
+    "1060TR": "BatteryHolder_Keystone_1060_1x2032",
     "USBLC6-2SC6": "SOT-23-6",
     "PRTR5V0U4D,125": "SOT-23-6",
     "ASE-50.000MHZ-LC-T": "Oscillator_SMD_Abracon_ASE-4Pin_3.2x2.5mm",
@@ -870,6 +872,32 @@ def main():
         "CPU clock never stops: Y4 / 2 via U_KEEPCLK and 330 ohm on FPGA_CPU_CLK, and the FPGA code leaves the pin open until its PLL has locked",
     )
 
+    # The clock that keeps the date while the power is off: U_RTC on its own I2C bus (I2C1, GPIO46/47), a CR2032 in J_BAT. The bus must not be
+    # the HDMI cable's, and pin 1 of the holder is plus. 1K between the cell and the chip is the upper end of what its manual asks for (100 ohm-1K).
+    # Its supply may rise by 1 V/ms at most when it first gets power, and fall by 2.2 V/ms (rev. 1.4, pages 100 and 101). +3V3 promises neither, so
+    # 470 ohm and 22 uF slow both down to about 0.4 V/ms. SDA and SCL must never be more than 0.3 V above that supply (page 96): their pull-ups
+    # belong on RTC_VDD, not on +3V3.
+    def at(ref, pad):
+        p = board.FindFootprintByReference(ref).FindPadByNumber(pad).GetPosition()
+        return pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+    on_net = lambda net: sorted(f"{f.GetReference()}.{p.GetNumber()}" for f in board.GetFootprints() for p in f.Pads() if p.GetNetname() == net)
+    has_clock = all(board.FindFootprintByReference(r) for r in ("U_RTC", "J_BAT", "C_RTC", "C_RTC_VDD", "R_RTC_VDD", "C_RTC_BAT", "R_RTC_BAT", "R_RTC_EVI", "R_RTC_SDA", "R_RTC_SCL"))
+    check(
+        has_clock
+        and pad_net_map(board, "U_RTC") == {"1": "NC", "2": "NC", "3": "RTC_SCL", "4": "RTC_SDA", "5": "GND", "6": "RTC_VBACKUP", "7": "RTC_VDD", "8": "RTC_EVI"}
+        and pad_net_map(board, "J_BAT") == {"1": "RTC_BAT_P", "2": "GND"}
+        and on_net("RTC_SDA") == ["R_RTC_SDA.1", "U_RP.57", "U_RTC.4"] and on_net("RTC_SCL") == ["R_RTC_SCL.1", "U_RP.58", "U_RTC.3"]
+        and on_net("RTC_BAT_P") == ["J_BAT.1", "R_RTC_BAT.1"] and on_net("RTC_VBACKUP") == ["C_RTC_BAT.1", "R_RTC_BAT.2", "U_RTC.6"]
+        and on_net("RTC_VDD") == ["C_RTC.1", "C_RTC_VDD.1", "R_RTC_SCL.2", "R_RTC_SDA.2", "R_RTC_VDD.2", "U_RTC.7"] and on_net("RTC_EVI") == ["R_RTC_EVI.1", "U_RTC.8"]
+        and pad_net_map(board, "R_RTC_VDD")["1"] == "+3V3" and pad_net_map(board, "C_RTC_VDD")["2"] == "GND"
+        and [board.FindFootprintByReference(r).GetValue() for r in ("R_RTC_VDD", "C_RTC_VDD")] == ["470R", "22uF"]
+        and all(pad_net_map(board, r)["2"] == "GND" for r in ("R_RTC_EVI", "C_RTC", "C_RTC_BAT"))
+        and [board.FindFootprintByReference(r).GetValue() for r in ("R_RTC_SDA", "R_RTC_SCL", "R_RTC_EVI", "R_RTC_BAT", "C_RTC", "C_RTC_BAT")]
+            == ["10K", "10K", "10K", "1K", "100nF", "100nF"]
+        and math.dist(at("U_RTC", "7"), at("C_RTC", "1")) <= 3.0 and math.dist(at("U_RTC", "6"), at("C_RTC_BAT", "1")) <= 3.0,
+        "Clock with battery: U_RTC on I2C1 (GPIO46/47), CR2032 in J_BAT through 1K, plus on pad 1, supply slowed by 470 ohm and 22 uF, capacitors within 3 mm",
+    )
+
     # FPGA power-on protection: the address shifters must stay off until the FPGA core has its +1V1. Before that a pin of the FPGA's left
     # side that is driven can pull its neighbour through the chip (Lattice FPGA-DS-02012, section 3.6). R_LSOE_PU keeps U_LS3 and U_LS4
     # off, Q_LSOE switches them on a few milliseconds after +1V1; R_LSOE_B and C_LSOE make the delay. R_DATA_OE does the same for the data
@@ -1129,10 +1157,11 @@ def main():
         (jh["JES16_PIN_IPC_UART_TX"], jh["JES16_PIN_IPC_UART_RX"]) == (8, 9)
         and (jh["JES16_PIN_FPGA_FL_MISO"], jh["JES16_PIN_FPGA_FL_CS_N"], jh["JES16_PIN_FPGA_CCLK"], jh["JES16_PIN_FPGA_FL_MOSI"]) == (12, 13, 14, 15)
         and (jh["JES16_PIN_HDMI_SDA"], jh["JES16_PIN_HDMI_SCL"]) == (16, 17)
+        and (jh["JES16_PIN_RTC_SDA"], jh["JES16_PIN_RTC_SCL"]) == (46, 47)
         and (jh["JES16_PIN_DBG_UART_TX"], jh["JES16_PIN_DBG_UART_RX"]) == (28, 29)
         and (jh["JES16_PIN_PIO_USB_DP"], jh["JES16_PIN_PIO_USB_DM"]) == (30, 31)
         and (jh["JES16_PIN_SD_MISO"], jh["JES16_PIN_SD_CS_N"], jh["JES16_PIN_SD_CLK"], jh["JES16_PIN_SD_MOSI"]) == (32, 33, 34, 35),
-        "U_RP hardware mux legality (UART1=8/9, SPI1=12..15, I2C0=16/17, UART0=28/29, PIO_USB=30/31, SPI0=32..35)",
+        "U_RP hardware mux legality (UART1=8/9, SPI1=12..15, I2C0=16/17, I2C1=46/47, UART0=28/29, PIO_USB=30/31, SPI0=32..35)",
     )
     verify_rp2350_gpio_parity(board, "U_RP", {
         jh["JES16_PIN_IPC_CLK"]:       "IPC_CLK",
@@ -1176,6 +1205,8 @@ def main():
         jh["JES16_PIN_LED_BT"]:        "LED_BT",
         jh["JES16_PIN_PWR_CC1"]:       "PWR_CC1_ADC",
         jh["JES16_PIN_PWR_CC2"]:       "PWR_CC2_ADC",
+        jh["JES16_PIN_RTC_SDA"]:       "RTC_SDA",
+        jh["JES16_PIN_RTC_SCL"]:       "RTC_SCL",
     }, "JES-16 U_RP <-> jes16_hw.h GPIO parity")
 
     # 1E. High-Speed Differential Pair Skew, Controlled-Impedance Width & Balanced Clock Audits

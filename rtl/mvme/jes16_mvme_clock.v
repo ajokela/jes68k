@@ -5,7 +5,7 @@
 //   1 to 7: seconds, minutes, hours, day of the week, day, month, year (BCD)
 //
 // What has been written while bit 7 was set becomes the time when that bit is cleared.
-// The board has no battery: the start-up program sets the clock.
+// It has no battery of its own: the start-up program sets it to the date that the boot menu has taken from the clock chip.
 // ============================================================================
 `timescale 1ns/1ps
 

@@ -70,6 +70,9 @@ emulator/third_party/musashi/m68kops.c: emulator/third_party/musashi/m68k_in.c e
 	$(CC) -O1 -w -o $(@D)/m68kmake $(@D)/m68kmake.c
 	cd $(@D) && ./m68kmake
 
+# The boot menu's list, its clock page and the driver of the clock chip
+MENU_SRCS := $(addprefix firmware/rp2350_sysctrl/src/jes16_,menu.c rtc.c clock_edit.c)
+
 EMU_SRCS := \
 	emulator/src/jes16_vt100.c \
 	emulator/src/jes16_virtio.c \
@@ -99,7 +102,7 @@ wasm:
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
 	  firmware/rp2350_sysctrl/src/jes16_boot.c \
 	  firmware/rp2350_sysctrl/src/jes16_fat32.c \
-	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  $(MENU_SRCS) \
 	  firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	  /tmp/jes16_wasm_obj/*.o \
 	  -sWASM=1 -sMODULARIZE=1 -sEXPORT_NAME=JES16Module \
@@ -246,8 +249,10 @@ DOCK_AND_MENU_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	firmware/cart_dock_genesis/src/dg64_dock.c \
 	firmware/rp2350_sysctrl/tests/virtual_board.c \
+	firmware/rp2350_sysctrl/tests/virtual_rtc.c \
 	firmware/rp2350_sysctrl/tests/test_dock_client.c \
-	firmware/rp2350_sysctrl/tests/test_boot_menu.c
+	firmware/rp2350_sysctrl/tests/test_boot_menu.c \
+	firmware/rp2350_sysctrl/tests/test_clock_menu.c
 
 test-fw:
 	@echo "--- [1/5] JES-16 RP2350B System Controller (FAT32/W25Q128/CLI/HID/Dock/Boot Menu), Bootinfo & MC68030 ROM Tests ---"
@@ -258,7 +263,7 @@ test-fw:
 	  firmware/rp2350_sysctrl/src/jes16_cli.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
-	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  $(MENU_SRCS) \
 	  $(DOCK_AND_MENU_SRCS) \
 	  firmware/cart_dock_genesis/src/genesis_reader.c \
 	  firmware/cart_dock_genesis/src/jecd_protocol.c \
@@ -274,13 +279,18 @@ test-fw:
 	  firmware/rp2350_sysctrl/tests/test_sdspi.c \
 	  -o /tmp/jes16_test_sdspi && /tmp/jes16_test_sdspi && rm -f /tmp/jes16_test_sdspi
 	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
+	  firmware/rp2350_sysctrl/src/jes16_rtc.c \
+	  firmware/rp2350_sysctrl/tests/virtual_rtc.c \
+	  firmware/rp2350_sysctrl/tests/test_rtc.c \
+	  -o /tmp/jes16_test_rtc && /tmp/jes16_test_rtc && rm -f /tmp/jes16_test_rtc
+	$(CC) $(CFLAGS) -Ifirmware/rp2350_sysctrl/include \
 	  firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	  firmware/rp2350_sysctrl/tests/test_ti_keys.c \
 	  -o /tmp/jes16_test_ti_keys && /tmp/jes16_test_ti_keys && rm -f /tmp/jes16_test_ti_keys
 	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include \
-	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
 	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c emulator/src/jes16_ti68k.c \
-	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/test_ti_system.c \
+	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/virtual_rtc.c firmware/rp2350_sysctrl/tests/test_ti_system.c \
 	  -o /tmp/jes16_test_ti_system && /tmp/jes16_test_ti_system && rm -f /tmp/jes16_test_ti_system
 	$(CC) $(CFLAGS) -Iboot/m68k_bootrom \
 	  boot/m68k_bootrom/jes16_bootinfo.c \
@@ -372,10 +382,11 @@ COSIM_C_SRCS := \
 	firmware/rp2350_sysctrl/src/jes16_w25q.c \
 	firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	firmware/rp2350_sysctrl/src/jes16_bt.c \
-	firmware/rp2350_sysctrl/src/jes16_menu.c \
+	$(MENU_SRCS) \
 	firmware/rp2350_sysctrl/src/jes16_ti.c \
 	firmware/rp2350_sysctrl/src/jes16_ti_keys.c \
 	boot/m68k_bootrom/jes16_bootinfo.c \
+	firmware/rp2350_sysctrl/tests/virtual_rtc.c \
 	emulator/src/jes16_stage2_rom.c
 
 COSIM_RTL_SRCS := \
@@ -459,7 +470,7 @@ test-cosim:
 	  firmware/rp2350_sysctrl/src/jes16_cli.c \
 	  firmware/rp2350_sysctrl/src/jes16_hid_kbd.c \
 	  firmware/rp2350_sysctrl/src/jes16_bt.c \
-	  firmware/rp2350_sysctrl/src/jes16_menu.c \
+	  $(MENU_SRCS) \
 	  $(DOCK_AND_MENU_SRCS) \
 	  firmware/cart_dock_genesis/src/dg64_bus.c \
 	  firmware/cart_dock_genesis/src/genesis_reader.c \
@@ -655,9 +666,9 @@ test-ti-software:
 	done
 	$(CC) $(CFLAGS) -DVB_LARGE -Ifirmware/rp2350_sysctrl/include -Ifirmware/cart_dock_genesis/include -Iemulator/include -Iemulator/third_party/musashi \
 	  -Iboot/m68k_bootrom -DMUSASHI_CNF=\"jes16_m68kconf.h\" $(EMU_SRCS) $(TI_TMP)/software/*.o \
-	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
+	  $(addprefix firmware/rp2350_sysctrl/src/jes16_,boot.c fat32.c fat32_write.c w25q.c cli.c hid_kbd.c bt.c menu.c rtc.c clock_edit.c hotkey.c dock.c bootmenu.c saves.c ti.c ti_keys.c) \
 	  firmware/cart_dock_genesis/src/genesis_reader.c firmware/cart_dock_genesis/src/jecd_protocol.c \
-	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/test_ti_software.c -lm -o $(TI_TMP)/software/test
+	  firmware/rp2350_sysctrl/tests/virtual_board.c firmware/rp2350_sysctrl/tests/virtual_rtc.c firmware/rp2350_sysctrl/tests/test_ti_software.c -lm -o $(TI_TMP)/software/test
 	$(TI_TMP)/software/test "$(ROM)" $(TI_TMP)/software
 
 # The same with TI's own software, if you have a ROM dump: make test-ti-rom ROM=/path/to/dump.rom (stays out of the project)

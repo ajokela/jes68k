@@ -823,5 +823,6 @@ int main(void) {
     if (test_dock_bus_main() != 0 || test_dock_commands_main() != 0) return 1;
 #endif
     if (test_dock_client_main() != 0) return 1;
-    return test_boot_menu_main();
+    if (test_boot_menu_main() != 0) return 1;
+    return test_clock_menu_main();
 }
