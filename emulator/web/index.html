@@ -267,7 +267,7 @@
   }
   button.tactile:hover { background: #303744; border-color: #626c80; }
   button.tactile:active { background: #3a4353; }
-  button.tactile.active { background: var(--scarlet); border-color: var(--scarlet); color: #ffffff; }
+  button.tactile.active, button.mac-key[aria-pressed="true"] { background: var(--scarlet); border-color: var(--scarlet); color: #ffffff; }
   button.tactile:disabled { opacity: 0.5; cursor: not-allowed; }
   .sd-slot { display: inline-flex; align-items: center; background: #111318; border-style: dashed; border-color: #5b6578; }
   .sd-slot:hover, .sd-slot.drag { border-color: var(--scarlet); background: #1c181b; }
@@ -723,6 +723,9 @@
         <button class="tactile" id="btnMacLoadRom">Load Mac IIci .rom</button>
         <button class="tactile" id="btnMacLoadDisk">Attach Sys 7 .hda/.dsk</button>
         <button class="tactile" id="btnMacSelfTest">Self-Test Desktop</button>
+        <button class="tactile mac-key" id="macKeyCommand" aria-pressed="false" title="Holds Command for the next key or click. Some shortcuts, such as Command-W, never get past your browser from the keyboard.">⌘ Command</button>
+        <button class="tactile mac-key" id="macKeyOption" aria-pressed="false" title="Holds Option for the next key or click">⌥ Option</button>
+        <button class="tactile mac-key" id="macKeyControl" aria-pressed="false" title="Holds Control for the next key or click">⌃ Control</button>
         <input type="file" id="macRomInput" accept=".rom,.ROM,.bin" hidden />
         <input type="file" id="macDiskInput" accept=".hda,.dsk,.img,.hfv,.scsi,.gz" hidden />
       </div>
@@ -1138,6 +1141,9 @@
   function setBootKind(kind) {
     bootKind = kind;
     macStart = null; /* set by bootMac() */
+    macKeysDown.clear(); /* a Mac starts with all keys up */
+    releaseMacPageKeys();
+    macCapsLock = false;
     if (standsStill()) blankDisk(); /* this system brings no disk, and half of another one's is no use to it */
     cmdBarMenu.style.display    = (kind === "menu") ? "flex" : "none";
     cmdBarMon.style.display     = (kind === "mon") ? "flex" : "none";
@@ -1328,8 +1334,63 @@
     Enter:0x24, KeyL:0x25, KeyJ:0x26, Quote:0x27, KeyK:0x28, Semicolon:0x29, Backslash:0x2A,
     Comma:0x2B, Slash:0x2C, KeyN:0x2D, KeyM:0x2E, Period:0x2F, Tab:0x30, Space:0x31,
     Backquote:0x32, Backspace:0x33, Escape:0x35, ShiftLeft:0x38, ShiftRight:0x38,
-    ArrowLeft:0x3B, ArrowRight:0x3C, ArrowDown:0x3D, ArrowUp:0x3E,
-  };
+    ControlLeft:0x36, ControlRight:0x36, MetaLeft:0x37, MetaRight:0x37, AltLeft:0x3A, AltRight:0x3A, CapsLock:0x39,
+    ArrowLeft:0x3B, ArrowRight:0x3C, ArrowDown:0x3D, ArrowUp:0x3E, IntlBackslash:0x0A,
+    NumpadDecimal:0x41, NumpadMultiply:0x43, NumpadAdd:0x45, NumLock:0x47, NumpadDivide:0x4B, NumpadEnter:0x4C,
+    NumpadSubtract:0x4E, NumpadEqual:0x51, Numpad0:0x52, Numpad1:0x53, Numpad2:0x54, Numpad3:0x55, Numpad4:0x56,
+    Numpad5:0x57, Numpad6:0x58, Numpad7:0x59, Numpad8:0x5B, Numpad9:0x5C,
+    F1:0x7A, F2:0x78, F3:0x63, F4:0x76, F5:0x60, F6:0x61, F7:0x62, F8:0x64, F9:0x65, F10:0x6D, F11:0x67, F12:0x6F,
+    PrintScreen:0x69, ScrollLock:0x6B, Pause:0x71, F13:0x69, F14:0x6B, F15:0x71,
+    Insert:0x72, Help:0x72, Home:0x73, PageUp:0x74, Delete:0x75, End:0x77, PageDown:0x79,
+  }; /* the same numbers as on the board: rtl/mac/jes68k_mac_keys.v */
+  const MAC_MODIFIERS = [0x36, 0x37, 0x38, 0x3A];
+  const macKeysDown = new Map();  /* KeyboardEvent.code -> Apple's number */
+  const macPageKeys = new Map();  /* the page's own Command, Option and Control while they are down: number -> button */
+  let macCapsLock = false;
+  const macHolds = (code) => macPageKeys.has(code) || [...macKeysDown.values()].includes(code);
+  /* Apple's Caps Lock stays down while it is on, so follow its light and not the key */
+  function followMacCapsLock(e) {
+    const on = e.getModifierState("CapsLock");
+    if (on !== macCapsLock) Mod._jes68k_wasm_mac_adb_key(MAC_ADB_MAP.CapsLock, on ? 1 : 0);
+    macCapsLock = on;
+  }
+  function pressMacKey(e) {
+    followMacCapsLock(e);
+    const code = MAC_ADB_MAP[e.code];
+    if (code === undefined || e.code === "CapsLock" || e.repeat) return; /* the Mac repeats keys itself */
+    if (!macHolds(code)) Mod._jes68k_wasm_mac_adb_key(code, 1);
+    macKeysDown.set(e.code, code);
+    if (MAC_MODIFIERS.includes(code)) return;
+    /* With Command down, browsers on a Mac don't say when a letter is released. Let go at once, or it would repeat. */
+    if (e.metaKey || macPageKeys.size) releaseMacKey(e.code);
+    releaseMacPageKeys();
+  }
+  function releaseMacKey(name) {
+    const code = macKeysDown.get(name);
+    if (macKeysDown.delete(name) && !macHolds(code)) Mod._jes68k_wasm_mac_adb_key(code, 0);
+  }
+  function releaseMacKeys() {
+    [...macKeysDown.keys()].forEach(releaseMacKey);
+  }
+  function releaseMacPageKeys() {
+    [...macPageKeys].forEach(([code, button]) => {
+      macPageKeys.delete(code);
+      button.setAttribute("aria-pressed", "false");
+      if (!macHolds(code)) Mod._jes68k_wasm_mac_adb_key(code, 0);
+    });
+  }
+  for (const [id, code] of [["macKeyCommand", 0x37], ["macKeyOption", 0x3A], ["macKeyControl", 0x36]]) {
+    const button = document.getElementById(id);
+    button.addEventListener("click", () => {
+      if (bootKind !== "mac") return;
+      const down = !macPageKeys.has(code);
+      if (!macHolds(code)) Mod._jes68k_wasm_mac_adb_key(code, 1);
+      down ? macPageKeys.set(code, button) : macPageKeys.delete(code);
+      button.setAttribute("aria-pressed", String(down));
+      if (!macHolds(code)) Mod._jes68k_wasm_mac_adb_key(code, 0);
+      screenWrap.focus({ preventScroll: true });
+    });
+  }
 
   /* First-Class Built-In Bluetooth 5.2 (RM2 Classic + BLE) + Live HTML5 Gamepad API Auto-Bridge */
   const btStatusPill = document.getElementById("btStatusPill");
@@ -1762,7 +1823,7 @@
   screenWrap.addEventListener("focus", () => {
     if (bootKind === "menu") focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
     else if (bootKind === "genesis") focusHint.textContent = "Genesis Active · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start";
-    else if (bootKind === "mac") focusHint.textContent = "Mac IIci Active · Move/Click Mouse & Type (ADB)";
+    else if (bootKind === "mac") focusHint.textContent = "Mac IIci active · Mouse + keyboard · For ⌘W and ⌘Q use the ⌘ button below";
     else if (bootKind === "amiga") focusHint.textContent = "Amiga 3000 ECS Active · LMB/RMB Mouse + Keyboard · Drop Kickstart .rom / Floppy .adf";
     else if (bootKind === "win311") focusHint.textContent = WIN311_READY;
     else if (bootKind === "ti68k") focusHint.textContent = "Calculator active · Type a sum + Enter · F1-F5 tabs";
@@ -1785,10 +1846,11 @@
       resetTIKeypad();
     }
     releaseWinKeys();
+    releaseMacKeys();
     focusHint.textContent = "Click screen to control JES-68K";
   });
   screenWrap.addEventListener("keydown", (e) => {
-    if (e.metaKey && (e.key === "r" || e.key === "v" || e.key === "c")) return;
+    if (e.metaKey && (e.key === "r" || (bootKind !== "mac" && (e.key === "v" || e.key === "c")))) return;
     if (bootKind === "menu" && e.key === "Tab") return;    /* on to the next button of the page */
     e.preventDefault();
     if (bootKind === "menu") {
@@ -1807,8 +1869,7 @@
       return;
     }
     if (bootKind === "mac") {
-      const code = MAC_ADB_MAP[e.code];
-      if (code !== undefined) Mod._jes68k_wasm_mac_adb_key(code, 1);
+      pressMacKey(e);
       return;
     }
     if (bootKind === "amiga") {
@@ -1849,8 +1910,9 @@
         Mod._jes68k_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
       }
     } else if (bootKind === "mac") {
-      const code = MAC_ADB_MAP[e.code];
-      if (code !== undefined) Mod._jes68k_wasm_mac_adb_key(code, 0);
+      followMacCapsLock(e);
+      releaseMacKey(e.code);
+      if (e.key === "Meta") releaseMacKeys(); /* see pressMacKey() */
     } else if (bootKind === "amiga") {
       const code = AMIGA_KEY_MAP[e.code];
       if (code !== undefined) Mod._jes68k_wasm_amiga_key(code, 0);
@@ -1886,7 +1948,7 @@
     return (idx >= 0 && idx < cnt) ? idx : -1;
   }
   screenWrap.addEventListener("contextmenu", (e) => {
-    if (bootKind === "amiga" || bootKind === "win311") e.preventDefault();
+    if (bootKind === "amiga" || bootKind === "win311" || bootKind === "mac") e.preventDefault();
   });
   screenWrap.addEventListener("mousemove", (e) => {
     if (bootKind === "menu") {
@@ -1933,6 +1995,7 @@
     if (bootKind === "mac" && macMouseDown) {
       macMouseDown = false;
       sendMacMouseAbs(e, 0);
+      releaseMacPageKeys();
     } else if (bootKind === "amiga" && (amigaLbtn || amigaRbtn)) {
       if (e.button === 0) amigaLbtn = 0;
       if (e.button === 2) amigaRbtn = 0;
@@ -2877,7 +2940,7 @@
       if (macDisk === null) return "The Mac has no disk · " + (macFilesMissing ? "Attach a System 7 disk of your own" : "Click Mac IIci / Sys 7 for System 7.5.3, or attach a disk of your own");
       return `The Mac finds no System to start from on ${s.what}`;
     }
-    return `Mac IIci / ${s.what} ${s.state === "ready" ? "Ready" : "running"} (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · Move/Click Mouse & Type (ADB)`;
+    return `Mac IIci / ${s.what} ${s.state === "ready" ? "Ready" : "running"} (${t.mac_depth}-bit · SCSI R${t.mac_scsi_rd}) · For ⌘W and ⌘Q use the ⌘ button below`;
   }
 
   function startMacSelfTest() {

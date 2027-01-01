@@ -11,6 +11,7 @@ tested. --url tests a page that is already online, without the parts that need a
 """
 import functools
 import gzip
+import re
 import http.server
 import sys
 import tempfile
@@ -24,7 +25,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 ADDRESS = "legal@tinymachines.io"
 FAULTY = ("no_system", "switch_away", "broken", "unreachable", "given_up", "bad_files", "late_faults", "watched",
           "own_early", "own_at_menu", "early_click", "stands_still")   # these need our own server
-PARTS = ("address", "system7", "own_disk", "own_rom", "turbo") + FAULTY
+PARTS = ("address", "key_table", "keys", "system7", "own_disk", "own_rom", "turbo") + FAULTY
 ROM, DISK = "os/mac-iici.rom", "os/mac-system753.dsk.gz"
 HINT = "document.getElementById('focusHint').textContent"
 # How much of the picture is white: [the menu bar, the desktop below it, the right edge where the disk is]
@@ -110,6 +111,79 @@ def system7(page, url, shot):
     page.click("#btnMacSelfTest")
     page.wait_for_selector("#macGuide", state="hidden", timeout=15000)
     assert ".rom" not in page.evaluate(HINT), "nobody has to bring a ROM here"
+
+
+def key_table(page, url, shot):
+    """The page numbers the keys as the board does (rtl/mac/jes68k_mac_keys.v), by way of Linux' key numbers."""
+    source = (WEB / "index.html").read_text()
+    ours = {k: int(v, 16) for k, v in re.findall(r"(\w+): ?(0x[0-9A-F]+)", source[source.index("const MAC_ADB_MAP = {"):].split("};")[0])}
+    linux = {"MetaLeft": 125, "MetaRight": 126, "PrintScreen": 99, "ScrollLock": 70, "Pause": 119, "NumpadEqual": 117}
+    block = source[source.index("const WIN_KEY_MAP = {};"):].split("].forEach")[0]
+    for first, names in re.findall(r'\[(\d+), "([^"]+)"\]', block):
+        linux.update({n: int(first) + i for i, n in enumerate(names.split())})
+    verilog, board = (WEB.parents[1] / "rtl/mac/jes68k_mac_keys.v").read_text().split("case (code)")[1].split("default:")[0], {58: 0x39}
+    for codes, apple in re.findall(r"((?:12'd\d+,? ?)+): *apple = 8'h([0-9A-F]+)", verilog):
+        board.update({int(c): int(apple, 16) for c in re.findall(r"12'd(\d+)", codes)})
+    assert len(board) > 100, len(board)
+    wrong = {n: (ours.get(n), board[c]) for n, c in linux.items() if c in board and ours.get(n) != board[c]}
+    assert not wrong, f"page and board differ: {wrong}"
+    assert not set(board) - set(linux.values()), "keys of the board without a name here"
+    extra = {"F13": 0x69, "F14": 0x6B, "F15": 0x71, "Help": 0x72}   # Apple's own keyboard has these
+    assert all(ours.get(k) == v for k, v in extra.items()) and not set(ours) - set(linux) - set(extra)
+
+
+def keys(page, url, shot):
+    """Command and Option work in the Finder, from the keyboard and from the page's own keys for what the browser keeps to itself."""
+    def windows(there, what):
+        for _ in range(40):
+            white = page.evaluate(WHITE)[1]
+            if (white > 0.3) == there:
+                return
+            page.wait_for_timeout(250)
+        shot("keys_" + what)
+        raise AssertionError(f"{what}: {white:.2f} of the desktop is white")
+    page.goto(url)
+    page.click("#btnMacII")
+    wait_hint(page, "System 7.5 Ready", 80)
+    windows(False, "before")
+    page.mouse.click(*[page.locator("#hdmi").bounding_box()[k] + 200 for k in ("x", "y")])
+    page.keyboard.type("mac", delay=60)     # selects "Macintosh HD"
+    page.wait_for_timeout(1200)
+    page.keyboard.press("Meta+o")
+    windows(True, "Command-O")
+    shot("keys_open")
+    # As browsers on a Mac do it: no release of the letter as long as Command is down. The Mac must not repeat it.
+    page.keyboard.type("sys", delay=60)
+    page.wait_for_timeout(1200)
+    page.keyboard.down("Meta")
+    page.keyboard.down("o")
+    page.wait_for_timeout(1500)
+    page.keyboard.up("Meta")
+    page.keyboard.up("o")       # only so that the next O is no repetition
+    page.wait_for_timeout(1500)
+    shot("keys_two")
+    page.keyboard.down("Meta")
+    page.keyboard.down("w")
+    page.wait_for_timeout(2500)
+    page.keyboard.up("Meta")
+    page.keyboard.up("w")
+    page.wait_for_timeout(1000)
+    windows(True, "one Command-W closes one window")
+    page.keyboard.press("Meta+o")
+    page.wait_for_timeout(2500)
+    shot("keys_two_again")
+    # The page's own keys stay down for one key, here Option and Command with W: closes all windows
+    page.click("#macKeyOption")
+    page.click("#macKeyCommand")
+    assert page.get_attribute("#macKeyCommand", "aria-pressed") == "true" == page.get_attribute("#macKeyOption", "aria-pressed")
+    page.keyboard.press("w")
+    windows(False, "Option-Command-W")
+    assert page.get_attribute("#macKeyCommand", "aria-pressed") == "false" == page.get_attribute("#macKeyOption", "aria-pressed")
+    page.keyboard.type("mac", delay=60)     # and nothing is stuck
+    page.wait_for_timeout(1200)
+    page.keyboard.press("o")
+    page.wait_for_timeout(1500)
+    windows(False, "a plain O opens nothing")
 
 
 CYCLES = "document.getElementById('statGrid').textContent.match(/[0-9.]+ M( cyc|(?![a-zA-Z]))/g).join()"   # millions of cycles
@@ -521,7 +595,7 @@ def main():
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         if not all((WEB / "os" / f).exists() for f in ("mac-iici.rom", "mac-system753.dsk.gz")):
             print("  [SKIP] Mac: no ROM and disk in emulator/web/os")
-            names = ["address"]
+            names = ["address", "key_table"]
     with playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         for n in names:
