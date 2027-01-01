@@ -3,7 +3,7 @@
 Written by `check_pins.py --ledger`. *Notes* are pins that are wired correctly but have a remark;
 `check_pins.py --notes` prints them.
 
-## MB: `jes16_rev01.kicad_pcb`
+## MB: `jes68k_rev01.kicad_pcb`
 
 | Part | Type | Pins | Notes | Faults | Compared with |
 |---|---|---:|---:|---:|---|

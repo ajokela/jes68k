@@ -1,8 +1,8 @@
 #ifndef VIRTUAL_BOARD_H
 #define VIRTUAL_BOARD_H
 
-#include "jes16_genesis_boot.h"
-#include "jes16_menu.h"
+#include "jes68k_genesis_boot.h"
+#include "jes68k_menu.h"
 #include "virtual_rtc.h"
 
 /*
@@ -13,7 +13,7 @@
 #define VB_HIGH_BYTES 0x10100u
 #ifdef VB_LARGE /* test_ti_system.c and test_mac_system.c only: too much for the simulated ARM board */
 #define VB_WHOLE_BYTES 0x820000u
-#define VB_MAC_BYTES   0x80100u /* from JES16_MAC_ROM_ADDR */
+#define VB_MAC_BYTES   0x80100u /* from JES68K_MAC_ROM_ADDR */
 #else
 #define VB_WHOLE_BYTES 4u
 #define VB_MAC_BYTES   4u
@@ -21,9 +21,9 @@
 
 typedef struct {
     /* FPGA */
-    jes16_mode_t flash_mode, running_mode;
-    bool     foreign[JES16_MODE_COUNT]; /* bitstream of this mode has no IPC slave */
-    bool     no_bitstream[JES16_MODE_COUNT];
+    jes68k_mode_t flash_mode, running_mode;
+    bool     foreign[JES68K_MODE_COUNT]; /* bitstream of this mode has no IPC slave */
+    bool     no_bitstream[JES68K_MODE_COUNT];
     bool     prog_n, cpu_hold, sd_claimed;
     bool     overlay_en, bootrom_unmap;
     uint32_t flash_loads;    /* bitstreams written to the flash */
@@ -63,10 +63,10 @@ typedef struct {
 extern vboard_t vb;
 extern uint8_t  vb_whole[VB_WHOLE_BYTES];
 extern uint8_t  vb_mac[VB_MAC_BYTES];
-extern const jes16_sys_hal_t vb_hal;
-extern const jes16_ipc_hal_t vb_ipc;
+extern const jes68k_sys_hal_t vb_hal;
+extern const jes68k_ipc_hal_t vb_ipc;
 
-void     vb_reset(jes16_mode_t running);
+void     vb_reset(jes68k_mode_t running);
 void     vb_large(void);                                            /* after vb_reset(): all of the SDRAM, and a card of 24 MB */
 void     vb_clear_screen(void);
 bool     vb_on_screen(const char *text);
@@ -74,7 +74,7 @@ uint8_t  vb_byte(uint32_t addr);
 uint32_t vb_word(uint32_t addr);
 void     vb_card_clear(void);
 void     vb_card_add(const char *dir, const char *name83, const uint8_t *data, uint32_t len);
-int      vb_mount(void *ctx, jes16_fat32_t *fs);
+int      vb_mount(void *ctx, jes68k_fat32_t *fs);
 int      vb_card_write(void *ctx, uint32_t lba, const uint8_t in[512]);
 int32_t  vb_card_get(const char *path, uint8_t *out, uint32_t max); /* a file as another computer reads it; -1 = none */
 uint32_t vb_card_where(const char *path);                           /* its first sector */

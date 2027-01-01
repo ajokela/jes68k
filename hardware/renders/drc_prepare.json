@@ -31,7 +31,7 @@
     ],
     "kicad_version": "10.0.5",
     "schematic_parity": [],
-    "source": "jes16_rev01.kicad_pcb",
+    "source": "jes68k_rev01.kicad_pcb",
     "unconnected_items": [
         {
             "description": "Missing connection between items",
@@ -11574,7 +11574,7 @@
             "type": "silk_edge_clearance"
         },
         {
-            "description": "The current configuration does not include the footprint library 'JES16_Custom'",
+            "description": "The current configuration does not include the footprint library 'JES68K_Custom'",
             "items": [
                 {
                     "description": "Footprint U1",

@@ -56,7 +56,7 @@ from kicad_board import read_board  # noqa: E402
 HW = os.environ.get("JES_HW_DIR") or os.path.dirname(HERE)
 
 BOARDS = {   # board, bill of materials, placement file
-    "MB": ("jes16_rev01.kicad_pcb", "fab/pcbway/jes16_rev01_bom.csv", "fab/pcbway/jes16_rev01_cpl.csv"),
+    "MB": ("jes68k_rev01.kicad_pcb", "fab/pcbway/jes68k_rev01_bom.csv", "fab/pcbway/jes68k_rev01_cpl.csv"),
     "DG": ("cart_dock_genesis/jes_dg64_cart_dock.kicad_pcb", "cart_dock_genesis/fab/pcbway/jes_dg64_bom.csv",
            "cart_dock_genesis/fab/pcbway/jes_dg64_cpl.csv"),
 }

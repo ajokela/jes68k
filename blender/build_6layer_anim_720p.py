@@ -24,8 +24,8 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SRC_BLEND = REPO_ROOT / "blender" / "jes16_6layer_exploded.blend"
-OUT_BLEND = REPO_ROOT / "blender" / "jes16_6layer_anim_720p.blend"
+SRC_BLEND = REPO_ROOT / "blender" / "jes68k_6layer_exploded.blend"
+OUT_BLEND = REPO_ROOT / "blender" / "jes68k_6layer_anim_720p.blend"
 PREVIEW_DIR = REPO_ROOT / "blender" / "anim_preview"
 
 # Timeline (300 frames @ 30fps = 10.0s seamless loop)

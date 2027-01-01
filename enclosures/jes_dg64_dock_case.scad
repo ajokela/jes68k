@@ -1,6 +1,6 @@
 // ============================================================================
 // JES-DG64 — Sega Genesis 64-Pin USB-C Cartridge Reader Dock Enclosure
-// Matches JES-16 Mini Macintosh IIci "Snow White" + Matte Charcoal Trim (Rev 0.2)
+// Matches JES-68K Mini Macintosh IIci "Snow White" + Matte Charcoal Trim (Rev 0.2)
 //   - Outer dimensions: 132.4 x 74.6 x 31.0 mm (houses 118.0 x 68.0 mm PCB w/ +0.30mm side boss clearance)
 //   - Tight 0.7 mm rear PCB clearance + 1.3 mm rear USB-C fascia (100% flush seating!)
 //   - Deepened cartridge well floor (z = 12.2 mm) for full EA / deep-skirt cart margin

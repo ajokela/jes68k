@@ -7,9 +7,9 @@ This manual covers ordering both PCBs from PCBWay, 3D-printing the Frog Design "
 ## 1. PCBWay Ordering Parameters
 
 ### A. Model JES-68K Rev 0.1 Motherboard (6-Layer Standard FR4)
-- **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes16_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
-- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes16_rev01_bom.csv` & `jes16_rev01_cpl.csv` (`360` BOM parts / `350` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `115/115` hardware audit & `0` DRC errors/warnings)
-- **1:1 Printable Fit-Check PDF:** `hardware/fab/jes16_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
+- **Gerbers, `F.Fab`, Top Assembly PDF & Drill ZIP:** `hardware/fab/pcbway/jes68k_rev01_pcbway_gerbers.zip` (aligned to bottom-left `(0, 0)` origin, separate `-PTH.drl` and `-NPTH.drl` drills, `F.Fab` Gerber, and crossed-out-DNP Top Assembly Drawing PDF)
+- **Turnkey SMT BOM / CPL:** `hardware/fab/pcbway/jes68k_rev01_bom.csv` & `jes68k_rev01_cpl.csv` (`360` BOM parts / `350` POP single-sided Top SMT, SMD-pad centroids & `[0, 360)` rotations, `0` non-EP via-in-SMD-pad, `115/115` hardware audit & `0` DRC errors/warnings)
+- **1:1 Printable Fit-Check PDF:** `hardware/fab/jes68k_rev01_1to1_fitcheck.pdf` (print at 100% scale to dry-fit `MC68030RC`, `MC68881RC`/`MC68882RC` FPU, RJ45s, and mounting holes before ordering!)
 - **PCB Settings:**
   - Dimensions: `150.0 × 128.0 mm`
   - Layers: **6 Layers** (`F.Cu` / `In1.Cu = GND` / `In2.Cu` / `In3.Cu` / `In4.Cu = +3V3` / `B.Cu`)
@@ -40,11 +40,11 @@ All 10 STLs are watertight and dimensioned for standard FDM (`0.4 mm` nozzle, `0
 
 | STL File | Filament / Color | Purpose |
 |---|---|---|
-| `jes16_console_bottom.stl` / `jes_dg64_dock_bottom.stl` | Warm Fog / Platinum PLA or PETG | Lower tray. The dock's tray takes 2 heat-set brass inserts, `M3`, 3 mm long, in its front posts |
-| `jes16_console_top.stl` / `jes_dg64_dock_top.stl` | Warm Fog / Platinum PLA or PETG | Frog Design Snow White slotted shell + rear I/O bezel + molded cart chute. Each takes 4 heat-set brass inserts (`M3 × 5 mm OD × 4 mm`) |
-| `jes16_console_trim.stl` / `jes_dg64_dock_trim.stl` | Accent Gray or Retro Rainbow | Front bezel trim & recessed microSD / badge insert |
-| `jes16_console_lightpipes.stl` / `jes_dg64_dock_lightpipes.stl` | Clear Natural PETG (100% infill) | Optical light pipes for `PWR/68K/Z80/LAN` & `ACT/ERR` LEDs |
-| `jes16_console_buttons.stl` / `jes_dg64_dock_buttons.stl` | Warm Fog / Platinum PLA or PETG | Plungers for the side buttons. Put them in before you close the case |
+| `jes68k_console_bottom.stl` / `jes_dg64_dock_bottom.stl` | Warm Fog / Platinum PLA or PETG | Lower tray. The dock's tray takes 2 heat-set brass inserts, `M3`, 3 mm long, in its front posts |
+| `jes68k_console_top.stl` / `jes_dg64_dock_top.stl` | Warm Fog / Platinum PLA or PETG | Frog Design Snow White slotted shell + rear I/O bezel + molded cart chute. Each takes 4 heat-set brass inserts (`M3 × 5 mm OD × 4 mm`) |
+| `jes68k_console_trim.stl` / `jes_dg64_dock_trim.stl` | Accent Gray or Retro Rainbow | Front bezel trim & recessed microSD / badge insert |
+| `jes68k_console_lightpipes.stl` / `jes_dg64_dock_lightpipes.stl` | Clear Natural PETG (100% infill) | Optical light pipes for `PWR/68K/Z80/LAN` & `ACT/ERR` LEDs |
+| `jes68k_console_buttons.stl` / `jes_dg64_dock_buttons.stl` | Warm Fog / Platinum PLA or PETG | Plungers for the side buttons. Put them in before you close the case |
 
 Fasteners: motherboard `4× M3 × 12 mm`; dock `2× M3 × 12 mm`, `2× M3 × 16 mm` and `2× M3 × 5 mm`, all with a socket head; `10×` M3 heat-set inserts as in the table; `8×` thin adhesive rubber feet.
 
@@ -52,11 +52,11 @@ Fasteners: motherboard `4× M3 × 12 mm`; dock `2× M3 × 12 mm`, `2× M3 × 16 
 
 ## 3. Building Firmware & FPGA Bitstream
 
-### A. Lattice ECP5-85F Bitstream (`jes16_virt68k.bit`)
+### A. Lattice ECP5-85F Bitstream (`jes68k_virt68k.bit`)
 ```bash
 # Requires yosys, nextpnr-ecp5, and prjtrellis (ecppack)
 make bitstream
-# Produces: build/jes16_virt68k.bit (target: LFE5U-85F caBGA-381, timed for speed grade 6, so it also suits the faster -8; 205/205 LPF pins)
+# Produces: build/jes68k_virt68k.bit (target: LFE5U-85F caBGA-381, timed for speed grade 6, so it also suits the faster -8; 205/205 LPF pins)
 ```
 That design is for NetBSD, Linux and Win311-030. The older machines have one each, all with the same boot menu in it: `make bitstream-genesis`, `bitstream-ti` and `bitstream-mvme` (OpenBSD).
 
@@ -65,25 +65,27 @@ That design is for NetBSD, Linux and Win311-030. The older machines have one eac
 # Requires the Pico SDK, cmake, ninja and picotool
 export PICO_SDK_PATH=/path/to/pico-sdk
 make firmware
-# Produces: build/jes16_sysctrl.uf2 (motherboard, U_RP) and build/jes_dg64_dock.uf2 (dock, U4)
+# Produces: build/jes68k_sysctrl.uf2 (motherboard, U_RP) and build/jes_dg64_dock.uf2 (dock, U4)
 ```
 
 ### C. Prepare the microSD Card
 Write the whole card. It holds the boot menu, the FPGA designs that are built and the systems you name, and **everything that was on the card is lost.**
 ```bash
-make bitstream bitstream-genesis bitstream-ti bitstream-mvme    # the FPGA designs
+make bitstream bitstream-genesis bitstream-ti bitstream-mvme bitstream-mac    # the FPGA designs
 make fetch-netbsd netbsd-disk linux-m68k openbsd-disk win311    # the systems, only once
-python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd,win311 --image build/jes68k_card.img
+python3 tools/jes68k_sd_builder.py --systems netbsd,linux,openbsd,win311 --image build/jes68k_card.img
 # Then write build/jes68k_card.img to the card with Raspberry Pi Imager ("Use custom") or balenaEtcher
 ```
 
-**NetBSD, Linux and OpenBSD have their disk in a file** (`/NETBSD/ROOT.IMG`, `/LINUX/DISK.IMG`, `/OPENBSD/ROOT.IMG`), named by `disk=` in `/JES16/MENU.CFG`. The RP2350B tells the FPGA where that file lies, and the system sees only its sectors. The file has to be in one piece on the card; the boot menu says so if it is not. Linux's disk comes empty: `mkfs.ext2 /dev/vda`, then `mount /dev/vda /mnt`.
+**NetBSD, Linux and OpenBSD have their disk in a file** (`/NETBSD/ROOT.IMG`, `/LINUX/DISK.IMG`, `/OPENBSD/ROOT.IMG`), named by `disk=` in `/JES68K/MENU.CFG`. The RP2350B tells the FPGA where that file lies, and the system sees only its sectors. The file has to be in one piece on the card; the boot menu says so if it is not. Linux's disk comes empty: `mkfs.ext2 /dev/vda`, then `mount /dev/vda /mnt`.
+
+**A Macintosh** needs your own IIci ROM and System 7 disk in `emulator/web/os` (`mac-iici.rom`, `system7-world.dsk.gz`); then add `mac` to `--systems`. Its disk is `/MAC/MACHD0.IMG`.
 
 **The date** comes from the clock chip, not from the card. Two more lines in `MENU.CFG` belong to it: `clock=local` for a system that expects local time instead of UTC (Windows), and `date_addr=` for one that reads the date from memory (OpenBSD). The card tool writes both.
 
 **Without Windows** you can also copy the files to a card that is already formatted: 32 GB or less, FAT32 with an MBR partition table.
 ```bash
-python3 tools/jes16_sd_builder.py --systems netbsd,linux,openbsd --out /Volumes/JES16_SD
+python3 tools/jes68k_sd_builder.py --systems netbsd,linux,openbsd --out /Volumes/JES68K_SD
 ```
 
 ---
@@ -110,7 +112,7 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
 
 ### Stage 2 — `RP2350B` Enumeration & Flash
 1. With only this one board connected, and CPU, FPU and cartridge out, connect `J_PWR` to host USB (short `J_BOOT` jumper if reflashing an already-programmed `U_FL_RP`); verify `RP2350B` enumerates as `RP2350` mass-storage UF2 bootloader (or probe SWD via `J_SWD`).
-2. Copy `build/jes16_sysctrl.uf2`; confirm dual USB-CDC serial ports enumerate cleanly. The first is the console, the second the command line of the system controller. With a source of `1.5 A` or more, or after `usb on` there, the hub `FE1.1s` (`U_HUB`) and the ports `J_USBA` / `J_ACC` come up without tripping `USB_FLG_N`.
+2. Copy `build/jes68k_sysctrl.uf2`; confirm dual USB-CDC serial ports enumerate cleanly. The first is the console, the second the command line of the system controller. With a source of `1.5 A` or more, or after `usb on` there, the hub `FE1.1s` (`U_HUB`) and the ports `J_USBA` / `J_ACC` come up without tripping `USB_FLG_N`.
 3. **Clock and battery.** Do this without the cell first, then with it, on the second serial port:
    - Without a cell type `clock`. **`clock=not set`** is right. `ERR` with "the clock chip does not answer" means a fault at `U_RTC` or its two lines.
    - Switch off, clip the `CR2032` into `J_BAT`, **plus side up**, switch on, and set the clock with the date, the time and your distance from UTC, for example `clock 2026-12-29 21:45 -06:00`. The answer has to end in **`(battery switch on)`**.
@@ -118,8 +120,8 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
 
 ### Stage 3 — Lattice ECP5-85F JTAG IDCODE & Bitstream Bring-Up
 1. Attach a Lattice/FTDI JTAG probe to `J_JTAG` **with single wires as in [`JTAG.md`](../JTAG.md), never with a 2×5 plug: it would short `+3V3`** (`openFPGALoader -c ft2232 --detect`) and verify `LFE5U-85F` IDCODE **`0x41113043`**.
-2. Run `make bitstream`, so that the file belongs to the present code. **With both sockets empty** write `build/jes16_virt68k.bit` into the flash (`openFPGALoader -c ft2232 -f build/jes16_virt68k.bit`). While the flash of a new board is empty, the FPGA may refuse a bitstream that is loaded straight into its memory; that is no fault of the board.
-   **Later, with a CPU or FPU fitted, do not use JTAG:** while it starts, the CPU would run without a reset for a moment. Copy the file to the microSD card as `/JES16/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of `J_PWR` and wait for `OK loaded`. Copying alone is not enough: once the flash holds a bitstream, the card's file is not taken over by itself.
+2. Run `make bitstream`, so that the file belongs to the present code. **With both sockets empty** write `build/jes68k_virt68k.bit` into the flash (`openFPGALoader -c ft2232 -f build/jes68k_virt68k.bit`). While the flash of a new board is empty, the FPGA may refuse a bitstream that is loaded straight into its memory; that is no fault of the board.
+   **Later, with a CPU or FPU fitted, do not use JTAG:** while it starts, the CPU would run without a reset for a moment. Copy the file to the microSD card as `/JES68K/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of `J_PWR` and wait for `OK loaded`. Copying alone is not enough: once the flash holds a bitstream, the card's file is not taken over by itself.
 3. Verify:
    - The `HDMI` monitor locks to **640×480 @ 60 Hz** and shows a nearly black picture with a cursor, or the boot menu. There are no color bars.
    - `LAN8720A` link LED (`J_ETH`) lights up on Ethernet cable plug-in and `led_eth` turns on.
@@ -133,7 +135,7 @@ Follow this exact sequence with a current-limited bench 5 V supply (`500 mA` lim
 1. Before `J_CART` is soldered in, connect only the dock to a PC and measure: `C4` **`5 V`**, `J_SWD` pin 1 **`3.3 V`**, `C5` **`0 V`** (the slot is still off), `+1V1` at `C7` **`1.07 – 1.13 V`** (above `1.2 V` switch off at once).
 2. Flash `build/jes_dg64_dock.uf2` onto `JES-DG64` (`U4`). Leave the dock plugged directly into the PC, with the motherboard disconnected, and run:
    ```bash
-   python3 tools/jes16_cart_tool.py --port /dev/cu.usbmodem* ping
+   python3 tools/jes68k_cart_tool.py --port /dev/cu.usbmodem* ping
    ```
    `ping` answers with the firmware version and whether a cartridge is in the slot, without switching the slot on. Dock firmware, tool and the motherboard's side of `J_ACC` are tested only against simulated hardware so far.
 3. Unplug the dock, solder in `J_CART`, look for bridges, and repeat the measurements of step 1.

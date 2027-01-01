@@ -2,8 +2,8 @@
 """
 Comprehensive Automated Hardware IC, Connector, Pin-by-Pin Bus Integrity,
 5V-to-3.3V Voltage Isolation, BOM-MPN-Footprint, ECP5 LPF, Firmware-GPIO-to-PCB
-Parity, Courtyard Collision, and KiCad 10 DRC Audit for ALL JES-16 (jes68k) PCBs:
-  1. JES-16 Rev 0.1 6-Layer Motherboard      (hardware/jes16_rev01.kicad_pcb)
+Parity, Courtyard Collision, and KiCad 10 DRC Audit for ALL JES-68K PCBs:
+  1. JES-68K Rev 0.1 6-Layer Motherboard      (hardware/jes68k_rev01.kicad_pcb)
   2. JES-DG64 Rev 0.1 Sega Genesis Cart Dock (hardware/cart_dock_genesis/jes_dg64_cart_dock.kicad_pcb)
 
 Run with KiCad 10's Python:
@@ -35,10 +35,10 @@ HW_DIR = os.path.dirname(os.path.abspath(__file__))
 ROOT_DIR = os.path.dirname(HW_DIR)
 FW_DIR = os.path.join(ROOT_DIR, "firmware")
 
-PCB_PATH = os.path.join(HW_DIR, "jes16_rev01.kicad_pcb")
-LPF_PATH = os.path.join(HW_DIR, "jes16_rev01.lpf")
-BOM_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes16_rev01_bom.csv")
-CPL_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes16_rev01_cpl.csv")
+PCB_PATH = os.path.join(HW_DIR, "jes68k_rev01.kicad_pcb")
+LPF_PATH = os.path.join(HW_DIR, "jes68k_rev01.lpf")
+BOM_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes68k_rev01_bom.csv")
+CPL_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes68k_rev01_cpl.csv")
 
 DOCK_PCB_PATH = os.path.join(HW_DIR, "cart_dock_genesis", "jes_dg64_cart_dock.kicad_pcb")
 DOCK_BOM_PATH = os.path.join(HW_DIR, "cart_dock_genesis", "fab", "pcbway", "jes_dg64_bom.csv")
@@ -319,7 +319,7 @@ def verify_zero_via_in_smd_paste_pads(board, ep_refs_and_pins: set, label: str):
 def verify_ecp5_1v1_single_island(board):
     """V4-H1: Verify B.Cu +1V1 flood forms 1 unbroken continuous island covering L2 and ALL 20 U2 VCC core vias."""
     z11 = [z for z in board.Zones() if z.GetLayer() == pcbnew.B_Cu and z.GetNetname() == "+1V1"]
-    check(len(z11) == 1, f"JES-16 has dedicated B.Cu +1V1 flood zone (count={len(z11)})")
+    check(len(z11) == 1, f"JES-68K has dedicated B.Cu +1V1 flood zone (count={len(z11)})")
     if not z11:
         return
     fp_poly = z11[0].GetFilledPolysList(pcbnew.B_Cu)
@@ -525,7 +525,7 @@ def verify_all_parts_on_top(board, label: str):
 
 
 def verify_pinout_json(board, path: str, bom_path: str, label: str, fpga_pins: int = 205):
-    """jes16_rev01_pinout.json feeds the bench binder, so an old one would put wrong pins and places on paper."""
+    """jes68k_rev01_pinout.json feeds the bench binder, so an old one would put wrong pins and places on paper."""
     d = json.load(open(path))
     mpn = {r: row["MPN"] for row in csv.DictReader(open(bom_path)) for r in row["Designator"].split()}
     u2 = pad_net_map(board, "U2")
@@ -580,7 +580,7 @@ def verify_ses_shifter_supply(board, ses_path: str, pads: list, label: str):
         p = board.FindFootprintByReference(ref).FindPadByNumber(num).GetPosition()
         if any(point_to_track((pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)), a, b) < 0.30 for a, b in tracks):
             hits.append(f"{ref}.{num}")
-    check(len(tracks) > 50 and not hits, f"{label}: jes16_rev01.ses has no +5V track at the {len(pads)} shifter pads that are on +3V3 (found={hits})")
+    check(len(tracks) > 50 and not hits, f"{label}: jes68k_rev01.ses has no +5V track at the {len(pads)} shifter pads that are on +3V3 (found={hits})")
 
 
 def verify_ep_gnd_vias(board, specs: list, label: str):
@@ -634,7 +634,7 @@ def verify_bga_mask_dams(board, ref: str = "U2"):
                     min_diff_dam = dam
     check(
         bad_margin == 0 and intruding_same == 0 and min_diff_dam >= 0.095,
-        f"JES-16 U2 caBGA-381 solder-mask integrity: margin=0.025mm (bad={bad_margin}), "
+        f"JES-68K U2 caBGA-381 solder-mask integrity: margin=0.025mm (bad={bad_margin}), "
         f"0 via-in-mask (found={intruding_same}), min diff-net dam={min_diff_dam:.3f}mm (>=0.095mm)",
     )
 
@@ -676,12 +676,12 @@ def verify_ecp5_power_against_kicad_sym(u2_map: dict):
 def main():
     pool = ThreadPoolExecutor(2)   # the two exports take a while, so they run beside the other checks
     fresh = [pool.submit(export_again, cfg) for cfg in fab_export.BOARDS]
-    print("=== 1. JES-16 (jes68k) Rev 0.1 6-Layer Motherboard Audit ===")
+    print("=== 1. JES-68K Rev 0.1 6-Layer Motherboard Audit ===")
     board = pcbnew.LoadBoard(PCB_PATH)
-    check(board.GetCopperLayerCount() == 6, "JES-16 Motherboard is 6-layer PCBWay FR4 stackup")
+    check(board.GetCopperLayerCount() == 6, "JES-68K Motherboard is 6-layer PCBWay FR4 stackup")
     check(
         board.GetLayerType(pcbnew.In1_Cu) == pcbnew.LT_POWER and board.GetLayerType(pcbnew.In4_Cu) == pcbnew.LT_POWER,
-        "JES-16 In1.Cu (GND) and In4.Cu (+3V3) are true LT_POWER reference planes",
+        "JES-68K In1.Cu (GND) and In4.Cu (+3V3) are true LT_POWER reference planes",
     )
     plane_tracks = [
         t for t in board.GetTracks()
@@ -689,13 +689,13 @@ def main():
     ]
     check(
         len(plane_tracks) == 0,
-        f"JES-16 ZERO signal traces slicing In1.Cu (GND) or In4.Cu (+3V3) planes (found={len(plane_tracks)})",
+        f"JES-68K ZERO signal traces slicing In1.Cu (GND) or In4.Cu (+3V3) planes (found={len(plane_tracks)})",
     )
-    check_courtyard_overlaps(board, "JES-16 Motherboard")
-    check_kicad_drc(PCB_PATH, "JES-16 Motherboard")
-    verify_zero_via_in_smd_paste_pads(board, {("U_RP", "81"), ("U_ETH", "25"), ("U_ETH1", "25"), ("U_AMP", "17")}, "JES-16 Motherboard")
+    check_courtyard_overlaps(board, "JES-68K Motherboard")
+    check_kicad_drc(PCB_PATH, "JES-68K Motherboard")
+    verify_zero_via_in_smd_paste_pads(board, {("U_RP", "81"), ("U_ETH", "25"), ("U_ETH1", "25"), ("U_AMP", "17")}, "JES-68K Motherboard")
     verify_ecp5_1v1_single_island(board)
-    verify_silk_and_dsn_hygiene(board, os.path.join(HW_DIR, "jes16_rev01.dsn"), "JES-16 Motherboard")
+    verify_silk_and_dsn_hygiene(board, os.path.join(HW_DIR, "jes68k_rev01.dsn"), "JES-68K Motherboard")
 
     # 1A. MC68030RC (U1) Complete 128-pin Motorola MC68030UM & Grid Geometry Audit
     u1 = pad_net_map(board, "U1")
@@ -733,25 +733,25 @@ def main():
     # 1B. Pin-by-pin 48-pin audit of ALL 6 SN74LVCH16T245DGG transceivers. VCCB is +3V3 on U_LS1..U_LS5, because the CPU only
     #     guarantees 2.4 V for a high and the inputs would need 3.5 V on +5V. U_LS6 only drives the CPU and stays on +5V.
     verify_16t245_full(board, "U_LS4", "+3V3", "GND", "GND", "LS_ADDR_OE_N", "LS_ADDR_OE_N",
-                       [(f"CPU_A{16+i}", f"FPGA_A{16+i}") for i in range(16)], "JES-16")
+                       [(f"CPU_A{16+i}", f"FPGA_A{16+i}") for i in range(16)], "JES-68K")
     verify_16t245_full(board, "U_LS3", "+3V3", "GND", "GND", "LS_ADDR_OE_N", "LS_ADDR_OE_N",
-                       [(f"CPU_A{i}", f"FPGA_A{i}") for i in range(16)], "JES-16")
+                       [(f"CPU_A{i}", f"FPGA_A{i}") for i in range(16)], "JES-68K")
     verify_16t245_full(board, "U_LS2", "+3V3", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
-                       [(f"CPU_D{16+i}", f"FPGA_D{16+i}") for i in range(16)], "JES-16")
+                       [(f"CPU_D{16+i}", f"FPGA_D{16+i}") for i in range(16)], "JES-68K")
     verify_16t245_full(board, "U_LS1", "+3V3", "FPGA_DATA_DIR", "FPGA_DATA_DIR", "FPGA_DATA_OE_N", "FPGA_DATA_OE_N",
-                       [(f"CPU_D{i}", f"FPGA_D{i}") for i in range(16)], "JES-16")
+                       [(f"CPU_D{i}", f"FPGA_D{i}") for i in range(16)], "JES-68K")
     verify_16t245_full(board, "U_LS5", "+3V3", "GND", "GND", "GND", "GND", [
         ("CPU_RW", "FPGA_RW"), ("CPU_AS_N", "FPGA_AS_N"), ("CPU_DS_N", "FPGA_DS_N"), ("CPU_SIZ0", "FPGA_SIZ0"),
         ("CPU_SIZ1", "FPGA_SIZ1"), ("CPU_FC0", "FPGA_FC0"), ("CPU_FC1", "FPGA_FC1"), ("CPU_FC2", "FPGA_FC2"),
         ("CPU_RMC_N", "FPGA_RMC_N"), ("CPU_BG_N", "FPGA_BG_N"), ("CPU_CBREQ_N", "FPGA_CBREQ_N"), ("CPU_ECS_N", "FPGA_ECS_N"),
         ("CPU_CIOUT_N", "FPGA_CIOUT_N"), ("CPU_IPEND_N", "FPGA_IPEND_N"), ("GND", "NC"), ("GND", "NC"),
-    ], "JES-16")
+    ], "JES-68K")
     verify_16t245_full(board, "U_LS6", "+5V", "+3V3", "+3V3", "FPGA_NOT_DONE", "FPGA_NOT_DONE", [
         ("DSACK0_FPGA_N", "FPGA_DSACK0_N"), ("DSACK1_FPGA_N", "FPGA_DSACK1_N"), ("CPU_STERM_N", "FPGA_STERM_N"), ("BERR_FPGA_N", "FPGA_BERR_N"),
         ("CPU_IPL0_N", "FPGA_IPL0_N"), ("CPU_IPL1_N", "FPGA_IPL1_N"), ("CPU_IPL2_N", "FPGA_IPL2_N"), ("CPU_BR_N", "FPGA_BR_N"),
         ("CPU_BGACK_N", "FPGA_BGACK_N"), ("CPU_AVEC_N", "FPGA_AVEC_N"), ("CPU_CIIN_N", "FPGA_CIIN_N"), ("CPU_CBACK_N", "FPGA_CBACK_N"),
         ("NC", "GND"), ("NC", "GND"), ("NC", "GND"), ("NC", "GND"),
-    ], "JES-16", exp_mpn="SN74LVC16T245DGGR")
+    ], "JES-68K", exp_mpn="SN74LVC16T245DGGR")
 
     # 1A2. MC68881RC / MC68882RC (U_FPU) Complete 68-Pin Motorola MC68881UM & 5V Coprocessor Glue Audit
     ufpu = pad_net_map(board, "U_FPU")
@@ -858,14 +858,14 @@ def main():
     # A CPU clock that never stops: Y4 divided by two drives FPGA_CPU_CLK through 330 ohm whenever the FPGA pin is high-impedance.
     # That needs the FPGA code as well: a pin that drives before its PLL runs would hold the clock still. This only reads the code;
     # make test-rtl simulates it, so run that too after a change in rtl/.
-    top_v, pin_v = verilog_code("jes16_ecp5_top.v"), verilog_code("jes16_cpu_clk_out.v")
+    top_v, pin_v = verilog_code("jes68k_ecp5_top.v"), verilog_code("jes68k_cpu_clk_out.v")
     check(
         pad_net_map(board, "Y4") == {"1": "+3V3", "2": "GND", "3": "KEEP_50M", "4": "+3V3"}
         and pad_net_map(board, "U_KEEPCLK") == {"1": "KEEP_25M", "2": "KEEP_50M", "3": "GND", "4": "KEEP_25M", "5": "+3V3"}
         and board.FindFootprintByReference("U_KEEPCLK").GetValue() == "SN74LVC1G80DBVR"
         and set(pad_net_map(board, "R_KEEPCLK").values()) == {"KEEP_25M", "FPGA_CPU_CLK"}
         and board.FindFootprintByReference("R_KEEPCLK").GetValue() == "330R"
-        and re.search(r"jes16_cpu_clk_out \w+ \(\.clk_25m\(clk_cpu_25m\), \.pll_locked\(pll_locked\), \.pin\(fpga_cpu_clk\), \.on\(cpu_clk_on\)\);", top_v)
+        and re.search(r"jes68k_cpu_clk_out \w+ \(\.clk_25m\(clk_cpu_25m\), \.pll_locked\(pll_locked\), \.pin\(fpga_cpu_clk\), \.on\(cpu_clk_on\)\);", top_v)
         and re.search(r"if \(!pll_locked \|\| !cpu_clk_on\) begin\s+por_cnt\s+<= 16'd0;\s+sys_rst_n <= 1'b0;", top_v)
         and "assign fpga_cpu_clk" not in top_v and ".Q(fpga_cpu_clk)" not in top_v
         and "assign pin = oe ? q : 1'bz;" in pin_v and ".D0(1'b1), .D1(1'b0), .SCLK(clk_25m)" in pin_v,
@@ -946,9 +946,9 @@ def main():
         "M1: U_CLK50 (553MLFT) 1:4 50MHz CMOS clock fanout buffer cleanly drives ECP5, U_ETH & U_ETH1",
     )
     verify_bga_mask_dams(board, "U2")
-    verify_ep_gnd_vias(board, [("U_RP", "81", 4), ("U_ETH", "25", 4), ("U_ETH1", "25", 4), ("U_AMP", "17", 1)], "JES-16 Motherboard")
+    verify_ep_gnd_vias(board, [("U_RP", "81", 4), ("U_ETH", "25", 4), ("U_ETH1", "25", 4), ("U_AMP", "17", 1)], "JES-68K Motherboard")
 
-    # 1D. SDRAM, Ethernet, Audio, Power & Firmware-GPIO Parity (jes16_hw.h <-> U_RP!)
+    # 1D. SDRAM, Ethernet, Audio, Power & Firmware-GPIO Parity (jes68k_hw.h <-> U_RP!)
     u2_nets = set(u2.values())
     check(all(f"SDRAM_DQ{i}" in u2_nets for i in range(32)) and all(f"SDRAM_A{i}" in u2_nets for i in range(13)),
           "128 MB 32-bit SDRAM full A[12:0] & DQ[31:0] reach ECP5")
@@ -1151,63 +1151,63 @@ def main():
         "H2/H9: U_BT (RM2 CYW43439) 270R/4.7K gSPI, widened 6-layer RF keepout & +5V BSS138 Blue LED drivers verified",
     )
 
-    # Cross-audit firmware/rp2350_sysctrl/include/jes16_hw.h against actual U_RP pads + RP2350 hardware mux rules!
-    jh = parse_c_defines(os.path.join(FW_DIR, "rp2350_sysctrl", "include", "jes16_hw.h"))
+    # Cross-audit firmware/rp2350_sysctrl/include/jes68k_hw.h against actual U_RP pads + RP2350 hardware mux rules!
+    jh = parse_c_defines(os.path.join(FW_DIR, "rp2350_sysctrl", "include", "jes68k_hw.h"))
     check(
-        (jh["JES16_PIN_IPC_UART_TX"], jh["JES16_PIN_IPC_UART_RX"]) == (8, 9)
-        and (jh["JES16_PIN_FPGA_FL_MISO"], jh["JES16_PIN_FPGA_FL_CS_N"], jh["JES16_PIN_FPGA_CCLK"], jh["JES16_PIN_FPGA_FL_MOSI"]) == (12, 13, 14, 15)
-        and (jh["JES16_PIN_HDMI_SDA"], jh["JES16_PIN_HDMI_SCL"]) == (16, 17)
-        and (jh["JES16_PIN_RTC_SDA"], jh["JES16_PIN_RTC_SCL"]) == (46, 47)
-        and (jh["JES16_PIN_DBG_UART_TX"], jh["JES16_PIN_DBG_UART_RX"]) == (28, 29)
-        and (jh["JES16_PIN_PIO_USB_DP"], jh["JES16_PIN_PIO_USB_DM"]) == (30, 31)
-        and (jh["JES16_PIN_SD_MISO"], jh["JES16_PIN_SD_CS_N"], jh["JES16_PIN_SD_CLK"], jh["JES16_PIN_SD_MOSI"]) == (32, 33, 34, 35),
+        (jh["JES68K_PIN_IPC_UART_TX"], jh["JES68K_PIN_IPC_UART_RX"]) == (8, 9)
+        and (jh["JES68K_PIN_FPGA_FL_MISO"], jh["JES68K_PIN_FPGA_FL_CS_N"], jh["JES68K_PIN_FPGA_CCLK"], jh["JES68K_PIN_FPGA_FL_MOSI"]) == (12, 13, 14, 15)
+        and (jh["JES68K_PIN_HDMI_SDA"], jh["JES68K_PIN_HDMI_SCL"]) == (16, 17)
+        and (jh["JES68K_PIN_RTC_SDA"], jh["JES68K_PIN_RTC_SCL"]) == (46, 47)
+        and (jh["JES68K_PIN_DBG_UART_TX"], jh["JES68K_PIN_DBG_UART_RX"]) == (28, 29)
+        and (jh["JES68K_PIN_PIO_USB_DP"], jh["JES68K_PIN_PIO_USB_DM"]) == (30, 31)
+        and (jh["JES68K_PIN_SD_MISO"], jh["JES68K_PIN_SD_CS_N"], jh["JES68K_PIN_SD_CLK"], jh["JES68K_PIN_SD_MOSI"]) == (32, 33, 34, 35),
         "U_RP hardware mux legality (UART1=8/9, SPI1=12..15, I2C0=16/17, I2C1=46/47, UART0=28/29, PIO_USB=30/31, SPI0=32..35)",
     )
     verify_rp2350_gpio_parity(board, "U_RP", {
-        jh["JES16_PIN_IPC_CLK"]:       "IPC_CLK",
-        jh["JES16_PIN_IPC_CS_N"]:      "IPC_CS_N",
-        jh["JES16_PIN_IPC_D0"]:        "IPC_D0",
-        jh["JES16_PIN_IPC_D1"]:        "IPC_D1",
-        jh["JES16_PIN_IPC_D2"]:        "IPC_D2",
-        jh["JES16_PIN_IPC_D3"]:        "IPC_D3",
-        jh["JES16_PIN_IPC_IRQ_N"]:     "IPC_IRQ_N",
-        jh["JES16_PIN_FPGA_PROG_N"]:   "FPGA_PROGRAM_N",
-        jh["JES16_PIN_IPC_UART_TX"]:   "RP_IPC_UART_TX",
-        jh["JES16_PIN_IPC_UART_RX"]:   "IPC_UART_TX",
-        jh["JES16_PIN_FPGA_INIT_N"]:   "FPGA_INIT_N",
-        jh["JES16_PIN_FPGA_DONE"]:     "FPGA_DONE",
-        jh["JES16_PIN_FPGA_CCLK"]:     "FPGA_CCLK",
-        jh["JES16_PIN_FPGA_FL_MOSI"]:  "FPGA_FL_MOSI",
-        jh["JES16_PIN_FPGA_FL_MISO"]:  "FPGA_FL_MISO",
-        jh["JES16_PIN_FPGA_FL_CS_N"]:  "FPGA_FL_CS_N",
-        jh["JES16_PIN_HDMI_SDA"]:      "HDMI_DDC_SDA_3V3",
-        jh["JES16_PIN_HDMI_SCL"]:      "HDMI_DDC_SCL_3V3",
-        jh["JES16_PIN_HDMI_CEC"]:      "HDMI_CEC_3V3",
-        jh["JES16_PIN_HDMI_HPD"]:      "HDMI_HPD",
-        jh["JES16_PIN_USB_PWR_EN"]:    "RP_USB_PWR_EN",
-        jh["JES16_PIN_USB_FLG_N"]:     "USB_FLG_N",
-        jh["JES16_PIN_BTN_RST_N"]:     "BTN_RST_N",
-        jh["JES16_PIN_BTN_MODE_N"]:    "BTN_MODE_N",
-        jh["JES16_PIN_DBG_UART_TX"]:   "DBG_UART_TX",
-        jh["JES16_PIN_DBG_UART_RX"]:   "DBG_UART_RX",
-        jh["JES16_PIN_HUB_RST_N"]:     "HUB_RST_N",
-        jh["JES16_PIN_PIO_USB_DP"]:    "RP_HOST_DP_R",
-        jh["JES16_PIN_PIO_USB_DM"]:    "RP_HOST_DM_R",
-        jh["JES16_PIN_SD_MISO"]:       "SD_D0",
-        jh["JES16_PIN_SD_CS_N"]:       "SD_D3",
-        jh["JES16_PIN_SD_CLK"]:        "SD_CLK",
-        jh["JES16_PIN_SD_MOSI"]:       "SD_CMD",
-        jh["JES16_PIN_SD_CD_N"]:       "SD_CD_N",
-        jh["JES16_PIN_BT_WL_ON"]:      "BT_WL_ON",
-        jh["JES16_PIN_BT_WL_DIO"]:     "BT_WL_DIO",
-        jh["JES16_PIN_BT_WL_CLK"]:     "BT_WL_CLK",
-        jh["JES16_PIN_BT_WL_CS_N"]:    "BT_WL_CS_N",
-        jh["JES16_PIN_LED_BT"]:        "LED_BT",
-        jh["JES16_PIN_PWR_CC1"]:       "PWR_CC1_ADC",
-        jh["JES16_PIN_PWR_CC2"]:       "PWR_CC2_ADC",
-        jh["JES16_PIN_RTC_SDA"]:       "RTC_SDA",
-        jh["JES16_PIN_RTC_SCL"]:       "RTC_SCL",
-    }, "JES-16 U_RP <-> jes16_hw.h GPIO parity")
+        jh["JES68K_PIN_IPC_CLK"]:       "IPC_CLK",
+        jh["JES68K_PIN_IPC_CS_N"]:      "IPC_CS_N",
+        jh["JES68K_PIN_IPC_D0"]:        "IPC_D0",
+        jh["JES68K_PIN_IPC_D1"]:        "IPC_D1",
+        jh["JES68K_PIN_IPC_D2"]:        "IPC_D2",
+        jh["JES68K_PIN_IPC_D3"]:        "IPC_D3",
+        jh["JES68K_PIN_IPC_IRQ_N"]:     "IPC_IRQ_N",
+        jh["JES68K_PIN_FPGA_PROG_N"]:   "FPGA_PROGRAM_N",
+        jh["JES68K_PIN_IPC_UART_TX"]:   "RP_IPC_UART_TX",
+        jh["JES68K_PIN_IPC_UART_RX"]:   "IPC_UART_TX",
+        jh["JES68K_PIN_FPGA_INIT_N"]:   "FPGA_INIT_N",
+        jh["JES68K_PIN_FPGA_DONE"]:     "FPGA_DONE",
+        jh["JES68K_PIN_FPGA_CCLK"]:     "FPGA_CCLK",
+        jh["JES68K_PIN_FPGA_FL_MOSI"]:  "FPGA_FL_MOSI",
+        jh["JES68K_PIN_FPGA_FL_MISO"]:  "FPGA_FL_MISO",
+        jh["JES68K_PIN_FPGA_FL_CS_N"]:  "FPGA_FL_CS_N",
+        jh["JES68K_PIN_HDMI_SDA"]:      "HDMI_DDC_SDA_3V3",
+        jh["JES68K_PIN_HDMI_SCL"]:      "HDMI_DDC_SCL_3V3",
+        jh["JES68K_PIN_HDMI_CEC"]:      "HDMI_CEC_3V3",
+        jh["JES68K_PIN_HDMI_HPD"]:      "HDMI_HPD",
+        jh["JES68K_PIN_USB_PWR_EN"]:    "RP_USB_PWR_EN",
+        jh["JES68K_PIN_USB_FLG_N"]:     "USB_FLG_N",
+        jh["JES68K_PIN_BTN_RST_N"]:     "BTN_RST_N",
+        jh["JES68K_PIN_BTN_MODE_N"]:    "BTN_MODE_N",
+        jh["JES68K_PIN_DBG_UART_TX"]:   "DBG_UART_TX",
+        jh["JES68K_PIN_DBG_UART_RX"]:   "DBG_UART_RX",
+        jh["JES68K_PIN_HUB_RST_N"]:     "HUB_RST_N",
+        jh["JES68K_PIN_PIO_USB_DP"]:    "RP_HOST_DP_R",
+        jh["JES68K_PIN_PIO_USB_DM"]:    "RP_HOST_DM_R",
+        jh["JES68K_PIN_SD_MISO"]:       "SD_D0",
+        jh["JES68K_PIN_SD_CS_N"]:       "SD_D3",
+        jh["JES68K_PIN_SD_CLK"]:        "SD_CLK",
+        jh["JES68K_PIN_SD_MOSI"]:       "SD_CMD",
+        jh["JES68K_PIN_SD_CD_N"]:       "SD_CD_N",
+        jh["JES68K_PIN_BT_WL_ON"]:      "BT_WL_ON",
+        jh["JES68K_PIN_BT_WL_DIO"]:     "BT_WL_DIO",
+        jh["JES68K_PIN_BT_WL_CLK"]:     "BT_WL_CLK",
+        jh["JES68K_PIN_BT_WL_CS_N"]:    "BT_WL_CS_N",
+        jh["JES68K_PIN_LED_BT"]:        "LED_BT",
+        jh["JES68K_PIN_PWR_CC1"]:       "PWR_CC1_ADC",
+        jh["JES68K_PIN_PWR_CC2"]:       "PWR_CC2_ADC",
+        jh["JES68K_PIN_RTC_SDA"]:       "RTC_SDA",
+        jh["JES68K_PIN_RTC_SCL"]:       "RTC_SCL",
+    }, "JES-68K U_RP <-> jes68k_hw.h GPIO parity")
 
     # 1E. High-Speed Differential Pair Skew, Controlled-Impedance Width & Balanced Clock Audits
     def net_copper_len_and_min_w(net_name: str):
@@ -1334,7 +1334,7 @@ def main():
         f"V4-H2 & V4-M1: HP_OUTL/R track widths={hp_l_minw:.2f}/{hp_r_minw:.2f}mm ([0.25..0.30mm]), VBUS_RAW min_w={vbus_minw:.2f}mm (>=0.55mm)",
     )
 
-    # Dangling net & BOM/CPL parity on JES-16
+    # Dangling net & BOM/CPL parity on JES-68K
     net_pads = defaultdict(list)
     for fp in board.GetFootprints():
         for p in fp.Pads():
@@ -1342,18 +1342,18 @@ def main():
                 net_pads[p.GetNetname()].append(f"{fp.GetReference()}.{p.GetNumber()}")
     allowed_1pin = {"CPU_DBEN_N", "CPU_OCS_N", "CPU_STATUS_N", "CPU_REFILL_N"}
     dangling = {n: ps for n, ps in net_pads.items() if len(ps) < 2 and n not in allowed_1pin}
-    check(len(dangling) == 0, f"JES-16 ZERO dangling nets across {len(net_pads)} nets (found={dangling})")
-    verify_bom_and_cpl(board, BOM_PATH, CPL_PATH, VERIFIED_MPN_FOOTPRINT, 25.0, 168.0, "JES-16 Motherboard")
-    verify_pinout_json(board, PCB_PATH.replace(".kicad_pcb", "_pinout.json"), BOM_PATH, "JES-16 Motherboard")
-    verify_all_parts_on_top(board, "JES-16 Motherboard")
-    verify_drawing_marks(board, BOM_PATH, {"Y1": "1", "Y4": "1", "L_RP": "2"}, "JES-16 Motherboard")
-    verify_order_settings(board, PCB_PATH.replace(".kicad_pcb", ".kicad_pro"), "L_RP", 0.19, "JES-16 Motherboard", keepout_right=138.75)
-    verify_esd_ground_vias(board, ("D_ESD_PWR", "D_ESD_ACC"), "JES-16 Motherboard")
+    check(len(dangling) == 0, f"JES-68K ZERO dangling nets across {len(net_pads)} nets (found={dangling})")
+    verify_bom_and_cpl(board, BOM_PATH, CPL_PATH, VERIFIED_MPN_FOOTPRINT, 25.0, 168.0, "JES-68K Motherboard")
+    verify_pinout_json(board, PCB_PATH.replace(".kicad_pcb", "_pinout.json"), BOM_PATH, "JES-68K Motherboard")
+    verify_all_parts_on_top(board, "JES-68K Motherboard")
+    verify_drawing_marks(board, BOM_PATH, {"Y1": "1", "Y4": "1", "L_RP": "2"}, "JES-68K Motherboard")
+    verify_order_settings(board, PCB_PATH.replace(".kicad_pcb", ".kicad_pro"), "L_RP", 0.19, "JES-68K Motherboard", keepout_right=138.75)
+    verify_esd_ground_vias(board, ("D_ESD_PWR", "D_ESD_ACC"), "JES-68K Motherboard")
     verify_ses_shifter_supply(
         board, PCB_PATH.replace(".kicad_pcb", ".ses"),
-        [(f"U_LS{i}", n) for i in range(1, 6) for n in ("7", "18")] + [(f"C_LS{i}B", "1") for i in range(1, 6)], "JES-16 Motherboard",
+        [(f"U_LS{i}", n) for i in range(1, 6) for n in ("7", "18")] + [(f"C_LS{i}B", "1") for i in range(1, 6)], "JES-68K Motherboard",
     )
-    verify_zip_is_current(fab_export.BOARDS[0], fresh[0].result(), "JES-16 Motherboard")
+    verify_zip_is_current(fab_export.BOARDS[0], fresh[0].result(), "JES-68K Motherboard")
 
     # =========================================================================
     # 2. JES-DG64 SEGA GENESIS 64-PIN USB-C CARTRIDGE READER DOCK AUDIT

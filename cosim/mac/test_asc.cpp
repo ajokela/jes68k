@@ -1,12 +1,12 @@
-// The Mac's sound chip in the FPGA (rtl/mac/jes16_mac_asc.v) against our emulator: the same accesses, the same answers, the
+// The Mac's sound chip in the FPGA (rtl/mac/jes68k_mac_asc.v) against our emulator: the same accesses, the same answers, the
 // same samples and the same interrupts, one clock of the chip after the other.
 //
 //   test_asc <rounds> [seed]
-#include "Vjes16_mac_asc.h"
+#include "Vjes68k_mac_asc.h"
 #include "reference.h"
 extern "C" { int m68k_cycles_remaining(void) { return 0; } uint32_t m68k_pmmu_peek_pa(uint32_t a) { return a; } }
 
-static Vjes16_mac_asc d;
+static Vjes68k_mac_asc d;
 static Reference r;
 static long   round_no, samples, asked, at_once, full, empty, voices, loud;
 static bool   wants;
@@ -27,7 +27,7 @@ static void wr(int reg, uint8_t v, int tick = 0) {                              
     d.addr = reg; d.we = 1; d.wdata = v; d.tick = tick == 2; pulse(); d.cs = 1; d.tick = tick == 1; pulse(); d.we = rnd(2); d.wdata = rnd(256); r.wr(0x50014000u + reg, v);
 }
 static void compare() {                                                                 // the chip has had its tick
-    r.mac().rbv.ifr = 0; jes16_mac_asc_step(&r.mac()); const auto &a = r.mac().asc;
+    r.mac().rbv.ifr = 0; jes68k_mac_asc_step(&r.mac()); const auto &a = r.mac().asc;
     rest(30); samples++; if (a.out_l || a.out_r) loud++;
     if ((int16_t)d.out_l != a.out_l) fail("left sample", 0, (int16_t)d.out_l, a.out_l);
     if ((int16_t)d.out_r != a.out_r) fail("right sample", 0, (int16_t)d.out_r, a.out_r);
@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
     d.rst_n = 1; d.eval(); d.rst_n = 0; d.eval(); rest(2); d.rst_n = 1; rest(2);
     for (int reg = 0; reg < 0x1000; reg++) rd(reg);                                      // as it is after the FPGA has started
     for (int reg = 0x1000; reg-- > 0;) wr(reg, rnd(256));
-    d.rst_n = 0; d.eval(); rest(2); d.rst_n = 1; rest(2); jes16_mac_init(&r.mac());        // and after a reset, which leaves the two memories alone
+    d.rst_n = 0; d.eval(); rest(2); d.rst_n = 1; rest(2); jes68k_mac_init(&r.mac());        // and after a reset, which leaves the two memories alone
     for (int reg = 0x800; reg < 0x1000; reg++) rd(reg);
     wr(0x801, 1); wr(0, 200); wr(0x400, 100); tick(); tick();
     for (int i = 0; i < 0x800; i++) wr(i, rnd(256));

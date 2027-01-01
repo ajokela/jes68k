@@ -9,14 +9,14 @@
 #include <vector>
 #include "picture.h"
 extern "C" {
-#include "jes16_emu.h"
+#include "jes68k_emu.h"
 }
-static jes16_emu_t emu;
+static jes68k_emu_t emu;
 static bool emulate(const std::vector<uint8_t> &rom, int count, std::unordered_map<uint64_t, int> &seen, uint16_t (*pad)(int)) {
-    jes16_emu_init(&emu); if (!jes16_emu_boot_genesis_rom(&emu, rom.data(), rom.size())) { printf("[FAIL] not a game\n"); return false; }
+    jes68k_emu_init(&emu); if (!jes68k_emu_boot_genesis_rom(&emu, rom.data(), rom.size())) { printf("[FAIL] not a game\n"); return false; }
     std::vector<uint32_t> rgb(640 * 480);
     for (int i = 0; i < count; i++) {
-        jes16_genesis_set_pad(&emu.gen, 0, pad(i)); jes16_emu_step_frame(&emu);
+        jes68k_genesis_set_pad(&emu.gen, 0, pad(i)); jes68k_emu_step_frame(&emu);
         for (int k = 0; k < 640 * 480; k++) { uint32_t c = emu.vt.fb_rgba[k]; rgb[k] = (c & 0xFF) << 16 | (c & 0xFF00) | (c >> 16 & 0xFF); }
         seen.emplace(genesis_picture(rgb.data()), i);
     }
@@ -25,7 +25,7 @@ static bool emulate(const std::vector<uint8_t> &rom, int count, std::unordered_m
 int main(int argc, char **argv) {
     if (argc < 5) { printf("[FAIL] reference <demo|file> <pictures> <cartridge out> <list out> [buttons]\n"); return 1; }
     const int count = atoi(argv[2]); std::vector<uint8_t> rom(8 << 20);
-    if (!strcmp(argv[1], "demo")) { jes16_emu_init(&emu); jes16_emu_boot_genesis_demo(&emu); rom.assign(emu.gen.rom, emu.gen.rom + emu.gen.rom_size); }
+    if (!strcmp(argv[1], "demo")) { jes68k_emu_init(&emu); jes68k_emu_boot_genesis_demo(&emu); rom.assign(emu.gen.rom, emu.gen.rom + emu.gen.rom_size); }
     else { FILE *f = fopen(argv[1], "rb"); if (!f) { printf("[FAIL] %s is missing\n", argv[1]); return 1; } rom.resize(fread(rom.data(), 1, rom.size(), f)); fclose(f); }
     FILE *o = fopen(argv[3], "wb"); if (!o || fwrite(rom.data(), 1, rom.size(), o) != rom.size() || fclose(o)) { printf("[FAIL] cannot write %s\n", argv[3]); return 1; }
     if (!(o = fopen(argv[4], "w"))) { printf("[FAIL] cannot write %s\n", argv[4]); return 1; }
@@ -33,7 +33,7 @@ int main(int argc, char **argv) {
         std::unordered_map<uint64_t, int> seen; if (!emulate(rom, count + 120, seen, genesis_buttons)) return 1;
         for (auto &s : seen) fprintf(o, "%d %016llx\n", s.second, (unsigned long long)s.first);
     } else for (int k = 0; k < 2; k++) {
-        std::unordered_map<uint64_t, int> seen; if (!emulate(rom, count, seen, k ? +[](int) { return (uint16_t)JES16_PAD_RIGHT; } : +[](int) { return (uint16_t)0; })) return 1;
+        std::unordered_map<uint64_t, int> seen; if (!emulate(rom, count, seen, k ? +[](int) { return (uint16_t)JES68K_PAD_RIGHT; } : +[](int) { return (uint16_t)0; })) return 1;
         for (auto &s : seen) fprintf(o, "%d %016llx\n", k, (unsigned long long)s.first);
     }
     return fclose(o) ? 1 : 0;

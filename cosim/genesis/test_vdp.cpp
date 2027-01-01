@@ -1,4 +1,4 @@
-// The picture chip (rtl/genesis/jes16_gen_vdp.v) against our emulator.
+// The picture chip (rtl/genesis/jes68k_gen_vdp.v) against our emulator.
 //
 // The emulator plays a game. Every access that its CPU makes to the picture
 // chip goes to the FPGA version as well, transfers from memory included, and
@@ -13,21 +13,21 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
-#include "Vjes16_gen_vdp.h"
+#include "Vjes68k_gen_vdp.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_emu.h"
-uint16_t tap_genesis_read16(jes16_genesis_t *g, uint32_t a);
-uint8_t  tap_genesis_read8(jes16_genesis_t *g, uint32_t a);
-uint32_t tap_genesis_read32(jes16_genesis_t *g, uint32_t a);
-void tap_genesis_write16(jes16_genesis_t *g, uint32_t a, uint16_t v);
-void tap_genesis_write8(jes16_genesis_t *g, uint32_t a, uint8_t v);
-void tap_genesis_write32(jes16_genesis_t *g, uint32_t a, uint32_t v);
-void tap_genesis_render_scanline(jes16_genesis_t *g, uint16_t line, uint32_t *fb);
+#include "jes68k_emu.h"
+uint16_t tap_genesis_read16(jes68k_genesis_t *g, uint32_t a);
+uint8_t  tap_genesis_read8(jes68k_genesis_t *g, uint32_t a);
+uint32_t tap_genesis_read32(jes68k_genesis_t *g, uint32_t a);
+void tap_genesis_write16(jes68k_genesis_t *g, uint32_t a, uint16_t v);
+void tap_genesis_write8(jes68k_genesis_t *g, uint32_t a, uint8_t v);
+void tap_genesis_write32(jes68k_genesis_t *g, uint32_t a, uint32_t v);
+void tap_genesis_render_scanline(jes68k_genesis_t *g, uint16_t line, uint32_t *fb);
 }
 
-static Vjes16_gen_vdp *dut;
-static jes16_emu_t emu;
+static Vjes68k_gen_vdp *dut;
+static jes68k_emu_t emu;
 static long clocks, lines_ok, accesses, reads_ok, max_render, dma_words;
 static int  bad;
 static int  mem_wait;
@@ -39,7 +39,7 @@ static void tick() {
         if (mem_wait == 0) {
             uint32_t a = dut->dma_addr << 1;
             uint16_t w = 0;
-            if (a < 0x400000 || a >= 0xE00000) w = jes16_genesis_read16(&emu.gen, a);
+            if (a < 0x400000 || a >= 0xE00000) w = jes68k_genesis_read16(&emu.gen, a);
             dut->dma_rdata = w; dut->dma_ack = 1; dma_words++;
             mem_wait = rand() & 3;
         } else mem_wait--;
@@ -70,35 +70,35 @@ static void check_read(uint32_t a, uint16_t ref, uint16_t got) {
 }
 
 extern "C" {
-uint16_t tap_genesis_read16(jes16_genesis_t *g, uint32_t a) {
-    a &= 0xFFFFFF; uint16_t r = jes16_genesis_read16(g, a);
+uint16_t tap_genesis_read16(jes68k_genesis_t *g, uint32_t a) {
+    a &= 0xFFFFFF; uint16_t r = jes68k_genesis_read16(g, a);
     if (is_vdp(a)) check_read(a, r, access16(a, false, 3, 0));
     return r;
 }
-uint8_t tap_genesis_read8(jes16_genesis_t *g, uint32_t a) {
-    a &= 0xFFFFFF; uint8_t r = jes16_genesis_read8(g, a);
+uint8_t tap_genesis_read8(jes68k_genesis_t *g, uint32_t a) {
+    a &= 0xFFFFFF; uint8_t r = jes68k_genesis_read8(g, a);
     if (is_vdp(a)) { uint16_t w = access16(a, false, (a & 1) ? 1 : 2, 0); if ((a & 0x1F) < 4) check_read(a, r, (a & 1) ? (w & 0xFF) : (w >> 8)); }
     return r;
 }
-uint32_t tap_genesis_read32(jes16_genesis_t *g, uint32_t a) { uint32_t h = tap_genesis_read16(g, a); return (h << 16) | tap_genesis_read16(g, a + 2); }
-void tap_genesis_write16(jes16_genesis_t *g, uint32_t a, uint16_t v) {
+uint32_t tap_genesis_read32(jes68k_genesis_t *g, uint32_t a) { uint32_t h = tap_genesis_read16(g, a); return (h << 16) | tap_genesis_read16(g, a + 2); }
+void tap_genesis_write16(jes68k_genesis_t *g, uint32_t a, uint16_t v) {
     a &= 0xFFFFFF;
     if (is_vdp(a)) access16(a, true, 3, v);
-    jes16_genesis_write16(g, a, v);
+    jes68k_genesis_write16(g, a, v);
 }
-void tap_genesis_write8(jes16_genesis_t *g, uint32_t a, uint8_t v) {
+void tap_genesis_write8(jes68k_genesis_t *g, uint32_t a, uint8_t v) {
     a &= 0xFFFFFF;
     if (is_vdp(a)) access16(a, true, (a & 1) ? 1 : 2, (uint16_t)(v << 8 | v));
-    jes16_genesis_write8(g, a, v);
+    jes68k_genesis_write8(g, a, v);
 }
-void tap_genesis_write32(jes16_genesis_t *g, uint32_t a, uint32_t v) { tap_genesis_write16(g, a, v >> 16); tap_genesis_write16(g, a + 2, v); }
+void tap_genesis_write32(jes68k_genesis_t *g, uint32_t a, uint32_t v) { tap_genesis_write16(g, a, v >> 16); tap_genesis_write16(g, a + 2, v); }
 
-void tap_genesis_render_scanline(jes16_genesis_t *g, uint16_t line, uint32_t *fb) {
+void tap_genesis_render_scanline(jes68k_genesis_t *g, uint16_t line, uint32_t *fb) {
     dut->line_no = line; dut->line_start = 1; tick(); dut->line_start = 0;
     long t = 1;
     while (dut->render_busy) { tick(); if (++t > 20000) { printf("[FAIL] a line is never finished\n"); exit(1); } }
     if (t > max_render) max_render = t;
-    jes16_genesis_render_scanline(g, line, fb);
+    jes68k_genesis_render_scanline(g, line, fb);
     static const uint8_t k[8] = {0, 36, 73, 109, 146, 182, 219, 255};
     bool h40 = g->vdp.reg[12] & 1; int w = h40 ? 320 : 256, x0 = h40 ? 0 : 64;
     dut->px_buf = line & 1;
@@ -133,7 +133,7 @@ static void dma(int code, uint32_t dst, uint32_t src, int words) {
 static int rnd(int n) { return (rand() >> 4) % n; }
 
 static void random_frames(int frames) {
-    jes16_genesis_t *g = &emu.gen;
+    jes68k_genesis_t *g = &emu.gen;
     for (int f = 0; f < frames; f++) {
         for (int i = 0; i < 65536; i++) g->wram[i] = rnd(256);
         // sparse tiles, so that all layers show through one another
@@ -166,19 +166,19 @@ static void random_frames(int frames) {
 int main(int argc, char **argv) {
     const char *what = argc > 1 ? argv[1] : "random"; int frames = argc > 2 ? atoi(argv[2]) : 20;
     srand(68030);
-    jes16_emu_init(&emu);
-    dut = new Vjes16_gen_vdp;
+    jes68k_emu_init(&emu);
+    dut = new Vjes68k_gen_vdp;
     dut->rst_n = 0; for (int i = 0; i < 4; i++) tick(); dut->rst_n = 1; tick();
-    if (!strcmp(what, "random")) { jes16_emu_boot_genesis_demo(&emu); random_frames(frames); }
+    if (!strcmp(what, "random")) { jes68k_emu_boot_genesis_demo(&emu); random_frames(frames); }
     else {
         bool ok;
-        if (!strcmp(what, "demo")) ok = jes16_emu_boot_genesis_demo(&emu);
-        else { FILE *f = fopen(what, "rb"); if (!f) { printf("[FAIL] %s is missing\n", what); return 1; } std::vector<uint8_t> r(8 << 20); size_t n = fread(r.data(), 1, r.size(), f); fclose(f); ok = jes16_emu_boot_genesis_rom(&emu, r.data(), n); }
+        if (!strcmp(what, "demo")) ok = jes68k_emu_boot_genesis_demo(&emu);
+        else { FILE *f = fopen(what, "rb"); if (!f) { printf("[FAIL] %s is missing\n", what); return 1; } std::vector<uint8_t> r(8 << 20); size_t n = fread(r.data(), 1, r.size(), f); fclose(f); ok = jes68k_emu_boot_genesis_rom(&emu, r.data(), n); }
         if (!ok) { printf("[FAIL] the emulator does not start %s\n", what); return 1; }
         for (int i = 0; i < frames && bad < 20; i++) {
             int t = i % 240;
-            jes16_genesis_set_pad(&emu.gen, 0, (t >= 60 && t < 70) ? JES16_PAD_START : (t >= 120 && t < 160) ? JES16_PAD_RIGHT : (t >= 180 && t < 186) ? JES16_PAD_A : 0);
-            jes16_emu_step_frame(&emu);
+            jes68k_genesis_set_pad(&emu.gen, 0, (t >= 60 && t < 70) ? JES68K_PAD_START : (t >= 120 && t < 160) ? JES68K_PAD_RIGHT : (t >= 180 && t < 186) ? JES68K_PAD_A : 0);
+            jes68k_emu_step_frame(&emu);
         }
     }
     printf("  %s: %ld lines the same, %ld accesses, %ld answers the same, %ld words by DMA; slowest line %ld of 3200 clocks\n", what, lines_ok, accesses, reads_ok, dma_words, max_render);

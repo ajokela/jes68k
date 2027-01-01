@@ -1,5 +1,5 @@
 #include "dg64_hw.h"
-#include "../../rp2350_sysctrl/include/jes16_genesis_header.h"
+#include "../../rp2350_sysctrl/include/jes68k_genesis_header.h"
 #include <string.h>
 
 static uint16_t be16(const uint8_t *p) {

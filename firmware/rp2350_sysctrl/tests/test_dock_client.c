@@ -3,7 +3,7 @@
  * (firmware/cart_dock_genesis) run here on one end of a wire, the console's client on the other; the cartridge, the
  * wire's faults and the console's board are virtual.
  */
-#include "jes16_dock.h"
+#include "jes68k_dock.h"
 #include "virtual_board.h"
 #include "../../cart_dock_genesis/include/dg64_dock.h"
 #include <assert.h>
@@ -178,9 +178,9 @@ static int w_receive(void *ctx, uint8_t *buf, uint32_t max, uint32_t timeout_ms)
     return (int)n;
 }
 
-static const jes16_dock_io_t IO = { .send = w_send, .receive = w_receive, .ctx = NULL };
+static const jes68k_dock_io_t IO = { .send = w_send, .receive = w_receive, .ctx = NULL };
 
-static jes16_sys_state_t sys;
+static jes68k_sys_state_t sys;
 static uint32_t progress_done, progress_total, cancel_at;
 
 static bool on_progress(void *ctx, uint32_t done, uint32_t total) {
@@ -196,13 +196,13 @@ static void plug_in(void) {
     wire.connected = true;
     wire.next      = WIRE_DROP;
     dg64_dock_init(&dock, &CART_HAL, dock_send, NULL);
-    vb_reset(JES16_MODE_NETBSD_VIRT68K);
+    vb_reset(JES68K_MODE_NETBSD_VIRT68K);
     vb.rom_byte = rom_byte;
-    jes16_sys_init(&sys, &vb_hal);
+    jes68k_sys_init(&sys, &vb_hal);
     progress_done = progress_total = cancel_at = 0u;
 }
 
-static int start(jes16_dock_cart_t *c) { return jes16_dock_start(&IO, &sys, &vb_hal, &vb_ipc, c, on_progress, NULL); }
+static int start(jes68k_dock_cart_t *c) { return jes68k_dock_start(&IO, &sys, &vb_hal, &vb_ipc, c, on_progress, NULL); }
 
 static void check_rom(uint32_t size) {
     assert(vb.wrong == 0u && vb.violations == 0u);
@@ -211,10 +211,10 @@ static void check_rom(uint32_t size) {
 }
 
 static void check_ram(uint32_t first, uint32_t last, uint32_t step) {
-    for (uint32_t i = 0; i < JES16_GEN_RAM_SIZE; i++) {
+    for (uint32_t i = 0; i < JES68K_GEN_RAM_SIZE; i++) {
         uint32_t a = 0x200000u + i;
         bool fitted = last != 0u && a >= first && a <= last && ((a - first) % step) == 0u;
-        assert(vb_byte(JES16_GEN_RAM_ADDR + i) == (fitted ? cart.sram[i] : 0xFFu));
+        assert(vb_byte(JES68K_GEN_RAM_ADDR + i) == (fitted ? cart.sram[i] : 0xFFu));
     }
 }
 
@@ -226,24 +226,24 @@ static void check_params(uint32_t size, uint32_t first, uint32_t last, uint32_t 
 /* After every failure: no 5 V in the slot, CPU held, and nothing that looks like a complete game */
 static void check_failed(void) {
     assert(!cart.powered && vb.releases == 0u && vb.violations == 0u);
-    assert(vb_word(JES16_GEN_PARAM_ADDR) != JES16_GEN_PARAM_MAGIC);
+    assert(vb_word(JES68K_GEN_PARAM_ADDR) != JES68K_GEN_PARAM_MAGIC);
 }
 
 int test_dock_client_main(void) {
-    static jes16_dock_cart_t c;
+    static jes68k_dock_cart_t c;
     bool present = true;
 
     /* 1. Dock not there, dock without a cartridge */
     make_cart(0x20000u, 0u, 0u, 0u, "JUE");
     plug_in();
     wire.connected = false;
-    assert(jes16_dock_ping(&IO, &present) == JES16_DOCK_ERR_GONE && !present);
-    assert(start(&c) == JES16_DOCK_ERR_GONE);
+    assert(jes68k_dock_ping(&IO, &present) == JES68K_DOCK_ERR_GONE && !present);
+    assert(start(&c) == JES68K_DOCK_ERR_GONE);
     plug_in();
     cart.inserted = false;
-    assert(jes16_dock_ping(&IO, &present) == 0 && !present);
-    assert(jes16_dock_identify(&IO, &c) == JES16_DOCK_ERR_NO_CART);
-    assert(start(&c) == JES16_DOCK_ERR_NO_CART);
+    assert(jes68k_dock_ping(&IO, &present) == 0 && !present);
+    assert(jes68k_dock_identify(&IO, &c) == JES68K_DOCK_ERR_NO_CART);
+    assert(start(&c) == JES68K_DOCK_ERR_NO_CART);
     assert(cart.power_ons == 0u && vb.flash_loads == 0u); /* the running bitstream was not touched for nothing */
     check_failed();
     printf("  [PASS] No dock / no cartridge: said so, slot never switched on, bitstream not touched\n");
@@ -251,8 +251,8 @@ int test_dock_client_main(void) {
     /* 2. Title for the menu */
     plug_in();
     cart.inserted = true;
-    assert(jes16_dock_ping(&IO, &present) == 0 && present && cart.power_ons == 0u);
-    assert(jes16_dock_identify(&IO, &c) == 0);
+    assert(jes68k_dock_ping(&IO, &present) == 0 && present && cart.power_ons == 0u);
+    assert(jes68k_dock_identify(&IO, &c) == 0);
     assert(strcmp(c.title, "VIRTUAL THE CARTRIDGE") == 0 && c.rom_size == 0x20000u);
     assert(cart.power_ons == 1u && !cart.powered);
     printf("  [PASS] Title read for the menu, slot off again\n");
@@ -261,7 +261,7 @@ int test_dock_client_main(void) {
     make_cart(0x400000u, 0xF8u, 0x200001u, 0x20FFFFu, "U");
     plug_in();
     assert(start(&c) == 0);
-    assert(vb.running_mode == JES16_MODE_SEGA_GENESIS && sys.active_mode == JES16_MODE_SEGA_GENESIS);
+    assert(vb.running_mode == JES68K_MODE_SEGA_GENESIS && sys.active_mode == JES68K_MODE_SEGA_GENESIS);
     assert(!vb.cpu_hold && vb.releases == 1u && !vb.overlay_en && !vb.bootrom_unmap);
     assert(!cart.powered && cart.power_ons == 1u && !cart.sram_on);
     assert(c.ram_copied && c.checksum_ok && progress_done == progress_total && progress_total == 0x400000u + 0x8000u);
@@ -286,12 +286,12 @@ int test_dock_client_main(void) {
     make_cart(0x80000u, 0u, 0u, 0u, "J");
     plug_in();
     cart.pull_at_read = 100000u;
-    assert(start(&c) == JES16_DOCK_ERR_NO_CART);
+    assert(start(&c) == JES68K_DOCK_ERR_NO_CART);
     check_failed();
     make_cart(0x80000u, 0u, 0u, 0u, "J");
     plug_in();
     wire.unplug_at_reply = 200u;
-    assert(start(&c) == JES16_DOCK_ERR_GONE);
+    assert(start(&c) == JES68K_DOCK_ERR_GONE);
     check_failed();
     plug_in();
     assert(start(&c) == 0);  /* a whole game is in SDRAM, */
@@ -299,23 +299,23 @@ int test_dock_client_main(void) {
     vb.releases = 0u;
     progress_done = 0u;
     cancel_at = 0x10000u;
-    assert(start(&c) == JES16_DOCK_ERR_CANCELLED);
+    assert(start(&c) == JES68K_DOCK_ERR_CANCELLED);
     check_failed();
     printf("  [PASS] Cartridge pulled, dock unplugged, copy stopped: error, CPU held, slot off, no parameter block\n");
 
     /* 6. A dock that hangs, and one that sends rubbish without end */
     plug_in();
     wire.silent = true;
-    assert(jes16_dock_ping(&IO, &present) == JES16_DOCK_ERR_TIMEOUT && !present && wire.timeouts == 1u);
-    assert(start(&c) == JES16_DOCK_ERR_TIMEOUT && vb.now_ms < 5000u);
+    assert(jes68k_dock_ping(&IO, &present) == JES68K_DOCK_ERR_TIMEOUT && !present && wire.timeouts == 1u);
+    assert(start(&c) == JES68K_DOCK_ERR_TIMEOUT && vb.now_ms < 5000u);
     check_failed();
     wire.noise_byte = 'J';
-    assert(start(&c) == JES16_DOCK_ERR_TIMEOUT);
+    assert(start(&c) == JES68K_DOCK_ERR_TIMEOUT);
     check_failed();
     /* It fails again and again on the same block */
     plug_in();
     wire.fault_every = 1u;
-    assert(start(&c) == JES16_DOCK_ERR_TIMEOUT);
+    assert(start(&c) == JES68K_DOCK_ERR_TIMEOUT);
     check_failed();
     printf("  [PASS] Dock that hangs or sends rubbish: gives up\n");
 
@@ -323,8 +323,8 @@ int test_dock_client_main(void) {
     plug_in();
     wire.old_firmware = true;
     cart.power_ons = 0u;
-    assert(jes16_dock_ping(&IO, &present) == JES16_DOCK_ERR_WRONG && !present);
-    assert(start(&c) == JES16_DOCK_ERR_WRONG && cart.power_ons == 0u);
+    assert(jes68k_dock_ping(&IO, &present) == JES68K_DOCK_ERR_WRONG && !present);
+    assert(start(&c) == JES68K_DOCK_ERR_WRONG && cart.power_ons == 0u);
     printf("  [PASS] Dock with the first firmware is refused, slot never switched on\n");
 
     /* 7. SDRAM fault, overload, unusable headers */
@@ -332,22 +332,22 @@ int test_dock_client_main(void) {
     for (uint32_t line = 2u; line <= 16u; line++) { /* every address line that a 128 KB cartridge uses */
         plug_in();
         vb.stuck_low = 1u << line;
-        assert(start(&c) == JES16_DOCK_ERR_SDRAM);
+        assert(start(&c) == JES68K_DOCK_ERR_SDRAM);
         check_failed();
     }
     make_cart(0x80000u, 0u, 0u, 0u, "J");
     plug_in();
     cart.fault = true;
-    assert(start(&c) == JES16_DOCK_ERR_FAULT);
+    assert(start(&c) == JES68K_DOCK_ERR_FAULT);
     check_failed();
     cart.fault = false;
     plug_in();
     put_be32(cart.header + 0xA4, 0xFFu);
-    assert(start(&c) == JES16_DOCK_ERR_BAD_SIZE);
+    assert(start(&c) == JES68K_DOCK_ERR_BAD_SIZE);
     check_failed();
     memcpy(cart.header, "NINTENDO", 8);
     plug_in();
-    assert(start(&c) == JES16_DOCK_ERR_BAD_HEADER);
+    assert(start(&c) == JES68K_DOCK_ERR_BAD_HEADER);
     check_failed();
     printf("  [PASS] Stuck SDRAM address lines, overloaded slot, wrong size and wrong header refused\n");
 
@@ -376,7 +376,7 @@ int test_dock_client_main(void) {
     assert(sys.fpga_used);
     vb.releases = 0u;
     progress_done = 0u;
-    assert(jes16_ipc_acquire_cpu_hold(&vb_ipc, vb_hal.delay_ms, 25u) && start(&c) == 0);
+    assert(jes68k_ipc_acquire_cpu_hold(&vb_ipc, vb_hal.delay_ms, 25u) && start(&c) == 0);
     assert(vb.flash_loads == loads && vb.configs == configs + 1u && vb.releases == 1u);
     check_params(0x20000u, 0u, 0u, 0u);
     printf("  [PASS] Same cartridge again: FPGA starts fresh from its flash, flash not written\n");

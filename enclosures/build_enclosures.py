@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compile all JES-16 (Mini Mac IIci Snow White) and JES-DG64 (Sega Genesis Dock)
+Compile all JES-68K (Mini Mac IIci Snow White) and JES-DG64 (Sega Genesis Dock)
 parametric OpenSCAD enclosures into watertight STLs and studio preview PNGs.
 """
 
@@ -17,7 +17,7 @@ os.makedirs(STL_DIR, exist_ok=True)
 os.makedirs(RND_DIR, exist_ok=True)
 
 TARGETS = [
-    ("jes16_console_case.scad", "jes16_console", "80,59,18,62,0,26,390", "80,59,18,58,0,206,390"),
+    ("jes68k_console_case.scad", "jes68k_console", "80,59,18,62,0,26,390", "80,59,18,58,0,206,390"),
     ("jes_dg64_dock_case.scad", "jes_dg64_dock", "64,39,14,62,0,24,310", "64,39,14,58,0,204,310"),
 ]
 

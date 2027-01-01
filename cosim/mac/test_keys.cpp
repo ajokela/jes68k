@@ -1,14 +1,14 @@
-// The way of a key from a USB or Bluetooth keyboard to the Mac: the firmware's own number for it (jes16_hid_to_evdev), then
-// rtl/mac/jes16_mac_keys.v, and it has to be the key that Apple's keyboard would send. Then mouse, buttons and Caps Lock.
-#include "Vjes16_mac_keys.h"
+// The way of a key from a USB or Bluetooth keyboard to the Mac: the firmware's own number for it (jes68k_hid_to_evdev), then
+// rtl/mac/jes68k_mac_keys.v, and it has to be the key that Apple's keyboard would send. Then mouse, buttons and Caps Lock.
+#include "Vjes68k_mac_keys.h"
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <string>
 extern "C" {
-#include "jes16_hid_kbd.h"
+#include "jes68k_hid_kbd.h"
 }
-static Vjes16_mac_keys d;
+static Vjes68k_mac_keys d;
 [[noreturn]] static void fail(const std::string &what, int is, int want) { std::fprintf(stderr, "[FAIL] Mac, input: %s: %X instead of %X\n", what.c_str(), is, want); std::exit(1); }
 struct Out { int keys = 0, key = 0, moves = 0, x = 0, y = 0, buttons = 0, button = 0; };
 static Out event(uint32_t type, uint32_t code, int value) {
@@ -39,7 +39,7 @@ int main() {
         { "right Alt", { 230, 0x3A } }, { "right Windows", { 231, 0x37 } } };
     bool known[1024] = {}; int silent = 0;
     for (auto &k : keys) {
-        const int code = jes16_hid_to_evdev(k.second.first); if (!code) { std::printf("  (the firmware has no number for %s)\n", k.first.c_str()); silent++; continue; }
+        const int code = jes68k_hid_to_evdev(k.second.first); if (!code) { std::printf("  (the firmware has no number for %s)\n", k.first.c_str()); silent++; continue; }
         known[code] = true; Out o = event(1, code, 1); if (o.keys != 1 || o.key != k.second.second) fail(k.first + ", pressed", o.keys << 8 | o.key, 0x100 | k.second.second);
         o = event(1, code, 2); if (o.keys) fail(k.first + ", repeated by the keyboard: the Mac does that itself", o.keys, 0);
         o = event(1, code, 0); if (o.keys != 1 || o.key != (0x80 | k.second.second)) fail(k.first + ", released", o.keys << 8 | o.key, 0x180 | k.second.second);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-JES-16 (jes68k) — Open-Source / Freeware Sega Genesis Homebrew Fetcher
+JES-68K — Open-Source / Freeware Sega Genesis Homebrew Fetcher
 Downloads verified free/open-source Mega Drive / Sega Genesis homebrew ROMs
 into `emulator/web/os/genesis/` (gzipped for fast web delivery) so visitors
 on jes68k.jes.quest can play real 16-bit Genesis games legally in one click!

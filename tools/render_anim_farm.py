@@ -4,9 +4,9 @@ Multi-Node GPU Blender 5.2 Distributed Animation Render Farm + FFmpeg MP4 Encode
 =================================================================================
 Distributes Cycles animation frames across local Blender GPU (Apple Metal / CUDA / HIP)
 and optional SSH worker nodes configured via environment variables:
-  - JES16_HIP_HOST     (e.g. user@hip-node)    + JES16_HIP_BLENDER  (default: /usr/local/bin/blender)
-  - JES16_CUDA_HOST    (e.g. user@cuda-node)   + JES16_CUDA_BLENDER (default: blender)
-  - JES16_CUDA_GPUS    (default: 4)
+  - JES68K_HIP_HOST     (e.g. user@hip-node)    + JES68K_HIP_BLENDER  (default: /usr/local/bin/blender)
+  - JES68K_CUDA_HOST    (e.g. user@cuda-node)   + JES68K_CUDA_BLENDER (default: blender)
+  - JES68K_CUDA_GPUS    (default: 4)
 
 Each worker runs headless Blender 5.2 using tools/blender_gpu.py for exact GPU selection,
 skips any frame PNG already on disk (safe resume!), syncs finished frames back locally,
@@ -27,18 +27,18 @@ import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-BLEND_FILE = REPO_ROOT / "blender" / "jes16_6layer_anim_720p.blend"
+BLEND_FILE = REPO_ROOT / "blender" / "jes68k_6layer_anim_720p.blend"
 GPU_SCRIPT = REPO_ROOT / "tools" / "blender_gpu.py"
 FRAMES_DIR = REPO_ROOT / "blender" / "anim_frames_720p"
-MP4_OUT = REPO_ROOT / "blender" / "renders" / "jes16_6layer_exploded_720p.mp4"
+MP4_OUT = REPO_ROOT / "blender" / "renders" / "jes68k_6layer_exploded_720p.mp4"
 
 LOCAL_BLENDER = os.environ.get("BLENDER_BIN", "/Applications/Blender.app/Contents/MacOS/Blender")
-HIP_HOST = os.environ.get("JES16_HIP_HOST", "").strip()
-HIP_BLENDER = os.environ.get("JES16_HIP_BLENDER", "/usr/local/bin/blender")
-CUDA_HOST = os.environ.get("JES16_CUDA_HOST", "").strip()
-CUDA_BLENDER = os.environ.get("JES16_CUDA_BLENDER", "blender")
-CUDA_GPUS = int(os.environ.get("JES16_CUDA_GPUS", "4"))
-REMOTE_DIR = "/tmp/jes16_anim_720p"
+HIP_HOST = os.environ.get("JES68K_HIP_HOST", "").strip()
+HIP_BLENDER = os.environ.get("JES68K_HIP_BLENDER", "/usr/local/bin/blender")
+CUDA_HOST = os.environ.get("JES68K_CUDA_HOST", "").strip()
+CUDA_BLENDER = os.environ.get("JES68K_CUDA_BLENDER", "blender")
+CUDA_GPUS = int(os.environ.get("JES68K_CUDA_GPUS", "4"))
+REMOTE_DIR = "/tmp/jes68k_anim_720p"
 
 # Small Python runner executed inside Blender on every worker to enable exact GPU & render [f_start..f_end]
 WORKER_PY = r"""
@@ -77,7 +77,7 @@ for f in range(f_start, f_end + 1):
 
 
 def stage_remote(host: str):
-    """Upload the packed .blend, blender_gpu.py, and worker runner to remote /tmp/jes16_anim_720p."""
+    """Upload the packed .blend, blender_gpu.py, and worker runner to remote /tmp/jes68k_anim_720p."""
     subprocess.run(["ssh", "-o", "ConnectTimeout=5", host, f"mkdir -p {REMOTE_DIR}/frames"], check=True)
     runner_local = FRAMES_DIR / "_worker_render.py"
     FRAMES_DIR.mkdir(parents=True, exist_ok=True)
@@ -296,11 +296,11 @@ def render_farm(total_frames: int = 300, use_hip: bool = True, use_cuda: bool = 
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description="JES-16 Multi-Node GPU 720p Animation Render Farm")
+    p = argparse.ArgumentParser(description="JES-68K Multi-Node GPU 720p Animation Render Farm")
     p.add_argument("--bench", action="store_true", help="Only run 1-frame benchmark on configured nodes")
     p.add_argument("--frames", type=int, default=300)
-    p.add_argument("--no-hip", action="store_true", help="Disable remote HIP worker (JES16_HIP_HOST)")
-    p.add_argument("--no-cuda", action="store_true", help="Disable remote CUDA worker (JES16_CUDA_HOST)")
+    p.add_argument("--no-hip", action="store_true", help="Disable remote HIP worker (JES68K_HIP_HOST)")
+    p.add_argument("--no-cuda", action="store_true", help="Disable remote CUDA worker (JES68K_CUDA_HOST)")
     args = p.parse_args()
 
     if args.bench:

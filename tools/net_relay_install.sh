@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs the restricted public network relay on its server. Run as root ON THE SERVER:
 #
-#   sudo bash net_relay_install.sh jes16_dev_server.py "ORIGIN ..." "TELNET_HOST ..." "OWN_PUBLIC_ADDRESS ..."
+#   sudo bash net_relay_install.sh jes68k_dev_server.py "ORIGIN ..." "TELNET_HOST ..." "OWN_PUBLIC_ADDRESS ..."
 #
 # The server's own start-up script writes jes16-relay.service again at every boot. Everything here therefore
 # goes into files of its own: a systemd drop-in, a firewall table and a second copy of the program.

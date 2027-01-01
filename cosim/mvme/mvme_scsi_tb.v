@@ -1,4 +1,4 @@
-// The SCSI chip with its DMA behind the PCC, as in rtl/mvme/jes16_mvme_core.v, for cosim/mvme/test_scsi.cpp, which is the
+// The SCSI chip with its DMA behind the PCC, as in rtl/mvme/jes68k_mvme_core.v, for cosim/mvme/test_scsi.cpp, which is the
 // memory and the disk
 `timescale 1ns/1ps
 module mvme_scsi_tb (
@@ -28,13 +28,13 @@ module mvme_scsi_tb (
     wire        sbic_int, dma_start, dma_done;
     wire [31:0] dma_table, dma_addr, dma_count;
     wire [7:0]  dma_csr;
-    jes16_mvme_pcc u_pcc (
+    jes68k_mvme_pcc u_pcc (
         .clk(clk), .rst_n(rst_n), .tick_160k(1'b0),
         .cs(pcc_cs), .we(we), .addr(addr), .be(be), .wdata(wdata), .rdata(pcc_rdata),
         .scc_irq(1'b0), .lance_irq(1'b0), .sbic_int(sbic_int),
         .dma_start(dma_start), .dma_done(dma_done), .dma_table(dma_table), .dma_addr(dma_addr), .dma_count(dma_count), .dma_csr(dma_csr),
         .ipl(), .iack_level(3'd0), .iack_valid(), .iack_vector());
-    jes16_wd33c93 #(.THINKS(13'd200)) u_wd (
+    jes68k_wd33c93 #(.THINKS(13'd200)) u_wd (
         .clk(clk), .rst_n(rst_n), .cs(wd_cs), .we(we), .addr(wd_addr), .wdata(wdata[7:0]), .rdata(wd_rdata),
         .int_pin(sbic_int),
         .dma_start(dma_start), .dma_table(dma_table), .dma_addr(dma_addr), .dma_count(dma_count), .dma_csr(dma_csr), .dma_done(dma_done),

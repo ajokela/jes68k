@@ -35,10 +35,10 @@ static void tick_e() { d.tick_e = 1; pulse(); pulse(); r.tick_e(); }
 static int  frames;
 static void tick_60() {
     d.tick_60 = 1; if (++frames == 60) { frames = 0; d.tick_1 = 1; }
-    pulse(); pulse(); jes16_mac_vbl_tick(&r.mac());
+    pulse(); pulse(); jes68k_mac_vbl_tick(&r.mac());
 }
 static void compare() {
-    if (d.irq != (jes16_mac_active_ipl(&r.mac()) == 1)) fail("the VIA's interrupt", 0, d.irq, !d.irq);
+    if (d.irq != (jes68k_mac_active_ipl(&r.mac()) == 1)) fail("the VIA's interrupt", 0, d.irq, !d.irq);
     if (d.seconds != r.mac().rtc.seconds) fail("seconds", 0, d.seconds, r.mac().rtc.seconds);
     if (std::memcmp(pram, r.mac().rtc.pram, 256)) for (int i = 0; i < 256; i++) if (pram[i] != r.mac().rtc.pram[i]) fail("settings memory", i, pram[i], r.mac().rtc.pram[i]);
 }
@@ -89,9 +89,9 @@ int main(int argc, char **argv) {
     // Keyboard and mouse: what they are, a key, a movement larger than one packet, and who asks when nobody was asked
     auto packet = [&](uint8_t cmd, std::vector<uint8_t> want) { const auto g = talk(cmd); if (g != want) fail("desktop bus, length of the answer", cmd, g.size(), want.size()); };
     packet(0x2F, { 0x62, 2 }); packet(0x3F, { 0x63, 1 }); packet(0x4F, {}); packet(0x2C, {});
-    auto key = [&](uint8_t k) { d.key_valid = 1; d.key = k; pulse(); pulse(); jes16_mac_adb_key(&r.mac(), k, !(k & 0x80)); };
-    auto move = [&](int x, int y) { d.move_valid = 1; d.move_x = x; d.move_y = y; pulse(); pulse(); jes16_mac_adb_mouse(&r.mac(), x, y, -1); };
-    auto button = [&](bool b) { d.button_valid = 1; d.button = b; pulse(); pulse(); jes16_mac_adb_mouse(&r.mac(), 0, 0, b); };
+    auto key = [&](uint8_t k) { d.key_valid = 1; d.key = k; pulse(); pulse(); jes68k_mac_adb_key(&r.mac(), k, !(k & 0x80)); };
+    auto move = [&](int x, int y) { d.move_valid = 1; d.move_x = x; d.move_y = y; pulse(); pulse(); jes68k_mac_adb_mouse(&r.mac(), x, y, -1); };
+    auto button = [&](bool b) { d.button_valid = 1; d.button = b; pulse(); pulse(); jes68k_mac_adb_mouse(&r.mac(), 0, 0, b); };
     key(0x00); key(0x80); key(0x24); if (rd(0) & 8) fail("no service request", 0, 8, 0);
     packet(0x2C, { 0x00, 0x80 }); packet(0x2C, { 0x24, 0xFF }); packet(0x2C, {});
     move(100, -70); button(true); packet(0x3C, { 0x40, 0xBF }); packet(0x3C, { 0x7A, 0xA5 }); packet(0x3C, {});
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
     // An interrupt that arrives in the same clock as its flag is cleared must not get lost
     wr(14, 0x7F); wr(14, 0x82); wr(13, 0x7F);
     d.cs = 1; d.we = 1; d.addr = 13; d.wdata = 0x02; d.tick_60 = 1; pulse(); pulse(); if (!d.irq) fail("an interrupt is lost", 13, 0, 1);
-    jes16_mac_vbl_tick(&r.mac()); if (++frames == 60) { frames = 0; d.tick_1 = 1; pulse(); }
+    jes68k_mac_vbl_tick(&r.mac()); if (++frames == 60) { frames = 0; d.tick_1 = 1; pulse(); }
     settle(); compare();
 
     // Everything in any order

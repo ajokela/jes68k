@@ -6,7 +6,7 @@
 
 /*
  * JECD (Joki Entertainment Cartridge Dock) USB-C Binary Framing Protocol
- * Shared across JES-01 (JES-DN72 NES, JES-DS50 SMS) and JES-16 (JES-DG64 Genesis).
+ * Shared across JES-01 (JES-DN72 NES, JES-DS50 SMS) and JES-68K (JES-DG64 Genesis).
  *
  * Frame layout:
  *   [0..3]  Magic "JECD" (0x4A 0x45 0x43 0x44)

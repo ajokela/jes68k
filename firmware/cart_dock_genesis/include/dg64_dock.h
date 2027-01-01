@@ -6,7 +6,7 @@
 
 /*
  * JECD command handler of the dock, without any hardware or USB in it: main_pico.c feeds it, and so do the tests,
- * which also connect it to the console's client (rp2350_sysctrl/src/jes16_dock.c).
+ * which also connect it to the console's client (rp2350_sysctrl/src/jes68k_dock.c).
  */
 
 #define DG64_IDLE_OFF_MS       5000u /* 5 V off when the host stops asking without a POWER_OFF */

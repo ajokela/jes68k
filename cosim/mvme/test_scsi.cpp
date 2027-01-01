@@ -1,4 +1,4 @@
-// The WD33C93 with the SCSI disk behind it and the PCC's DMA (rtl/mvme/jes16_wd33c93.v) against our emulator's model.
+// The WD33C93 with the SCSI disk behind it and the PCC's DMA (rtl/mvme/jes68k_wd33c93.v) against our emulator's model.
 // Both get the same SCSI commands, step by step as a driver issues them, with random disks, commands, lengths and DMA
 // tables. The chip's status after every step, the DMA's registers, memory and the disk have to agree.
 //
@@ -11,13 +11,13 @@
 #include "Vmvme_scsi_tb.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_emu.h"
-#include "jes16_mvme147.h"
+#include "jes68k_emu.h"
+#include "jes68k_mvme147.h"
 #include "m68k.h"
 }
 
 static Vmvme_scsi_tb d;
-static jes16_emu_t *emu;
+static jes68k_emu_t *emu;
 static const uint32_t SECTORS = 4096, WINDOW = 1u << 20;       // disk; the memory that commands use
 static std::vector<uint8_t> disk(SECTORS * 512);
 static std::vector<uint8_t> ram(WINDOW);
@@ -77,15 +77,15 @@ static uint8_t wd(bool we, int reg, uint8_t v = 0) {
 }
 static void set_reg(uint8_t r, uint8_t v) {
     wd(true, 0, r); wd(true, 1, v);
-    jes16_mvme147_write8(emu, 0xFFFE4000u, r); jes16_mvme147_write8(emu, 0xFFFE4001u, v);
+    jes68k_mvme147_write8(emu, 0xFFFE4000u, r); jes68k_mvme147_write8(emu, 0xFFFE4001u, v);
 }
 static void set_count(uint32_t n) {                            // three registers in a row
-    wd(true, 0, 18); jes16_mvme147_write8(emu, 0xFFFE4000u, 18);
-    for (int s = 16; s >= 0; s -= 8) { wd(true, 1, n >> s); jes16_mvme147_write8(emu, 0xFFFE4001u, n >> s); }
+    wd(true, 0, 18); jes68k_mvme147_write8(emu, 0xFFFE4000u, 18);
+    for (int s = 16; s >= 0; s -= 8) { wd(true, 1, n >> s); jes68k_mvme147_write8(emu, 0xFFFE4001u, n >> s); }
 }
 static uint8_t get_reg(uint8_t r) {
-    wd(true, 0, r); jes16_mvme147_write8(emu, 0xFFFE4000u, r);
-    const uint8_t is = wd(false, 1), want = jes16_mvme147_read8(emu, 0xFFFE4001u);
+    wd(true, 0, r); jes68k_mvme147_write8(emu, 0xFFFE4000u, r);
+    const uint8_t is = wd(false, 1), want = jes68k_mvme147_read8(emu, 0xFFFE4001u);
     if (is != want) differ(("register " + std::to_string(r) + " is").c_str(), is, want);
     return is;
 }
@@ -95,22 +95,22 @@ static void settle() {                                         // until neither 
         if (n > 20000000) differ("still busy with phase", 0, emu->mvme.wd.phase);
     }
     emu->total_cycles += 1000;
-    jes16_mvme147_tick_cycles(emu, 0);
+    jes68k_mvme147_tick_cycles(emu, 0);
 }
 // After every step: status, interrupt, DMA. Returns the chip's status register, or -1 if it has nothing to say.
 static int finish(const char *what) {
     step = what; settle();
-    const uint8_t is = wd(false, 0), want = jes16_mvme147_read8(emu, 0xFFFE4000u);
+    const uint8_t is = wd(false, 0), want = jes68k_mvme147_read8(emu, 0xFFFE4000u);
     if (is != want) differ("ASR", is, want);
     for (uint32_t r : { 0x20u, 0x21u, 0x2Au }) {
-        const uint32_t p = pcc(false, r, 1), q = jes16_mvme147_read8(emu, 0xFFFE1000u + r);
+        const uint32_t p = pcc(false, r, 1), q = jes68k_mvme147_read8(emu, 0xFFFE1000u + r);
         if (p != q) differ(("PCC register " + std::to_string(r) + " is").c_str(), p, q);
     }
     get_reg(18); get_reg(19); get_reg(20);
     if (!(want & 0x80)) return -1;
     const int csr = get_reg(23);
     if (wd(false, 0) & 0x80) differ("the interrupt stays after reading the status", 1, 0);
-    pcc(true, 0x2A, 1, 0x8C); jes16_mvme147_write8(emu, 0xFFFE102Au, 0x8C);
+    pcc(true, 0x2A, 1, 0x8C); jes68k_mvme147_write8(emu, 0xFFFE102Au, 0x8C);
     return csr;
 }
 static void command(uint8_t c) { set_reg(24, c); }
@@ -152,13 +152,13 @@ static void by_dma(bool to_disk) {
         const uint32_t w[2] = { a, len | (i < segments - 1 ? 0x80000000u : 0) };
         for (int k = 0; k < 8; k++) { const uint8_t b = w[k / 4] >> (24 - 8 * (k & 3)); ram[entries + 8 * i + k] = b; emu->ram[entries + 8 * i + k] = b; }
     }
-    for (int i = 0; i < 3; i++) { pcc(true, 4 * i, 4, regs[i]); jes16_mvme147_write32(emu, 0xFFFE1000u + 4 * i, regs[i]); }
+    for (int i = 0; i < 3; i++) { pcc(true, 4 * i, 4, regs[i]); jes68k_mvme147_write32(emu, 0xFFFE1000u + 4 * i, regs[i]); }
     const uint8_t go = 1 | (table ? 2 : 0) | (to_disk ? 4 : 0);
     const uint32_t before = left();
-    pcc(true, 0x21, 1, go); jes16_mvme147_write8(emu, 0xFFFE1021u, go);
+    pcc(true, 0x21, 1, go); jes68k_mvme147_write8(emu, 0xFFFE1021u, go);
     finish("DMA");
     dma_bytes += before - left();
-    pcc(true, 0x20, 1, 0x8C); jes16_mvme147_write8(emu, 0xFFFE1020u, 0x8C);
+    pcc(true, 0x20, 1, 0x8C); jes68k_mvme147_write8(emu, 0xFFFE1020u, 0x8C);
     if (std::memcmp(ram.data(), emu->ram, WINDOW)) {
         uint32_t a = 0; while (ram[a] == emu->ram[a]) a++;
         differ(("memory at " + std::to_string(a) + " is").c_str(), ram[a], emu->ram[a]);
@@ -266,12 +266,12 @@ static void bad_card() {
 int main(int argc, char **argv) {
     const uint64_t count = argc > 1 ? std::strtoull(argv[1], nullptr, 0) : 1000;
     std::srand(argc > 2 ? std::atoi(argv[2]) : 1);
-    emu = (jes16_emu_t *)std::calloc(1, sizeof *emu);
-    jes16_emu_init(emu);
+    emu = (jes68k_emu_t *)std::calloc(1, sizeof *emu);
+    jes68k_emu_init(emu);
     for (auto &b : disk) b = rnd(256);
-    jes16_emu_attach_disk(emu, disk.data(), disk.size());
-    jes16_mvme147_reset(emu);
-    jes16_emu_set_mode(emu, JES16_EMU_MODE_MVME147);
+    jes68k_emu_attach_disk(emu, disk.data(), disk.size());
+    jes68k_mvme147_reset(emu);
+    jes68k_emu_set_mode(emu, JES68K_EMU_MODE_MVME147);
     std::memset(emu->ram, 0, WINDOW);
     d.disk_secs = SECTORS; d.disk_ready = 1; d.rst_n = 0; clk(); clk(); d.rst_n = 1; clk();
     set_reg(0, 0x0F); command(0x00);
@@ -279,8 +279,8 @@ int main(int argc, char **argv) {
     for (; commands < count; commands++) one_command();
     std::vector<uint8_t> want(512);
     for (uint32_t s = 0; s < SECTORS; s++) {
-        const uint32_t off = s * 512, ci = off >> JES16_DISK_CHUNK_SHIFT;
-        if (emu->blk.disk_chunks[ci]) std::memcpy(want.data(), emu->blk.disk_chunks[ci] + (off & (JES16_DISK_CHUNK_SIZE - 1)), 512); else std::memset(want.data(), 0, 512);
+        const uint32_t off = s * 512, ci = off >> JES68K_DISK_CHUNK_SHIFT;
+        if (emu->blk.disk_chunks[ci]) std::memcpy(want.data(), emu->blk.disk_chunks[ci] + (off & (JES68K_DISK_CHUNK_SIZE - 1)), 512); else std::memset(want.data(), 0, 512);
         if (std::memcmp(want.data(), &disk[off], 512)) differ("the disk differs in sector", s, s);
     }
     bad_card();

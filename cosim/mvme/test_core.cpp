@@ -1,6 +1,6 @@
-// The MVME147 in the FPGA (rtl/mvme/jes16_mvme_core.v) with the virtual MC68030 and MC68882 on its pins. Memory, disk,
+// The MVME147 in the FPGA (rtl/mvme/jes68k_mvme_core.v) with the virtual MC68030 and MC68882 on its pins. Memory, disk,
 // network and console are played here; the whole board with its real SD card and Ethernet interface is in
-// cosim/jes16_full_cosim.cpp.
+// cosim/jes68k_full_cosim.cpp.
 //
 //   test_core bus <accesses> [seed]                    every address: who answers, with what, and who does not
 //   test_core boot <OPENBSD.BIN> <MVMEROM.BIN> <disk>  the real kernel from its first instruction to a shell
@@ -9,16 +9,16 @@
 #include <fstream>
 #include <map>
 #include <string>
-#include "Vjes16_mvme_core.h"
-#include "Vjes16_mvme_core___024root.h"
+#include "Vjes68k_mvme_core.h"
+#include "Vjes68k_mvme_core___024root.h"
 #include "../chips/core_pins.h"
 #include "../chips/mc68882.h"
-#include "../../boot/mvme147_rom/jes16_mvme147_rom.h"
+#include "../../boot/mvme147_rom/jes68k_mvme147_rom.h"
 extern "C" {
 #include "m68k.h"
 }
 
-static Vjes16_mvme_core d;
+static Vjes68k_mvme_core d;
 static std::vector<uint32_t> sdram(0x02002000u / 4);                    // 32 MB, ROM, NVRAM
 static std::vector<uint8_t>  disk, buffer(512), tx_frame(2048), rx_frame(2048);
 static std::deque<uint8_t>   typed;
@@ -26,7 +26,7 @@ static std::string           console;
 static uint64_t clocks, sectors_read, sectors_written, frames;
 static int  mem_wait[3], disk_wait, tx_time, type_wait;
 static bool fpu_there = true;
-#define CORE(x) (d.rootp->jes16_mvme_core__DOT__##x)
+#define CORE(x) (d.rootp->jes68k_mvme_core__DOT__##x)
 
 [[noreturn]] static void fail(const char *what, uint32_t a = 0, uint32_t is = 0, uint32_t want = 0) {
     std::fprintf(stderr, "[FAIL] MVME147: %s, address %08X: %08X instead of %08X\n", what, a, is, want); std::_Exit(1);
@@ -71,7 +71,7 @@ static void after() {
 
 // Both chips on the core's pins. The board's logic gives the 68882 its cycles (function code 7, coprocessor 1); the core
 // must stay out of them.
-struct Machine : CorePins<Vjes16_mvme_core> {
+struct Machine : CorePins<Vjes68k_mvme_core> {
     Mc68882 fpu{ corner().addr ? Mc68882::SLOW : Mc68882::FAST };
     Machine() : CorePins(::d, ::before, ::after) {
         coprocessor = [this](bool clk) {
@@ -101,7 +101,7 @@ static uint32_t in_sdram(uint32_t a, int n) { uint32_t v = 0; for (int i = 0; i 
 static int bus(long count) {
     static Machine m;
     for (auto &w : sdram) w = (uint32_t)std::rand() * 65537u;
-    load({ JES16_MVME147_ROM_IMAGE, JES16_MVME147_ROM_IMAGE + sizeof JES16_MVME147_ROM_IMAGE }, 0x02000000u);
+    load({ JES68K_MVME147_ROM_IMAGE, JES68K_MVME147_ROM_IMAGE + sizeof JES68K_MVME147_ROM_IMAGE }, 0x02000000u);
     d.disk_ready = 1; d.disk_secs = 1000; disk.resize(512000);
     d.rst_n = d.rst_bus_n = 0; d.hold = 1; m.tick(); d.rst_n = d.rst_bus_n = 1; m.only_the_test(); m.tick(); d.hold = 0; m.tick();
     Mc68030 &c = m.cpu;

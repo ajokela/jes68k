@@ -78,7 +78,7 @@
       (place C6 129000 -56500 front 90 (PN 100nF))
       (place C4 112500 -56500 front 90 (PN 4.7uF))
     )
-    (component JES16_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical
+    (component JES68K_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical
       (place J_CART 99000 -106000 front 0 (PN GENESIS_64PIN_2.54MM))
     )
     (component R_0603_1608Metric
@@ -189,7 +189,7 @@
       (pin RoundRect[T]Pad_900.000000x950.000000_225.856000_um_0.000000_0 1 -775 0)
       (pin RoundRect[T]Pad_900.000000x950.000000_225.856000_um_0.000000_0 2 775 0)
     )
-    (image JES16_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical
+    (image JES68K_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical
       (outline (polygon signal 0  45195 -5195  -45195 -5195  -45195 5195  45195 5195))
       (outline (path signal 120  -44500 -4700  -44500 4700))
       (outline (path signal 120  44500 -4700  -44500 -4700))

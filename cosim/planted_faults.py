@@ -19,7 +19,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BRIDGE = "rtl/jes16_m68030_virt68k_bridge.v"
+BRIDGE = "rtl/jes68k_m68030_virt68k_bridge.v"
 
 # name: (what is wrong, file, text in it, text instead)
 FAULTS = {
@@ -45,7 +45,7 @@ FAULTS = {
                 "assign fpga_avec_n     = (!cpu_isolate && !fpga_as_n && is_iack) ? 1'b0 : 1'b1;", "assign fpga_avec_n     = 1'b1;"),
     "fpu-too": ("the FPGA answers the coprocessor's cycles as well", BRIDGE,
                 "if (!as_n_s && !ds_n_s && !is_iack && !is_fpu_cycle) begin", "if (!as_n_s && !ds_n_s && !is_iack) begin"),
-    "one-clock": ("the 100 MHz part takes every one of its clocks for one of the 50 MHz part", "rtl/jes16_ecp5_top.v",
+    "one-clock": ("the 100 MHz part takes every one of its clocks for one of the 50 MHz part", "rtl/jes68k_ecp5_top.v",
                   "    wire clk_50m_tick_100m = (half_tog_50m == half_tog_100m);\n", "    wire clk_50m_tick_100m = 1'b1;\n"),
 }
 
@@ -77,7 +77,7 @@ def notices(name, tree, limit):
             sys.exit(f"{name}: does not build\n{build.stderr[-2000:]}")
         for corner in ("slow", "skewed", "fast") if os.path.isdir(os.path.join(tree, "cosim", "chips")) else ("",):
             try:
-                run = subprocess.run([os.path.join(folder, "board_vdir", "Vjes16_board_tb")], cwd=folder, capture_output=True, text=True,
+                run = subprocess.run([os.path.join(folder, "board_vdir", "Vjes68k_board_tb")], cwd=folder, capture_output=True, text=True,
                                      errors="replace", timeout=limit, check=False, env={**os.environ, "COSIM_CORNER": corner})
             except subprocess.TimeoutExpired:
                 return True, f"{corner} corner, no end after {limit} s"

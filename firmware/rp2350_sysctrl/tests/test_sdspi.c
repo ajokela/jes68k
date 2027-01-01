@@ -1,5 +1,5 @@
 /* The microSD card on the SPI bus: a card that answers byte by byte, also a slow, a small, a locked and a dying one */
-#include "jes16_sdspi.h"
+#include "jes68k_sdspi.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -66,34 +66,34 @@ static void fast(void *ctx) { (void)ctx; CHECK(c.awake); c.fast = true; }
 static uint32_t ms(void *ctx) { (void)ctx; return c.ms++; }
 static void idle(void *ctx) { (void)ctx; c.idles++; }
 
-static jes16_sd_t card(bool sdhc) {
+static jes68k_sd_t card(bool sdhc) {
     memset(&c, 0, sizeof(c));
     c.in = true; c.sdhc = sdhc;
     for (uint32_t i = 0; i < sizeof(c.img); i++) c.img[i] = (uint8_t)(i * 31u + (i >> 9));
-    return (jes16_sd_t){ .xfer = xfer, .select = sel, .fast = fast, .now_ms = ms, .idle = idle };
+    return (jes68k_sd_t){ .xfer = xfer, .select = sel, .fast = fast, .now_ms = ms, .idle = idle };
 }
 
 int main(void) {
     static uint8_t in[512], out[512];
     for (int i = 0; i < 512; i++) in[i] = (uint8_t)(i * 7 + 0x5A);
     for (int k = 0; k < 2; k++) {
-        jes16_sd_t sd = card(k == 1);
+        jes68k_sd_t sd = card(k == 1);
         c.slow_start = 5; c.busy = 300;
-        CHECK(jes16_sd_start(&sd) == 0 && sd.sdhc == (k == 1) && c.fast && !c.cs && c.idles >= 5);
-        CHECK(jes16_sd_read(&sd, 9, out) == 0 && !memcmp(out, &c.img[9 * 512], 512) && !c.cs);
+        CHECK(jes68k_sd_start(&sd) == 0 && sd.sdhc == (k == 1) && c.fast && !c.cs && c.idles >= 5);
+        CHECK(jes68k_sd_read(&sd, 9, out) == 0 && !memcmp(out, &c.img[9 * 512], 512) && !c.cs);
         c.idles = 0;
-        CHECK(jes16_sd_write(&sd, 9, in) == 0 && !memcmp(in, &c.img[9 * 512], 512) && !c.cs && c.writes == 1 && c.idles > 0);
-        CHECK(jes16_sd_read(&sd, 9, out) == 0 && !memcmp(out, in, 512));
-        CHECK(jes16_sd_read(&sd, 10, out) == 0 && !memcmp(out, &c.img[10 * 512], 512));
-        CHECK(jes16_sd_read(&sd, SECTORS, out) != 0 && jes16_sd_write(&sd, SECTORS, in) != 0 && !c.cs);
-        c.locked = true;     CHECK(jes16_sd_write(&sd, 1, in) != 0 && !c.cs); c.locked = false;
-        c.bad_crc = true;    CHECK(jes16_sd_write(&sd, 1, in) != 0);          c.bad_crc = false;
-        c.status_bad = true; CHECK(jes16_sd_write(&sd, 1, in) != 0);          c.status_bad = false;
-        c.no_token = true;   CHECK(jes16_sd_read(&sd, 1, out) != 0 && !c.cs); c.no_token = false;
-        CHECK(jes16_sd_read(&sd, 2, out) == 0 && !memcmp(out, &c.img[2 * 512], 512));
-        c.busy = -1; c.ms = 0; CHECK(jes16_sd_write(&sd, 1, in) != 0 && c.ms >= 500 && c.ms < 5000 && !c.cs);   /* never ready again */
-        jes16_sd_t none = card(k == 1); c.in = false; CHECK(jes16_sd_start(&none) != 0 && !c.cs);
-        jes16_sd_t dead = card(k == 1); c.slow_start = 1 << 30; c.ms = 0; CHECK(jes16_sd_start(&dead) != 0 && c.ms >= 1000 && c.ms < 9000 && !c.cs);
+        CHECK(jes68k_sd_write(&sd, 9, in) == 0 && !memcmp(in, &c.img[9 * 512], 512) && !c.cs && c.writes == 1 && c.idles > 0);
+        CHECK(jes68k_sd_read(&sd, 9, out) == 0 && !memcmp(out, in, 512));
+        CHECK(jes68k_sd_read(&sd, 10, out) == 0 && !memcmp(out, &c.img[10 * 512], 512));
+        CHECK(jes68k_sd_read(&sd, SECTORS, out) != 0 && jes68k_sd_write(&sd, SECTORS, in) != 0 && !c.cs);
+        c.locked = true;     CHECK(jes68k_sd_write(&sd, 1, in) != 0 && !c.cs); c.locked = false;
+        c.bad_crc = true;    CHECK(jes68k_sd_write(&sd, 1, in) != 0);          c.bad_crc = false;
+        c.status_bad = true; CHECK(jes68k_sd_write(&sd, 1, in) != 0);          c.status_bad = false;
+        c.no_token = true;   CHECK(jes68k_sd_read(&sd, 1, out) != 0 && !c.cs); c.no_token = false;
+        CHECK(jes68k_sd_read(&sd, 2, out) == 0 && !memcmp(out, &c.img[2 * 512], 512));
+        c.busy = -1; c.ms = 0; CHECK(jes68k_sd_write(&sd, 1, in) != 0 && c.ms >= 500 && c.ms < 5000 && !c.cs);   /* never ready again */
+        jes68k_sd_t none = card(k == 1); c.in = false; CHECK(jes68k_sd_start(&none) != 0 && !c.cs);
+        jes68k_sd_t dead = card(k == 1); c.slow_start = 1 << 30; c.ms = 0; CHECK(jes68k_sd_start(&dead) != 0 && c.ms >= 1000 && c.ms < 9000 && !c.cs);
     }
     printf("  [PASS] microSD over SPI: old and SDHC cards, slow start, reading, writing; locked, failing, stuck or missing card reported\n");
     return 0;

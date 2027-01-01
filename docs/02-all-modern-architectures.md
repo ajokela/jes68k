@@ -87,9 +87,9 @@ flowchart LR
 
 ## Third 68K Target Mode: TI-89 / TI-92 Plus / Voyage 200 (CAS Workstation)
 
-Because all 68K Texas Instruments graphing calculators run a plain **Motorola `68000`** (`10–16 MHz`, no MMU/FPU) with tiny memory footprints (`128–256 KB` RAM, `1–4 MB` ROM/Flash) and far simpler custom I/O than a Macintosh or Genesis, JES-16 can run them with **zero hardware modifications**:
+Because all 68K Texas Instruments graphing calculators run a plain **Motorola `68000`** (`10–16 MHz`, no MMU/FPU) with tiny memory footprints (`128–256 KB` RAM, `1–4 MB` ROM/Flash) and far simpler custom I/O than a Macintosh or Genesis, JES-68K can run them with **zero hardware modifications**:
 
-- **Best Desktop Ergonomics (`TI-92` / `TI-92 Plus` / `Voyage 200`):** Unlike the vertical TI-89 keypad, the TI-92 family already has a **full QWERTY keyboard**, mapping nearly 1:1 onto JES-16's USB/Bluetooth keyboard (`2ND`, `DIAMOND`, `ALPHA`, `APPS`, and `F1–F8` map to standard modifiers and function keys). The **TI-89 / TI-89 Titanium** also runs identically, with optional key-legend overlays in the unused `640×480` margins.
+- **Best Desktop Ergonomics (`TI-92` / `TI-92 Plus` / `Voyage 200`):** Unlike the vertical TI-89 keypad, the TI-92 family already has a **full QWERTY keyboard**, mapping nearly 1:1 onto JES-68K's USB/Bluetooth keyboard (`2ND`, `DIAMOND`, `ALPHA`, `APPS`, and `F1–F8` map to standard modifiers and function keys). The **TI-89 / TI-89 Titanium** also runs identically, with optional key-legend overlays in the unused `640×480` margins.
 - **Clean Integer HDMI Scaling & Grayscale:**
   - **TI-89 (`160×100`):** Exact **4×** integer scale → **`640×400`** centered inside `640×480` (leaving `40 px` top/bottom for status/key legends).
   - **TI-92 / TI-92 Plus / Voyage 200 (`240×128`):** Exact **2×** integer scale → **`480×256`** inside `640×480` (or **3×** → `720×384` at `720p`).
@@ -97,7 +97,7 @@ Because all 68K Texas Instruments graphing calculators run a plain **Motorola `6
 - **Compact Memory-Mapped Peripherals (`$600000` & `$700000`):**
   - **HW1 Milestone (`TI-92` / `TI-89 HW1`):** Straightforward DMA LCD framebuffer, row/column key matrix, Auto-Interrupts 1–7 / timers, and 2-wire serial link port—minimal glue logic in either C (Option B) or Verilog (Option A).
   - **HW2–HW4 Support (`TI-92 Plus` / `Voyage 200` / `TI-89 HW2` / `TI-89 Titanium`):** Adds Flash write state-machine emulation (archiving variables/FlashApps) and `$70001x` memory-protection/ghost-space registers (all well-documented in **TiEmu**).
-  - **Virtual Link Port, Audio & Persistence:** Virtualizing the 2-wire link port lets JES-16 inject `.89z`/`.92p`/`.9xz` programs directly from microSD and routes homebrew 1-bit PWM link-port audio (`$60000E`) into the HDMI / 3.5 mm audio mixer. Saving the `256 KB` RAM + Flash image to microSD on `OFF`/`STOP` preserves authentic instant-resume calculator state.
+  - **Virtual Link Port, Audio & Persistence:** Virtualizing the 2-wire link port lets JES-68K inject `.89z`/`.92p`/`.9xz` programs directly from microSD and routes homebrew 1-bit PWM link-port audio (`$60000E`) into the HDMI / 3.5 mm audio mixer. Saving the `256 KB` RAM + Flash image to microSD on `OFF`/`STOP` preserves authentic instant-resume calculator state.
 - **Clean ROM Policy Options:**
   - Load user-supplied TI-92 / TI-89 / V200 ROM dumps from microSD at runtime.
   - Boot TI's **officially distributed free AMS OS upgrade files** (`.89u` / `.9xu` / `.v2u`) directly using a tiny clean-room boot stub (the same approach used by TiEmu).
@@ -105,7 +105,7 @@ Because all 68K Texas Instruments graphing calculators run a plain **Motorola `6
 
 ---
 
-## The Native "JES-16" Crossover Mode Concept
+## The Native "JES-68K" Crossover Mode Concept
 
 Borrowing directly from JES-01's unlocked **Dual-CPU 9-Bit Co-Op** magic knock (`$41FF`), `jes68k` can offer an unlocked **Apple × Sega Multimedia Mode**:
 - Exposes the **Yamaha `YM2612` 6-channel FM synthesizer**, **`SN76489` PSG**, **`Z80` audio coprocessor**, and a **dual-plane hardware-scrolling sprite VDP** as memory-mapped registers accessible from either bare-metal 68K homebrew OR a **Macintosh System 7 Desk Accessory / application**.

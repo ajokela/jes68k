@@ -1,5 +1,5 @@
-// The Mac IIci in the FPGA (rtl/mac/jes16_mac_core.v) with the virtual MC68030 on its pins, against our emulator. Memory and
-// screen are played here; the whole board is in cosim/jes16_full_cosim.cpp.
+// The Mac IIci in the FPGA (rtl/mac/jes68k_mac_core.v) with the virtual MC68030 on its pins, against our emulator. Memory and
+// screen are played here; the whole board is in cosim/jes68k_full_cosim.cpp.
 //
 //   test_core bus <accesses> [seed]         every address: who answers, with what; the ROM at address 0; what may be cached
 //   test_core irq                           timers, the clock's memory, the picture's interrupt
@@ -12,8 +12,8 @@
 #include <fstream>
 #include <map>
 #include <string>
-#include "Vjes16_mac_core.h"
-#include "Vjes16_mac_core___024root.h"
+#include "Vjes68k_mac_core.h"
+#include "Vjes68k_mac_core___024root.h"
 #include "../chips/core_pins.h"
 #include "../chips/mc68882.h"
 #include "reference.h"
@@ -21,22 +21,22 @@ extern "C" {
 #include "m68k.h"
 }
 
-static Vjes16_mac_core d;
+static Vjes68k_mac_core d;
 static Reference r;
-static const uint32_t BANK = JES16_MAC_BANKA_SIZE, ROM_AT = 0x06000000u, SETTINGS_AT = 0x06080000u;
+static const uint32_t BANK = JES68K_MAC_BANKA_SIZE, ROM_AT = 0x06000000u, SETTINGS_AT = 0x06080000u;
 static std::vector<uint32_t> sdram((SETTINGS_AT + 0x1000) / 4);
 static uint64_t clocks, frames;
 static int      mem_wait, burst = -1, burst_wait, line = 0, column = 0;
 static bool     half, was_acked, scan, crowd;                            // scan: the picture is being drawn; crowd: others want the memory all the time
 static std::vector<uint32_t> shot(640 * 480);
-#define CORE(x) (d.rootp->jes16_mac_core__DOT__##x)
+#define CORE(x) (d.rootp->jes68k_mac_core__DOT__##x)
 
 [[noreturn]] static void fail(const char *what, uint32_t a = 0, uint32_t is = 0, uint32_t want = 0) {
     std::fprintf(stderr, "[FAIL] Mac: %s, %08X: %08X instead of %08X\n", what, a, is, want); std::_Exit(1);
 }
 static int rnd(int n) { return std::rand() % n; }
 
-// The card module, rtl/jes16_sd_spi.v, as the SCSI chip sees it
+// The card module, rtl/jes68k_sd_spi.v, as the SCSI chip sees it
 static std::vector<uint8_t> disk, sector(512);
 static long card_clocks = 100, card_left, card_ops; static uint8_t sector_q;
 
@@ -80,7 +80,7 @@ static void after() {
     }
 }
 
-struct Machine : CorePins<Vjes16_mac_core> {
+struct Machine : CorePins<Vjes68k_mac_core> {
     Mc68882 fpu{ corner().addr ? Mc68882::SLOW : Mc68882::FAST };
     Machine() : CorePins(::d, ::before, ::after) {
         coprocessor = [this](bool clk) {
@@ -112,7 +112,7 @@ static Machine &machine(bool test_only) {
 // ---- Every address ----
 static int bus(long count) {
     std::vector<uint8_t> rom(524288); for (auto &b : rom) b = rnd(256);
-    jes16_mac_load_rom(&r.mac(), rom.data(), rom.size(), "random");
+    jes68k_mac_load_rom(&r.mac(), rom.data(), rom.size(), "random");
     for (uint32_t i = 0; i < BANK * 2; i++) r.emu.ram[i] = rnd(256);
     load(r.emu.ram, BANK * 2, 0); load(rom.data(), rom.size(), ROM_AT);
     Machine &m = machine(true); Mc68030 &c = m.cpu;
@@ -224,7 +224,7 @@ static int picture(int bits) {
     auto wr = [&](uint32_t a, uint8_t v) { c.bench(a, 1, 5, true, v); r.wr(a, v); };
     static uint32_t want[640 * 480];
     auto same = [&](const char *what) {
-        jes16_mac_render_fb(&r.emu, want);
+        jes68k_mac_render_fb(&r.emu, want);
         for (int i = 0; i < 640 * 480; i++) { const uint32_t w = (want[i] & 0xFF) << 16 | (want[i] & 0xFF00) | (want[i] >> 16 & 0xFF); if (shot[i] != w) fail(what, (uint32_t)((i / 640) << 16 | i % 640), shot[i], w); }
     };
     wr(0x50026010u, depth); frame(m); frame(m); same("the colors after a start");
@@ -236,7 +236,7 @@ static int picture(int bits) {
     const uint64_t f = frames; while (frames == f) { const uint32_t a = 640 * 480 + (rnd(100000) & ~3u); c.bench(a, 4, 5, true, rnd(1 << 30)); }
     same("the picture");
     if (bits == 8) { wr(0x50026010u, 0x43); frame(m); frame(m); same("a picture that is switched off"); wr(0x50026010u, 3); frame(m); frame(m); same("and on again");
-        d.hold = 1; for (int i = 0; i < 600; i++) m.tick(); d.hold = 0; jes16_mac_reset(&r.mac()); frame(m); frame(m); same("the colors after the next start"); }
+        d.hold = 1; for (int i = 0; i < 600; i++) m.tick(); d.hold = 0; jes68k_mac_reset(&r.mac()); frame(m); frame(m); same("the colors after the next start"); }
     std::printf("  [PASS] Mac, picture with %d bits per pixel: %d pixels in random colors like the emulator\n", bits, 640 * 480);
     return 0;
 }
@@ -328,7 +328,7 @@ static void ppm(const std::string &name) {
 }
 static int boot(const char *name, long count, const char *image) {
     std::vector<uint8_t> rom;
-    if (std::string(name) == "own") { jes16_mac_load_selftest_rom(&r.mac()); rom.assign(r.mac().rom, r.mac().rom + r.mac().rom_size); }
+    if (std::string(name) == "own") { jes68k_mac_load_selftest_rom(&r.mac()); rom.assign(r.mac().rom, r.mac().rom + r.mac().rom_size); }
     else { std::ifstream i(name, std::ios::binary); if (!i) fail("no such file"); rom.assign(std::istreambuf_iterator<char>(i), {}); }
     for (size_t at = 0; at < 524288; at += rom.size()) load(rom.data(), rom.size(), ROM_AT + at);
     for (int i = 0; i < 256; i++) { uint8_t b = r.mac().rtc.pram[i]; load(&b, 1, SETTINGS_AT + i); }

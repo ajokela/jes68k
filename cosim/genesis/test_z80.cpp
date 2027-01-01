@@ -1,4 +1,4 @@
-// The sound processor (rtl/genesis/jes16_gen_z80.v) against our emulator.
+// The sound processor (rtl/genesis/jes68k_gen_z80.v) against our emulator.
 //
 // One instruction at a time: chip and emulator start with the same registers
 // and memory. Afterwards all registers, every bus access in its order and the
@@ -6,7 +6,7 @@
 //
 //   test_z80 [rounds] [seed]     rounds per opcode and prefix, default 400
 //
-// Where emulator/src/jes16_z80.c differs from the documented Z80, documented()
+// Where emulator/src/jes68k_z80.c differs from the documented Z80, documented()
 // replaces its answer by the documented one; each case has a comment and is
 // counted. Sources of these rules: Zilog's manual, "The Undocumented Z80
 // Documented" (Sean Young) and the published measurements of the internal
@@ -17,11 +17,11 @@
 #include <cstring>
 #include <initializer_list>
 #include <utility>
-#include "Vjes16_gen_z80.h"
-#include "Vjes16_gen_z80___024root.h"
+#include "Vjes68k_gen_z80.h"
+#include "Vjes68k_gen_z80___024root.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_z80.h"
+#include "jes68k_z80.h"
 }
 
 enum { FC = 1, FN = 2, FP = 4, FX = 8, FH = 16, FY = 32, FZ = 64, FS = 128 };
@@ -32,12 +32,12 @@ struct Log {
     void add(char k, uint16_t a, uint8_t d) { if (n < 256) e[n++] = { k, a, d }; }
 };
 
-static Vjes16_gen_z80 *dut;
-#define CORE(name) (dut->rootp->jes16_gen_z80__DOT__##name)
+static Vjes68k_gen_z80 *dut;
+#define CORE(name) (dut->rootp->jes68k_gen_z80__DOT__##name)
 
 static uint8_t  mem_ref[65536], mem_dut[65536];
 static Log      ref, got;
-static jes16_z80_t z;                                          // the emulator's Z80
+static jes68k_z80_t z;                                          // the emulator's Z80
 static uint16_t ref_wz;                                        // WZ, which the emulator does not have
 static uint32_t io_seed;
 static long     clocks, instrs, intr_taken, grants;
@@ -156,7 +156,7 @@ enum { AT_SP = 3, AT_AF2 = 7, AT_IX = 10, AT_IY = 11 };
 static uint16_t rf(int n) { return (uint16_t)(CORE(rfh)[n] << 8 | CORE(rfl)[n]); }
 static void rf(int n, uint8_t h, uint8_t l) { CORE(rfh)[n] = h; CORE(rfl)[n] = l; }
 
-static void put_state(const jes16_z80_t &s, uint16_t wz) {
+static void put_state(const jes68k_z80_t &s, uint16_t wz) {
     int k = rnd(2); CORE(bank) = k; CORE(sw) = rnd(4);
     CORE(acc) = s.a; CORE(flg) = s.f; rf(AT_AF2, s.a2, s.f2);
     rf(at_bc(k), s.b, s.c); rf(at_de(k), s.d, s.e); rf(at_hl(k), s.h, s.l);
@@ -198,7 +198,7 @@ static bool even(int v) { v &= 0xFF; v ^= v >> 4; v ^= v >> 2; v ^= v >> 1; retu
 static void set_f(int d, uint8_t f) { if (z.f != f) { diff_seen[d]++; z.f = f; } }
 static void high_byte_first(int d, int at) { diff_seen[d]++; std::swap(ref.e[at], ref.e[at + 1]); }
 
-static void documented(const jes16_z80_t &b, int &cyc) {
+static void documented(const jes68k_z80_t &b, int &cyc) {
     // An NMI only clears IFF1. IFF2 keeps its value, or a second NMI would lose it.
     if (b.nmi_pending) {
         if (z.iff2 != b.iff2) { diff_seen[D_NMI]++; z.iff2 = b.iff2; }
@@ -290,9 +290,9 @@ static uint8_t ref_in(void *, uint16_t p) { uint8_t v = io_value(p); ref.add('I'
 static void    ref_out(void *, uint16_t p, uint8_t v) { ref.add('O', p, v); }
 
 static void step() {
-    const jes16_z80_t b = z; const uint16_t wz0 = ref_wz;
+    const jes68k_z80_t b = z; const uint16_t wz0 = ref_wz;
     ref.n = got.n = 0; io_seed = rnd32();
-    int want = jes16_z80_step(&z);
+    int want = jes68k_z80_step(&z);
     if (b.nmi_pending || (b.irq_line && b.iff1 && !b.ei_delay)) intr_taken++;
     documented(b, want);
     int have = run_instr();
@@ -328,7 +328,7 @@ static void step() {
 static void reset_both() {
     dut->z_reset = 1; tick(); while (dut->req) tick();
     tick(); dut->z_reset = 0;
-    jes16_z80_reset(&z); ref_wz = 0; dut->irq = 0;
+    jes68k_z80_reset(&z); ref_wz = 0; dut->irq = 0;
     memcpy(mem_ref, mem_dut, 65536);
 }
 static void same_memory(const char *where) { if (memcmp(mem_ref, mem_dut, 65536)) { char b[80]; snprintf(b, 80, "memory differs after %s", where); fail(b); } }
@@ -482,7 +482,7 @@ static void single_cases() {
     for (int i = 0; got.n < 3 && i < 1000; i++) tick(); until_req(); for (int i = 0; i < 3; i++) tick();
     ok = dut->req && dut->we && dut->addr == 0x5000; dut->z_reset = 1; tick(); dut->z_reset = 0; for (int i = 0; i < 20; i++) tick();
     ok = ok && dut->req && dut->we; slow_bus = false; wait_left = 0; tick(); got.n = 0; t = 0; while (!dut->req && t < 100) { tick(); t++; }
-    jes16_z80_reset(&z); ref_wz = 0; Field f[32]; int nf = fields(f);
+    jes68k_z80_reset(&z); ref_wz = 0; Field f[32]; int nf = fields(f);
     for (int i = 0; i < nf; i++) if (f[i].want != f[i].have && strcmp(f[i].name, "PC") && strcmp(f[i].name, "R")) ok = false;
     ok = ok && CORE(pc) == 1 && CORE(rreg) == 1;               // the first instruction has begun
     check(ok && dut->req && !dut->we && dut->addr == 0, "a reset of one clock during a bus cycle: the cycle ends, all registers as after power on, start at 0");
@@ -518,8 +518,8 @@ static void speed(int count) {
 
 int main(int argc, char **argv) {
     int rounds = argc > 1 ? atoi(argv[1]) : 400; if (argc > 2) rnd_state = atoi(argv[2]) | 1;
-    dut = new Vjes16_gen_z80;
-    jes16_z80_init(&z, nullptr, ref_read, ref_write, ref_in, ref_out);
+    dut = new Vjes68k_gen_z80;
+    jes68k_z80_init(&z, nullptr, ref_read, ref_write, ref_in, ref_out);
     dut->rst_n = 0; dut->eval(); for (int i = 0; i < 4; i++) tick(); dut->rst_n = 1;
     if (dut->req) fail("a bus cycle during reset");
     ref_wz = 0; step();                                        // memory is empty: a NOP, and all registers after reset

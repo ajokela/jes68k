@@ -1,11 +1,11 @@
 // The whole way of a TI calculator on the simulated board: boot menu from the SD card, the software into memory, the
 // 68030 runs it with its picture on HDMI, keys through the RP2350B, archived variables to the card and back.
-// Included by cosim/jes16_full_cosim.cpp when the FPGA is built with JES16_TI68K.
+// Included by cosim/jes68k_full_cosim.cpp when the FPGA is built with JES68K_TI68K.
 #pragma once
 #include "picture.h"
 extern "C" {
-#include "jes16_bootmenu.h"
-#include "jes16_ti68k_rom.h"
+#include "jes68k_bootmenu.h"
+#include "jes68k_ti68k_rom.h"
 }
 
 #define WANT(cond, ...) do { if (!(cond)) { \
@@ -59,24 +59,24 @@ static int write_archive_program(const char *name) {
 }
 
 // The archive as a PC would read it from the card: its first 32 bits; 0 = there is no such file, 1 = the rest is not right
-static uint32_t archive_on_card(Jes16VirtualBoard &board, const char *path) {
-    jes16_fat32_t fs; jes16_fat32_file_t f;
+static uint32_t archive_on_card(Jes68kVirtualBoard &board, const char *path) {
+    jes68k_fat32_t fs; jes68k_fat32_file_t f;
     static uint8_t b[5u * 512u + 1u];                   // front, two sectors of bits, the only one with something in it, check
     auto rd = [](void *c, uint32_t lba, uint8_t out[512]) {
-        auto &img = ((Jes16VirtualBoard *)c)->sdcard.img;
+        auto &img = ((Jes68kVirtualBoard *)c)->sdcard.img;
         if ((lba + 1u) * 512u > img.size()) return -1;
         std::memcpy(out, &img[lba * 512u], 512u); return 0;
     };
-    if (jes16_fat32_mount(&fs, rd, &board) != 0 || jes16_fat32_open(&fs, path, &f) != 0) return 0u;
-    if (jes16_fat32_read(&fs, &f, b, sizeof(b)) != 5 * 512) return 1u;
+    if (jes68k_fat32_mount(&fs, rd, &board) != 0 || jes68k_fat32_open(&fs, path, &f) != 0) return 0u;
+    if (jes68k_fat32_read(&fs, &f, b, sizeof(b)) != 5 * 512) return 1u;
     const uint8_t *d = b + 3u * 512u;
     for (uint32_t i = 0u; i < 512u; i++) if (d[i] != (i < 256u ? d[i & 3u] : 0xFFu)) return 1u;
     return (uint32_t)d[0] << 24 | (uint32_t)d[1] << 16 | (uint32_t)d[2] << 8 | d[3];
 }
 
-static int ti_mount(void *ctx, jes16_fat32_t *fs) {
-    int rc = ((Jes16VirtualBoard *)ctx)->rp_sd_init();
-    return rc ? rc : jes16_fat32_mount(fs, hal_sd_read_sector, ctx);
+static int ti_mount(void *ctx, jes68k_fat32_t *fs) {
+    int rc = ((Jes68kVirtualBoard *)ctx)->rp_sd_init();
+    return rc ? rc : jes68k_fat32_mount(fs, hal_sd_read_sector, ctx);
 }
 
 // what: "own" = our program, pictures and keys; "archive" = the program above; "rom" = any calculator software, named by
@@ -87,7 +87,7 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     std::vector<uint8_t> software = archive_program();
     if (any && !read_file_bytes(keyed_file, software)) { std::fprintf(stderr, "cannot read %s\n", keyed_file); return 1; }
     auto t_start = std::chrono::steady_clock::now();
-    static Jes16VirtualBoard board;
+    static Jes68kVirtualBoard board;
     g_board = &board;
     g_prog_restarts = true;
     auto seconds = [&]() { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count(); };
@@ -101,30 +101,30 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     const std::string cfg =
         "default=1\ntimeout=0\n"
         "[Boot monitor]\nmode=virt68k\noverlay=true\n"
-        "[Our own program]\nmode=ti68k\nrom=/JES16/OWN.ROM\n"
-        "[Archive]\nmode=ti68k\nrom=/JES16/ARCHIVE.89U\n";
+        "[Our own program]\nmode=ti68k\nrom=/JES68K/OWN.ROM\n"
+        "[Archive]\nmode=ti68k\nrom=/JES68K/ARCHIVE.89U\n";
     if (any) { board.sdcard.img.resize(6u << 20); board.sdcard.total_sectors = (6u << 20) / 512u; }
     build_microsd_fat32(board.sdcard, {
-        { "/JES16/BIT", "TI68K   BIT", bit },
-        { "/JES16",     "OWN     ROM", std::vector<uint8_t>(JES16_TI68K_BUILTIN_ROM, JES16_TI68K_BUILTIN_ROM + sizeof(JES16_TI68K_BUILTIN_ROM)) },
-        { "/JES16",     "ARCHIVE 89U", software },
-        { "/JES16",     "MENU    CFG", std::vector<uint8_t>(cfg.begin(), cfg.end()) },
+        { "/JES68K/BIT", "TI68K   BIT", bit },
+        { "/JES68K",     "OWN     ROM", std::vector<uint8_t>(JES68K_TI68K_BUILTIN_ROM, JES68K_TI68K_BUILTIN_ROM + sizeof(JES68K_TI68K_BUILTIN_ROM)) },
+        { "/JES68K",     "ARCHIVE 89U", software },
+        { "/JES68K",     "MENU    CFG", std::vector<uint8_t>(cfg.begin(), cfg.end()) },
     });
     // the firmware makes no directories itself unless it has something to save
     board.scramble_memory();
     power_on(board);
 
-    static const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
-    const jes16_sys_hal_t hal = {
+    static const jes68k_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
+    const jes68k_sys_hal_t hal = {
         hal_sys_set_prog_n, hal_sys_get_init_n, hal_sys_get_done, hal_sys_sd_claim, hal_sys_sd_present, NULL, NULL,
         hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms
     };
-    jes16_sys_state_t sys;
-    jes16_sys_init(&sys, &hal);
+    jes68k_sys_state_t sys;
+    jes68k_sys_init(&sys, &hal);
     sys.fpga_configured = true;                         // the other board test covers loading the FPGA
-    sys.active_mode     = JES16_MODE_TI68K_CAS;
-    static jes16_menu_t menu;
-    static jes16_bootmenu_t bm;
+    sys.active_mode     = JES68K_MODE_TI68K_CAS;
+    static jes68k_menu_t menu;
+    static jes68k_bootmenu_t bm;
     bm = {};
     bm.menu = &menu; bm.sys = &sys; bm.hal = &hal; bm.ipc = &ipc; bm.mount = ti_mount; bm.ctx = &board;
     bm.write_sector = hal_sd_write_sector;
@@ -160,18 +160,18 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     };
     auto start = [&]() {
         menu.selected = own ? 1u : 2u;
-        jes16_bootmenu_action(&bm, now_ms, JES16_MENU_ACT_BOOT);
+        jes68k_bootmenu_action(&bm, now_ms, JES68K_MENU_ACT_BOOT);
         if (bm.open || !board.dut.cpu_rst_n_pin) return false;
         return board.cpu_starts();
     };
     // Beside the running calculator the firmware sends the keys and looks after the archive, as main_pico.c does
     static bool stop, key, key_sent;
     key = key_sent = false;
-    bm.idle = [](void *) { if (key != key_sent) { key_sent = key; jes16_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, key); } }; // HID usage of the key 1
+    bm.idle = [](void *) { if (key != key_sent) { key_sent = key; jes68k_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, key); } }; // HID usage of the key 1
     auto firmware = [&]() {
         while (!stop) {
             bm.idle(NULL);
-            jes16_bootmenu_autosave(&bm, now_ms);
+            jes68k_bootmenu_autosave(&bm, now_ms);
             now_ms += 50u;                              // its clock runs 100 times as fast as the board's
             board.run_ticks(25000u);
         }
@@ -179,20 +179,20 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     auto firmware_on  = [&]() { stop = false; board.start_beside(firmware); };
     auto firmware_off = [&]() { stop = true; board.end_beside(); };
     auto back_to_menu = [&]() {                         // Ctrl+Alt+Home, held for a second
-        jes16_hotkey_t hk;
-        jes16_hotkey_init(&hk);
+        jes68k_hotkey_t hk;
+        jes68k_hotkey_init(&hk);
         const uint8_t chord[8] = { 0x05u, 0u, 0x4Au, 0u, 0u, 0u, 0u, 0u };
         uint8_t passed[8];
         bool asked = false;
         for (int i = 0; i < 200 && !asked; i++) {
             now_ms += 10u;
-            jes16_hotkey_filter_kbd(&hk, now_ms, chord, passed);
-            asked = jes16_hotkey_poll(&hk, now_ms, false);
+            jes68k_hotkey_filter_kbd(&hk, now_ms, chord, passed);
+            asked = jes68k_hotkey_poll(&hk, now_ms, false);
         }
-        return asked && jes16_bootmenu_open(&bm, now_ms, true) == 0;
+        return asked && jes68k_bootmenu_open(&bm, now_ms, true) == 0;
     };
 
-    WANT(jes16_bootmenu_open(&bm, now_ms, false) == 0 && menu.count >= 3u, "no boot menu (%u entries)", menu.count);
+    WANT(jes68k_bootmenu_open(&bm, now_ms, false) == 0 && menu.count >= 3u, "no boot menu (%u entries)", menu.count);
     WANT(menu_shows(), "the boot menu is not on the screen");
     uint64_t t0 = board.ticks_50m;
     WANT(start(), "the boot menu could not start it: %s", menu.status_msg);
@@ -261,8 +261,8 @@ static int run_ti(const char *what, const char *known_file, const char *keyed_fi
     while (board.rp_sd_claimed) next_picture();
     WANT(board.dut.cpu_rst_n_pin == 1 && next_picture() == once, "the calculator was disturbed by the saving");
     firmware_off();                                     // once more, and to the menu before it was saved
-    jes16_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, true);  for (int i = 0; i < 6; i++) next_picture();
-    jes16_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, false);
+    jes68k_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, true);  for (int i = 0; i < 6; i++) next_picture();
+    jes68k_ti_input_key(&bm.ti, &ipc, 0x1Eu, 0u, false);
     WANT(until(twice, 40), "the second time it does not archive what it does in the emulator");
     if (picture) save_picture(picture);
     WANT(archive_on_card(board, file) == v1, "the card changed although nobody saved");

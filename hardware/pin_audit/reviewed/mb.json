@@ -2789,7 +2789,7 @@
    "datasheet_name": "PT74B",
    "net": "FPGA_CPU_CLK",
    "verdict": "ok",
-   "why": "Clock output to the 5 V buffers U_CLKBUF.2 and U_FPU_CLKBUF.2 (TTL-level inputs). While this pin is high-impedance, U_KEEPCLK drives the line through 330 ohm; rtl/jes16_cpu_clk_out.v keeps it so until the PLL has locked. After that the pin wins against at most about 8.5 mA."
+   "why": "Clock output to the 5 V buffers U_CLKBUF.2 and U_FPU_CLKBUF.2 (TTL-level inputs). While this pin is high-impedance, U_KEEPCLK drives the line through 330 ohm; rtl/jes68k_cpu_clk_out.v keeps it so until the PLL has locked. After that the pin wins against at most about 8.5 mA."
   },
   "E13": {
    "datasheet_name": "PT80B",

@@ -1,5 +1,5 @@
-// The sound chips (rtl/genesis/jes16_gen_ym2612.v, jes16_gen_psg.v and
-// jes16_gen_sound.v) against the documents and against our emulator.
+// The sound chips (rtl/genesis/jes68k_gen_ym2612.v, jes68k_gen_psg.v and
+// jes68k_gen_sound.v) against the documents and against our emulator.
 //
 //   test_sound                              all tests of the chips
 //   test_sound <group> ...                  only these groups (names: see main)
@@ -10,7 +10,7 @@
 //   - formulas and tables from the documents of the chips
 //   - "Paper": the whole FM chip as documented, in integers, one sample at a time;
 //     the FPGA version must give the same numbers
-//   - our emulator (jes16_genesis.c). It is simplified in some places. There the
+//   - our emulator (jes68k_genesis.c). It is simplified in some places. There the
 //     chip counts, and the test checks that the difference is the known one:
 //       - modulation and feedback are half as deep as on the chip
 //       - algorithms 4..7 are turned down, and a channel has no limit at 9 bits
@@ -30,18 +30,18 @@
 #include <string>
 #include <thread>
 #include <vector>
-#include "Vjes16_gen_ym2612.h"
-#include "Vjes16_gen_psg.h"
-#include "Vjes16_gen_sound.h"
+#include "Vjes68k_gen_ym2612.h"
+#include "Vjes68k_gen_psg.h"
+#include "Vjes68k_gen_sound.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_emu.h"
+#include "jes68k_emu.h"
 #include "m68k.h"
-// jes16_genesis.c is compiled with these two names for its own functions; its
-// calls to jes16_ym2612_write and jes16_psg_write arrive here
-void own_ym2612_write(jes16_ym2612_t *y, uint32_t port, uint8_t v);
-void own_psg_write(jes16_psg_t *p, uint8_t v);
-void tap_ym2612_tick_us(jes16_ym2612_t *y, double us);
+// jes68k_genesis.c is compiled with these two names for its own functions; its
+// calls to jes68k_ym2612_write and jes68k_psg_write arrive here
+void own_ym2612_write(jes68k_ym2612_t *y, uint32_t port, uint8_t v);
+void own_psg_write(jes68k_psg_t *p, uint8_t v);
+void tap_ym2612_tick_us(jes68k_ym2612_t *y, double us);
 }
 
 double sc_time_stamp() { return 0; }
@@ -91,7 +91,7 @@ static double peak(const Wave &w) { double p = 0; for (double x : w) p = std::ma
 
 // ---------------------------------------------------------------- the FM chip
 struct Fm {
-    VerilatedContext ctx; Vjes16_gen_ym2612 *d = new Vjes16_gen_ym2612(&ctx);
+    VerilatedContext ctx; Vjes68k_gen_ym2612 *d = new Vjes68k_gen_ym2612(&ctx);
     long clocks = 0;
     Fm() { d->rst_n = 0; idle(4); d->rst_n = 1; idle(50); }
     ~Fm() { delete d; }
@@ -269,15 +269,15 @@ struct Paper {
 // ---------------------------------------------------------------- the emulator
 struct Emu {
     static constexpr double RATE = 44100;
-    jes16_genesis_t *g = (jes16_genesis_t *)calloc(1, sizeof(jes16_genesis_t));
-    Emu() { jes16_genesis_init(g); }
+    jes68k_genesis_t *g = (jes68k_genesis_t *)calloc(1, sizeof(jes68k_genesis_t));
+    Emu() { jes68k_genesis_init(g); }
     ~Emu() { free(g); }
     void w(int part, int reg, int v) { own_ym2612_write(&g->ym, part * 2, reg); own_ym2612_write(&g->ym, part * 2 + 1, v); }
     void psg(int v) { own_psg_write(&g->psg, v); }
     // Without its soft limiter; 0.4 = one operator at full level
     Wave run(int n, bool right = false) {
         Wave o; float l[64], r[64];
-        while (n > 0) { int k = std::min(n, 64); jes16_genesis_tick_audio(g, k); jes16_genesis_drain_audio_f32(g, l, r, k); for (int i = 0; i < k; i++) o.push_back(std::atanh(std::max(-0.99997, std::min(0.99997, (double)(right ? r : l)[i])))); n -= k; }
+        while (n > 0) { int k = std::min(n, 64); jes68k_genesis_tick_audio(g, k); jes68k_genesis_drain_audio_f32(g, l, r, k); for (int i = 0; i < k; i++) o.push_back(std::atanh(std::max(-0.99997, std::min(0.99997, (double)(right ? r : l)[i])))); n -= k; }
         return o;
     }
     static double filter(double f) { return 0.62 / std::abs(1.0 - 0.38 * std::polar(1.0, -2 * PI * f / RATE)); }   // its output filter
@@ -694,7 +694,7 @@ static void t_paper() {
 
 // ================================================================ the PSG
 struct Psg {
-    VerilatedContext ctx; Vjes16_gen_psg *d = new Vjes16_gen_psg(&ctx); long clocks = 0;
+    VerilatedContext ctx; Vjes68k_gen_psg *d = new Vjes68k_gen_psg(&ctx); long clocks = 0;
     Psg() { d->rst_n = 0; run(4); d->rst_n = 1; }
     ~Psg() { delete d; }
     void tick() { d->clk = 0; d->eval(); d->clk = 1; d->eval(); clocks++; }
@@ -751,10 +751,10 @@ static void t_psg() {
 
 // ================================================================ both together
 struct Mix {
-    VerilatedContext ctx; Vjes16_gen_sound *d = new Vjes16_gen_sound(&ctx); long clocks = 0; int div = 0; Wave left, right;
+    VerilatedContext ctx; Vjes68k_gen_sound *d = new Vjes68k_gen_sound(&ctx); long clocks = 0; int div = 0; Wave left, right;
     Mix() { d->rst_n = 0; run(4); d->rst_n = 1; run(100); }
     ~Mix() { delete d; }
-    // jes16_hdmi_audio.v: every 1024 clocks it takes the two values and raises pcm_req
+    // jes68k_hdmi_audio.v: every 1024 clocks it takes the two values and raises pcm_req
     void tick() {
         d->clk = 0; d->eval();
         if (div == 0) { left.push_back((int16_t)d->pcm_left); right.push_back((int16_t)d->pcm_right); }
@@ -829,7 +829,7 @@ static void t_mix() {
 // ================================================================ music
 struct Event { double t; int psg, a, v; };
 static std::vector<Event> tape;
-static jes16_emu_t emu;
+static jes68k_emu_t emu;
 static long slices; static uint64_t z80_from;
 static void record(int psg, int a, int v) {
     double z = (double)(emu.gen.z80.total_cycles - z80_from) / 76, m = m68k_cycles_run() / 163.0, t = (slices + std::min(1.0, z > 0 ? z : m)) / (60.0 * 262 * 3);
@@ -837,9 +837,9 @@ static void record(int psg, int a, int v) {
     tape.push_back({t, psg, a, v});
 }
 extern "C" {
-void jes16_ym2612_write(jes16_ym2612_t *y, uint32_t p, uint8_t v) { record(0, p & 3, v); own_ym2612_write(y, p, v); }
-void jes16_psg_write(jes16_psg_t *p, uint8_t v) { record(1, 0, v); own_psg_write(p, v); }
-void tap_ym2612_tick_us(jes16_ym2612_t *y, double us) { slices++; z80_from = emu.gen.z80.total_cycles; jes16_ym2612_tick_us(y, us); }
+void jes68k_ym2612_write(jes68k_ym2612_t *y, uint32_t p, uint8_t v) { record(0, p & 3, v); own_ym2612_write(y, p, v); }
+void jes68k_psg_write(jes68k_psg_t *p, uint8_t v) { record(1, 0, v); own_psg_write(p, v); }
+void tap_ym2612_tick_us(jes68k_ym2612_t *y, double us) { slices++; z80_from = emu.gen.z80.total_cycles; jes68k_ym2612_tick_us(y, us); }
 }
 static void write_wav(const std::string &name, const Wave &l, const Wave &r, int rate) {
     FILE *f = fopen(name.c_str(), "wb"); if (!f) { check(false, "cannot write %s", name.c_str()); return; }
@@ -891,10 +891,10 @@ struct Undo {
     }
 };
 static void t_music(const char *file, int seconds, const std::string &dir) {
-    jes16_emu_init(&emu); FILE *f = fopen(file, "rb"); if (!f) { check(false, "%s is missing", file); return; }
+    jes68k_emu_init(&emu); FILE *f = fopen(file, "rb"); if (!f) { check(false, "%s is missing", file); return; }
     std::vector<uint8_t> rom(8 << 20); size_t len = fread(rom.data(), 1, rom.size(), f); fclose(f);
-    if (!check(jes16_emu_boot_genesis_rom(&emu, rom.data(), len), "the emulator does not start %s", file)) return;
-    for (int i = 0; i < seconds * 60; i++) jes16_emu_step_frame(&emu);
+    if (!check(jes68k_emu_boot_genesis_rom(&emu, rom.data(), len), "the emulator does not start %s", file)) return;
+    for (int i = 0; i < seconds * 60; i++) jes68k_emu_step_frame(&emu);
     long fm = 0, ps = 0; for (auto &e : tape) (e.psg ? ps : fm)++;
     printf("  %s: %d s, %ld writes to the YM2612, %ld to the PSG\n", file, seconds, fm, ps);
     check(fm > 100, "no music in it");
@@ -919,7 +919,7 @@ static void t_music(const char *file, int seconds, const std::string &dir) {
                 if (undo) { if (x.psg) u.psg(e, x.v); else u.ym(e, x.a, x.v); }
                 else if (x.psg) e.psg(x.v); else own_ym2612_write(&e.g->ym, x.a, x.v);
             }
-            jes16_genesis_tick_audio(e.g, 1); jes16_genesis_drain_audio_f32(e.g, &a, &b, 1); l.push_back(a * 32767); r.push_back(b * 32767);
+            jes68k_genesis_tick_audio(e.g, 1); jes68k_genesis_drain_audio_f32(e.g, &a, &b, 1); l.push_back(a * 32767); r.push_back(b * 32767);
         } };
     play(false, el, er); play(true, ul, ur);
     chip.join(); paper.join();

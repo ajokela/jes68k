@@ -2,7 +2,7 @@
 #define _BTSTACK_CONFIG_H
 
 /*
- * JES-16 (jes68k) — Dual-Mode Bluetooth 5.2 (Classic BR/EDR + BLE) BTstack Config
+ * JES-68K — Dual-Mode Bluetooth 5.2 (Classic BR/EDR + BLE) BTstack Config
  * Runs on RP2350B (U_RP) + Raspberry Pi Radio Module 2 (U_BT / CYW43439):
  *   - Bluetooth Classic BR/EDR : HID Host (Keyboards, Mice, Gamepads) + SPP Console (RFCOMM)
  *   - Bluetooth Low Energy 5.2 : LE Central (BLE HOGP Keyboards/Mice/Xbox/8BitDo)

@@ -1,12 +1,12 @@
 // Linux, NetBSD and OpenBSD on the simulated board. load_linux() only puts the kernel where the RP2350B would, for its first line.
-// run_linux() and run_netbsd() start from a card of tools/jes16_sd_builder.py --image, through the boot menu. Linux goes on to
+// run_linux() and run_netbsd() start from a card of tools/jes68k_sd_builder.py --image, through the boot menu. Linux goes on to
 // its shell, makes a file system on its disk and sends network frames from one port to the other; NetBSD goes on to its login
-// and copies a file. OpenBSD runs on the MVME147's chips, an FPGA design of its own (JES16_MVME147): to a shell or to its login,
+// and copies a file. OpenBSD runs on the MVME147's chips, an FPGA design of its own (JES68K_MVME147): to a shell or to its login,
 // ping, a copied file, halt, and back to the boot menu. None of them may touch anything on the card but its own disk.
-// Included by cosim/jes16_full_cosim.cpp.
+// Included by cosim/jes68k_full_cosim.cpp.
 #pragma once
 
-static bool load_kernel(Jes16VirtualBoard &board, const jes16_ipc_hal_t &ipc, const char *kernel, const char *ramdisk, const char *cmdline) {
+static bool load_kernel(Jes68kVirtualBoard &board, const jes68k_ipc_hal_t &ipc, const char *kernel, const char *ramdisk, const char *cmdline) {
     std::vector<uint8_t> elf, initrd;
     if (!read_gzip_file(kernel, elf)) return false;
     if (ramdisk && !read_gzip_file(ramdisk, initrd)) return false;      // unpacked here: that alone takes Linux 8 s
@@ -14,7 +14,7 @@ static bool load_kernel(Jes16VirtualBoard &board, const jes16_ipc_hal_t &ipc, co
     const uint32_t entry = be32_r(&elf[24]), phoff = be32_r(&elf[28]);
     const uint16_t phentsz = be16_r(&elf[42]), phnum = be16_r(&elf[44]);
 
-    jes16_ipc_set_cpu_hold(&ipc, true);
+    jes68k_ipc_set_cpu_hold(&ipc, true);
     std::fill(board.sdram.mem.begin(), board.sdram.mem.end(), 0u);
     uint32_t max_end = 0u;
     for (uint16_t i = 0; i < phnum; i++) {
@@ -25,32 +25,32 @@ static bool load_kernel(Jes16VirtualBoard &board, const jes16_ipc_hal_t &ipc, co
         max_end = std::max(max_end, paddr + be32_r(ph + 20));
     }
     const uint32_t bi_addr = (max_end + 1u) & ~1u;
-    const uint32_t rd_addr = initrd.empty() ? 0u : (JES16_SDRAM_SIZE - (uint32_t)initrd.size()) & ~0x1FFFu;
+    const uint32_t rd_addr = initrd.empty() ? 0u : (JES68K_SDRAM_SIZE - (uint32_t)initrd.size()) & ~0x1FFFu;
     if (rd_addr) board.sdram.poke_bytes(rd_addr, initrd.data(), initrd.size());
     uint8_t bi[1024];
-    const jes16_boot_params_t bp = { JES16_SDRAM_BASE, JES16_SDRAM_SIZE, FPU_68882, cmdline, rd_addr, (uint32_t)initrd.size() };
-    const size_t bi_len = jes16_build_virt68k_bootinfo(bi, sizeof(bi), &bp);
+    const jes68k_boot_params_t bp = { JES68K_SDRAM_BASE, JES68K_SDRAM_SIZE, FPU_68882, cmdline, rd_addr, (uint32_t)initrd.size() };
+    const size_t bi_len = jes68k_build_virt68k_bootinfo(bi, sizeof(bi), &bp);
     assert(bi_len > 0u);
     board.sdram.poke_bytes(bi_addr, bi, bi_len);
     uint8_t vectors[8];
-    put_be32(&vectors[0], rd_addr ? rd_addr - 16u : JES16_SDRAM_SIZE - 16u);
+    put_be32(&vectors[0], rd_addr ? rd_addr - 16u : JES68K_SDRAM_SIZE - 16u);
     put_be32(&vectors[4], entry);
     board.sdram.poke_bytes(0u, vectors, 8u);
-    jes16_ipc_set_overlay(&ipc, false, true);           // no overlay, no boot ROM: the interrupt controllers can be seen
-    jes16_ipc_set_cpu_hold(&ipc, false);
+    jes68k_ipc_set_overlay(&ipc, false, true);           // no overlay, no boot ROM: the interrupt controllers can be seen
+    jes68k_ipc_set_cpu_hold(&ipc, false);
 
     board.uart.rx_log.clear();
     assert(board.cpu_starts());
     assert(m68k_get_reg(NULL, M68K_REG_PC) == entry);
     return true;
 }
-static bool load_linux(Jes16VirtualBoard &board, const jes16_ipc_hal_t &ipc, const char *cmdline, bool with_initrd) {
+static bool load_linux(Jes68kVirtualBoard &board, const jes68k_ipc_hal_t &ipc, const char *cmdline, bool with_initrd) {
     return load_kernel(board, ipc, "emulator/web/os/linux-vmlinux.gz", with_initrd ? "emulator/web/os/linux-initrd.cpio.gz" : nullptr, cmdline);
 }
 
 // Waits for a text on the serial console, and says where the 68030 is meanwhile (COSIM_VERBOSE=1)
 struct Console {
-    Jes16VirtualBoard &board;
+    Jes68kVirtualBoard &board;
     bool     verbose = getenv("COSIM_VERBOSE") != nullptr;
     size_t   seen = 0, from = 0;
     uint64_t next_line = 0;
@@ -103,7 +103,7 @@ static bool rest_of_card_is(const std::vector<uint8_t> &card, const std::vector<
     } while (0)
 
 static int run_linux(const char *card_file) {
-    Jes16VirtualBoard board;
+    Jes68kVirtualBoard board;
     Console con{ board };
     uint32_t disk = 0, len = 0;
     const std::string trouble = start_from_card(board, card_file, "Linux", &disk, &len);
@@ -163,7 +163,7 @@ static uint32_t posix_cksum(const uint8_t *p, size_t n) {
 }
 
 static int run_netbsd(const char *card_file) {
-    Jes16VirtualBoard board;
+    Jes68kVirtualBoard board;
     Console con{ board };
     uint32_t disk = 0, len = 0;
     const std::string trouble = start_from_card(board, card_file, "NetBSD", &disk, &len);
@@ -208,7 +208,7 @@ static int run_netbsd(const char *card_file) {
     return 0;
 }
 static int run_openbsd(const char *card_file, bool single_user) {
-    Jes16VirtualBoard board;
+    Jes68kVirtualBoard board;
     Console con{ board };
     NetworkPeer *peer = new NetworkPeer;
     board.phys.peer.reset(peer);
@@ -268,11 +268,11 @@ static int run_openbsd(const char *card_file, bool single_user) {
     board.uart.send_str("\n");
     WANT(con.until("Stopped. Ctrl+Alt+Home brings the boot menu back.", 10), "the restart does not end in the start-up program");
     // Back to the boot menu: the RP2350B stops the 68030 and reads the card again
-    const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
-    jes16_ipc_set_cpu_hold(&ipc, true);
+    const jes68k_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
+    jes68k_ipc_set_cpu_hold(&ipc, true);
     board.rp_sd_claim(true);
-    jes16_fat32_t fs; jes16_menu_t menu;
-    WANT(board.rp_sd_init() == 0 && jes16_fat32_mount(&fs, hal_sd_read_sector, &board) == 0 && jes16_menu_load_from_fat32(&menu, &fs) == 0 && menu.count > 1u, "the boot menu cannot read the card afterwards");
+    jes68k_fat32_t fs; jes68k_menu_t menu;
+    WANT(board.rp_sd_init() == 0 && jes68k_fat32_mount(&fs, hal_sd_read_sector, &board) == 0 && jes68k_menu_load_from_fat32(&menu, &fs) == 0 && menu.count > 1u, "the boot menu cannot read the card afterwards");
     board.rp_sd_claim(false);
     WANT(board.complaints() == 0u, "the board does not keep to the data sheets");
     const size_t stale = board.stale();

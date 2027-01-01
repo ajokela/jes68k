@@ -2,7 +2,7 @@
 
 > **Real 1988 Motorola 68030 + 68882 Silicon · Lattice ECP5-85F FPGA SoC · 128 MB 32-Bit SDRAM · Dual 100M Ethernet · RP2350B + Built-In Bluetooth 5.2 · 9 Classic & Modern 68K Worlds**
 
-This document is the canonical end-to-end architectural reference for **Model JES-68K** (repository: `jes68k`, internal Rev 0.1 PCB identifier `JES-16`), the 32-bit flagship sibling to the 8-bit **Model JES-01**. Every pin count, bus signal, clock frequency, memory address, register bit, IC part number, and verification pipeline documented here is derived directly from the live hardware generator, FPGA RTL, RP2350B firmware, C11/WebAssembly emulator, and full-board co-simulation sources in this repository.
+This document is the canonical end-to-end architectural reference for **Model JES-68K** (repository: `jes68k`), the 32-bit flagship sibling to the 8-bit **Model JES-01**. Every pin count, bus signal, clock frequency, memory address, register bit, IC part number, and verification pipeline documented here is derived directly from the live hardware generator, FPGA RTL, RP2350B firmware, C11/WebAssembly emulator, and full-board co-simulation sources in this repository.
 
 ---
 
@@ -99,7 +99,7 @@ flowchart LR
 
 ## 2. Hardware & 6-Layer Mainboard Architecture
 
-The mainboard (`hardware/jes16_rev01.kicad_pcb`, generated programmatically by [`hardware/build_jes16_pcb.py`](hardware/build_jes16_pcb.py) and audited by [`hardware/verify_all_ics.py`](hardware/verify_all_ics.py)) is a single-sided SMT + through-hole hybrid board engineered for standard 6-layer fabrication.
+The mainboard (`hardware/jes68k_rev01.kicad_pcb`, generated programmatically by [`hardware/build_jes68k_pcb.py`](hardware/build_jes68k_pcb.py) and audited by [`hardware/verify_all_ics.py`](hardware/verify_all_ics.py)) is a single-sided SMT + through-hole hybrid board engineered for standard 6-layer fabrication.
 
 ### 2.1 Board Physical Metrics & 6-Layer Stackup
 
@@ -107,7 +107,7 @@ The mainboard (`hardware/jes16_rev01.kicad_pcb`, generated programmatically by [
 |---|---|
 | **Dimensions** | `150.0 × 128.0 mm`, `1.6 mm` FR-4, `3.0 mm` corner radius, 4× M3 mounting holes (`H1..H4` at `5.5 mm` corner insets) |
 | **Assembly Style** | Top-side SMT + through-hole PGA sockets & rear/front connectors (`360` BOM parts / `350` POP SMT, `495` nets, `0` non-EP via-in-SMD-pad, `115/115` automated audit) |
-| **ECP5 User I/O Allocation** | `205 / 205` pins 100% locked across 7 banks (`hardware/jes16_rev01.lpf` & `hardware/jes16_rev01_pinout.json`) |
+| **ECP5 User I/O Allocation** | `205 / 205` pins 100% locked across 7 banks (`hardware/jes68k_rev01.lpf` & `hardware/jes68k_rev01_pinout.json`) |
 | **RF Keepout Zone** | All 6 copper layers cleared underneath the Raspberry Pi RM2 PCB antenna tip while preserving a solid GND return under the shielded `CYW43439` RF can |
 
 | Layer | Role | Controlled Impedance / Notes |
@@ -129,7 +129,7 @@ Both the `MC68030RC` (128-pin PGA, Case `789C-01`) and `MC68881RC`/`MC68882RC` (
 * **Bus Termination Combiner (`MC74ACT08`):** Combines the FPGA's translated `/DSACK0`, `/DSACK1`, and `/BERR` with the FPU's local `/DSACK0` and `/DSACK1` outputs without bus contention.
 * **Clock & Reset Protection:**
   * `2× SN74AHCT1G125` single-gate buffers translate the FPGA's `ODDRX1F`-driven `25 MHz` clock cleanly to 5 V TTL/CMOS thresholds for `MC68030` and `MC68882`.
-  * **CPU Clock That Never Stops (`Y4` + `U_KEEPCLK`):** a `68030` may be damaged if its clock stops while it has power. Whenever the FPGA is empty, resetting or being reprogrammed, a second `50 MHz` oscillator halved by an `SN74LVC1G80` feeds the clock buffers with `25 MHz` through `330 Ω`. The FPGA takes over once its PLL has locked ([`rtl/jes16_cpu_clk_out.v`](rtl/jes16_cpu_clk_out.v)).
+  * **CPU Clock That Never Stops (`Y4` + `U_KEEPCLK`):** a `68030` may be damaged if its clock stops while it has power. Whenever the FPGA is empty, resetting or being reprogrammed, a second `50 MHz` oscillator halved by an `SN74LVC1G80` feeds the clock buffers with `25 MHz` through `330 Ω`. The FPGA takes over once its PLL has locked ([`rtl/jes68k_cpu_clk_out.v`](rtl/jes68k_cpu_clk_out.v)).
   * `BSS138` open-drain MOSFETs drive bidirectional `/RESET` and `/HALT` so the `MC68030` `RESET` instruction can safely pull `/RESET` low while the FPGA samples it.
   * **Unconfigured-FPGA Reset Guard (`Q_DONE`):** Holds `/RESET` actively low whenever `FPGA_DONE == 0`, preventing an unconfigured FPGA from releasing the `MC68030` into an undefined bus state during power-up or bitstream hot-swap.
 
@@ -186,7 +186,7 @@ flowchart LR
 
 ## 4. Lattice ECP5-85F FPGA SoC Architecture
 
-The top-level RTL ([`rtl/jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v)) targets the **Lattice `LFE5U-85F-8BG381I`** (pin-compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`, `84k LUT4`, `208 × 18 kb` EBR, `156 × 18×18` DSP slices) and achieves **100% 205/205 pin parity** with `hardware/jes16_rev01.lpf`.
+The top-level RTL ([`rtl/jes68k_ecp5_top.v`](rtl/jes68k_ecp5_top.v)) targets the **Lattice `LFE5U-85F-8BG381I`** (pin-compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`, `84k LUT4`, `208 × 18 kb` EBR, `156 × 18×18` DSP slices) and achieves **100% 205/205 pin parity** with `hardware/jes68k_rev01.lpf`.
 
 ### 4.1 Single-PLL Phase-Locked Clock Tree (`500 MHz` VCO `EHXPLLL`)
 
@@ -215,12 +215,12 @@ A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by a `
 
 ### 4.3 Hardened MC68030 Bus Bridge & 6-Port SDRAM Arbiter
 
-* **Zero-Contention Level-Shifter State Machine ([`rtl/jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v)):**
+* **Zero-Contention Level-Shifter State Machine ([`rtl/jes68k_m68030_virt68k_bridge.v`](rtl/jes68k_m68030_virt68k_bridge.v)):**
   * Optional 2-FF synchronizers (`USE_INPUT_SYNC=1`) sanitize async `MC68030` `/AS`, `/DS`, `R/W`, and `/RESET`.
   * `fpga_data_dir`, `fpga_data_oe_n`, and internal `fpga_d_oe` are **100% registered and hard-interlocked** with mandatory turnaround dead-time (`ST_WR_ENABLE` / `ST_TURNAROUND`) so the FPGA and `U_LS1`/`U_LS2` can never fight on `FPGA_D[31:0]`.
   * Asserts `/CIIN` (`fpga_ciin_n = 0`) automatically on every non-SDRAM, non-BootROM MMIO cycle so the `MC68030` on-die 256 B data cache never caches peripheral registers.
   * Implements the full Motorola `MC68030UM` Table 7-4 big-endian dynamic bus-sizing byte-lane decoder (`SIZ[1:0]` + `A[1:0]` → 4-bit `DQM`).
-* **6-Port Priority SDRAM Arbiter ([`rtl/jes16_sdram_arbiter.v`](rtl/jes16_sdram_arbiter.v) + [`rtl/jes16_sdram_ctrl.v`](rtl/jes16_sdram_ctrl.v)):**
+* **6-Port Priority SDRAM Arbiter ([`rtl/jes68k_sdram_arbiter.v`](rtl/jes68k_sdram_arbiter.v) + [`rtl/jes68k_sdram_ctrl.v`](rtl/jes68k_sdram_ctrl.v)):**
   * Arbitrates 32-bit big-endian accesses to the `128 MB` (`32M × 32`, 4 banks × 8192 rows × 1024 cols, CL=2, auto-refresh) SDRAM. **5 masters** take one word at a time, in strict priority order:
     1. **RP2350B IPC DMA Loader** (active while CPU is held in reset for zero-overhead kernel/ROM/bootinfo staging)
     2. **MC68030RC CPU** (main instruction/data bus)
@@ -233,21 +233,21 @@ A single `50.000 MHz` master crystal oscillator (`ASE-50.000MHZ` buffered by a `
 
 | Module | File | Function |
 |---|---|---|
-| Top-Level SoC | [`rtl/jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v) | `EHXPLLL`, `ODDRX1F`, shared microSD tri-state mux, peripheral wiring |
-| CPU Clock Output | [`rtl/jes16_cpu_clk_out.v`](rtl/jes16_cpu_clk_out.v) | Drives the `25 MHz` CPU clock only while the PLL is locked; otherwise the pin is off and `Y4` + `U_KEEPCLK` on the board supply the clock |
-| CPU Bus Bridge | [`rtl/jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v) | 100 MHz `MC68030` bridge, 6× Goldfish PIC, 2× 64-bit Goldfish RTC, full-duplex DMA Goldfish TTY, `virtctrl` |
-| Stage-1 Boot ROM | [`rtl/jes16_bootrom.v`](rtl/jes16_bootrom.v) | 4 KB `68030` ROM mapped at `0xFF00_4000` (and reset overlay `0x0000_0000..0x0000_0007`) |
-| SDRAM Controller | [`rtl/jes16_sdram_ctrl.v`](rtl/jes16_sdram_ctrl.v) | Dual `AS4C32M16SB-7TCN` JEDEC init (PREALL, 2× autorefresh, MRS CL=2), periodic refresh, DQM byte masking, 32-word burst read for the screen |
-| SDRAM Arbiter | [`rtl/jes16_sdram_arbiter.v`](rtl/jes16_sdram_arbiter.v) | Decides who uses the SDRAM next: IPC link, CPU, two network ports, SD card, graphics screen |
-| Graphics & Input | [`rtl/jes16_video_input.v`](rtl/jes16_video_input.v) | `640×480` graphics screen straight from SDRAM + keyboard and mouse event queue (section 5.3) |
-| VirtIO Block + SD | [`rtl/jes16_virtio_blk_sd.v`](rtl/jes16_virtio_blk_sd.v) | VirtIO-MMIO v2 block device (`DeviceID=2`) with hardware microSD SPI/SDHC engine + DMA |
-| VirtIO Net + RMII | [`rtl/jes16_virtio_net_mmio.v`](rtl/jes16_virtio_net_mmio.v), [`rtl/jes16_eth_rmii_mac.v`](rtl/jes16_eth_rmii_mac.v) | Dual VirtIO-MMIO v2 NICs (`DeviceID=1`), 100BASE-TX RMII MACs with hardware IEEE 802.3 CRC-32 & Clause-22 MDIO |
-| HDMI Video | [`rtl/jes16_hdmi_vt100.v`](rtl/jes16_hdmi_vt100.v) | `640×480@60` TMDS output, 80×30 ANSI/VT100 terminal with 4 KB EBR TX FIFO + backpressure |
-| I2S Audio | [`rtl/jes16_hdmi_audio.v`](rtl/jes16_hdmi_audio.v) | Stereo 48 kHz I2S transmitter for `PCM5102A` + hardware mute control |
-| IPC Loader & HID | [`rtl/jes16_ipc_sdram_loader.v`](rtl/jes16_ipc_sdram_loader.v) | 9-command SPI Mode-0 slave (SDRAM DMA, CPU reset/SD handoff, HDMI menu draw, unified BT/USB HID bridge) |
+| Top-Level SoC | [`rtl/jes68k_ecp5_top.v`](rtl/jes68k_ecp5_top.v) | `EHXPLLL`, `ODDRX1F`, shared microSD tri-state mux, peripheral wiring |
+| CPU Clock Output | [`rtl/jes68k_cpu_clk_out.v`](rtl/jes68k_cpu_clk_out.v) | Drives the `25 MHz` CPU clock only while the PLL is locked; otherwise the pin is off and `Y4` + `U_KEEPCLK` on the board supply the clock |
+| CPU Bus Bridge | [`rtl/jes68k_m68030_virt68k_bridge.v`](rtl/jes68k_m68030_virt68k_bridge.v) | 100 MHz `MC68030` bridge, 6× Goldfish PIC, 2× 64-bit Goldfish RTC, full-duplex DMA Goldfish TTY, `virtctrl` |
+| Stage-1 Boot ROM | [`rtl/jes68k_bootrom.v`](rtl/jes68k_bootrom.v) | 4 KB `68030` ROM mapped at `0xFF00_4000` (and reset overlay `0x0000_0000..0x0000_0007`) |
+| SDRAM Controller | [`rtl/jes68k_sdram_ctrl.v`](rtl/jes68k_sdram_ctrl.v) | Dual `AS4C32M16SB-7TCN` JEDEC init (PREALL, 2× autorefresh, MRS CL=2), periodic refresh, DQM byte masking, 32-word burst read for the screen |
+| SDRAM Arbiter | [`rtl/jes68k_sdram_arbiter.v`](rtl/jes68k_sdram_arbiter.v) | Decides who uses the SDRAM next: IPC link, CPU, two network ports, SD card, graphics screen |
+| Graphics & Input | [`rtl/jes68k_video_input.v`](rtl/jes68k_video_input.v) | `640×480` graphics screen straight from SDRAM + keyboard and mouse event queue (section 5.3) |
+| VirtIO Block + SD | [`rtl/jes68k_virtio_blk_sd.v`](rtl/jes68k_virtio_blk_sd.v) | VirtIO-MMIO v2 block device (`DeviceID=2`) with hardware microSD SPI/SDHC engine + DMA |
+| VirtIO Net + RMII | [`rtl/jes68k_virtio_net_mmio.v`](rtl/jes68k_virtio_net_mmio.v), [`rtl/jes68k_eth_rmii_mac.v`](rtl/jes68k_eth_rmii_mac.v) | Dual VirtIO-MMIO v2 NICs (`DeviceID=1`), 100BASE-TX RMII MACs with hardware IEEE 802.3 CRC-32 & Clause-22 MDIO |
+| HDMI Video | [`rtl/jes68k_hdmi_vt100.v`](rtl/jes68k_hdmi_vt100.v) | `640×480@60` TMDS output, 80×30 ANSI/VT100 terminal with 4 KB EBR TX FIFO + backpressure |
+| I2S Audio | [`rtl/jes68k_hdmi_audio.v`](rtl/jes68k_hdmi_audio.v) | Stereo 48 kHz I2S transmitter for `PCM5102A` + hardware mute control |
+| IPC Loader & HID | [`rtl/jes68k_ipc_sdram_loader.v`](rtl/jes68k_ipc_sdram_loader.v) | 9-command SPI Mode-0 slave (SDRAM DMA, CPU reset/SD handoff, HDMI menu draw, unified BT/USB HID bridge) |
 | Sega Genesis | [`rtl/genesis/`](rtl/genesis/) | Picture chip, Z80, YM2612, SN76489, joypads, cartridge banks and battery RAM around the real `MC68030`; takes the place of the `virt68k` devices in its own bitstream (`make bitstream-genesis`, [details](docs/07-fpga-systems-plan.md)) |
 | TI calculators | [`rtl/ti/`](rtl/ti/) | Display with gray levels, keys, timers, flash memory and beeper of a TI-89, TI-89 Titanium, TI-92 Plus or Voyage 200, and 8 KB for the 68030's helper program ([`boot/ti68k_monitor/`](boot/ti68k_monitor/)); its own bitstream (`make bitstream-ti`, [details](docs/07-fpga-systems-plan.md)) |
-| Multi-Mode Logic | [`rtl/jes16_mac_ti_genesis_modes.v`](rtl/jes16_mac_ti_genesis_modes.v) | Early sketch for Classic Mac and TI-68k; not part of any FPGA design yet (section 8) |
+| Multi-Mode Logic | [`rtl/jes68k_mac_ti_genesis_modes.v`](rtl/jes68k_mac_ti_genesis_modes.v) | Early sketch for Classic Mac and TI-68k; not part of any FPGA design yet (section 8) |
 
 ---
 
@@ -264,7 +264,7 @@ The primary native hardware map achieves **100% binary parity with upstream `Net
 | `0xFF00_1000 – 0xFF00_1FFF` | 4 KB | Goldfish PIC #1 (`gfpic1`) | Routes to `MC68030` **IPL 2** (IRQ 0 = `ld0`, IRQ 1 = `vioif0`, IRQ 2 = `vioif1`) |
 | `0xFF00_2000 – 0xFF00_2FFF` | 4 KB | Goldfish PIC #2 (`gfpic2`) | Routes to `MC68030` **IPL 3** |
 | `0xFF00_3000 – 0xFF00_3FFF` | 4 KB | Goldfish PIC #3 (`gfpic3`) | Routes to `MC68030` **IPL 4** |
-| `0xFF00_4000 – 0xFF00_4FFF` | 4 KB | Stage-1 Boot ROM / `gfpic4` | Mapped to 4 KB `jes16_bootrom` at reset; exposes `gfpic4` (**IPL 5**) once `CTRL_UNMAP_BOOTROM` is written |
+| `0xFF00_4000 – 0xFF00_4FFF` | 4 KB | Stage-1 Boot ROM / `gfpic4` | Mapped to 4 KB `jes68k_bootrom` at reset; exposes `gfpic4` (**IPL 5**) once `CTRL_UNMAP_BOOTROM` is written |
 | `0xFF00_5000 – 0xFF00_5FFF` | 4 KB | Goldfish PIC #5 (`gfpic5`) | Routes to `MC68030` **IPL 6** (IRQ 0 = `gfrtc0` timer, IRQ 1 = `gfrtc1` TODR) |
 | `0xFF00_6000 – 0xFF00_6FFF` | 4 KB | Goldfish RTC #0 (`gfrtc0`) | 64-bit nanosecond system clock + 32+32 pipelined alarm comparator. The boot menu sets it to the date, like `gfrtc1`; Win311-030 reads its date here |
 | `0xFF00_7000 – 0xFF00_7FFF` | 4 KB | Goldfish RTC #1 (`gfrtc1`) | Date and time in nanoseconds since 1970 (TODR), set by the boot menu from the battery-backed clock chip `U_RTC`; Linux and NetBSD read it when they start |
@@ -281,8 +281,8 @@ The primary native hardware map achieves **100% binary parity with upstream `Net
 
 | Offset | R/W | Register | Bit / Value Semantics |
 |---|---|---|---|
-| `+0x00` | R | `JES16_CTRL_STATUS` | `[31:8] = 0x4A1601` (ID/Rev), `[3] = bootrom_mapped`, `[2] = rom_overlay`, `[1] = sys_halt_latched`, `[0] = 1` |
-| `+0x00` | W | `JES16_CTRL_CMD` | `1` = Clear reset vector overlay (`0x0..0x7` → SDRAM); `2` = Re-arm Boot ROM + pulse `/RESET` (128 cycles); `3` = Assert `/HALT`; `4` = Unmap Boot ROM (expose `gfpic4`) |
+| `+0x00` | R | `JES68K_CTRL_STATUS` | `[31:8] = 0x4A1601` (ID/Rev), `[3] = bootrom_mapped`, `[2] = rom_overlay`, `[1] = sys_halt_latched`, `[0] = 1` |
+| `+0x00` | W | `JES68K_CTRL_CMD` | `1` = Clear reset vector overlay (`0x0..0x7` → SDRAM); `2` = Re-arm Boot ROM + pulse `/RESET` (128 cycles); `3` = Assert `/HALT`; `4` = Unmap Boot ROM (expose `gfpic4`) |
 | `+0x04` | R | `VIRTCTRL_FEATURES` | `0x0000_003F` (QEMU/NetBSD `virtctrl` compatibility) |
 | `+0x04` | W | `VIRTCTRL_CMD` | `1` = Reset; `2` = Halt; `3` = Panic/Halt |
 
@@ -309,7 +309,7 @@ Events are numbered as in Linux: type 1 = key or button, 2 = relative movement, 
 
 The **RP2350B (QFN-80)** runs bare-metal Pico SDK C11 firmware ([`firmware/rp2350_sysctrl/`](firmware/rp2350_sysctrl/)) and serves as the machine's intelligent board management controller, interactive boot loader, USB host, and **first-class wireless Bluetooth 5.2 hub**.
 
-### 6.1 RP2350B GPIO Allocation (`jes16_hw.h`, 1:1 Audited Against PCB)
+### 6.1 RP2350B GPIO Allocation (`jes68k_hw.h`, 1:1 Audited Against PCB)
 
 | GPIO Group | Pins | Interface & Function |
 |---|---|---|
@@ -321,7 +321,7 @@ The **RP2350B (QFN-80)** runs bare-metal Pico SDK C11 firmware ([`firmware/rp235
 | Shared microSD Fallback | `GPIO32..36` | Hardware `SPI0` (`MISO/CS_N/CLK/MOSI/CD_N`) active only when FPGA tri-states SD bus (`FPGA_PROG_N=0` or IPC `SD_HOLD`) |
 | **Built-In Bluetooth 5.2** | `GPIO37..41` | **Raspberry Pi RM2 (`CYW43439`)**: `WL_ON/BT_ON` (`37`), `DIO` (`38`), `CLK` (`39`), `CS_N` (`40`) via PIO `GPIOBASE=16`; Royal Blue `D_BT` LED (`41`) |
 
-### 6.2 SPI Mode-0 IPC Protocol (`rtl/jes16_ipc_sdram_loader.v`)
+### 6.2 SPI Mode-0 IPC Protocol (`rtl/jes68k_ipc_sdram_loader.v`)
 
 The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootinfo structs directly into the 128 MB SDRAM over an 11-command SPI Mode-0 protocol:
 
@@ -339,7 +339,7 @@ The RP2350B controls the FPGA and stages arbitrary 68K kernels, ROMs, and bootin
 | `0x0A` | `CMD_DISK_AREA` | Which sectors of the microSD card the system gets as its disk (first sector, number of sectors). The FPGA refuses everything outside them, so a system cannot damage the boot menu or another system's disk |
 | `0x0B` | `CMD_SET_CLOCK` | Date and time for both Goldfish clocks: 8 bytes, big-endian, nanoseconds since 1970. Only while the `68030` is held |
 
-### 6.3 First-Class Built-In Bluetooth 5.2 Architecture (`jes16_bt.h` / `jes16_bt_cyw43.c`)
+### 6.3 First-Class Built-In Bluetooth 5.2 Architecture (`jes68k_bt.h` / `jes68k_bt_cyw43.c`)
 
 Bluetooth on Model JES-68K is **explicitly hardware-transparent** — no 68K OS driver, stack, or ROM patch is ever required. All Classic BR/EDR (`HID Host`, `SPP RFCOMM`) and BLE 5.2 (`HOGP`, `Nordic UART Service`) pairing, bonding (up to 8 devices), reconnection, and report decoding execute natively on the RP2350B + RM2 (`CYW43439`) and merge seamlessly with wired USB HID inputs:
 
@@ -356,7 +356,7 @@ flowchart LR
         USB_HID["USB Keyboards, Mice & Gamepads"]
     end
 
-    CORE["RP2350B Unified Input Bridge (jes16_bt.c: OR-Merge & Canonical 12-Bit Pad Decoder)"]
+    CORE["RP2350B Unified Input Bridge (jes68k_bt.c: OR-Merge & Canonical 12-Bit Pad Decoder)"]
 
     subgraph GUESTS["Presented as Native Hardware to Every 68K OS / ROM"]
         G_UNIX["NetBSD / Linux / OpenBSD / Boot Menu -> Goldfish TTY / UART"]
@@ -399,7 +399,7 @@ sequenceDiagram
     FPGA-->>RP: FPGA_DONE = 1, SDRAM JEDEC Init Complete
     RP->>FPGA: IPC CMD_CPU_HOLD (1)
     Note over FPGA,SD: FPGA tri-states SD pins; MC68030 held in reset
-    RP->>SD: Mount FAT32 & parse /JES16/MENU.CFG
+    RP->>SD: Mount FAT32 & parse /JES68K/MENU.CFG
     RP->>FPGA: IPC CMD_TTY_WRITE (Render interactive Boot Menu on HDMI + RS-232 + BT SPP)
     User->>RP: Select OS/ROM via USB/BT Keyboard, Gamepad, or Serial
     RP->>SD: Stream ELF kernel / ROM / initrd (or switch ECP5 mode bitstream)
@@ -413,7 +413,7 @@ sequenceDiagram
 
 ### 6.4 The Date
 
-The clock chip `U_RTC` with its coin cell keeps UTC and the time zone (`firmware/rp2350_sysctrl/src/jes16_rtc.c`). The boot menu shows the date; `T` on a keyboard or `X` on a gamepad opens the page that sets it. The command line on the second serial port of `J_PWR` does the same: `clock`, `clock 2026-12-29 21:45 -06:00`. Just before it starts a system, the menu passes the date on:
+The clock chip `U_RTC` with its coin cell keeps UTC and the time zone (`firmware/rp2350_sysctrl/src/jes68k_rtc.c`). The boot menu shows the date; `T` on a keyboard or `X` on a gamepad opens the page that sets it. The command line on the second serial port of `J_PWR` does the same: `clock`, `clock 2026-12-29 21:45 -06:00`. Just before it starts a system, the menu passes the date on:
 
 | System | How the date gets there | Which time |
 |---|---|---|
@@ -445,7 +445,7 @@ To dump and run authentic physical Sega Genesis / Mega Drive cartridges without 
 
 ## 8. Multi-System Target Matrix (9 68K Worlds)
 
-Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA designs cover five of them so far:** Linux, Win311-030, Genesis games and TI calculators start in the full-board simulation (`make test-cosim`, `make test-cosim-win311`, `make test-cosim-genesis`, `make test-cosim-ti`), and NetBSD uses the same devices as Linux. The other four need chipset logic that has not been written for the FPGA yet ([plan](docs/07-fpga-systems-plan.md)), and no board has been built. On the board the real `MC68030` + `MC68882` run the software of every system; the FPGA is the rest of the machine.
+Model JES-68K has nine distinct 68000/68030 computing environments. **All nine run in the C11/WebAssembly emulator. The FPGA designs cover seven of them so far:** Linux, NetBSD, OpenBSD, Win311-030, Genesis games, TI calculators and the Mac IIci start in the full-board simulation (`make test-cosim-linux`, `test-cosim-netbsd`, `test-cosim-mvme`, `test-cosim-win311`, `test-cosim-genesis`, `test-cosim-ti`, `test-cosim-mac`). SunOS and the Amiga need chipset logic that has not been written for the FPGA yet ([plan](docs/07-fpga-systems-plan.md)), and no board has been built. On the board the real `MC68030` + `MC68882` run the software of every system; the FPGA is the rest of the machine.
 
 | # | System / OS | CPU / MMU / FPU Mode | Video & Audio | Storage, Network & Input |
 |---|---|---|---|---|
@@ -463,7 +463,7 @@ Model JES-68K has nine distinct 68000/68030 computing environments. **All nine r
 
 ## 9. Industrial Design & Mechanical Architecture
 
-Both the console and cartridge dock enclosures are designed parametrically in OpenSCAD ([`enclosures/jes16_console_case.scad`](enclosures/jes16_console_case.scad), [`enclosures/jes_dg64_dock_case.scad`](enclosures/jes_dg64_dock_case.scad)) following the **1984–1990 Frog Design "Snow White" Mini Macintosh IIci** aesthetic:
+Both the console and cartridge dock enclosures are designed parametrically in OpenSCAD ([`enclosures/jes68k_console_case.scad`](enclosures/jes68k_console_case.scad), [`enclosures/jes_dg64_dock_case.scad`](enclosures/jes_dg64_dock_case.scad)) following the **1984–1990 Frog Design "Snow White" Mini Macintosh IIci** aesthetic:
 
 | Mechanical Attribute | Model JES-68K Console | JES-DG64 Companion Dock |
 |---|---|---|
@@ -481,9 +481,9 @@ To validate every software layer and every physical hardware pin prior to PCB fa
 
 ### 10.1 Unified C11 / WebAssembly Console (`emulator/`)
 
-* **Core Engine:** `Musashi` `MC68030` + full software `PMMU` + `MC68882` FPU (`emulator/third_party/musashi/`), compiled cleanly to both native host binaries and WebAssembly (`emulator/web/jes16.wasm` via Emscripten `-O3`).
-* **Hardware Parity:** [`emulator/src/jes16_soc.c`](emulator/src/jes16_soc.c) and [`emulator/src/jes16_virtio.c`](emulator/src/jes16_virtio.c) implement the exact physical memory map, 6× Goldfish PICs, 2× RTCs, DMA TTY, and VirtIO-MMIO v2 devices of `rtl/jes16_ecp5_top.v`, plus dedicated system modules for `Mac IIci`, `Sun-3/80`, `MVME147`, `Amiga 3000`, `Sega Genesis` (with Z80, YM2612, SN76489), and `TI-89/92+`.
-* **Live Networking:** Virtual `vioif0`/`vioif1` Ethernet bridges cleanly over a WebSocket frame relay (`emulator/src/jes16_net.c`) to real TCP/IP networks in the browser console.
+* **Core Engine:** `Musashi` `MC68030` + full software `PMMU` + `MC68882` FPU (`emulator/third_party/musashi/`), compiled cleanly to both native host binaries and WebAssembly (`emulator/web/jes68k.wasm` via Emscripten `-O3`).
+* **Hardware Parity:** [`emulator/src/jes68k_soc.c`](emulator/src/jes68k_soc.c) and [`emulator/src/jes68k_virtio.c`](emulator/src/jes68k_virtio.c) implement the exact physical memory map, 6× Goldfish PICs, 2× RTCs, DMA TTY, and VirtIO-MMIO v2 devices of `rtl/jes68k_ecp5_top.v`, plus dedicated system modules for `Mac IIci`, `Sun-3/80`, `MVME147`, `Amiga 3000`, `Sega Genesis` (with Z80, YM2612, SN76489), and `TI-89/92+`.
+* **Live Networking:** Virtual `vioif0`/`vioif1` Ethernet bridges cleanly over a WebSocket frame relay (`emulator/src/jes68k_net.c`) to real TCP/IP networks in the browser console.
 
 ### 10.2 5-Stage Verification & Full-Board Co-Simulation (`Makefile`)
 
@@ -491,23 +491,23 @@ To validate every software layer and every physical hardware pin prior to PCB fa
 flowchart TD
     S1["Stage 1: Firmware Unit Suites (make test-fw) — RP2350B Boot, FAT32, W25Q, HID, BT 5.2, Menu, Bootinfo, JES-DG64 JECD"]
     S2["Stage 2: Native C11 SoC & Multi-OS Tests (make test-emu) — virt68k, Linux/NetBSD Boot, Mac, Sun3x, Amiga, Genesis, TI-68k, MVME147"]
-    S3["Stage 3: 14x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM, Graphics & Input, SD Block, HDMI, IPC, CPU Clock; Older Machines' Chips: make test-genesis, test-ti, test-mvme"]
+    S3["Stage 3: 14x Icarus Verilog RTL Testbenches + Yosys ECP5 Synthesis (make test-rtl) — Bridge, 2x CDC, BootROM, Modes, Dual Eth, SDRAM, Graphics & Input, SD Block, HDMI, IPC, CPU Clock; Older Machines' Chips: make test-genesis, test-ti, test-mvme, test-mac"]
     S4["Stage 4: Hardware PCB & Pinout Red-Team Audit (make test-hw) — KiCad DRC + 205/205 LPF Parity + Every-IC Net Verification (verify_all_ics.py)"]
-    S5["Stage 5: Full-Board 205-Pin Co-Simulation (make test-cosim) — Verilator jes16_ecp5_top.v + Virtual MC68030, MC68882 and Other Chips + Real ARM Cortex-M33 QEMU"]
+    S5["Stage 5: Full-Board 205-Pin Co-Simulation (make test-cosim) — Verilator jes68k_ecp5_top.v + Virtual MC68030, MC68882 and Other Chips + Real ARM Cortex-M33 QEMU"]
 
     S1 --> S2 --> S3 --> S4 --> S5
 ```
 
 **Stage 5 (`make test-cosim`) — Near-1:1 Full-Board Virtual Hardware Stack ([`cosim/`](cosim/)):**
-1. **Verilator 205-Pin Board Testbench ([`cosim/jes16_board_tb.v`](cosim/jes16_board_tb.v) + [`cosim/jes16_full_cosim.cpp`](cosim/jes16_full_cosim.cpp)):** Compiles the FPGA's top level `rtl/jes16_ecp5_top.v` (only its PLL is replaced by the test bench's clocks) and wires all 205 pins to models of the other chips:
+1. **Verilator 205-Pin Board Testbench ([`cosim/jes68k_board_tb.v`](cosim/jes68k_board_tb.v) + [`cosim/jes68k_full_cosim.cpp`](cosim/jes68k_full_cosim.cpp)):** Compiles the FPGA's top level `rtl/jes68k_ecp5_top.v` (only its PLL is replaced by the test bench's clocks) and wires all 205 pins to models of the other chips:
    * A virtual MC68030 and a virtual MC68882 ([`cosim/chips/`](cosim/chips/)), written from Motorola's manuals: bus cycles with the data sheet's delays, prefetching, both caches, MMU table searches, the coprocessor's dialogue. They are test equipment only; what they cannot show is listed in [`cosim/README.md`](cosim/README.md)
    * `2× AS4C32M16SB-7TCN` 128 MB 32-bit SDRAM IC model (exact JEDEC init, 4-bank × 8192-row state machine, CL=2 pipeline, active-high DQM checks)
-   * Real RP2350B C11 firmware (`jes16_boot`, `jes16_fat32`, `jes16_w25q`, `jes16_bt`, `jes16_menu`) driving physical Bank 8 IPC SPI & shared microSD pins
+   * Real RP2350B C11 firmware (`jes68k_boot`, `jes68k_fat32`, `jes68k_w25q`, `jes68k_bt`, `jes68k_menu`) driving physical Bank 8 IPC SPI & shared microSD pins
    * Shared Hirose microSD SPI SDHC card IC model (`CMD0/8/55/41/58/17/24`)
    * `W25Q128JVSIQ` 16 MB QSPI Flash IC model
    * Dual `LAN8720A` 100BASE-TX RMII PHY + shared Clause-22 MDIO models
-   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — with the FPGA's unmodified RTL, NetBSD goes from the SD card's boot menu to its login (`make test-cosim-netbsd`), Linux 6.12 to its shell (`make test-cosim-linux`) and Win311-030 to its desktop (`make test-cosim-win311`). `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu; `make test-cosim-ti` with the calculators': menu, software from the SD card, keys, what the user archives, and back. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
-2. **Real ARMv8-M Cortex-M33 Firmware Verification (`QEMU mps2-an505`):** Cross-compiles the actual RP2350B & `JES-DG64` C11 firmware modules with `arm-none-eabi-gcc -mcpu=cortex-m33 -march=armv8-m.main+fp+dsp`, executes them inside QEMU Cortex-M33, and audits the flashable `build/jes16_sysctrl.uf2` & `build/jes_dg64_dock.uf2` binaries via `picotool`.
+   * Full-duplex `115200 8N1` UART transceiver, live HDMI pixel monitor, and continuous 3.3 V bus-contention assertions — with the FPGA's unmodified RTL, NetBSD goes from the SD card's boot menu to its login (`make test-cosim-netbsd`), Linux 6.12 to its shell (`make test-cosim-linux`) and Win311-030 to its desktop (`make test-cosim-win311`). `make test-cosim-genesis` does the same with the Genesis bitstream's RTL: menu, SD card, cartridge dock, game, joypad, sound at the DAC's pins, battery saves and the way back to the menu; `make test-cosim-ti` with the calculators': menu, software from the SD card, keys, what the user archives, and back; `make test-cosim-mac` with the Macintosh's: menu, ROM from the SD card, picture, keyboard, mouse, disk, saved settings, and back. The Windows run starts from a card image with the real boot menu, compares every pixel sent to HDMI with the picture in memory, and starts a program with mouse and keyboard.
+2. **Real ARMv8-M Cortex-M33 Firmware Verification (`QEMU mps2-an505`):** Cross-compiles the actual RP2350B & `JES-DG64` C11 firmware modules with `arm-none-eabi-gcc -mcpu=cortex-m33 -march=armv8-m.main+fp+dsp`, executes them inside QEMU Cortex-M33, and audits the flashable `build/jes68k_sysctrl.uf2` & `build/jes_dg64_dock.uf2` binaries via `picotool`.
 
 ---
 
@@ -515,13 +515,13 @@ flowchart TD
 
 | Directory / File | Contents |
 |---|---|
-| [`hardware/`](hardware/) | Programmatic KiCad 10 6-layer mainboard generator ([`build_jes16_pcb.py`](hardware/build_jes16_pcb.py)), [`jes16_rev01.kicad_pcb`](hardware/jes16_rev01.kicad_pcb), [`jes16_rev01.lpf`](hardware/jes16_rev01.lpf), [`jes16_rev01_pinout.json`](hardware/jes16_rev01_pinout.json), [`verify_all_ics.py`](hardware/verify_all_ics.py), Gerber/BOM/CPL fabrication exports, and [`cart_dock_genesis/`](hardware/cart_dock_genesis/) (`JES-DG64` 4-layer PCB) |
-| [`rtl/`](rtl/) | Synthesizable Lattice ECP5-85F Verilog RTL ([`jes16_ecp5_top.v`](rtl/jes16_ecp5_top.v), [`jes16_m68030_virt68k_bridge.v`](rtl/jes16_m68030_virt68k_bridge.v), SDRAM, VirtIO-MMIO block/dual-net, HDMI VT100, graphics screen and input queue, I2S audio, IPC loader, CPU clock output) + 14 Icarus Verilog testbenches |
-| [`firmware/rp2350_sysctrl/`](firmware/rp2350_sysctrl/) | RP2350B system controller Pico SDK firmware: FPGA loader, FAT32, W25Q flash, MicroSD Boot Menu, USB HID, CLI, and **RM2 CYW43439 Bluetooth 5.2** stack ([`jes16_hw.h`](firmware/rp2350_sysctrl/include/jes16_hw.h), [`jes16_bt.h`](firmware/rp2350_sysctrl/include/jes16_bt.h)) |
+| [`hardware/`](hardware/) | Programmatic KiCad 10 6-layer mainboard generator ([`build_jes68k_pcb.py`](hardware/build_jes68k_pcb.py)), [`jes68k_rev01.kicad_pcb`](hardware/jes68k_rev01.kicad_pcb), [`jes68k_rev01.lpf`](hardware/jes68k_rev01.lpf), [`jes68k_rev01_pinout.json`](hardware/jes68k_rev01_pinout.json), [`verify_all_ics.py`](hardware/verify_all_ics.py), Gerber/BOM/CPL fabrication exports, and [`cart_dock_genesis/`](hardware/cart_dock_genesis/) (`JES-DG64` 4-layer PCB) |
+| [`rtl/`](rtl/) | Synthesizable Lattice ECP5-85F Verilog RTL ([`jes68k_ecp5_top.v`](rtl/jes68k_ecp5_top.v), [`jes68k_m68030_virt68k_bridge.v`](rtl/jes68k_m68030_virt68k_bridge.v), SDRAM, VirtIO-MMIO block/dual-net, HDMI VT100, graphics screen and input queue, I2S audio, IPC loader, CPU clock output) + 14 Icarus Verilog testbenches |
+| [`firmware/rp2350_sysctrl/`](firmware/rp2350_sysctrl/) | RP2350B system controller Pico SDK firmware: FPGA loader, FAT32, W25Q flash, MicroSD Boot Menu, USB HID, CLI, and **RM2 CYW43439 Bluetooth 5.2** stack ([`jes68k_hw.h`](firmware/rp2350_sysctrl/include/jes68k_hw.h), [`jes68k_bt.h`](firmware/rp2350_sysctrl/include/jes68k_bt.h)) |
 | [`firmware/cart_dock_genesis/`](firmware/cart_dock_genesis/) | `JES-DG64` RP2350B cartridge reader firmware & [`jecd_protocol.h`](firmware/cart_dock_genesis/include/jecd_protocol.h) framing layer |
 | [`boot/m68k_bootrom/`](boot/m68k_bootrom/) | `m68k` bootinfo ABI generator & unit tests (`NetBSD/virt68k` & `Linux m68k` boot records) |
 | [`emulator/`](emulator/) | Unified C11 / WebAssembly multi-system emulator (Musashi 68030+68882, 9 target systems, VT100, Z80/YM2612/PSG, WebSocket networking, browser UI) |
-| [`cosim/`](cosim/) | Full-board 205-pin Verilator + external IC co-simulation harness ([`jes16_full_cosim.cpp`](cosim/jes16_full_cosim.cpp)) & bare-metal ARM Cortex-M33 QEMU verification suite |
-| [`enclosures/`](enclosures/) | Parametric OpenSCAD Snow White enclosures for [Model JES-68K](enclosures/jes16_console_case.scad) and [JES-DG64](enclosures/jes_dg64_dock_case.scad) + STL exports |
+| [`cosim/`](cosim/) | Full-board 205-pin Verilator + external IC co-simulation harness ([`jes68k_full_cosim.cpp`](cosim/jes68k_full_cosim.cpp)) & bare-metal ARM Cortex-M33 QEMU verification suite |
+| [`enclosures/`](enclosures/) | Parametric OpenSCAD Snow White enclosures for [Model JES-68K](enclosures/jes68k_console_case.scad) and [JES-DG64](enclosures/jes_dg64_dock_case.scad) + STL exports |
 | [`docs/`](docs/) | Deep-dive design documents: prior art, modern architectures, industrial design, hardware BOM, bring-up guide, and WASM emulator architecture |
 | [`Makefile`](Makefile) | Single-entry build & verification workflow (`bitstream`, `fw`, `wasm`, `test`, `test-cosim`) |

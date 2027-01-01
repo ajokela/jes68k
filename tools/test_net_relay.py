@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the public mode of the network relay (jes16_dev_server.py --public-relay).
+"""Tests for the public mode of the network relay (jes68k_dev_server.py --public-relay).
 
 Every test opens the relay the way a browser does: a WebSocket through a proxy that appends the visitor's
 address to X-Forwarded-For. The "internet" behind the relay is a small server on this computer, so no test
@@ -20,7 +20,7 @@ import traceback
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import jes16_dev_server as relay  # noqa: E402
+import jes68k_dev_server as relay  # noqa: E402
 
 ORIGIN = "https://jes68k.jes.quest"
 GUEST_IP = relay.str_to_ip("10.16.0.10")
@@ -270,7 +270,7 @@ class Relay:
         kw: dict = dict(public_relay=public, allowed_origins={ORIGIN}, max_flows=16, idle_timeout=900.0)
         if public:
             kw["limits"] = relay.RelayLimits(telnet_hosts=("telehack.com",), blocked_dests=(OWN,), **limits)  # type: ignore[arg-type]
-        self.dev = relay.JES16DevServer(relay.DEFAULT_WEB_DIR, **kw)
+        self.dev = relay.JES68KDevServer(relay.DEFAULT_WEB_DIR, **kw)
 
     async def __aenter__(self) -> "Relay":
         self.server = await asyncio.start_server(self.dev.handle_client, "127.0.0.1", 0)
@@ -677,8 +677,8 @@ async def test_slow_lookup_of_the_telnet_host() -> None:
 
 
 async def test_no_public_start_without_the_secret() -> None:
-    env = {k: v for k, v in os.environ.items() if k != "JES16_RELAY_SECRET"}
-    script = str(Path(__file__).resolve().parent / "jes16_dev_server.py")
+    env = {k: v for k, v in os.environ.items() if k != "JES68K_RELAY_SECRET"}
+    script = str(Path(__file__).resolve().parent / "jes68k_dev_server.py")
     p = await asyncio.create_subprocess_exec(sys.executable, script, "--host", "0.0.0.0", "--port", "0", "--public-relay",
                                              env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
     try:

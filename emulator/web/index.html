@@ -873,7 +873,7 @@
 
       <!-- Quick RP2350B MicroSD Boot Menu Bar -->
       <div class="cmd-bar" id="cmdBarMenu">
-        <span class="lbl">Boot Menu (/JES16/MENU.CFG):</span>
+        <span class="lbl">Boot Menu (/JES68K/MENU.CFG):</span>
         <button class="tactile" id="btnMenuUp">&#9650; Up</button>
         <button class="tactile" id="btnMenuDown">&#9660; Down</button>
         <button class="tactile" id="btnMenuBoot">&#8629; Boot</button>
@@ -1091,7 +1091,7 @@
           <span id="cpuTitle">Motorola MC68030RC (25 MHz)</span>
           <span class="pill" id="cpuState">BOOTING</span>
         </h3>
-        <div class="dasm-box" id="dasmBox">Loading jes16.wasm...</div>
+        <div class="dasm-box" id="dasmBox">Loading jes68k.wasm...</div>
         <div class="reg-grid" id="regGrid"></div>
       </div>
 
@@ -1157,7 +1157,7 @@
   <a href="https://jes.quest/jes68k/" style="color:#9ecbff; text-decoration:none; font-weight:600;">&larr; JES-68K Hardware, 6-Layer PCB &amp; Schematics on jes.quest</a>
 </div>
 
-<script src="jes16.js"></script>
+<script src="jes68k.js"></script>
 <script>
 (async function () {
   const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80", "AMIGA 3000", "MVME147"];
@@ -1175,14 +1175,14 @@
   const hex32 = (v) => "0x" + (v >>> 0).toString(16).toUpperCase().padStart(8, "0");
   const hex16 = (v) => "0x" + (v & 0xFFFF).toString(16).toUpperCase().padStart(4, "0");
 
-  const Mod = await JES16Module();
-  if (!Mod._jes16_wasm_init()) {
+  const Mod = await JES68KModule();
+  if (!Mod._jes68k_wasm_init()) {
     dasmBox.textContent = "ERROR: Failed to initialize 128MB WASM heap.";
     return;
   }
 
-  const fbPtr = Mod._jes16_wasm_fb_ptr();
-  const fbSize = Mod._jes16_wasm_fb_size();
+  const fbPtr = Mod._jes68k_wasm_fb_ptr();
+  const fbSize = Mod._jes68k_wasm_fb_size();
   let turboMode = false;
   let bootKind = "menu"; /* "menu" | "mon" | "netbsd_disk" | "netbsd_inst" | "linux" | "sun3x" | "openbsd" | "amiga" | "genesis" | "mac" | "ti68k" | "win311" */
   let statusOverride = "";
@@ -1244,7 +1244,7 @@
           lastL = 0; lastR = 0;
           return;
         }
-        const n = Mod._jes16_wasm_audio_drain(audioLPtr, audioRPtr, outL.length);
+        const n = Mod._jes68k_wasm_audio_drain(audioLPtr, audioRPtr, outL.length);
         if (n > 0) {
           const baseL = audioLPtr >> 2;
           const baseR = audioRPtr >> 2;
@@ -1340,11 +1340,11 @@
   }
 
   function setMenuStatus(msg) {
-    if (bootKind !== "menu" || !Mod._jes16_wasm_menu_is_active()) return;
+    if (bootKind !== "menu" || !Mod._jes68k_wasm_menu_is_active()) return;
     const len = Mod.lengthBytesUTF8(msg) + 1;
     const ptr = Mod._malloc(len);
     Mod.stringToUTF8(msg, ptr, len);
-    Mod._jes16_wasm_menu_set_status(ptr);
+    Mod._jes68k_wasm_menu_set_status(ptr);
     Mod._free(ptr);
   }
 
@@ -1352,7 +1352,7 @@
     macAutoBootTurbo = false;
     statusOverride = "";
     setTurbo(false);
-    Mod._jes16_wasm_menu_enter(0);
+    Mod._jes68k_wasm_menu_enter(0);
     setBootKind("menu");
     focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
     screenWrap.focus();
@@ -1362,7 +1362,7 @@
     macAutoBootTurbo = false;
     statusOverride = "";
     setTurbo(false);
-    Mod._jes16_wasm_reset();
+    Mod._jes68k_wasm_reset();
     setBootKind("mon");
     focusHint.textContent = "Stage-2 MC68030 Hardware Monitor · Type h, i, m, r, c, q";
     screenWrap.focus();
@@ -1383,8 +1383,8 @@
 
   function feedMenuBytes(bytes) {
     let act = 0;
-    for (const b of bytes) act = Mod._jes16_wasm_menu_key(b);
-    if (act === 2) bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+    for (const b of bytes) act = Mod._jes68k_wasm_menu_key(b);
+    if (act === 2) bootMenuIndex(Mod._jes68k_wasm_menu_get_selected());
     else if (act === 4) startMonitor();
     else if (act === 5) toggleBtScan(true);
   }
@@ -1394,14 +1394,14 @@
     const win = bootKind === "win311"; /* a racing clock would spoil Windows: here Turbo is a 50 MHz 68030 */
     btnTurbo.textContent = on ? (win ? "Turbo: 50 MHz" : "Turbo: MAX") : "Turbo";
     if (win) {
-      Mod._jes16_wasm_win311_double_speed(on ? 1 : 0);
+      Mod._jes68k_wasm_win311_double_speed(on ? 1 : 0);
       cpuTitle.textContent = `Motorola MC68030RC (${on ? 50 : 25} MHz)`;
     }
   }
 
   function sendText(str) {
     for (let i = 0; i < str.length; i++) {
-      Mod._jes16_wasm_key_byte(str.charCodeAt(i) & 0xFF);
+      Mod._jes68k_wasm_key_byte(str.charCodeAt(i) & 0xFF);
     }
   }
 
@@ -1448,7 +1448,7 @@
   function pairBtDeviceInWasm(transport, devClass, padProfile, name, hi, lo) {
     const ptr = Mod._malloc(64);
     Mod.stringToUTF8(name.slice(0, 27), ptr, 64);
-    const slot = Mod._jes16_wasm_bt_pair_device(transport, devClass, padProfile, ptr, hi >>> 0, lo >>> 0);
+    const slot = Mod._jes68k_wasm_bt_pair_device(transport, devClass, padProfile, ptr, hi >>> 0, lo >>> 0);
     Mod._free(ptr);
     refreshBtUi();
     return slot;
@@ -1457,12 +1457,12 @@
   function toggleBtScan(forceOn) {
     if (!btRadioOn) {
       btRadioOn = true;
-      Mod._jes16_wasm_bt_set_radio(1, 1);
+      Mod._jes68k_wasm_bt_set_radio(1, 1);
       btnBtRadio.classList.add("active");
       btnBtRadio.textContent = "BT 5.2: ON";
     }
     btScanOn = (typeof forceOn === "boolean") ? forceOn : !btScanOn;
-    Mod._jes16_wasm_bt_set_scan(btScanOn ? 1 : 0);
+    Mod._jes68k_wasm_bt_set_scan(btScanOn ? 1 : 0);
     btnBtScan.classList.toggle("active", btScanOn);
     btnBtScan.textContent = btScanOn ? "Scanning..." : "Pair / Scan";
     if (bootKind === "menu" && btScanOn) {
@@ -1472,7 +1472,7 @@
   }
 
   function refreshBtUi() {
-    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes68k_wasm_bt_get_status_json()));
     if (!bt.radio) {
       btStatusPill.textContent = "RADIO OFF";
     } else if (bt.scan) {
@@ -1499,7 +1499,7 @@
   btnBtRadio.addEventListener("click", () => {
     btRadioOn = !btRadioOn;
     if (!btRadioOn) btScanOn = false;
-    Mod._jes16_wasm_bt_set_radio(btRadioOn ? 1 : 0, btRadioOn ? 1 : 0);
+    Mod._jes68k_wasm_bt_set_radio(btRadioOn ? 1 : 0, btRadioOn ? 1 : 0);
     btnBtRadio.classList.toggle("active", btRadioOn);
     btnBtRadio.textContent = btRadioOn ? "BT 5.2: ON" : "BT 5.2: OFF";
     btnBtScan.classList.toggle("active", btScanOn);
@@ -1508,12 +1508,12 @@
   });
   btnBtScan.addEventListener("click", () => toggleBtScan());
   document.getElementById("btnBtClear").addEventListener("click", () => {
-    Mod._jes16_wasm_bt_unpair_all();
+    Mod._jes68k_wasm_bt_unpair_all();
     btKnownGamepads.clear();
     refreshBtUi();
   });
   document.getElementById("btnBtPairPad").addEventListener("click", () => {
-    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+    const bt = JSON.parse(Mod.UTF8ToString(Mod._jes68k_wasm_bt_get_status_json()));
     if (bt.gamepads === 0) {
       pairBtDeviceInWasm(0, 2, 2, "DualShock 4 Wireless", 0xA05A, 0x5A160001);
     } else {
@@ -1523,7 +1523,7 @@
   });
   document.getElementById("btnBtPairMouse").addEventListener("click", () => {
     pairBtDeviceInWasm(1, 1, 0, "Logitech MX BLE Mouse", 0xE511, 0x22334402);
-    Mod._jes16_wasm_bt_mouse_event(16, -8, 0, 0);
+    Mod._jes68k_wasm_bt_mouse_event(16, -8, 0, 0);
     focusHint.textContent = "BLE HOGP Mouse linked -> Seamless Mac IIci ADB & Amiga JOY0DAT!";
   });
   document.getElementById("btnBtPairKbd").addEventListener("click", () => {
@@ -1536,7 +1536,7 @@
       const msg = new TextEncoder().encode("i");
       const p = Mod._malloc(msg.length);
       Mod.HEAPU8.set(msg, p);
-      Mod._jes16_wasm_bt_console_rx(p, msg.length);
+      Mod._jes68k_wasm_bt_console_rx(p, msg.length);
       Mod._free(p);
     }
     focusHint.textContent = "BLE Nordic UART / Classic SPP Wireless Console linked -> Active 68030 TTY!";
@@ -1570,14 +1570,14 @@
       if (down) {
         btVirtualPadMask |= bit;
         btn.classList.add("held");
-        const bt = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_bt_get_status_json()));
+        const bt = JSON.parse(Mod.UTF8ToString(Mod._jes68k_wasm_bt_get_status_json()));
         if (bt.gamepads === 0) pairBtDeviceInWasm(0, 2, 2, "JES-68K BT Pad P1", 0xA05A, 0x5A160001);
       } else {
         btVirtualPadMask &= ~bit;
         btn.classList.remove("held");
       }
-      const act = Mod._jes16_wasm_bt_gamepad_mask(0, kbdPadMask | touchPadMask | btVirtualPadMask);
-      if (bootKind === "menu" && act === 2) bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+      const act = Mod._jes68k_wasm_bt_gamepad_mask(0, kbdPadMask | touchPadMask | btVirtualPadMask);
+      if (bootKind === "menu" && act === 2) bootMenuIndex(Mod._jes68k_wasm_menu_get_selected());
     };
     btn.addEventListener("pointerdown", (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); setHeld(true); });
     btn.addEventListener("pointerup", () => setHeld(false));
@@ -1621,9 +1621,9 @@
       const m = readPhysicalGamepadMask(gp) | (slot === 0 ? (kbdPadMask | touchPadMask | btVirtualPadMask) : 0);
       if (m !== btLastPadMasks[slot] || bootKind === "genesis" || bootKind === "amiga") {
         btLastPadMasks[slot] = m;
-        const act = Mod._jes16_wasm_bt_gamepad_mask(slot, m);
+        const act = Mod._jes68k_wasm_bt_gamepad_mask(slot, m);
         if (bootKind === "menu" && slot === 0 && act === 2) {
-          bootMenuIndex(Mod._jes16_wasm_menu_get_selected());
+          bootMenuIndex(Mod._jes68k_wasm_menu_get_selected());
         }
       }
     }
@@ -1631,7 +1631,7 @@
       const m0 = kbdPadMask | touchPadMask | btVirtualPadMask;
       if (m0 !== btLastPadMasks[0] || bootKind === "genesis" || bootKind === "amiga") {
         btLastPadMasks[0] = m0;
-        Mod._jes16_wasm_bt_gamepad_mask(0, m0);
+        Mod._jes68k_wasm_bt_gamepad_mask(0, m0);
       }
     }
   }
@@ -1642,7 +1642,7 @@
     return readPhysicalGamepadMask(pads && pads[0]) | btVirtualPadMask;
   }
 
-  /* The calculator's keys, by the numbers of jes16_ti_keys.h. Characters stand for themselves. */
+  /* The calculator's keys, by the numbers of jes68k_ti_keys.h. Characters stand for themselves. */
   const TI_KEYS = {
     Backspace: 0x08, Enter: 0x0D, Escape: 0x1B, ArrowUp: 0x80, ArrowDown: 0x81, ArrowLeft: 0x82, ArrowRight: 0x83,
     F1: 0x84, F2: 0x85, F3: 0x86, F4: 0x87, F5: 0x88, F6: 0x89, F7: 0x8A, F8: 0x8B,
@@ -1688,7 +1688,7 @@
     if (tiWait > 0) { tiWait--; return; }
     const next = tiQueue.shift();
     if (!next) return;
-    Mod._jes16_wasm_ti68k_type(...next);
+    Mod._jes68k_wasm_ti68k_type(...next);
     tiWait = next[3] ? 2 : 1;
   }
 
@@ -1782,7 +1782,7 @@
     tiQueue.length = 0;
     tiWait = 0;
     tiKeysDown.clear();
-    Mod._jes16_wasm_ti68k_clear_keys();
+    Mod._jes68k_wasm_ti68k_clear_keys();
     tiKpLayer = "normal";
     renderTIKeypadLayer();
   }
@@ -1843,22 +1843,22 @@
     if (!code) return;
     const held = [...winKeysDown.values()].filter((c) => WIN_SHIFTS.includes(c));
     const adjust = ch && ch[1] !== (held.length > 0);
-    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes16_wasm_win311_key(c, held.length ? 0 : 1));
+    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes68k_wasm_win311_key(c, held.length ? 0 : 1));
     winKeysDown.set(e.code, code);
-    Mod._jes16_wasm_win311_key(code, 1);
-    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes16_wasm_win311_key(c, held.length ? 1 : 0));
+    Mod._jes68k_wasm_win311_key(code, 1);
+    if (adjust) (held.length ? held : [42]).forEach((c) => Mod._jes68k_wasm_win311_key(c, held.length ? 1 : 0));
   }
   function releaseWinKey(e) {
     const code = winKeysDown.get(e.code);
-    if (code && winKeysDown.delete(e.code)) Mod._jes16_wasm_win311_key(code, 0);
+    if (code && winKeysDown.delete(e.code)) Mod._jes68k_wasm_win311_key(code, 0);
   }
   function releaseWinKeys() {
-    winKeysDown.forEach((code) => Mod._jes16_wasm_win311_key(code, 0));
+    winKeysDown.forEach((code) => Mod._jes68k_wasm_win311_key(code, 0));
     winKeysDown.clear();
   }
   function sendWinMouse(e) {
     const [x, y] = canvasCoords(e);
-    Mod._jes16_wasm_win311_mouse(x, y, winButtons);
+    Mod._jes68k_wasm_win311_mouse(x, y, winButtons);
   }
 
   // Keyboard capture -> RP2350B Boot Menu / Goldfish TTY / Sega Genesis Joypad / Apple Mac ADB / Amiga Rawkey / TI-92+ Matrix
@@ -1873,7 +1873,7 @@
   });
   screenWrap.addEventListener("blur", () => {
     kbdPadMask = 0;
-    if (bootKind === "genesis") Mod._jes16_wasm_genesis_pad(0, 0);
+    if (bootKind === "genesis") Mod._jes68k_wasm_genesis_pad(0, 0);
     if (bootKind === "ti68k") {
       resetTIKeypad();
     }
@@ -1894,18 +1894,18 @@
       const bit = GEN_KEY_MAP[e.code];
       if (bit) {
         kbdPadMask |= bit;
-        Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+        Mod._jes68k_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
       }
       return;
     }
     if (bootKind === "mac") {
       const code = MAC_ADB_MAP[e.code];
-      if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 1);
+      if (code !== undefined) Mod._jes68k_wasm_mac_adb_key(code, 1);
       return;
     }
     if (bootKind === "amiga") {
       const code = AMIGA_KEY_MAP[e.code];
-      if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 1);
+      if (code !== undefined) Mod._jes68k_wasm_amiga_key(code, 1);
       return;
     }
     if (bootKind === "ti68k") {
@@ -1928,9 +1928,9 @@
     else if (e.key === "PageDown") sendText("\x1b[6~");
     else if (e.ctrlKey && e.key.length === 1) {
       const code = e.key.toUpperCase().charCodeAt(0) - 64;
-      if (code >= 1 && code <= 26) Mod._jes16_wasm_key_byte(code);
+      if (code >= 1 && code <= 26) Mod._jes68k_wasm_key_byte(code);
     } else if (e.key.length === 1) {
-      Mod._jes16_wasm_key_byte(e.key.charCodeAt(0) & 0xFF);
+      Mod._jes68k_wasm_key_byte(e.key.charCodeAt(0) & 0xFF);
     }
   });
   screenWrap.addEventListener("keyup", (e) => {
@@ -1938,14 +1938,14 @@
       const bit = GEN_KEY_MAP[e.code];
       if (bit) {
         kbdPadMask &= ~bit;
-        Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+        Mod._jes68k_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
       }
     } else if (bootKind === "mac") {
       const code = MAC_ADB_MAP[e.code];
-      if (code !== undefined) Mod._jes16_wasm_mac_adb_key(code, 0);
+      if (code !== undefined) Mod._jes68k_wasm_mac_adb_key(code, 0);
     } else if (bootKind === "amiga") {
       const code = AMIGA_KEY_MAP[e.code];
-      if (code !== undefined) Mod._jes16_wasm_amiga_key(code, 0);
+      if (code !== undefined) Mod._jes68k_wasm_amiga_key(code, 0);
     } else if (bootKind === "ti68k") {
       tiKeyUp(e);
     } else if (bootKind === "win311") {
@@ -1964,17 +1964,17 @@
   }
   function sendMacMouseAbs(e, btn) {
     const [x, y] = canvasCoords(e);
-    Mod._jes16_wasm_mac_mouse_abs(x, y, btn);
+    Mod._jes68k_wasm_mac_mouse_abs(x, y, btn);
   }
   function sendAmigaMouseAbs(e, lbtn, rbtn) {
     const [x, y] = canvasCoords(e);
-    Mod._jes16_wasm_amiga_mouse_abs(x, y, lbtn, rbtn);
+    Mod._jes68k_wasm_amiga_mouse_abs(x, y, lbtn, rbtn);
   }
   function menuRowFromEvent(e) {
     const rect = canvas.getBoundingClientRect();
     const row = Math.floor((e.clientY - rect.top) * (30 / Math.max(1, rect.height)));
     const idx = row - 4;
-    const cnt = Mod._jes16_wasm_menu_get_count();
+    const cnt = Mod._jes68k_wasm_menu_get_count();
     return (idx >= 0 && idx < cnt) ? idx : -1;
   }
   screenWrap.addEventListener("contextmenu", (e) => {
@@ -1984,7 +1984,7 @@
     if (bootKind === "menu") {
       const idx = menuRowFromEvent(e);
       screenWrap.style.cursor = (idx >= 0) ? "pointer" : "default";
-      if (idx >= 0) Mod._jes16_wasm_menu_select(idx);
+      if (idx >= 0) Mod._jes68k_wasm_menu_select(idx);
       return;
     }
     if (bootKind === "mac") { sendMacMouseAbs(e, -1); return; }
@@ -2002,7 +2002,7 @@
     if (bootKind === "menu") {
       const idx = menuRowFromEvent(e);
       if (idx >= 0) {
-        Mod._jes16_wasm_menu_select(idx);
+        Mod._jes68k_wasm_menu_select(idx);
         bootMenuIndex(idx);
       }
       return;
@@ -2049,7 +2049,7 @@
 
   // Stream a gzipped disk image straight into sparse 64 KB paged VirtIO-blk ld0 (only 64 KB temp buffer!)
   async function streamGunzipToSparseDisk(stream, totalSectors, onProgress) {
-    if (!Mod._jes16_wasm_disk_init_sparse(totalSectors)) {
+    if (!Mod._jes68k_wasm_disk_init_sparse(totalSectors)) {
       throw new Error("Failed to initialize 512 MB sparse ld0 disk");
     }
     const reader = stream.pipeThrough(new DecompressionStream("gzip")).getReader();
@@ -2066,7 +2066,7 @@
           Mod.HEAPU8.set(value.subarray(pos, pos + take), tmpPtr);
           const lo = Number(byteOff & 0xFFFFFFFFn);
           const hi = Number(byteOff >> 32n);
-          if (!Mod._jes16_wasm_disk_write_chunk(lo, hi, tmpPtr, take)) {
+          if (!Mod._jes68k_wasm_disk_write_chunk(lo, hi, tmpPtr, take)) {
             throw new Error(`Sparse ld0 write failed @ ${byteOff}`);
           }
           byteOff += BigInt(take);
@@ -2101,7 +2101,7 @@
       });
       const kPtr = Mod._malloc(kernel.length);
       Mod.HEAPU8.set(kernel, kPtr);
-      const ok = Mod._jes16_wasm_load_netbsd(kPtr, kernel.length, 0, 0);
+      const ok = Mod._jes68k_wasm_load_netbsd(kPtr, kernel.length, 0, 0);
       Mod._free(kPtr);
       if (!ok) throw new Error("ELF32 m68k loader rejected kernel");
       setBootKind("netbsd_disk");
@@ -2127,7 +2127,7 @@
     statusOverride = "Fetching NetBSD 11.1_STABLE installer + creating blank 512 MB ld0...";
     dasmBox.textContent = statusOverride;
     try {
-      Mod._jes16_wasm_disk_init_sparse(512 * 2048); /* Fresh blank 512 MB microSD for sysinst! */
+      Mod._jes68k_wasm_disk_init_sparse(512 * 2048); /* Fresh blank 512 MB microSD for sysinst! */
       const [kernel, ramdisk] = await Promise.all([
         fetchGunzip("os/netbsd-GENERIC.gz"),
         fetchGunzip("os/inst-ramdisk.fs.gz"),
@@ -2136,7 +2136,7 @@
       const rPtr = Mod._malloc(ramdisk.length);
       Mod.HEAPU8.set(kernel, kPtr);
       Mod.HEAPU8.set(ramdisk, rPtr);
-      const ok = Mod._jes16_wasm_load_netbsd(kPtr, kernel.length, rPtr, ramdisk.length);
+      const ok = Mod._jes68k_wasm_load_netbsd(kPtr, kernel.length, rPtr, ramdisk.length);
       Mod._free(rPtr);
       Mod._free(kPtr);
       if (!ok) throw new Error("ELF32 m68k loader rejected kernel");
@@ -2173,7 +2173,7 @@
       const rPtr = Mod._malloc(initrd.length);
       Mod.HEAPU8.set(kernel, kPtr);
       Mod.HEAPU8.set(initrd, rPtr);
-      const ok = Mod._jes16_wasm_load_linux(kPtr, kernel.length, rPtr, initrd.length);
+      const ok = Mod._jes68k_wasm_load_linux(kPtr, kernel.length, rPtr, initrd.length);
       Mod._free(rPtr);
       Mod._free(kPtr);
       if (!ok) throw new Error("ELF32 m68k loader rejected Linux kernel");
@@ -2210,7 +2210,7 @@
       Mod.HEAPU8.set(kernel, kPtr);
       Mod.HEAPU8.set(disk, dPtr);
       const localMs = Date.now() - new Date().getTimezoneOffset() * 60000; /* Windows keeps local time */
-      const ok = Mod._jes16_wasm_load_disk(dPtr, disk.length) && Mod._jes16_wasm_load_win311(kPtr, kernel.length, localMs);
+      const ok = Mod._jes68k_wasm_load_disk(dPtr, disk.length) && Mod._jes68k_wasm_load_win311(kPtr, kernel.length, localMs);
       Mod._free(dPtr);
       Mod._free(kPtr);
       if (!ok) throw new Error("the emulator rejected the kernel or its disk");
@@ -2492,11 +2492,11 @@
   function bootSunKernel(kernel) {
     const kPtr = Mod._malloc(kernel.length);
     Mod.HEAPU8.set(kernel, kPtr);
-    const ok = Mod._jes16_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
+    const ok = Mod._jes68k_wasm_load_sun3x_kernel(kPtr, kernel.length, 0);
     Mod._free(kPtr);
     if (!ok) throw new Error("this is not a SunOS 4.1.1 kernel for the Sun-3/80");
     sunShowBwtwo = false;
-    Mod._jes16_wasm_sun3x_set_video(0);
+    Mod._jes68k_wasm_sun3x_set_video(0);
     btnSunVideo.classList.remove("active");
     btnSunVideo.textContent = "Video: ttya";
     setBootKind("sun3x");
@@ -2551,7 +2551,7 @@
   btnSun3x.addEventListener("click", startSunOS411);
   btnSunVideo.addEventListener("click", () => {
     sunShowBwtwo = !sunShowBwtwo;
-    Mod._jes16_wasm_sun3x_set_video(sunShowBwtwo ? 1 : 0);
+    Mod._jes68k_wasm_sun3x_set_video(sunShowBwtwo ? 1 : 0);
     btnSunVideo.classList.toggle("active", sunShowBwtwo);
     btnSunVideo.textContent = sunShowBwtwo ? "Video: bwtwo" : "Video: ttya";
   });
@@ -2563,7 +2563,7 @@
     const arr = new Uint8Array(await file.arrayBuffer());
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
-    const ok = Mod._jes16_wasm_load_sun3x_prom(ptr, arr.length);
+    const ok = Mod._jes68k_wasm_load_sun3x_prom(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
       setBootKind("sun3x");
@@ -2596,7 +2596,7 @@
       });
       const kPtr = Mod._malloc(kernel.length);
       Mod.HEAPU8.set(kernel, kPtr);
-      const ok = Mod._jes16_wasm_load_mvme147_kernel(kPtr, kernel.length, 0);
+      const ok = Mod._jes68k_wasm_load_mvme147_kernel(kPtr, kernel.length, 0);
       Mod._free(kPtr);
       if (!ok) throw new Error("MVME147 loader rejected OpenBSD 5.5 ELF32 kernel");
       setBootKind("openbsd");
@@ -2619,7 +2619,7 @@
     ensureAudio(true);
     statusOverride = "";
     setTurbo(false);
-    if (Mod._jes16_wasm_boot_genesis_demo()) {
+    if (Mod._jes68k_wasm_boot_genesis_demo()) {
       setBootKind("genesis");
       focusHint.textContent = "Genesis Demo · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start · Drop .md/.bin/.gen/.smd";
       screenWrap.focus();
@@ -2635,7 +2635,7 @@
       const arr = url.endsWith(".gz") ? await fetchGunzip(url) : new Uint8Array(await (await fetch(url)).arrayBuffer());
       const ptr = Mod._malloc(arr.length);
       Mod.HEAPU8.set(arr, ptr);
-      const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, arr.length);
+      const ok = Mod._jes68k_wasm_boot_genesis_rom(ptr, arr.length);
       Mod._free(ptr);
       if (!ok) throw new Error(`Invalid Genesis ROM: ${label}`);
       setTurbo(false);
@@ -2674,7 +2674,7 @@
     }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
-    const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, arr.length);
+    const ok = Mod._jes68k_wasm_boot_genesis_rom(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
       setTurbo(false);
@@ -2692,11 +2692,11 @@
     btn.addEventListener("mousedown", () => {
       ensureAudio(true);
       touchPadMask |= bit;
-      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+      Mod._jes68k_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
     });
     const rel = () => {
       touchPadMask &= ~bit;
-      Mod._jes16_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
+      Mod._jes68k_wasm_genesis_pad(0, kbdPadMask | touchPadMask);
     };
     btn.addEventListener("mouseup", rel);
     btn.addEventListener("mouseleave", rel);
@@ -2761,18 +2761,18 @@
         Mod.HEAPU8.set(ext, ePtr);
         eLen = ext.length;
       }
-      Mod._jes16_wasm_amiga_mouse_abs(320, 240, earlyStartup ? 1 : 0, earlyStartup ? 1 : 0);
-      const ok = Mod._jes16_wasm_boot_amiga_rom(rPtr, rom.length, ePtr, eLen);
+      Mod._jes68k_wasm_amiga_mouse_abs(320, 240, earlyStartup ? 1 : 0, earlyStartup ? 1 : 0);
+      const ok = Mod._jes68k_wasm_boot_amiga_rom(rPtr, rom.length, ePtr, eLen);
       if (ePtr) Mod._free(ePtr);
       Mod._free(rPtr);
       if (!ok) throw new Error("Amiga 3000 ROM loader rejected image");
       if (bootAdf && bootAdf.length >= 1024) {
         const aPtr = Mod._malloc(bootAdf.length);
         Mod.HEAPU8.set(bootAdf, aPtr);
-        Mod._jes16_wasm_amiga_insert_adf(aPtr, bootAdf.length);
+        Mod._jes68k_wasm_amiga_insert_adf(aPtr, bootAdf.length);
         Mod._free(aPtr);
       } else {
-        Mod._jes16_wasm_amiga_eject_adf();
+        Mod._jes68k_wasm_amiga_eject_adf();
       }
       setTurbo(false);
       setBootKind("amiga");
@@ -2780,7 +2780,7 @@
       if (earlyStartup) {
         focusHint.textContent = "Amiga 3000 Early Startup Control (holding LMB+RMB)...";
         amigaEarlyReleaseTimer = setTimeout(() => {
-          Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
+          Mod._jes68k_wasm_amiga_mouse_abs(320, 240, 0, 0);
           amigaEarlyReleaseTimer = null;
         }, 1150);
       } else if (isWb31 && bootAdf) {
@@ -2811,8 +2811,8 @@
     }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
-    Mod._jes16_wasm_amiga_mouse_abs(320, 240, 0, 0);
-    const ok = Mod._jes16_wasm_boot_amiga_rom(ptr, arr.length, 0, 0);
+    Mod._jes68k_wasm_amiga_mouse_abs(320, 240, 0, 0);
+    const ok = Mod._jes68k_wasm_boot_amiga_rom(ptr, arr.length, 0, 0);
     Mod._free(ptr);
     if (ok) {
       setTurbo(false);
@@ -2840,7 +2840,7 @@
     }
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
-    const ok = Mod._jes16_wasm_amiga_insert_adf(ptr, arr.length);
+    const ok = Mod._jes68k_wasm_amiga_insert_adf(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
       statusOverride = "";
@@ -2872,7 +2872,7 @@
   document.getElementById("btnAmigaLoadRom").addEventListener("click", () => amigaRomInput.click());
   document.getElementById("btnAmigaLoadAdf").addEventListener("click", () => amigaAdfInput.click());
   document.getElementById("btnAmigaEjectAdf").addEventListener("click", () => {
-    Mod._jes16_wasm_amiga_eject_adf();
+    Mod._jes68k_wasm_amiga_eject_adf();
     focusHint.textContent = "DF0: Floppy ejected";
     screenWrap.focus();
   });
@@ -2890,7 +2890,7 @@
     macAutoBootTurbo = false;
     statusOverride = "";
     setTurbo(false);
-    if (Mod._jes16_wasm_boot_mac_selftest()) {
+    if (Mod._jes68k_wasm_boot_mac_selftest()) {
       setBootKind("mac");
       macGuide.style.display = "block";
       focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB) · Drop 512KB .rom + Sys 7 .hda/.dsk";
@@ -2926,7 +2926,7 @@
       });
       const ptr = Mod._malloc(romArr.length);
       Mod.HEAPU8.set(romArr, ptr);
-      const ok = Mod._jes16_wasm_boot_mac_rom(ptr, romArr.length);
+      const ok = Mod._jes68k_wasm_boot_mac_rom(ptr, romArr.length);
       Mod._free(ptr);
       if (!ok) throw new Error("Failed to boot Mac IIci ROM");
       statusOverride = "";
@@ -2956,7 +2956,7 @@
     const arr = new Uint8Array(await file.arrayBuffer());
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
-    const ok = Mod._jes16_wasm_boot_mac_rom(ptr, arr.length);
+    const ok = Mod._jes68k_wasm_boot_mac_rom(ptr, arr.length);
     Mod._free(ptr);
     if (ok) {
       setTurbo(false);
@@ -2993,14 +2993,14 @@
 
   btnLanMode.addEventListener("click", () => {
     netPatchMode = !netPatchMode;
-    Mod._jes16_wasm_net_set_mode(netPatchMode ? 1 : 0);
+    Mod._jes68k_wasm_net_set_mode(netPatchMode ? 1 : 0);
     updateLanBadge();
   });
 
   function pumpNetTx() {
     if (!netWs || netWs.readyState !== WebSocket.OPEN) return;
     for (let i = 0; i < 32; i++) {
-      const n = Mod._jes16_wasm_net_drain_tx(netTxPtr, 2060);
+      const n = Mod._jes68k_wasm_net_drain_tx(netTxPtr, 2060);
       if (n <= 1) break;
       netWs.send(Mod.HEAPU8.slice(netTxPtr, netTxPtr + n));
     }
@@ -3024,7 +3024,7 @@
     ws.onopen = () => {
       netBridgeConnected = true;
       netBridgeEverOpened = true;
-      Mod._jes16_wasm_net_set_bridge(1);
+      Mod._jes68k_wasm_net_set_bridge(1);
       updateLanBadge();
     };
     ws.onmessage = (ev) => {
@@ -3033,12 +3033,12 @@
       if (arr.length < 15 || arr.length > 2049) return;
       const nic = arr[0] & 1;
       Mod.HEAPU8.set(arr.subarray(1), netRxPtr);
-      Mod._jes16_wasm_net_inject_rx(nic, netRxPtr, arr.length - 1);
+      Mod._jes68k_wasm_net_inject_rx(nic, netRxPtr, arr.length - 1);
     };
     ws.onclose = () => {
       if (netWs === ws) netWs = null;
       netBridgeConnected = false;
-      Mod._jes16_wasm_net_set_bridge(0);
+      Mod._jes68k_wasm_net_set_bridge(0);
       updateLanBadge();
       const isLocal = (location.hostname === "127.0.0.1" || location.hostname === "localhost");
       if (isLocal || netBridgeEverOpened) setTimeout(connectNetBridge, 4000);
@@ -3063,7 +3063,7 @@
     statusOverride = "";
     setBootKind("mon");
     setTurbo(false);
-    Mod._jes16_wasm_load_day1_rom();
+    Mod._jes68k_wasm_load_day1_rom();
   });
   document.getElementById("btnScan").addEventListener("click", (e) => {
     const sl = document.getElementById("scanlines");
@@ -3088,7 +3088,7 @@
     ensureAudio(true);
     statusOverride = "";
     setTurbo(false);
-    if (Mod._jes16_wasm_boot_ti68k_builtin()) {
+    if (Mod._jes68k_wasm_boot_ti68k_builtin()) {
       setBootKind("ti68k");
       setTIProgram(true);
       focusHint.textContent = "Calculator active · Type e.g. sin(pi/4) + Enter · F1-F5 tabs · Drop .tib/.89u/.9xu/.rom";
@@ -3107,7 +3107,7 @@
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
     const is89 = file.name.toLowerCase().includes("89") ? 1 : 0;
-    const ok = Mod._jes16_wasm_boot_ti68k_rom(ptr, arr.length, is89);
+    const ok = Mod._jes68k_wasm_boot_ti68k_rom(ptr, arr.length, is89);
     Mod._free(ptr);
     if (ok) {
       setTurbo(false);
@@ -3147,7 +3147,7 @@
   // Stream raw (uncompressed) large disk image (.dsk/.hda/.hfv/.img) in 1 MB chunks into sparse 64 KB disk
   async function streamRawFileToSparseDisk(file, onProgress) {
     const sectors = Math.max(2048, Math.ceil(file.size / 512));
-    if (!Mod._jes16_wasm_disk_init_sparse(sectors)) {
+    if (!Mod._jes68k_wasm_disk_init_sparse(sectors)) {
       throw new Error(`Failed to init sparse disk (${sectors} sectors)`);
     }
     const CHUNK = 1024 * 1024;
@@ -3160,7 +3160,7 @@
         Mod.HEAPU8.set(slice, ptr);
         const offLo = offset >>> 0;
         const offHi = Math.floor(offset / 0x100000000) >>> 0;
-        Mod._jes16_wasm_disk_write_chunk(offLo, offHi, ptr, slice.length);
+        Mod._jes68k_wasm_disk_write_chunk(offLo, offHi, ptr, slice.length);
         offset = end;
         if (onProgress) onProgress(Math.min(100, Math.round((offset / file.size) * 100)));
       }
@@ -3238,14 +3238,14 @@
     const ptr = Mod._malloc(arr.length);
     Mod.HEAPU8.set(arr, ptr);
     if (isElf) {
-      const ok = Mod._jes16_wasm_load_elf(ptr, arr.length);
+      const ok = Mod._jes68k_wasm_load_elf(ptr, arr.length);
       if (ok) setBootKind("mon");
       dasmBox.textContent = ok ? `Loaded ELF32 m68k: ${file.name} (${arr.length} B)` : `Invalid m68k ELF: ${file.name}`;
     } else if (lower.endsWith(".bin") && arr.length <= 524288) {
-      Mod._jes16_wasm_load_raw(0, ptr, arr.length, 1);
+      Mod._jes68k_wasm_load_raw(0, ptr, arr.length, 1);
       dasmBox.textContent = `Loaded raw ROM @ 0x0: ${file.name} (${arr.length} B)`;
     } else {
-      const ok = Mod._jes16_wasm_load_disk(ptr, arr.length);
+      const ok = Mod._jes68k_wasm_load_disk(ptr, arr.length);
       dasmBox.textContent = ok ? `Attached ld0 / Mac SCSI ID 0: ${file.name} (${(arr.length/(1024*1024)).toFixed(1)} MB)` : `Disk too small (<512 B)`;
     }
     Mod._free(ptr);
@@ -3278,32 +3278,32 @@
     lastRafMs = now;
 
     const isTurboStep =
-      (bootKind === "mac" && !Mod._jes16_wasm_is_halted() && (!!Mod._jes16_wasm_mac_in_post() || turboMode)) ||
-      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && bootKind !== "win311" && !Mod._jes16_wasm_is_halted());
+      (bootKind === "mac" && !Mod._jes68k_wasm_is_halted() && (!!Mod._jes68k_wasm_mac_in_post() || turboMode)) ||
+      (turboMode && bootKind !== "genesis" && bootKind !== "ti68k" && bootKind !== "menu" && bootKind !== "mac" && bootKind !== "amiga" && bootKind !== "win311" && !Mod._jes68k_wasm_is_halted());
 
     let stepped = false;
     if (isTurboStep) {
       frameAccumMs = 0;
       if (bootKind === "mac") {
-        const inPost = !!Mod._jes16_wasm_mac_in_post();
+        const inPost = !!Mod._jes68k_wasm_mac_in_post();
         const t0 = performance.now();
         let n = 0;
         do {
-          Mod._jes16_wasm_step_frame();
+          Mod._jes68k_wasm_step_frame();
           n++;
-          if (inPost && !Mod._jes16_wasm_mac_in_post()) break;
+          if (inPost && !Mod._jes68k_wasm_mac_in_post()) break;
         } while ((performance.now() - t0) < 12.5 && n < 24);
       } else {
         const t0 = performance.now();
         let budgetDone = 0;
         do {
-          Mod._jes16_wasm_step_cycles(416667);
+          Mod._jes68k_wasm_step_cycles(416667);
           pumpNetTx();
           budgetDone += 416667;
           /* If NetBSD/Linux/SunOS is idle in STOP waiting for input, stay at authentic 1x real-time! */
-          if (Mod._jes16_wasm_is_idle()) break;
+          if (Mod._jes68k_wasm_is_idle()) break;
         } while ((performance.now() - t0) < 12.5 && budgetDone < 12000000);
-        Mod._jes16_wasm_render_vt100();
+        Mod._jes68k_wasm_render_vt100();
       }
       stepped = true;
     } else {
@@ -3315,7 +3315,7 @@
         if (bootKind === "ti68k") {
           stepTIKeypadQueue();
         }
-        Mod._jes16_wasm_step_frame();
+        Mod._jes68k_wasm_step_frame();
         pumpNetTx();
         frameAccumMs = Math.max(0.0, frameAccumMs - STEP_MS);
         steps++;
@@ -3330,7 +3330,7 @@
 
     if ((now - lastTelemMs) >= 166.0) {
       lastTelemMs = now;
-      const rawJson = Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json());
+      const rawJson = Mod.UTF8ToString(Mod._jes68k_wasm_get_telemetry_json());
       const t = JSON.parse(rawJson);
       const nowMs = performance.now();
       const dtWall = Math.max(1, nowMs - lastWallMs);
@@ -3340,7 +3340,7 @@
       lastCycles = t.cycles;
       lastWallMs = nowMs;
 
-      const isIdle = !!Mod._jes16_wasm_is_idle();
+      const isIdle = !!Mod._jes68k_wasm_is_idle();
       if (bootKind === "menu") {
         cpuState.textContent = "CPU HOLD";
         cpuState.classList.remove("halt");
@@ -3401,7 +3401,7 @@
           }
           macLastScsiRd = t.mac_scsi_rd;
         }
-        if (Mod._jes16_wasm_mac_in_post()) {
+        if (Mod._jes68k_wasm_mac_in_post()) {
           focusHint.textContent = `Mac IIci POST: Testing 64 MB RAM (${effMhz.toFixed(0)} MHz fast-forward)...`;
         } else if (macAutoBootTurbo && t.mac_loaded) {
           focusHint.textContent = `Booting System 7.5 (${effMhz.toFixed(0)} MHz · SCSI R${t.mac_scsi_rd}) — Finder ready soon...`;
@@ -3498,7 +3498,7 @@
     requestAnimationFrame(tick);
   }
 
-  // Power on straight into the RP2350B MicroSD On-Screen Boot Menu (or deep-linked ?boot=... target from jes.quest/jes16!)
+  // Power on straight into the RP2350B MicroSD On-Screen Boot Menu (or deep-linked ?boot=... target from jes.quest/jes68k!)
   enterBootMenu();
   requestAnimationFrame(tick);
   screenWrap.focus();

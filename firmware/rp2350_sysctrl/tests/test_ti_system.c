@@ -1,13 +1,13 @@
 /*
  * TI calculators on the console: their software from the microSD card into SDRAM, keyboard and gamepad, and what the
  * user archives back to the card. No calculator software is needed or included, the images here are made up.
- * What a file must turn into is taken from the emulator (emulator/src/jes16_ti68k.c), which runs the real software.
+ * What a file must turn into is taken from the emulator (emulator/src/jes68k_ti68k.c), which runs the real software.
  */
 #include "virtual_board.h"
-#include "jes16_bootmenu.h"
-#include "jes16_ti68k.h"
-#include "jes16_ti68k_rom.h"
-#include "jes16_ti_boot.h"
+#include "jes68k_bootmenu.h"
+#include "jes68k_ti68k.h"
+#include "jes68k_ti68k_rom.h"
+#include "jes68k_ti_boot.h"
 
 #undef NDEBUG
 #include <assert.h>
@@ -15,15 +15,15 @@
 #include <string.h>
 
 static uint8_t           img[(4u << 20) + 512u];
-static jes16_ti68k_t     emu;
-static jes16_menu_t      menu;
-static jes16_sys_state_t sys;
-static jes16_bootmenu_t  bm;
+static jes68k_ti68k_t     emu;
+static jes68k_menu_t      menu;
+static jes68k_sys_state_t sys;
+static jes68k_bootmenu_t  bm;
 static uint32_t          now;
 
 static void be16(uint32_t o, uint32_t v) { img[o] = (uint8_t)(v >> 8); img[o + 1u] = (uint8_t)v; }
 static void be32(uint32_t o, uint32_t v) { be16(o, v >> 16); be16(o + 2u, v & 0xFFFFu); }
-static uint32_t param(uint32_t n) { return vb_word(JES16_TI_PARAM_ADDR + 4u * n); }
+static uint32_t param(uint32_t n) { return vb_word(JES68K_TI_PARAM_ADDR + 4u * n); }
 
 static void fill(uint32_t from, uint32_t n) { for (uint32_t i = 0; i < n; i++) img[from + i] = (uint8_t)((i * 7u) ^ (i >> 8) ^ (i >> 16)); }
 
@@ -49,13 +49,13 @@ static uint32_t part(uint32_t at, uint8_t device, uint8_t type, uint32_t size) {
     return at + 78u;
 }
 
-static void on_leaving(void *ctx) { jes16_bootmenu_leave_game((jes16_bootmenu_t *)ctx, now); }
+static void on_leaving(void *ctx) { jes68k_bootmenu_leave_game((jes68k_bootmenu_t *)ctx, now); }
 static void console(void) {
-    vb_reset(JES16_MODE_NETBSD_VIRT68K);
+    vb_reset(JES68K_MODE_NETBSD_VIRT68K);
     vb_large();
     memset(&sys, 0, sizeof(sys));
-    jes16_sys_init(&sys, &vb_hal);
-    sys.active_mode = JES16_MODE_NETBSD_VIRT68K;
+    jes68k_sys_init(&sys, &vb_hal);
+    sys.active_mode = JES68K_MODE_NETBSD_VIRT68K;
     memset(&bm, 0, sizeof(bm));
     bm.menu = &menu; bm.sys = &sys; bm.hal = &vb_hal; bm.ipc = &vb_ipc;
     bm.mount = vb_mount;
@@ -63,36 +63,36 @@ static void console(void) {
     sys.leaving = on_leaving; sys.leaving_ctx = &bm;
     now = 1000u;
 }
-static void to_menu(void) { assert(jes16_bootmenu_open(&bm, now += 1u, true) == 0 && bm.open && vb.cpu_hold); }
+static void to_menu(void) { assert(jes68k_bootmenu_open(&bm, now += 1u, true) == 0 && bm.open && vb.cpu_hold); }
 static bool start(void) {
     vb_clear_screen();
-    jes16_bootmenu_action(&bm, now += 1u, JES16_MENU_ACT_BOOT);
-    return !bm.open && !vb.cpu_hold && vb.running_mode == JES16_MODE_TI68K_CAS;
+    jes68k_bootmenu_action(&bm, now += 1u, JES68K_MENU_ACT_BOOT);
+    return !bm.open && !vb.cpu_hold && vb.running_mode == JES68K_MODE_TI68K_CAS;
 }
-static void run_s(uint32_t s) { for (uint32_t i = 0; i < s * 100u; i++) jes16_bootmenu_autosave(&bm, now += 10u); }
+static void run_s(uint32_t s) { for (uint32_t i = 0; i < s * 100u; i++) jes68k_bootmenu_autosave(&bm, now += 10u); }
 
 /* The first len bytes of img as a file: must become exactly what the emulator makes of it */
 static void same_as_emulator(const char *name, uint32_t len) {
-    assert(jes16_ti68k_load_rom(&emu, img, len, "x"));
+    assert(jes68k_ti68k_load_rom(&emu, img, len, "x"));
     console();
     vb_card_add("TI68K      ", name, img, len);
     to_menu();
-    assert(menu.count == 1u && menu.items[0].mode == JES16_MODE_TI68K_CAS);
+    assert(menu.count == 1u && menu.items[0].mode == JES68K_MODE_TI68K_CAS);
     assert(start());
     assert(memcmp(vb_whole, emu.rom, emu.rom_size) == 0);
-    assert(param(0) == JES16_TI_PARAM_MAGIC && param(1) == JES16_TI_PARAM_VERSION && param(2) == (uint32_t)emu.model);
+    assert(param(0) == JES68K_TI_PARAM_MAGIC && param(1) == JES68K_TI_PARAM_VERSION && param(2) == (uint32_t)emu.model);
     assert(param(3) == emu.start_ssp && param(4) == emu.start_pc);
-    assert(param(5) == (emu.is_builtin_os ? JES16_TI_FLAG_OWN : 0u));
+    assert(param(5) == (emu.is_builtin_os ? JES68K_TI_FLAG_OWN : 0u));
     assert((param(6) | param(7)) != 0u && param(8) == 0u && param(9) == 0u && param(10) == 0u);
     assert(vb.violations == 0u && vb.wrong == 0u);
 }
 static void refused(uint32_t len, const char *text) {
-    if (len != 0u) assert(!jes16_ti68k_load_rom(&emu, img, len, "x"));
+    if (len != 0u) assert(!jes68k_ti68k_load_rom(&emu, img, len, "x"));
     console();
     vb_card_add("TI68K      ", "BAD     ROM", img, len);
     to_menu();
     assert(!start() && bm.open && vb.cpu_hold && vb.releases == 0u && vb_on_screen(text));
-    assert(param(0) != JES16_TI_PARAM_MAGIC);
+    assert(param(0) != JES68K_TI_PARAM_MAGIC);
 }
 
 static void test_files(void) {
@@ -125,9 +125,9 @@ static void test_files(void) {
     same_as_emulator("BARE    TIB", make_system(0u, 0x23455u, 0x212188u, 0x82u));
 
     /* Our own program */
-    memcpy(img, JES16_TI68K_BUILTIN_ROM, sizeof(JES16_TI68K_BUILTIN_ROM));
-    same_as_emulator("DEMO    ROM", (uint32_t)sizeof(JES16_TI68K_BUILTIN_ROM));
-    assert(param(5) == JES16_TI_FLAG_OWN && param(2) == 0u);
+    memcpy(img, JES68K_TI68K_BUILTIN_ROM, sizeof(JES68K_TI68K_BUILTIN_ROM));
+    same_as_emulator("DEMO    ROM", (uint32_t)sizeof(JES68K_TI68K_BUILTIN_ROM));
+    assert(param(5) == JES68K_TI_FLAG_OWN && param(2) == 0u);
     printf("  [PASS] Calculator software from the card: dumps, upgrade files and our own program lie in memory as in the emulator\n");
 
     /* None of these can run */
@@ -158,7 +158,7 @@ static void test_files(void) {
 
 /* ------------------------------------------------------------------ keys */
 static bool sent(uint32_t code, uint32_t value) {
-    for (uint32_t i = 0; i < vb.events; i++) if (vb.event[i] == ((uint32_t)JES16_TI_EVT_TYPE << 28 | code << 16 | value)) return true;
+    for (uint32_t i = 0; i < vb.events; i++) if (vb.event[i] == ((uint32_t)JES68K_TI_EVT_TYPE << 28 | code << 16 | value)) return true;
     return false;
 }
 static void test_keys(void) {
@@ -166,44 +166,44 @@ static void test_keys(void) {
     vb_card_add("TI68K      ", "ONE     ROM", img, make_dump(0x200000u, 3u, 2u, 2u << 20));
     to_menu();
     vb.events = 0u;
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);                       /* in the menu nothing goes to a calculator */
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);                       /* in the menu nothing goes to a calculator */
     assert(!bm.ti.active && vb.events == 0u && start() && bm.ti.active);
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);                       /* 1: column 1, row 1 on the TI-89 */
-    jes16_ti_matrix_t m; jes16_ti_keys_t k;
-    jes16_ti_keys_init(&k, true); jes16_ti_keys_key(&k, 1u, '1', true); jes16_ti_keys_matrix(&k, &m);
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);                       /* 1: column 1, row 1 on the TI-89 */
+    jes68k_ti_matrix_t m; jes68k_ti_keys_t k;
+    jes68k_ti_keys_init(&k, true); jes68k_ti_keys_key(&k, 1u, '1', true); jes68k_ti_keys_matrix(&k, &m);
     uint32_t down = 0u;
     for (uint32_t c = 0; c < 10u; c++) if (m.rows[c]) { down++; assert(sent(c, m.rows[c])); }
     assert(down == 1u && vb.events == 1u);
     vb.events = 0u;
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, false);
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, false);
     assert(vb.events == 1u && (vb.event[0] & 0xFFFFu) == 0u);
     vb.events = 0u;
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, false);
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, false);
     assert(vb.events == 0u);                                                    /* nothing new, nothing sent */
 
     /* A gamepad: arrows, ENTER, ESC and 2nd. Both pads together. */
     static const struct { uint16_t pad; uint8_t key; } p[] = {
-        { JES16_PAD_UP, JES16_TIK_UP }, { JES16_PAD_DOWN, JES16_TIK_DOWN }, { JES16_PAD_LEFT, JES16_TIK_LEFT }, { JES16_PAD_RIGHT, JES16_TIK_RIGHT },
-        { JES16_PAD_A, JES16_TIK_ENTER }, { JES16_PAD_B, JES16_TIK_ESC }, { JES16_PAD_C, JES16_TIK_2ND }, { JES16_PAD_START, JES16_TIK_ON } };
+        { JES68K_PAD_UP, JES68K_TIK_UP }, { JES68K_PAD_DOWN, JES68K_TIK_DOWN }, { JES68K_PAD_LEFT, JES68K_TIK_LEFT }, { JES68K_PAD_RIGHT, JES68K_TIK_RIGHT },
+        { JES68K_PAD_A, JES68K_TIK_ENTER }, { JES68K_PAD_B, JES68K_TIK_ESC }, { JES68K_PAD_C, JES68K_TIK_2ND }, { JES68K_PAD_START, JES68K_TIK_ON } };
     for (uint32_t i = 0; i < sizeof(p) / sizeof(p[0]); i++) {
-        jes16_ti_keys_init(&k, true); jes16_ti_keys_key(&k, 1u, p[i].key, true); jes16_ti_keys_matrix(&k, &m);
+        jes68k_ti_keys_init(&k, true); jes68k_ti_keys_key(&k, 1u, p[i].key, true); jes68k_ti_keys_matrix(&k, &m);
         vb.events = 0u;
-        jes16_ti_input_pads(&bm.ti, &vb_ipc, (i & 1u) ? p[i].pad : 0u, (i & 1u) ? 0u : p[i].pad);
+        jes68k_ti_input_pads(&bm.ti, &vb_ipc, (i & 1u) ? p[i].pad : 0u, (i & 1u) ? 0u : p[i].pad);
         assert(vb.events == 1u);
-        if (m.on) assert(sent(JES16_TI_EVT_ON, 1u));
+        if (m.on) assert(sent(JES68K_TI_EVT_ON, 1u));
         else for (uint32_t c = 0; c < 10u; c++) if (m.rows[c]) assert(sent(c, m.rows[c]));
-        jes16_ti_input_pads(&bm.ti, &vb_ipc, 0u, 0u);
+        jes68k_ti_input_pads(&bm.ti, &vb_ipc, 0u, 0u);
         assert(vb.events == 2u && (vb.event[1] & 0xFFFFu) == 0u);
     }
     /* Keys held down when the menu opens are up again in the next calculator, and a TI-92 Plus has its own wiring */
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);
     to_menu();
     assert(!bm.ti.active);
     vb_card_add("TI68K      ", "ONE     ROM", img, make_dump(0x400000u, 1u, 2u, 2u << 20));
     assert(start());
     vb.events = 0u;
-    jes16_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);
-    jes16_ti_keys_init(&k, false); jes16_ti_keys_key(&k, 1u, '1', true); jes16_ti_keys_matrix(&k, &m);
+    jes68k_ti_input_key(&bm.ti, &vb_ipc, 0x1Eu, 0u, true);
+    jes68k_ti_keys_init(&k, false); jes68k_ti_keys_key(&k, 1u, '1', true); jes68k_ti_keys_matrix(&k, &m);
     for (uint32_t c = 0; c < 10u; c++) if (m.rows[c]) assert(vb.events == 1u && sent(c, m.rows[c]));
     printf("  [PASS] Keyboard and gamepads press the calculator's own keys\n");
 }
@@ -213,12 +213,12 @@ static uint8_t got[6u << 20];
 static char    save_path[40];
 
 /* As the bitstream does it: the flash memory, then the block's number, the list of changed blocks, the count */
-static void set_param(uint32_t n, uint32_t v) { for (uint32_t i = 0; i < 4u; i++) vb_whole[JES16_TI_PARAM_ADDR + 4u * n + i] = (uint8_t)(v >> (24u - 8u * i)); }
+static void set_param(uint32_t n, uint32_t v) { for (uint32_t i = 0; i < 4u; i++) vb_whole[JES68K_TI_PARAM_ADDR + 4u * n + i] = (uint8_t)(v >> (24u - 8u * i)); }
 static void note(uint32_t block) {
-    const uint32_t no = param(JES16_TI_PARAM_COUNT) + 1u;
-    set_param(JES16_TI_PARAM_BLOCK_NO + block, no);
-    set_param(JES16_TI_PARAM_CHANGED + block / 32u, param(JES16_TI_PARAM_CHANGED + block / 32u) | (1u << (block % 32u)));
-    set_param(JES16_TI_PARAM_COUNT, no);
+    const uint32_t no = param(JES68K_TI_PARAM_COUNT) + 1u;
+    set_param(JES68K_TI_PARAM_BLOCK_NO + block, no);
+    set_param(JES68K_TI_PARAM_CHANGED + block / 32u, param(JES68K_TI_PARAM_CHANGED + block / 32u) | (1u << (block % 32u)));
+    set_param(JES68K_TI_PARAM_COUNT, no);
 }
 static void archive(uint32_t block, uint8_t v) {
     for (uint32_t i = 0; i < 0x10000u; i++) vb_whole[block * 0x10000u + i] = (uint8_t)(v ^ i ^ (i >> 7));
@@ -293,7 +293,7 @@ static void test_archive(void) {
     assert(vb.card_writes == writes);
 
     /* While it is still being changed, it is not written; and the first moment of rest is not enough */
-    for (uint32_t i = 0; i < 40u; i++) { archive(0x20u, (uint8_t)(3u + i)); for (uint32_t t = 0; t < 50u; t++) jes16_bootmenu_autosave(&bm, now += 10u); }
+    for (uint32_t i = 0; i < 40u; i++) { archive(0x20u, (uint8_t)(3u + i)); for (uint32_t t = 0; t < 50u; t++) jes68k_bootmenu_autosave(&bm, now += 10u); }
     assert(vb.card_writes == writes);
     run_s(6u);
     assert(saved(0x20u, 42u) && saved(0x05u, 2u));
@@ -315,7 +315,7 @@ static void test_archive(void) {
 
     /* The reset button and another system save first */
     archive(0x05u, 78u);
-    jes16_bootmenu_leave_game(&bm, now);
+    jes68k_bootmenu_leave_game(&bm, now);
     assert(saved(0x05u, 78u) && vb.violations == 0u);
     printf("  [PASS] Archived variables go to the card by themselves and are back at the next start\n");
 }
@@ -331,7 +331,7 @@ static void test_first_start(void) {
     uint32_t calls = 0u;
     for (most = 0u; vb.card_writes == writes; calls++) {                        /* the controller does other things between the calls */
         const uint32_t n = vb.link_bytes;
-        jes16_bootmenu_autosave(&bm, now += 1u);
+        jes68k_bootmenu_autosave(&bm, now += 1u);
         if (vb.card_writes == writes && vb.link_bytes - n > most) most = vb.link_bytes - n;
         assert(calls < 30000u);
     }
@@ -375,7 +375,7 @@ static void test_archive_trouble(void) {
     archive(0x20u, 1u); run_s(6u);
     bm.idle = on_idle; busy_changes = true; busy_n = 0u;
     archive(0x20u, 2u);
-    while (busy_n < 100u) jes16_bootmenu_autosave(&bm, now += 10u);             /* the call in which it changes */
+    while (busy_n < 100u) jes68k_bootmenu_autosave(&bm, now += 10u);             /* the call in which it changes */
     assert(bm.saves.dirty);
     assert(saved(0x20u, 1u) || saved(0x20u, 200u));
     run_s(20u);
@@ -426,7 +426,7 @@ static void test_archive_trouble(void) {
 
     /* An FPGA that has stopped answering must not become a save */
     const uint32_t writes = vb.card_writes;
-    vb.foreign[JES16_MODE_TI68K_CAS] = true;
+    vb.foreign[JES68K_MODE_TI68K_CAS] = true;
     run_s(5u);
     assert(vb.card_writes == writes && !bm.saves.dirty);
     printf("  [PASS] No half saves: changes during saving, other software, missing, locked and damaged cards\n");
@@ -452,7 +452,7 @@ static void test_archive_at_every_step(void) {
     }
     for (uint32_t i = 1u; i <= all_reads; i++) {
         tidy(0x20u, v); vb.fail_read = i;
-        while (vb.fail_read) jes16_bootmenu_autosave(&bm, now += 10u);
+        while (vb.fail_read) jes68k_bootmenu_autosave(&bm, now += 10u);
         tidy(0x20u, ++v); run_s(30u);
         assert(tidied(in_file(0x20u), v) && !bm.saves.dirty && !other_name());
         v++;

@@ -7327,7 +7327,7 @@
     ],
     "violations": [
         {
-            "description": "The current configuration does not include the footprint library 'JES16_Custom'",
+            "description": "The current configuration does not include the footprint library 'JES68K_Custom'",
             "items": [
                 {
                     "description": "Footprint J_CART",

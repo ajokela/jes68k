@@ -1,4 +1,4 @@
-// The MVME147's network chip (rtl/mvme/jes16_lance.v) against our emulator's model: the same rings, buffers and frames in
+// The MVME147's network chip (rtl/mvme/jes68k_lance.v) against our emulator's model: the same rings, buffers and frames in
 // memory for both. Registers, memory and what goes out to the network have to agree.
 //
 //   test_lance <rounds> [seed]
@@ -8,16 +8,16 @@
 #include <deque>
 #include <string>
 #include <vector>
-#include "Vjes16_lance.h"
+#include "Vjes68k_lance.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_emu.h"
-#include "jes16_mvme147.h"
+#include "jes68k_emu.h"
+#include "jes68k_mvme147.h"
 #include "m68k.h"
 }
 
-static Vjes16_lance d;
-static jes16_emu_t *emu;
+static Vjes68k_lance d;
+static jes68k_emu_t *emu;
 static const uint32_t WINDOW = 1u << 19;
 static std::vector<uint8_t> ram(WINDOW), tx_ram(2048), rx_ram(2048);
 static std::deque<std::vector<uint8_t>> sent, arriving;
@@ -60,11 +60,11 @@ static void clk() {
     d.eval();
 }
 static void wr(int reg, uint16_t v) {
-    jes16_mvme147_write16(emu, 0xFFFE1800u + 2 * reg, v);
+    jes68k_mvme147_write16(emu, 0xFFFE1800u + 2 * reg, v);
     d.cs = d.we = 1; d.addr = reg; d.wdata = v; clk(); d.cs = d.we = 0; d.eval();
 }
 static uint16_t rd(int reg) {
-    const uint16_t want = jes16_mvme147_read16(emu, 0xFFFE1800u + 2 * reg);
+    const uint16_t want = jes68k_mvme147_read16(emu, 0xFFFE1800u + 2 * reg);
     d.addr = reg; d.eval();
     if (d.rdata != want) differ(reg ? "RAP" : "register", d.rdata, want);
     return want;
@@ -86,8 +86,8 @@ static void same(const char *what) {
 int main(int argc, char **argv) {
     const uint64_t count = argc > 1 ? std::strtoull(argv[1], nullptr, 0) : 100;
     std::srand(argc > 2 ? std::atoi(argv[2]) : 1);
-    emu = (jes16_emu_t *)std::calloc(1, sizeof *emu);
-    jes16_emu_init(emu); jes16_mvme147_reset(emu); jes16_emu_set_mode(emu, JES16_EMU_MODE_MVME147);
+    emu = (jes68k_emu_t *)std::calloc(1, sizeof *emu);
+    jes68k_emu_init(emu); jes68k_mvme147_reset(emu); jes68k_emu_set_mode(emu, JES68K_EMU_MODE_MVME147);
     for (uint32_t a = 0; a < WINDOW; a++) emu->ram[a] = ram[a] = rnd(256);
     d.rst_n = 0; clk(); clk(); d.rst_n = 1; clk();
 
@@ -149,7 +149,7 @@ int main(int argc, char **argv) {
                 else if (to == 3) { std::fill(f.begin(), f.begin() + 6, 0xFF); ours = true; }
                 else if (to == 4) { f[0] |= 1; f[1] = 0; const int b = filter_bit(f.data()); ours |= groups[b >> 4] >> (b & 15) & 1; }
                 else { f[0] &= 0xFE; f[5] = mac[5] ^ 1; }
-                if (ours) jes16_mvme147_lance_rx(emu, f.data(), f.size()); else ignored++;
+                if (ours) jes68k_mvme147_lance_rx(emu, f.data(), f.size()); else ignored++;
                 frames_in += ours;
                 arriving.push_back(f);
             }
@@ -165,13 +165,13 @@ int main(int argc, char **argv) {
                 rx_at = (rx_at + 1) % rxn;
             }
             if (full) {                                                          // no kick: both look at the ring again by themselves
-                emu->total_cycles += 1000; jes16_mvme147_tick_cycles(emu, 0);
+                emu->total_cycles += 1000; jes68k_mvme147_tick_cycles(emu, 0);
                 for (int i = 0; i < 20000; i++) clk();
                 while (emu->mvme.lance.rx_q_cnt) {
                     const uint32_t r = rx_ring + 8 * rx_at;
                     while (get16(r + 2) & 0x8000) clk();
                     put16(r + 6, 0); put16(r + 2, 0x8000 | rx_buf[rx_at] >> 16); rx_at = (rx_at + 1) % rxn;
-                    emu->total_cycles += 1000; jes16_mvme147_tick_cycles(emu, 0);
+                    emu->total_cycles += 1000; jes68k_mvme147_tick_cycles(emu, 0);
                     for (int i = 0; i < 20000; i++) clk();
                 }
             }

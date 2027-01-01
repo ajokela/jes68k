@@ -1,13 +1,15 @@
-// The Mac's SCSI chip with its disk in the FPGA (rtl/mac/jes16_mac_scsi.v) against our emulator: the same accesses, the same
+// The Mac's SCSI chip with its disk in the FPGA (rtl/mac/jes68k_mac_scsi.v) against our emulator: the same accesses, the same
 // answers, and the same sectors on the disk afterwards. The card needs its time here, so the test waits for the chip, and
 // checks that it says so meanwhile.
 //
 //   test_scsi <commands> [seed]
-#include "Vjes16_mac_scsi.h"
+#include "Vjes68k_mac_scsi.h"
 #include "reference.h"
+#include <fstream>
+#include <iterator>
 extern "C" { int m68k_cycles_remaining(void) { return 0; } uint32_t m68k_pmmu_peek_pa(uint32_t a) { return a; } }
 
-static Vjes16_mac_scsi d;
+static Vjes68k_mac_scsi d;
 static Reference r;
 static const uint32_t SECTORS = 70000;                                                     // more than 16 bits
 static std::vector<uint8_t> disk, buffer(512);
@@ -65,7 +67,14 @@ static std::vector<uint8_t> command(const std::vector<uint8_t> &cdb, bool dma, i
     return got;
 }
 
+// The whole disk as our emulator shows it to the Mac, to compare with tools/jes68k_sd_builder.py: front <volume> <whole disk>
+static int front(const char *from, const char *to) {
+    std::ifstream i(from, std::ios::binary); const std::vector<uint8_t> v((std::istreambuf_iterator<char>(i)), {}), all = r.whole_disk(v);
+    std::ofstream o(to, std::ios::binary); return !v.empty() && o.write((const char *)all.data(), (std::streamsize)all.size()).flush() ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 4 && !std::strcmp(argv[1], "front")) return front(argv[2], argv[3]);
     const long count = argc > 1 ? std::atol(argv[1]) : 200; std::srand(argc > 2 ? std::atoi(argv[2]) : 1);
     disk.resize(SECTORS * 512); for (auto &b : disk) b = rnd(256);
     disk[0] = 'E'; disk[1] = 'R'; reference_disk = disk; r.emu.blk.disk_sectors = SECTORS;

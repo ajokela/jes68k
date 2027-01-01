@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Export high-resolution, pixel-registered copper masks for ALL SIX real copper layers
-of JES-16 (jes68k) Rev 0.1 plus Silkscreen, Soldermask, and exact Via/Hole coordinates
+of JES-68K Rev 0.1 plus Silkscreen, Soldermask, and exact Via/Hole coordinates
 for Blender 5.2 6-layer exploded isometric rendering.
 
 Outputs into blender/assets/layers/:
@@ -28,7 +28,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageFilter, ImageOps
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-PCB_PATH = REPO_ROOT / "hardware" / "jes16_rev01.kicad_pcb"
+PCB_PATH = REPO_ROOT / "hardware" / "jes68k_rev01.kicad_pcb"
 OUT_DIR = REPO_ROOT / "blender" / "assets" / "layers"
 
 KICAD_CLI = "/opt/homebrew/bin/kicad-cli"
@@ -120,7 +120,7 @@ def extract_board_metadata() -> dict:
     """Use KiCad 10 Python (pcbnew) to extract exact board outline, M3 mounting holes, and sampled vias."""
     py_code = r"""
 import json, pcbnew
-b = pcbnew.LoadBoard("hardware/jes16_rev01.kicad_pcb")
+b = pcbnew.LoadBoard("hardware/jes68k_rev01.kicad_pcb")
 bb = b.GetBoardEdgesBoundingBox()
 x0 = pcbnew.ToMM(bb.GetLeft())
 y0 = pcbnew.ToMM(bb.GetTop())
@@ -187,7 +187,7 @@ def main() -> int:
 
     ref_vb = None
     meta["layers"] = []
-    with tempfile.TemporaryDirectory(prefix="jes16_6l_") as tdir:
+    with tempfile.TemporaryDirectory(prefix="jes68k_6l_") as tdir:
         for tag, kicad_layer, drills, desc in LAYERS:
             svg_p = Path(tdir) / f"{tag}.svg"
             png_p = OUT_DIR / f"{tag}.png"
@@ -221,7 +221,7 @@ def main() -> int:
         "F_Mask": str(OUT_DIR / "F_Mask.png"),
         "B_Mask": str(OUT_DIR / "B_Mask.png"),
     }
-    meta["glb_path"] = str(REPO_ROOT / "blender" / "assets" / "jes16_rev01.glb")
+    meta["glb_path"] = str(REPO_ROOT / "blender" / "assets" / "jes68k_rev01.glb")
 
     meta_path = OUT_DIR / "board_meta.json"
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")

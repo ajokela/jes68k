@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Build a genuine, pre-installed OpenBSD 5.5 (mvme68k / Motorola MVME147) SCSI
-root disk image and GENERIC kernel for the JES-16 (jes68k) emulator:
+root disk image and GENERIC kernel for the JES-68K emulator:
 
   - emulator/web/os/openbsd55-bsd.gz       (~1.1 MB, official OpenBSD 5.5 GENERIC)
   - emulator/web/os/openbsd55-root.img.gz  (~55 MB, 256 MB sparse-friendly FFS)
 
-Uses our own native C11 JES-16 MVME147 emulator to boot official OpenBSD 5.5
+Uses our own native C11 JES-68K MVME147 emulator to boot official OpenBSD 5.5
 `bsd.rd`, partition `sd0` with OpenBSD's native `disklabel`, run `newfs`,
 extract authentic `base55.tgz`, `etc55.tgz`, `game55.tgz` + `/bsd` via WD33C93B
 SCSI DMA from a staging `sd1` target, build `/dev`, configure fast multi-user
@@ -123,22 +123,22 @@ def compile_runner() -> Path:
         "emulator/third_party/musashi/softfloat/softfloat.c",
     ]
     emu_srcs = [
-        "emulator/src/jes16_vt100.c",
-        "emulator/src/jes16_virtio.c",
-        "emulator/src/jes16_video_input.c",
-        "emulator/src/jes16_net.c",
-        "emulator/src/jes16_z80.c",
-        "emulator/src/jes16_genesis.c",
-        "emulator/src/jes16_mac.c",
-        "emulator/src/jes16_ti68k.c",
-        "emulator/src/jes16_sun3x.c",
-        "emulator/src/jes16_amiga.c",
-        "emulator/src/jes16_mvme147.c",
-        "emulator/src/jes16_soc.c",
-        "emulator/src/jes16_stage2_rom.c",
-        "boot/m68k_bootrom/jes16_bootinfo.c",
-        "firmware/rp2350_sysctrl/src/jes16_hid_kbd.c",
-        "firmware/rp2350_sysctrl/src/jes16_bt.c",
+        "emulator/src/jes68k_vt100.c",
+        "emulator/src/jes68k_virtio.c",
+        "emulator/src/jes68k_video_input.c",
+        "emulator/src/jes68k_net.c",
+        "emulator/src/jes68k_z80.c",
+        "emulator/src/jes68k_genesis.c",
+        "emulator/src/jes68k_mac.c",
+        "emulator/src/jes68k_ti68k.c",
+        "emulator/src/jes68k_sun3x.c",
+        "emulator/src/jes68k_amiga.c",
+        "emulator/src/jes68k_mvme147.c",
+        "emulator/src/jes68k_soc.c",
+        "emulator/src/jes68k_stage2_rom.c",
+        "boot/m68k_bootrom/jes68k_bootinfo.c",
+        "firmware/rp2350_sysctrl/src/jes68k_hid_kbd.c",
+        "firmware/rp2350_sysctrl/src/jes68k_bt.c",
     ]
 
     runner_c.write_text(r'''
@@ -150,7 +150,7 @@ def compile_runner() -> Path:
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
-#include "jes16_emu.h"
+#include "jes68k_emu.h"
 #include "m68k.h"
 
 static uint8_t *slurp(const char *path, size_t *out_len) {
@@ -168,15 +168,15 @@ static uint8_t *slurp(const char *path, size_t *out_len) {
     return buf;
 }
 
-static bool save_sparse_disk(const jes16_emu_t *emu, const char *path) {
+static bool save_sparse_disk(const jes68k_emu_t *emu, const char *path) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); return false; }
-    static uint8_t zero_chunk[JES16_DISK_CHUNK_SIZE];
+    static uint8_t zero_chunk[JES68K_DISK_CHUNK_SIZE];
     uint64_t total_bytes = emu->blk.disk_sectors * 512ull;
     uint64_t pos = 0ull;
     for (uint32_t i = 0u; i < emu->blk.disk_num_chunks && pos < total_bytes; i++) {
         uint64_t rem = total_bytes - pos;
-        size_t n = (rem < JES16_DISK_CHUNK_SIZE) ? (size_t)rem : JES16_DISK_CHUNK_SIZE;
+        size_t n = (rem < JES68K_DISK_CHUNK_SIZE) ? (size_t)rem : JES68K_DISK_CHUNK_SIZE;
         const uint8_t *src = (emu->blk.disk_chunks && emu->blk.disk_chunks[i])
                              ? emu->blk.disk_chunks[i] : zero_chunk;
         if (fwrite(src, 1, n, f) != n) { fclose(f); return false; }
@@ -186,8 +186,8 @@ static bool save_sparse_disk(const jes16_emu_t *emu, const char *path) {
     return true;
 }
 
-static bool load_disk_into_sparse(jes16_emu_t *emu, const char *path, uint64_t sectors) {
-    if (!jes16_emu_attach_sparse_disk(emu, sectors)) return false;
+static bool load_disk_into_sparse(jes68k_emu_t *emu, const char *path, uint64_t sectors) {
+    if (!jes68k_emu_attach_sparse_disk(emu, sectors)) return false;
     FILE *f = fopen(path, "rb");
     if (!f) return true; /* Fresh blank disk */
     uint8_t buf[65536];
@@ -196,7 +196,7 @@ static bool load_disk_into_sparse(jes16_emu_t *emu, const char *path, uint64_t s
     while ((n = fread(buf, 1, sizeof(buf), f)) > 0) {
         bool nonzero = false;
         for (size_t i = 0; i < n; i++) { if (buf[i]) { nonzero = true; break; } }
-        if (nonzero) jes16_emu_disk_write_bytes(emu, off, buf, n);
+        if (nonzero) jes68k_emu_disk_write_bytes(emu, off, buf, n);
         off += n;
     }
     fclose(f);
@@ -206,10 +206,10 @@ static bool load_disk_into_sparse(jes16_emu_t *emu, const char *path, uint64_t s
 static char g_acc[65536];
 static size_t g_acc_len = 0;
 
-static void drain_tty(jes16_emu_t *emu) {
+static void drain_tty(jes68k_emu_t *emu) {
     uint8_t out[4096];
     size_t n;
-    while ((n = jes16_emu_tty_drain_tx(emu, out, sizeof(out))) > 0) {
+    while ((n = jes68k_emu_tty_drain_tx(emu, out, sizeof(out))) > 0) {
         fwrite(out, 1, n, stdout);
         fflush(stdout);
         if (g_acc_len + n >= sizeof(g_acc) - 1) {
@@ -223,17 +223,17 @@ static void drain_tty(jes16_emu_t *emu) {
     }
 }
 
-static bool wait_for(jes16_emu_t *emu, const char *marker, int max_steps) {
+static bool wait_for(jes68k_emu_t *emu, const char *marker, int max_steps) {
     for (int s = 0; s < max_steps; s++) {
         if (marker && strstr(g_acc, marker)) return true;
         if (emu->sys_halted) return (marker == NULL);
-        jes16_emu_step_cycles(emu, 3000000u); /* 0.1s simulated */
+        jes68k_emu_step_cycles(emu, 3000000u); /* 0.1s simulated */
         drain_tty(emu);
     }
     return marker ? (strstr(g_acc, marker) != NULL) : emu->sys_halted;
 }
 
-static void push_paced(jes16_emu_t *emu, const char *s) {
+static void push_paced(jes68k_emu_t *emu, const char *s) {
     /* Pace input in 128-byte chunks so Z8530 512-byte RX FIFO & OpenBSD tty input buffer never overflow */
     size_t len = strlen(s);
     size_t pos = 0;
@@ -241,10 +241,10 @@ static void push_paced(jes16_emu_t *emu, const char *s) {
         size_t chunk = len - pos;
         if (chunk > 64) chunk = 64;
         for (size_t i = 0; i < chunk; i++) {
-            jes16_emu_tty_push_rx(emu, (uint8_t)s[pos + i]);
+            jes68k_emu_tty_push_rx(emu, (uint8_t)s[pos + i]);
         }
         pos += chunk;
-        jes16_emu_step_cycles(emu, 300000u);
+        jes68k_emu_step_cycles(emu, 300000u);
         drain_tty(emu);
     }
 }
@@ -274,13 +274,13 @@ int main(int argc, char **argv) {
     uint8_t *kbuf = slurp(kernel_path, &klen);
     if (!kbuf) return 1;
 
-    jes16_emu_t *emu = (jes16_emu_t *)calloc(1, sizeof(*emu));
-    if (!emu || !jes16_emu_init(emu)) return 1;
+    jes68k_emu_t *emu = (jes68k_emu_t *)calloc(1, sizeof(*emu));
+    if (!emu || !jes68k_emu_init(emu)) return 1;
 
     if (sd0_in) {
         if (!load_disk_into_sparse(emu, sd0_in, sd0_sectors)) return 1;
     } else {
-        if (!jes16_emu_attach_sparse_disk(emu, sd0_sectors)) return 1;
+        if (!jes68k_emu_attach_sparse_disk(emu, sd0_sectors)) return 1;
     }
 
     int sd1_fd = -1;
@@ -298,8 +298,8 @@ int main(int argc, char **argv) {
         emu->mvme.sd1_sectors = (uint64_t)(sd1_sz / 512u);
     }
 
-    if (!jes16_mvme147_boot_elf(emu, kbuf, klen, 0u)) {
-        fprintf(stderr, "jes16_mvme147_boot_elf failed\n");
+    if (!jes68k_mvme147_boot_elf(emu, kbuf, klen, 0u)) {
+        fprintf(stderr, "jes68k_mvme147_boot_elf failed\n");
         return 1;
     }
 
@@ -364,7 +364,7 @@ int main(int argc, char **argv) {
 
     if (sd1_map != MAP_FAILED) munmap(sd1_map, sd1_sz);
     if (sd1_fd >= 0) close(sd1_fd);
-    jes16_emu_destroy(emu);
+    jes68k_emu_destroy(emu);
     free(emu);
     free(kbuf);
     return rc;
@@ -382,7 +382,7 @@ int main(int argc, char **argv) {
                 cc, "-O3", "-std=c11",
                 f"-I{ROOT}/emulator/include",
                 f"-I{ROOT}/emulator/third_party/musashi",
-                '-DMUSASHI_CNF="jes16_m68kconf.h"',
+                '-DMUSASHI_CNF="jes68k_m68kconf.h"',
                 "-c", str(ROOT / src), "-o", str(obj),
             ])
 
@@ -392,7 +392,7 @@ int main(int argc, char **argv) {
         f"-I{ROOT}/emulator/third_party/musashi",
         f"-I{ROOT}/boot/m68k_bootrom",
         f"-I{ROOT}/firmware/rp2350_sysctrl/include",
-        '-DMUSASHI_CNF="jes16_m68kconf.h"',
+        '-DMUSASHI_CNF="jes68k_m68kconf.h"',
         *[str(ROOT / s) for s in emu_srcs],
         str(runner_c),
         *objs,
@@ -499,7 +499,7 @@ def build_verify_script() -> Path:
 
 
 def main() -> int:
-    print("=== JES-16 OpenBSD 5.5 (mvme68k / MVME147) Pre-Installed Disk Builder ===")
+    print("=== JES-68K OpenBSD 5.5 (mvme68k / MVME147) Pre-Installed Disk Builder ===")
     for name in FILES:
         fetch_file(name)
 

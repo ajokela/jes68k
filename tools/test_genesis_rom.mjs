@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * JES-16 (jes68k) — Headless Sega Genesis / Mega Drive ROM Verification Harness
- * Runs any .md/.bin/.gen/.smd/.gz ROM on compiled emulator/web/jes16.wasm,
+ * JES-68K — Headless Sega Genesis / Mega Drive ROM Verification Harness
+ * Runs any .md/.bin/.gen/.smd/.gz ROM on compiled emulator/web/jes68k.wasm,
  * checks video rendering, 68k + Z80 + YM2612 + PSG execution, and optionally
  * writes a 640x480 PNG screenshot for visual inspection.
  *
@@ -16,7 +16,7 @@ import zlib from "node:zlib";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const JES16Module = require("../emulator/web/jes16.js");
+const JES68KModule = require("../emulator/web/jes68k.js");
 
 function crc32(buf) {
   let c = 0xFFFFFFFF;
@@ -57,7 +57,7 @@ async function testOneRom(Mod, romPath, opts) {
   if (romPath.endsWith(".gz")) data = zlib.gunzipSync(data);
   const ptr = Mod._malloc(data.length);
   Mod.HEAPU8.set(data, ptr);
-  const ok = Mod._jes16_wasm_boot_genesis_rom(ptr, data.length);
+  const ok = Mod._jes68k_wasm_boot_genesis_rom(ptr, data.length);
   Mod._free(ptr);
   assert.equal(ok, 1, `Failed to load Genesis ROM: ${romPath}`);
 
@@ -73,9 +73,9 @@ async function testOneRom(Mod, romPath, opts) {
     if (f >= startAt && f < startAt + 10) pad = 0x80;          // Press Start
     else if (f >= startAt + 30 && f < startAt + 40) pad = 0x20; // Press C
     else if (f >= startAt + 60 && f < startAt + 80) pad = 0x08; // Hold Right
-    Mod._jes16_wasm_genesis_pad(0, pad);
-    Mod._jes16_wasm_step_frame();
-    const n = Mod._jes16_wasm_audio_drain(aLPtr, aRPtr, 4096);
+    Mod._jes68k_wasm_genesis_pad(0, pad);
+    Mod._jes68k_wasm_step_frame();
+    const n = Mod._jes68k_wasm_audio_drain(aLPtr, aRPtr, 4096);
     if (n > 0) {
       audioSamples += n;
       const base = aLPtr >> 2;
@@ -85,12 +85,12 @@ async function testOneRom(Mod, romPath, opts) {
       }
     }
   }
-  Mod._jes16_wasm_genesis_pad(0, 0);
+  Mod._jes68k_wasm_genesis_pad(0, 0);
   Mod._free(aLPtr);
   Mod._free(aRPtr);
 
-  const telem = JSON.parse(Mod.UTF8ToString(Mod._jes16_wasm_get_telemetry_json()));
-  const fbPtr = Mod._jes16_wasm_fb_ptr();
+  const telem = JSON.parse(Mod.UTF8ToString(Mod._jes68k_wasm_get_telemetry_json()));
+  const fbPtr = Mod._jes68k_wasm_fb_ptr();
   const fb = Mod.HEAPU8.subarray(fbPtr, fbPtr + 640 * 480 * 4);
   const colors = new Set();
   for (let y = 16; y < 464; y += 4) {
@@ -116,8 +116,8 @@ if (args.length === 0) {
   process.exit(1);
 }
 
-const Mod = await JES16Module();
-assert.equal(Mod._jes16_wasm_init(), 1);
+const Mod = await JES68KModule();
+assert.equal(Mod._jes68k_wasm_init(), 1);
 
 if (args[0] === "--dir") {
   const dir = args[1] || "roms/local";

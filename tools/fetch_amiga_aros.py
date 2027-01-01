@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Fetch & stage open-source APL-licensed AROS m68k Kickstart ROM + Boot Floppy (.adf)
-for JES-16 Commodore Amiga 3000 (MC68030 + MC68882 + ECS) emulation.
+for JES-68K Commodore Amiga 3000 (MC68030 + MC68882 + ECS) emulation.
 
 Outputs (gzipped into emulator/web/os/):
   - amiga_aros_rom.bin.gz   (512 KB main Kickstart ROM @ 0x00F80000)

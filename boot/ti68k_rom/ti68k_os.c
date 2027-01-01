@@ -1,5 +1,5 @@
 /*
- * JES-16 (jes68k) — Open-Source Bare-Metal MC68000 TI-92 Plus / TI-89 Graphing & CAS OS
+ * JES-68K — Open-Source Bare-Metal MC68000 TI-92 Plus / TI-89 Graphing & CAS OS
  * Compiled directly to Motorola MC68000 machine code (-m68000 -O1 -nostdlib) and runs on
  * genuine TI-92 Plus hardware registers:
  *   - $004C00           : 240x128 picture; the display keeps a copy of what is written here
@@ -64,7 +64,7 @@ const uint32_t g_vectors[64] = {
     (uint32_t)isr_ai5,        /* 29: Auto-Int 5 (IPL 5 - Programmable Timer) */
     (uint32_t)isr_default,    /* 30: Auto-Int 6 (ON) */
     (uint32_t)isr_default,    /* 31: Auto-Int 7 */
-    [60] = 0x4A45532Du, [61] = 0x36384B21u, /* "JES-68K!": this is our own program (JES16_TI_OWN_MARK); no processor uses these */
+    [60] = 0x4A45532Du, [61] = 0x36384B21u, /* "JES-68K!": this is our own program (JES68K_TI_OWN_MARK); no processor uses these */
 };
 
 void isr_default(void) {}

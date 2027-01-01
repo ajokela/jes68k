@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-JES-16 (jes68k) & JES-DG64 — Photorealistic Blender 5.2 LTS Studio Scene Builder
+JES-68K & JES-DG64 — Photorealistic Blender 5.2 LTS Studio Scene Builder
 ================================================================================
 Exports full-detail 3D GLB assemblies from KiCad 10 (with socketed MC68030RC,
 MC68882RC, and RP2350B seated in place on temporary render copies so production
@@ -10,14 +10,14 @@ cartridge edge connector on JES-DG64, upgrades Cycles PBR materials, sets up a
 3-point studio lighting + seamless cyclorama rig with 4 cameras and an
 Assembled (Frame 1) <-> Exploded (Frame 30) animation, saves:
 
-    blender/jes16_studio.blend
+    blender/jes68k_studio.blend
 
 and renders Cycles Metal GPU studio previews to:
 
-    blender/renders/jes16_blender_pcb_iso.png
-    blender/renders/jes16_blender_rear_iso.png
-    blender/renders/jes16_blender_exploded.png
-    blender/renders/jes16_blender_assembled.png
+    blender/renders/jes68k_blender_pcb_iso.png
+    blender/renders/jes68k_blender_rear_iso.png
+    blender/renders/jes68k_blender_exploded.png
+    blender/renders/jes68k_blender_assembled.png
 
 Usage:
     python3 blender/build_blender_scene.py                 # build .blend + render all views
@@ -43,22 +43,22 @@ MODELS3D_DIR = os.path.join(REPO_ROOT, "hardware", "models3d")
 BLENDER_BIN = "/Applications/Blender.app/Contents/MacOS/Blender"
 KICAD_CLI = "/opt/homebrew/bin/kicad-cli"
 
-JES16_PCB = os.path.join(REPO_ROOT, "hardware", "jes16_rev01.kicad_pcb")
+JES68K_PCB = os.path.join(REPO_ROOT, "hardware", "jes68k_rev01.kicad_pcb")
 DG64_PCB = os.path.join(REPO_ROOT, "hardware", "cart_dock_genesis", "jes_dg64_cart_dock.kicad_pcb")
 
-JES16_GLB = os.path.join(ASSETS_DIR, "jes16_rev01.glb")
+JES68K_GLB = os.path.join(ASSETS_DIR, "jes68k_rev01.glb")
 DG64_GLB = os.path.join(ASSETS_DIR, "jes_dg64_cart_dock.glb")
-BLEND_OUT = os.path.join(SCRIPT_DIR, "jes16_studio.blend")
+BLEND_OUT = os.path.join(SCRIPT_DIR, "jes68k_studio.blend")
 
 # Exact mechanical constants (in meters) matching enclosures/*.scad and KiCad GLB exports
-# JES-16 Console: PCB 150.0 x 128.0 x 1.6 mm (KiCad X=[25,175], Y=[40,168] -> GLB Y=[-168,-40])
+# JES-68K Console: PCB 150.0 x 128.0 x 1.6 mm (KiCad X=[25,175], Y=[40,168] -> GLB Y=[-168,-40])
 #                 Case 160.0 x 134.6 x 38.0 mm (OX=5.0 mm, OY=3.3 mm, PCB_Z=7.0 mm)
-JES16_CASE_W = 0.1600
-JES16_CASE_D = 0.1346
-JES16_CASE_H = 0.0380
-JES16_PCB_CX_GLB = 0.1000   # (0.025 + 0.175) / 2
-JES16_PCB_CY_GLB = -0.1040  # (-0.168 + -0.040) / 2
-JES16_PCB_Z = 0.0070
+JES68K_CASE_W = 0.1600
+JES68K_CASE_D = 0.1346
+JES68K_CASE_H = 0.0380
+JES68K_PCB_CX_GLB = 0.1000   # (0.025 + 0.175) / 2
+JES68K_PCB_CY_GLB = -0.1040  # (-0.168 + -0.040) / 2
+JES68K_PCB_Z = 0.0070
 
 # JES-DG64 Cart Dock: PCB 118.0 x 68.0 x 1.6 mm (KiCad X=[40,158], Y=[50,118] -> GLB Y=[-118,-50])
 #                     Case 130.8 x 74.6 x 31.0 mm (OX=6.4 mm, OY=3.3 mm, PCB_Z=6.6 mm)
@@ -69,7 +69,7 @@ DG64_PCB_CX_GLB = 0.0990    # (0.040 + 0.158) / 2
 DG64_PCB_CY_GLB = -0.0840   # (-0.118 + -0.050) / 2
 DG64_PCB_Z = 0.0066
 
-# World placement of JES-DG64 beside JES-16 for dual-system studio shots
+# World placement of JES-DG64 beside JES-68K for dual-system studio shots
 DG64_WORLD_POS = (0.178, -0.018, 0.0)
 DG64_WORLD_ROT_Z_DEG = -12.0
 
@@ -87,7 +87,7 @@ def needs_glb_export(pcb_path: str, glb_path: str, force: bool) -> bool:
 def export_kicad_glb(pcb_path: str, glb_path: str, is_dg64: bool = False):
     os.makedirs(os.path.dirname(glb_path), exist_ok=True)
     prj_dir = os.path.dirname(pcb_path)
-    with tempfile.TemporaryDirectory(prefix="jes16_glb_") as tdir:
+    with tempfile.TemporaryDirectory(prefix="jes68k_glb_") as tdir:
         tmp_pcb = os.path.join(tdir, os.path.basename(pcb_path))
         with open(pcb_path, "r", encoding="utf-8") as f:
             raw = f.read()
@@ -134,8 +134,8 @@ def export_kicad_glb(pcb_path: str, glb_path: str, is_dg64: bool = False):
 
 def ensure_stls_exist():
     required = [
-        "jes16_console_bottom.stl", "jes16_console_top.stl",
-        "jes16_console_trim.stl", "jes16_console_lightpipes.stl", "jes16_console_buttons.stl",
+        "jes68k_console_bottom.stl", "jes68k_console_top.stl",
+        "jes68k_console_trim.stl", "jes68k_console_lightpipes.stl", "jes68k_console_buttons.stl",
         "jes_dg64_dock_bottom.stl", "jes_dg64_dock_top.stl",
         "jes_dg64_dock_trim.stl", "jes_dg64_dock_lightpipes.stl", "jes_dg64_dock_buttons.stl",
     ]
@@ -146,7 +146,7 @@ def ensure_stls_exist():
 
 
 def run_host_driver():
-    parser = argparse.ArgumentParser(description="Build JES-16 & JES-DG64 Blender studio scene and renders.")
+    parser = argparse.ArgumentParser(description="Build JES-68K & JES-DG64 Blender studio scene and renders.")
     parser.add_argument("--force-glb", action="store_true", help="Force re-export of KiCad 10 GLB files")
     parser.add_argument("--no-render", action="store_true", help="Skip Cycles PNG preview renders")
     parser.add_argument("--samples", type=int, default=128, help="Cycles samples per pixel (default: 128)")
@@ -161,10 +161,10 @@ def run_host_driver():
 
     ensure_stls_exist()
 
-    if needs_glb_export(JES16_PCB, JES16_GLB, args.force_glb):
-        export_kicad_glb(JES16_PCB, JES16_GLB, is_dg64=False)
+    if needs_glb_export(JES68K_PCB, JES68K_GLB, args.force_glb):
+        export_kicad_glb(JES68K_PCB, JES68K_GLB, is_dg64=False)
     else:
-        print(f"  [KiCad GLB] Up-to-date: {JES16_GLB} ({os.path.getsize(JES16_GLB)/(1024*1024):.1f} MB)")
+        print(f"  [KiCad GLB] Up-to-date: {JES68K_GLB} ({os.path.getsize(JES68K_GLB)/(1024*1024):.1f} MB)")
 
     if needs_glb_export(DG64_PCB, DG64_GLB, args.force_glb):
         export_kicad_glb(DG64_PCB, DG64_GLB, is_dg64=True)
@@ -273,9 +273,9 @@ def run_inside_blender():
         scene.collection.children.link(col)
         return col
 
-    col_jes16_pcb = make_collection("01_JES16_Motherboard")
+    col_jes68k_pcb = make_collection("01_JES68K_Motherboard")
     col_dg64_pcb = make_collection("02_JES_DG64_CartDock")
-    col_jes16_case = make_collection("03_JES16_SnowWhite_Case")
+    col_jes68k_case = make_collection("03_JES68K_SnowWhite_Case")
     col_dg64_case = make_collection("04_JES_DG64_SnowWhite_Case")
     col_studio = make_collection("05_Studio_Rig")
 
@@ -661,18 +661,18 @@ def run_inside_blender():
     def build_front_heritage_badge(parent_empty, target_col):
         """
         Apple x Sun x Sega 6-stripe heritage emblem + charcoal nameplate seated in the
-        JES-16 front badge pocket: x_case=[14.3, 39.7], y_case=-0.15, z_case=[19.5, 24.3] mm.
+        JES-68K front badge pocket: x_case=[14.3, 39.7], y_case=-0.15, z_case=[19.5, 24.3] mm.
         """
-        badge_root = make_empty("JES16_Front_Heritage_Badge", target_col, location=(0.0, 0.0, 0.0), parent=parent_empty)
-        x0 = 0.0143 - JES16_CASE_W * 0.5
-        y_face = -JES16_CASE_D * 0.5 - 0.00025
+        badge_root = make_empty("JES68K_Front_Heritage_Badge", target_col, location=(0.0, 0.0, 0.0), parent=parent_empty)
+        x0 = 0.0143 - JES68K_CASE_W * 0.5
+        y_face = -JES68K_CASE_D * 0.5 - 0.00025
         z0 = 0.0195
         bw = 0.0254
         bh = 0.0048
         bd = 0.0008
 
         # Charcoal brushed aluminum faceplate backing
-        plate_mesh = bpy.data.meshes.new("JES16_Badge_Plate")
+        plate_mesh = bpy.data.meshes.new("JES68K_Badge_Plate")
         bm = bmesh.new()
         bmesh.ops.create_cube(
             bm, size=1.0,
@@ -681,7 +681,7 @@ def run_inside_blender():
         )
         bm.to_mesh(plate_mesh)
         bm.free()
-        plate = bpy.data.objects.new("JES16_Badge_Plate", plate_mesh)
+        plate = bpy.data.objects.new("JES68K_Badge_Plate", plate_mesh)
         plate.data.materials.append(build_simple_mat("Mat_Badge_Anodized", (0.04, 0.042, 0.048, 1.0), roughness=0.28, metallic=0.75))
         target_col.objects.link(plate)
         plate.parent = badge_root
@@ -700,7 +700,7 @@ def run_inside_blender():
         sx = x0 + 0.0014 + sw * 0.5
         for idx, (cname, rgba) in enumerate(stripe_colors):
             sz = z0 + bh - 0.0004 - (idx + 0.5) * sh
-            smesh = bpy.data.meshes.new(f"JES16_Badge_Stripe_{cname}")
+            smesh = bpy.data.meshes.new(f"JES68K_Badge_Stripe_{cname}")
             bm = bmesh.new()
             bmesh.ops.create_cube(
                 bm, size=1.0,
@@ -709,13 +709,13 @@ def run_inside_blender():
             )
             bm.to_mesh(smesh)
             bm.free()
-            sobj = bpy.data.objects.new(f"JES16_Badge_Stripe_{cname}", smesh)
+            sobj = bpy.data.objects.new(f"JES68K_Badge_Stripe_{cname}", smesh)
             sobj.data.materials.append(build_simple_mat(f"Mat_Badge_{cname}", rgba, roughness=0.24, metallic=0.05))
             target_col.objects.link(sobj)
             sobj.parent = badge_root
 
         # Crisp raised satin-silver "MODEL JES-68K" typography right beside the 6-stripe emblem
-        tcurve = bpy.data.curves.new("JES16_Badge_Text", "FONT")
+        tcurve = bpy.data.curves.new("JES68K_Badge_Text", "FONT")
         tcurve.body = "MODEL JES-68K"
         tcurve.size = 0.00205
         tcurve.extrude = 0.00014
@@ -733,7 +733,7 @@ def run_inside_blender():
                     break
                 except Exception:
                     pass
-        tobj = bpy.data.objects.new("JES16_Badge_Text", tcurve)
+        tobj = bpy.data.objects.new("JES68K_Badge_Text", tcurve)
         tobj.location = (x0 + 0.0064, y_face - 0.00024, z0 + bh * 0.50)
         tobj.rotation_euler = (math.radians(90.0), 0.0, 0.0)
         tobj.data.materials.append(build_simple_mat("Mat_Badge_SilverText", (0.86, 0.88, 0.90, 1.0), roughness=0.22, metallic=0.88))
@@ -746,7 +746,7 @@ def run_inside_blender():
         5 physically illuminated front-panel SMD LED cores behind the 5 acrylic light-pipes:
           PWR (28mm Green), 68K (35mm Amber), Z80 (42mm Blue), LAN (49mm Green), BT (70mm Royal Blue).
         """
-        led_root = make_empty("JES16_Front_LED_Emitters", target_col, location=(0.0, 0.0, 0.0), parent=parent_empty)
+        led_root = make_empty("JES68K_Front_LED_Emitters", target_col, location=(0.0, 0.0, 0.0), parent=parent_empty)
         leds = [
             ("PWR", 28.0, (0.10, 0.95, 0.32, 1.0), 5.5),
             ("68K", 35.0, (1.00, 0.58, 0.06, 1.0), 5.5),
@@ -754,11 +754,11 @@ def run_inside_blender():
             ("LAN", 49.0, (0.10, 0.95, 0.32, 1.0), 5.0),
             ("BT",  70.0, (0.08, 0.48, 1.00, 1.0), 7.5),
         ]
-        y_core = -JES16_CASE_D * 0.5 + 0.0044
+        y_core = -JES68K_CASE_D * 0.5 + 0.0044
         z_core = 0.0104  # PCB_TOP (8.6mm) + 1.8mm lightpipe centerline
         for tag, lx_mm, col, strength in leds:
-            x_w = (5.0 + lx_mm) * 0.001 - JES16_CASE_W * 0.5
-            mesh = bpy.data.meshes.new(f"JES16_LED_Core_{tag}")
+            x_w = (5.0 + lx_mm) * 0.001 - JES68K_CASE_W * 0.5
+            mesh = bpy.data.meshes.new(f"JES68K_LED_Core_{tag}")
             bm = bmesh.new()
             bmesh.ops.create_cone(
                 bm, cap_ends=True, cap_tris=False, segments=24,
@@ -768,7 +768,7 @@ def run_inside_blender():
             )
             bm.to_mesh(mesh)
             bm.free()
-            obj = bpy.data.objects.new(f"JES16_LED_Core_{tag}", mesh)
+            obj = bpy.data.objects.new(f"JES68K_LED_Core_{tag}", mesh)
             mat = bpy.data.materials.new(f"Mat_LED_Emit_{tag}")
             mat.use_nodes = True
             bsdf = mat.node_tree.nodes.get("Principled BSDF")
@@ -856,24 +856,24 @@ def run_inside_blender():
         return slot_root
 
     # -------------------------------------------------------------------------
-    # 1. Assemble JES-16 Rev 0.1 Motherboard (centered at world X=0, Y=0)
+    # 1. Assemble JES-68K Rev 0.1 Motherboard (centered at world X=0, Y=0)
     # -------------------------------------------------------------------------
-    print("  [Scene] Importing JES-16 Rev 0.1 Motherboard GLB ...")
-    jes16_pcb_root = make_empty(
-        "JES16_Motherboard_Root",
-        col_jes16_pcb,
-        location=(0.0, 0.0, JES16_PCB_Z),
+    print("  [Scene] Importing JES-68K Rev 0.1 Motherboard GLB ...")
+    jes68k_pcb_root = make_empty(
+        "JES68K_Motherboard_Root",
+        col_jes68k_pcb,
+        location=(0.0, 0.0, JES68K_PCB_Z),
     )
     import_kicad_glb(
-        JES16_GLB,
-        jes16_pcb_root,
-        col_jes16_pcb,
-        prefix="JES16",
-        offset_xyz=(-JES16_PCB_CX_GLB, -JES16_PCB_CY_GLB, 0.0),
+        JES68K_GLB,
+        jes68k_pcb_root,
+        col_jes68k_pcb,
+        prefix="JES68K",
+        offset_xyz=(-JES68K_PCB_CX_GLB, -JES68K_PCB_CY_GLB, 0.0),
     )
 
     # -------------------------------------------------------------------------
-    # 2. Assemble JES-DG64 Genesis Cart Dock (beside JES-16)
+    # 2. Assemble JES-DG64 Genesis Cart Dock (beside JES-68K)
     # -------------------------------------------------------------------------
     print("  [Scene] Importing JES-DG64 Genesis Cart Dock GLB ...")
     dg64_system_root = make_empty(
@@ -898,40 +898,40 @@ def run_inside_blender():
     build_genesis_cart_slot(dg64_pcb_root, col_dg64_pcb)
 
     # -------------------------------------------------------------------------
-    # 3. Assemble JES-16 Snow White Enclosure (Frame 1 Assembled -> Frame 30 Exploded)
+    # 3. Assemble JES-68K Snow White Enclosure (Frame 1 Assembled -> Frame 30 Exploded)
     # -------------------------------------------------------------------------
-    print("  [Scene] Importing JES-16 & JES-DG64 Snow White Enclosures ...")
-    jes16_case_root = make_empty("JES16_Case_Root", col_jes16_case, location=(0.0, 0.0, 0.0))
-    jes16_case_off = (-JES16_CASE_W * 0.5, -JES16_CASE_D * 0.5, 0.0)
+    print("  [Scene] Importing JES-68K & JES-DG64 Snow White Enclosures ...")
+    jes68k_case_root = make_empty("JES68K_Case_Root", col_jes68k_case, location=(0.0, 0.0, 0.0))
+    jes68k_case_off = (-JES68K_CASE_W * 0.5, -JES68K_CASE_D * 0.5, 0.0)
     # OpenSCAD exports PART=="top" flipped 180 deg around X for support-free PEI printing:
     #   p_stl = (x, CASE_D - y, CASE_H - z)  -> invert with Rx(180) + (-W/2, +D/2, +H)!
-    jes16_top_off = (-JES16_CASE_W * 0.5, +JES16_CASE_D * 0.5, JES16_CASE_H)
+    jes68k_top_off = (-JES68K_CASE_W * 0.5, +JES68K_CASE_D * 0.5, JES68K_CASE_H)
 
-    jes16_bot = import_case_stl(
-        os.path.join(STL_DIR, "jes16_console_bottom.stl"),
-        "JES16_Case_Bottom", col_jes16_case, jes16_case_root, jes16_case_off, mat_platinum
+    jes68k_bot = import_case_stl(
+        os.path.join(STL_DIR, "jes68k_console_bottom.stl"),
+        "JES68K_Case_Bottom", col_jes68k_case, jes68k_case_root, jes68k_case_off, mat_platinum
     )
-    jes16_btns = import_case_stl(
-        os.path.join(STL_DIR, "jes16_console_buttons.stl"),
-        "JES16_Case_Buttons", col_jes16_case, jes16_case_root, jes16_case_off, mat_button
+    jes68k_btns = import_case_stl(
+        os.path.join(STL_DIR, "jes68k_console_buttons.stl"),
+        "JES68K_Case_Buttons", col_jes68k_case, jes68k_case_root, jes68k_case_off, mat_button
     )
     # Console lightpipes sit horizontally in the lower front bezel (z=10.4mm, below SPLIT_Z=15.5mm)
-    jes16_pipes = import_case_stl(
-        os.path.join(STL_DIR, "jes16_console_lightpipes.stl"),
-        "JES16_Case_Lightpipes", col_jes16_case, jes16_case_root, jes16_case_off, mat_pipe
+    jes68k_pipes = import_case_stl(
+        os.path.join(STL_DIR, "jes68k_console_lightpipes.stl"),
+        "JES68K_Case_Lightpipes", col_jes68k_case, jes68k_case_root, jes68k_case_off, mat_pipe
     )
-    build_front_led_cores(jes16_case_root, col_jes16_case)
+    build_front_led_cores(jes68k_case_root, col_jes68k_case)
     # Explodable lid sub-assembly (right-side-up top shell + 360-deg charcoal waist trim + heritage badge)
-    jes16_lid_pivot = make_empty("JES16_Lid_Explode_Pivot", col_jes16_case, location=(0.0, 0.0, 0.0), parent=jes16_case_root)
-    jes16_top = import_case_stl(
-        os.path.join(STL_DIR, "jes16_console_top.stl"),
-        "JES16_Case_Top", col_jes16_case, jes16_lid_pivot, jes16_top_off, mat_platinum, rotation_deg=(180.0, 0.0, 0.0)
+    jes68k_lid_pivot = make_empty("JES68K_Lid_Explode_Pivot", col_jes68k_case, location=(0.0, 0.0, 0.0), parent=jes68k_case_root)
+    jes68k_top = import_case_stl(
+        os.path.join(STL_DIR, "jes68k_console_top.stl"),
+        "JES68K_Case_Top", col_jes68k_case, jes68k_lid_pivot, jes68k_top_off, mat_platinum, rotation_deg=(180.0, 0.0, 0.0)
     )
-    jes16_trim = import_case_stl(
-        os.path.join(STL_DIR, "jes16_console_trim.stl"),
-        "JES16_Case_Trim", col_jes16_case, jes16_lid_pivot, jes16_case_off, mat_trim
+    jes68k_trim = import_case_stl(
+        os.path.join(STL_DIR, "jes68k_console_trim.stl"),
+        "JES68K_Case_Trim", col_jes68k_case, jes68k_lid_pivot, jes68k_case_off, mat_trim
     )
-    build_front_heritage_badge(jes16_lid_pivot, col_jes16_case)
+    build_front_heritage_badge(jes68k_lid_pivot, col_jes68k_case)
 
     # -------------------------------------------------------------------------
     # 4. Assemble JES-DG64 Snow White Enclosure
@@ -975,8 +975,8 @@ def run_inside_blender():
         obj.keyframe_insert(data_path="location", index=2, frame=30)
 
     # Frame 1: Fully seated & closed. Frame 30: Clean architectural exploded stack!
-    animate_explode_z(jes16_lid_pivot, 0.0, 0.062)
-    animate_explode_z(jes16_trim, 0.0, -0.022)        # Charcoal accent band hovers cleanly below lifted lid
+    animate_explode_z(jes68k_lid_pivot, 0.0, 0.062)
+    animate_explode_z(jes68k_trim, 0.0, -0.022)        # Charcoal accent band hovers cleanly below lifted lid
     animate_explode_z(dg64_lid_pivot, 0.0, 0.054)
     animate_explode_z(dg64_trim, 0.0, -0.016)
     animate_explode_z(dg64_pipes, 0.0, 0.016)         # Vertical acrylic lightpipes float above dock roof
@@ -1033,7 +1033,7 @@ def run_inside_blender():
     build_cyclorama()
 
     # Soft neutral studio World dome (rich metallic reflections without washing out shadows)
-    world = bpy.data.worlds.new("JES16_Studio_World")
+    world = bpy.data.worlds.new("JES68K_Studio_World")
     scene.world = world
     if not world.use_nodes:
         world.use_nodes = True
@@ -1086,7 +1086,7 @@ def run_inside_blender():
         return cobj
 
     # 4 Curated Studio Cameras (edge-to-edge sharp, generous architectural framing):
-    # 1. Hero Front-Left Isometric of JES-16 Motherboard (mirrors jes16_rev01_iso.png angle!)
+    # 1. Hero Front-Left Isometric of JES-68K Motherboard (mirrors jes68k_rev01_iso.png angle!)
     cam_pcb_iso = add_camera(
         "Cam_01_Hero_PCB_Iso",
         loc=(-0.175, -0.300, 0.265),
@@ -1094,7 +1094,7 @@ def run_inside_blender():
         lens_mm=60.0,
         use_dof=False,
     )
-    # 2. Rear-Right I/O Isometric of JES-16 Motherboard (mirrors jes16_rev01_iso_rear.png!)
+    # 2. Rear-Right I/O Isometric of JES-68K Motherboard (mirrors jes68k_rev01_iso_rear.png!)
     cam_rear_iso = add_camera(
         "Cam_02_Rear_IO_Iso",
         loc=(0.155, 0.295, 0.250),
@@ -1102,7 +1102,7 @@ def run_inside_blender():
         lens_mm=60.0,
         use_dof=False,
     )
-    # 3. Full Dual-System Exploded Studio Hero (JES-16 + JES-DG64 in Snow White Enclosures, Frame 30)
+    # 3. Full Dual-System Exploded Studio Hero (JES-68K + JES-DG64 in Snow White Enclosures, Frame 30)
     cam_exploded = add_camera(
         "Cam_03_Exploded_System",
         loc=(-0.220, -0.525, 0.375),
@@ -1118,7 +1118,7 @@ def run_inside_blender():
         lens_mm=53.0,
         use_dof=False,
     )
-    # 5. Solo JES-16 Snow White Console Front-3/4 Hero Closeup (Heritage Badge + 5 Glowing LEDs incl. Blue BT + microSD!)
+    # 5. Solo JES-68K Snow White Console Front-3/4 Hero Closeup (Heritage Badge + 5 Glowing LEDs incl. Blue BT + microSD!)
     cam_case_hero = add_camera(
         "Cam_05_Case_Hero_Front",
         loc=(-0.155, -0.295, 0.145),
@@ -1126,7 +1126,7 @@ def run_inside_blender():
         lens_mm=62.0,
         use_dof=False,
     )
-    # 6. Solo JES-16 Snow White Console Rear-3/4 I/O Showcase (All 8 Flush Rear Ports!)
+    # 6. Solo JES-68K Snow White Console Rear-3/4 I/O Showcase (All 8 Flush Rear Ports!)
     cam_case_rear = add_camera(
         "Cam_06_Case_Rear_IO",
         loc=(0.150, 0.295, 0.140),
@@ -1144,91 +1144,91 @@ def run_inside_blender():
     # Render Studio Previews (Cycles Metal GPU)
     # -------------------------------------------------------------------------
     if not args.no_render:
-        # A. Bare JES-16 Motherboard Hero Isometric (matches & elevates jes16_rev01_iso.png)
+        # A. Bare JES-68K Motherboard Hero Isometric (matches & elevates jes68k_rev01_iso.png)
         if "pcb_iso" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, False)
-            set_col_visible(col_jes16_case, False)
+            set_col_visible(col_jes68k_case, False)
             set_col_visible(col_dg64_case, False)
             # Seat bare PCB gently on the studio cyclorama (pins kissing Z=0)
-            jes16_pcb_root.location.z = 0.00145
+            jes68k_pcb_root.location.z = 0.00145
             scene.frame_set(1)
             scene.camera = cam_pcb_iso
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_pcb_iso.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_pcb_iso.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
-        # B. Bare JES-16 Rear I/O Isometric (matches & elevates jes16_rev01_iso_rear.png)
+        # B. Bare JES-68K Rear I/O Isometric (matches & elevates jes68k_rev01_iso_rear.png)
         if "rear_iso" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, False)
-            set_col_visible(col_jes16_case, False)
+            set_col_visible(col_jes68k_case, False)
             set_col_visible(col_dg64_case, False)
-            jes16_pcb_root.location.z = 0.00145
+            jes68k_pcb_root.location.z = 0.00145
             scene.frame_set(1)
             scene.camera = cam_rear_iso
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_rear_iso.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_rear_iso.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
         # Restore exact mechanical PCB height inside Snow White case!
-        jes16_pcb_root.location.z = JES16_PCB_Z
+        jes68k_pcb_root.location.z = JES68K_PCB_Z
 
-        # C. Full Exploded System (JES-16 + JES-DG64 + Snow White Enclosures, Frame 30)
+        # C. Full Exploded System (JES-68K + JES-DG64 + Snow White Enclosures, Frame 30)
         if "exploded" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, True)
-            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_jes68k_case, True)
             set_col_visible(col_dg64_case, True)
             scene.frame_set(30)
             scene.camera = cam_exploded
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_exploded.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_exploded.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
-        # D. Full Assembled System (JES-16 + JES-DG64 Closed Snow White Desktop Duo, Frame 1)
+        # D. Full Assembled System (JES-68K + JES-DG64 Closed Snow White Desktop Duo, Frame 1)
         if "assembled" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, True)
-            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_jes68k_case, True)
             set_col_visible(col_dg64_case, True)
             scene.frame_set(1)
             scene.camera = cam_assembled
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_assembled.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_assembled.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
-        # E. Solo JES-16 Snow White Console Front Hero (Badge + 5 Glowing LEDs + microSD Floppy Slot, Frame 1)
+        # E. Solo JES-68K Snow White Console Front Hero (Badge + 5 Glowing LEDs + microSD Floppy Slot, Frame 1)
         if "case_hero" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, False)
-            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_jes68k_case, True)
             set_col_visible(col_dg64_case, False)
             scene.frame_set(1)
             scene.camera = cam_case_hero
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_case_hero.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_case_hero.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
-        # F. Solo JES-16 Snow White Console Rear I/O Fascia (All 8 Flush Rear Ports, Frame 1)
+        # F. Solo JES-68K Snow White Console Rear I/O Fascia (All 8 Flush Rear Ports, Frame 1)
         if "case_rear" in args.views:
-            set_col_visible(col_jes16_pcb, True)
+            set_col_visible(col_jes68k_pcb, True)
             set_col_visible(col_dg64_pcb, False)
-            set_col_visible(col_jes16_case, True)
+            set_col_visible(col_jes68k_case, True)
             set_col_visible(col_dg64_case, False)
             scene.frame_set(1)
             scene.camera = cam_case_rear
-            scene.render.filepath = os.path.join(RENDERS_DIR, "jes16_blender_case_rear.png")
+            scene.render.filepath = os.path.join(RENDERS_DIR, "jes68k_blender_case_rear.png")
             print(f"  [Cycles] Rendering {os.path.basename(scene.render.filepath)} ...")
             bpy.ops.render.render(write_still=True)
 
     # -------------------------------------------------------------------------
-    # Restore Full Scene State & Save Packed blender/jes16_studio.blend
+    # Restore Full Scene State & Save Packed blender/jes68k_studio.blend
     # -------------------------------------------------------------------------
-    jes16_pcb_root.location.z = JES16_PCB_Z
-    set_col_visible(col_jes16_pcb, True)
+    jes68k_pcb_root.location.z = JES68K_PCB_Z
+    set_col_visible(col_jes68k_pcb, True)
     set_col_visible(col_dg64_pcb, True)
-    set_col_visible(col_jes16_case, True)
+    set_col_visible(col_jes68k_case, True)
     set_col_visible(col_dg64_case, True)
     scene.frame_set(30)  # Open directly to the Exploded Hero view (Shift+Left -> Frame 1 Assembled!)
     scene.camera = cam_exploded

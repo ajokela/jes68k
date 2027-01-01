@@ -1,9 +1,9 @@
 // The whole way of a Genesis game on the simulated board: boot menu from the SD card, the game into memory, the
 // 68030 plays it on HDMI, the joypad moves it, Ctrl+Alt+Home brings the boot menu back, and the game starts again.
-// Included by cosim/jes16_full_cosim.cpp when the FPGA is built with JES16_GENESIS.
+// Included by cosim/jes68k_full_cosim.cpp when the FPGA is built with JES68K_GENESIS.
 #pragma once
 extern "C" {
-#include "jes16_bootmenu.h"
+#include "jes68k_bootmenu.h"
 }
 
 #include "dock_slot.h"
@@ -52,22 +52,22 @@ static void add_battery_ram(std::vector<uint8_t> &rom) {             // 512 byte
     std::memcpy(&rom[0x1B0], ram, sizeof(ram));
 }
 // The save file as a PC would read it from the card; -1 = there is none, else the first byte, or -2 if the rest does not fit it
-static int save_on_card(Jes16VirtualBoard &board, const char *path) {
-    jes16_fat32_t fs; jes16_fat32_file_t f; uint8_t b[0x401];
+static int save_on_card(Jes68kVirtualBoard &board, const char *path) {
+    jes68k_fat32_t fs; jes68k_fat32_file_t f; uint8_t b[0x401];
     auto rd = [](void *c, uint32_t lba, uint8_t out[512]) {
-        auto &img = ((Jes16VirtualBoard *)c)->sdcard.img;
+        auto &img = ((Jes68kVirtualBoard *)c)->sdcard.img;
         if ((lba + 1u) * 512u > img.size()) return -1;
         std::memcpy(out, &img[lba * 512u], 512u); return 0;
     };
-    if (jes16_fat32_mount(&fs, rd, &board) != 0 || jes16_fat32_open(&fs, path, &f) != 0) return -1;
-    if (jes16_fat32_read(&fs, &f, b, sizeof(b)) != 0x400) return -2;
+    if (jes68k_fat32_mount(&fs, rd, &board) != 0 || jes68k_fat32_open(&fs, path, &f) != 0) return -1;
+    if (jes68k_fat32_read(&fs, &f, b, sizeof(b)) != 0x400) return -2;
     for (int i = 0; i < 0x400; i++) if (b[i] != ((i & 1) ? (uint8_t)(b[1] + 3 * (i / 2)) : 0xFFu)) return -2;
     return b[1];
 }
 
-static int genesis_mount(void *ctx, jes16_fat32_t *fs) {
-    int rc = ((Jes16VirtualBoard *)ctx)->rp_sd_init();
-    return rc ? rc : jes16_fat32_mount(fs, hal_sd_read_sector, ctx);
+static int genesis_mount(void *ctx, jes68k_fat32_t *fs) {
+    int rc = ((Jes68kVirtualBoard *)ctx)->rp_sd_init();
+    return rc ? rc : jes68k_fat32_mount(fs, hal_sd_read_sector, ctx);
 }
 
 // game: cartridge file; pictures: list written by "reference"; picture: where to put the last one
@@ -78,7 +78,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     const bool dock_only = any_game || (picture && !std::strcmp(picture, "dock"));
     if (saves_only || dock_only) picture = nullptr;
     auto t_start = std::chrono::steady_clock::now();
-    Jes16VirtualBoard board;
+    Jes68kVirtualBoard board;
     g_board = &board;
     g_prog_restarts = true;
 
@@ -94,28 +94,28 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     const std::string cfg =
         "default=1\ntimeout=0\n"
         "[Boot monitor]\nmode=virt68k\noverlay=true\n"
-        "[Demo cartridge]\nmode=genesis\nrom=/JES16/GAME.BIN\n"
-        "[Battery RAM]\nmode=genesis\nrom=/JES16/SAVE.BIN\n";
+        "[Demo cartridge]\nmode=genesis\nrom=/JES68K/GAME.BIN\n"
+        "[Battery RAM]\nmode=genesis\nrom=/JES68K/SAVE.BIN\n";
     build_microsd_fat32(board.sdcard, {
-        { "/JES16/BIT", "GENESIS BIT", bit },
-        { "/JES16",     "GAME    BIN", any_game ? save : rom },
-        { "/JES16",     "SAVE    BIN", save },
-        { "/JES16",     "MENU    CFG", std::vector<uint8_t>(cfg.begin(), cfg.end()) },
+        { "/JES68K/BIT", "GENESIS BIT", bit },
+        { "/JES68K",     "GAME    BIN", any_game ? save : rom },
+        { "/JES68K",     "SAVE    BIN", save },
+        { "/JES68K",     "MENU    CFG", std::vector<uint8_t>(cfg.begin(), cfg.end()) },
     });
     board.scramble_memory();
     power_on(board);
 
-    const jes16_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
-    const jes16_sys_hal_t hal = {
+    const jes68k_ipc_hal_t ipc = { hal_ipc_cs, hal_ipc_txrx, &board };
+    const jes68k_sys_hal_t hal = {
         hal_sys_set_prog_n, hal_sys_get_init_n, hal_sys_get_done, hal_sys_sd_claim, hal_sys_sd_present, NULL, NULL,
         hal_sys_stream_sd_to_flash, hal_sys_usb_pwr, hal_sys_usb_fault_n, hal_sys_hub_rst_n, hal_sys_delay_ms
     };
-    jes16_sys_state_t sys;
-    jes16_sys_init(&sys, &hal);
+    jes68k_sys_state_t sys;
+    jes68k_sys_init(&sys, &hal);
     sys.fpga_configured = true;                         // the other board test covers loading the FPGA
-    sys.active_mode     = JES16_MODE_SEGA_GENESIS;
-    static jes16_menu_t menu;
-    static jes16_bootmenu_t bm;
+    sys.active_mode     = JES68K_MODE_SEGA_GENESIS;
+    static jes68k_menu_t menu;
+    static jes68k_bootmenu_t bm;
     bm = {};
     bm.menu = &menu; bm.sys = &sys; bm.hal = &hal; bm.ipc = &ipc; bm.mount = genesis_mount; bm.ctx = &board;
     bm.write_sector = hal_sd_write_sector;
@@ -149,25 +149,25 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
         return board.dut.cpu_rst_n_pin == 0 && text > 2000u && dark > 200000u;
     };
     auto start_game = [&]() {
-        jes16_bootmenu_action(&bm, now_ms, jes16_menu_handle_gamepad(&menu, JES16_PAD_START, 0u));
+        jes68k_bootmenu_action(&bm, now_ms, jes68k_menu_handle_gamepad(&menu, JES68K_PAD_START, 0u));
         if (bm.open || !board.dut.cpu_rst_n_pin) return false;
         return board.cpu_starts();
     };
 
-    WANT(jes16_bootmenu_open(&bm, now_ms, false) == 0 && menu.count >= 3u, "no boot menu (%u entries)", menu.count);
+    WANT(jes68k_bootmenu_open(&bm, now_ms, false) == 0 && menu.count >= 3u, "no boot menu (%u entries)", menu.count);
     WANT(menu_shows(), "the boot menu is not on the screen");
     auto seconds = [&]() { return std::chrono::duration<double>(std::chrono::steady_clock::now() - t_start).count(); };
 
     // Beside the running game the firmware sends the joypad and looks after the battery RAM, as main_pico.c does
     static uint16_t pad, pad_sent;
-    static const jes16_ipc_hal_t *link;
+    static const jes68k_ipc_hal_t *link;
     static bool stop;
     pad = pad_sent = 0u; link = &ipc;
-    bm.idle = [](void *) { if (pad != pad_sent) { pad_sent = pad; jes16_ipc_send_hid_input(link, pad, 0u, 0u, 0, 0); } };
+    bm.idle = [](void *) { if (pad != pad_sent) { pad_sent = pad; jes68k_ipc_send_hid_input(link, pad, 0u, 0u, 0, 0); } };
     auto firmware = [&]() {
         while (!stop) {
             bm.idle(NULL);
-            jes16_bootmenu_autosave(&bm, now_ms);
+            jes68k_bootmenu_autosave(&bm, now_ms);
             now_ms += 50u;                              // its clock runs 100 times as fast as the board's
             board.run_ticks(25000u);
         }
@@ -187,28 +187,28 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     WANT(first.same >= 18 && first.shown.size() >= 6u, "only %d of 24 pictures are the emulator's, %zu different ones", first.same, first.shown.size());
 
     // RIGHT on the joypad, as the RP2350B sends it: the picture must become one that only shows up with the button
-    jes16_ipc_send_hid_input(&ipc, JES16_PAD_RIGHT, 0u, 0u, 0, 0);
+    jes68k_ipc_send_hid_input(&ipc, JES68K_PAD_RIGHT, 0u, 0u, 0, 0);
     Seen moved = play(12, known[0]);
     WANT(moved.same < 6, "the joypad does nothing: %d of 12 pictures are as without a button", moved.same);
 
     WANT(board.loudest[0] < 40 && board.loudest[1] < 40, "sound before any button (%d, %d)", board.loudest[0], board.loudest[1]);
-    jes16_ipc_send_hid_input(&ipc, JES16_PAD_A, 0u, 0u, 0, 0);
+    jes68k_ipc_send_hid_input(&ipc, JES68K_PAD_A, 0u, 0u, 0, 0);
     for (int i = 0; i < 6; i++) next_picture();
     WANT(board.loudest[0] > 500 && board.loudest[1] > 500, "button A makes no sound at the pins of the sound chip (%d, %d)", board.loudest[0], board.loudest[1]);
 
     // Back to the menu while the game runs: Ctrl+Alt+Home, held for a second
-    jes16_hotkey_t hk;
-    jes16_hotkey_init(&hk);
+    jes68k_hotkey_t hk;
+    jes68k_hotkey_init(&hk);
     const uint8_t chord[8] = { 0x05u, 0u, 0x4Au, 0u, 0u, 0u, 0u, 0u };
     uint8_t passed[8];
     bool asked = false;
     for (int i = 0; i < 200 && !asked; i++) {
         now_ms += 10u;
-        jes16_hotkey_filter_kbd(&hk, now_ms, chord, passed);
-        asked = jes16_hotkey_poll(&hk, now_ms, false);
+        jes68k_hotkey_filter_kbd(&hk, now_ms, chord, passed);
+        asked = jes68k_hotkey_poll(&hk, now_ms, false);
     }
     WANT(asked, "Ctrl+Alt+Home does not ask for the menu");
-    WANT(jes16_bootmenu_open(&bm, now_ms, true) == 0, "the boot menu does not come back");
+    WANT(jes68k_bootmenu_open(&bm, now_ms, true) == 0, "the boot menu does not come back");
     WANT(menu_shows(), "the boot menu is not on the screen after the game");
     board.loudest[0] = board.loudest[1] = 0;
     board.run_ticks(500000u);
@@ -231,20 +231,20 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
 
     auto colour = [&]() -> int64_t { for (uint32_t p : board.screen) if (p != board.screen[0]) return -1; return board.screen[0] & 0xFFFFFFu; };
     const char *file = "/GENESIS/SAVES/BATT1234.SRM";
-    auto press = [&]() { pad = JES16_PAD_RIGHT; next_picture(); next_picture(); pad = 0u; next_picture(); next_picture(); };
+    auto press = [&]() { pad = JES68K_PAD_RIGHT; next_picture(); next_picture(); pad = 0u; next_picture(); next_picture(); };
 
     // Cartridges: slot pins -> dock firmware -> USB -> console firmware -> FPGA -> SDRAM -> 68030
     if (dock_only) {
         auto wait_for_cartridge = [&](const char *title) {
-            for (int i = 0; i < 4; i++) { now_ms += 1000u; jes16_bootmenu_poll(&bm, now_ms); }
-            const jes16_menu_item_t &it = menu.items[menu.count - 1u];
+            for (int i = 0; i < 4; i++) { now_ms += 1000u; jes68k_bootmenu_poll(&bm, now_ms); }
+            const jes68k_menu_item_t &it = menu.items[menu.count - 1u];
             if (!it.from_dock || !std::strstr(it.args, title)) return false;
             menu.selected = menu.count - 1u;
             return !g_slot.level[DG64_PIN_CART_PWR_EN];
         };
         dock_plug_in();
         bm.dock = &DOCK_CABLE;
-        now_ms += 2000u; jes16_bootmenu_poll(&bm, now_ms);
+        now_ms += 2000u; jes68k_bootmenu_poll(&bm, now_ms);
         WANT(!menu.items[menu.count - 1u].from_dock, "a cartridge in the menu although the dock is empty");
         g_slot.insert(rom);
         WANT(wait_for_cartridge(any_game ? "" : "DEMO"), "the cartridge does not show up in the menu, or the slot stays on: %s", menu.status_msg);
@@ -274,7 +274,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
 
         // One with a saved game in its own RAM: that comes along, new saves go to the card, the cartridge is never written
         now_ms += 1000u;
-        WANT(jes16_bootmenu_open(&bm, now_ms, true) == 0, "no boot menu after the first cartridge");
+        WANT(jes68k_bootmenu_open(&bm, now_ms, true) == 0, "no boot menu after the first cartridge");
         for (int i = 0; i < 0x400; i++) g_slot.ram[i] = (uint8_t)(5 + 3 * (i / 2));
         uint8_t own[0x400]; std::memcpy(own, g_slot.ram, sizeof(own));
         g_slot.insert(save);
@@ -290,7 +290,7 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
         WANT(five > 0 && six > five, "the saved game of the cartridge did not come along (colours %llX, %llX)", (long long)five, (long long)six);
         WANT(save_on_card(board, file) == 6, "the new save is not on the card (%d; %s)", save_on_card(board, file), menu.status_msg);
         now_ms += 1000u;
-        WANT(jes16_bootmenu_open(&bm, now_ms, true) == 0 && wait_for_cartridge("BATTERY"), "the cartridge is gone from the menu: %s", menu.status_msg);
+        WANT(jes68k_bootmenu_open(&bm, now_ms, true) == 0 && wait_for_cartridge("BATTERY"), "the cartridge is gone from the menu: %s", menu.status_msg);
         board.scramble_memory();
         WANT(start_game(), "the cartridge does not start again: %s", menu.status_msg);
         for (int i = 0; i < 3; i++) next_picture();
@@ -320,11 +320,11 @@ static int run_genesis(const char *game, const char *pictures, const char *pictu
     while (board.rp_sd_claimed) next_picture();
     WANT(board.dut.cpu_rst_n_pin == 1 && colour() == one, "the game was disturbed by the saving");
     firmware_off();                                     // -> 2, and to the menu before the look through the RAM has seen it
-    for (uint16_t b : { (uint16_t)JES16_PAD_RIGHT, (uint16_t)0u }) { jes16_ipc_send_hid_input(&ipc, b, 0u, 0u, 0, 0); next_picture(); next_picture(); }
+    for (uint16_t b : { (uint16_t)JES68K_PAD_RIGHT, (uint16_t)0u }) { jes68k_ipc_send_hid_input(&ipc, b, 0u, 0u, 0, 0); next_picture(); next_picture(); }
     const int64_t two = colour();
     WANT(save_on_card(board, file) == 1, "the card changed although nobody saved (%d)", save_on_card(board, file));
     now_ms += 1000u;
-    WANT(jes16_bootmenu_open(&bm, now_ms, true) == 0, "no boot menu after the battery RAM test");
+    WANT(jes68k_bootmenu_open(&bm, now_ms, true) == 0, "no boot menu after the battery RAM test");
     WANT(two > one && save_on_card(board, file) == 2, "on the way to the menu it was not saved (%d)", save_on_card(board, file));
     board.scramble_memory();
     menu.selected = 2u;

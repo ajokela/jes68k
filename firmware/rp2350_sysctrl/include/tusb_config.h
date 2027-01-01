@@ -1,5 +1,5 @@
-#ifndef JES16_TUSB_CONFIG_H
-#define JES16_TUSB_CONFIG_H
+#ifndef JES68K_TUSB_CONFIG_H
+#define JES68K_TUSB_CONFIG_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -48,4 +48,4 @@ extern "C" {
 }
 #endif
 
-#endif /* JES16_TUSB_CONFIG_H */
+#endif /* JES68K_TUSB_CONFIG_H */

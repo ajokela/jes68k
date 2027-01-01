@@ -1,4 +1,4 @@
-"""JES-16 (jes68k) Rev 0.1 -- exploded 6-layer PCB stackup showcase (Blender 5.2 LTS, Cycles / Metal GPU).
+"""JES-68K Rev 0.1 -- exploded 6-layer PCB stackup showcase (Blender 5.2 LTS, Cycles / Metal GPU).
 
 Run inside live Blender (from the repository root):
     exec(open('blender/build_6layer_exploded.py').read(), {'__name__': '__main__'})
@@ -22,10 +22,10 @@ G = globals()
 ROOT = G.get('JES_ROOT') or (os.path.dirname(os.path.dirname(os.path.abspath(__file__))) if '__file__' in G else os.getcwd())
 BL = ROOT + '/blender'
 LAYER_DIR = BL + '/assets/layers/'
-GLB = BL + '/assets/jes16_rev01.glb'
-BLEND_OUT = BL + '/jes16_6layer_exploded.blend'
-HERO_OUT = BL + '/renders/jes16_6layer_iso_hero.png'
-CLOSE_OUT = BL + '/renders/jes16_6layer_detail_closeup.png'
+GLB = BL + '/assets/jes68k_rev01.glb'
+BLEND_OUT = BL + '/jes68k_6layer_exploded.blend'
+HERO_OUT = BL + '/renders/jes68k_6layer_iso_hero.png'
+CLOSE_OUT = BL + '/renders/jes68k_6layer_detail_closeup.png'
 RENDER_MODE = G.get('JES_RENDER', 'both')
 RENDER_PCT = int(G.get('JES_PCT', 100))
 SAMPLES = int(G.get('JES_SAMPLES', 112))

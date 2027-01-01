@@ -1,11 +1,11 @@
 /*
- * JES-16 (jes68k) — Real ARMv8-M Cortex-M33 Firmware Verification Suite
+ * JES-68K — Real ARMv8-M Cortex-M33 Firmware Verification Suite
  *
  * Executes the ACTUAL RP2350B C11 firmware source files compiled as ARM Cortex-M33
  * Thumb-2 machine code (-mcpu=cortex-m33 -march=armv8-m.main+fp+dsp) on QEMU:
  *   1. CPUID & Hardware FPU verification (confirms genuine ARM Cortex-M33 execution)
- *   2. Full RP2350B System Controller suite (jes16_boot, jes16_fat32, jes16_w25q,
- *      jes16_cli, jes16_hid_kbd, jes16_menu) via test_sysctrl_main()
+ *   2. Full RP2350B System Controller suite (jes68k_boot, jes68k_fat32, jes68k_w25q,
+ *      jes68k_cli, jes68k_hid_kbd, jes68k_menu) via test_sysctrl_main()
  *   3. Full MC68030 Bootinfo TLV & Day-1 ROM suite via test_bootinfo_main()
  *   4. Compact RP2350B-SRAM-safe JES-DG64 Genesis Cart Dock + JECD Protocol suite
  *      (ROM read + MD checksum, /TIME odd-byte SRAM read/write/re-lock, power safety,
@@ -44,7 +44,7 @@ static m33_vcart_t g_vc;
 static uint8_t vcart_rom_byte(uint32_t off) {
     if (off >= 0x100u && off < 0x200u) {
         static const char hdr16[17] = "SEGA GENESIS    ";
-        static const char title[17] = "JES16 ARM M33   ";
+        static const char title[17] = "JES68K ARM M33  ";
         if (off < 0x110u) return (uint8_t)hdr16[off - 0x100u];
         if (off >= 0x120u && off < 0x130u) return (uint8_t)title[off - 0x120u];
         if (off == 0x18Eu) return (uint8_t)(g_vc.hdr_csum >> 8);
@@ -195,7 +195,7 @@ static void test_dg64_and_jecd_on_m33(void) {
 int main(void) {
     volatile uint32_t cpuid = *(volatile uint32_t *)0xE000ED00u;
     uint32_t partno = (cpuid >> 4) & 0xFFFu;
-    printf("=== JES-16 Real ARMv8-M Cortex-M33 Firmware Verification (QEMU mps2-an505) ===\n");
+    printf("=== JES-68K Real ARMv8-M Cortex-M33 Firmware Verification (QEMU mps2-an505) ===\n");
     printf("  [INFO] SCB->CPUID = 0x%08lX (PartNo=0x%03lX -> ARM Cortex-M33)\n",
            (unsigned long)cpuid, (unsigned long)partno);
     assert(partno == 0xD21u && "Expected genuine ARM Cortex-M33 (PartNo 0xD21)!");

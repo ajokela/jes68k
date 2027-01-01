@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
 Build a genuine, ready-to-boot SunOS 4.1.1 (sun3x / Sun-3/80 "Hydra") SCSI root
-disk image and kernel for the JES-16 (jes68k) emulator:
+disk image and kernel for the JES-68K emulator:
 
   - emulator/web/os/sunos411-vmunix.gz  (~550 KB, real SunOS 4.1.1 GENERIC kernel)
   - emulator/web/os/sunos411-root.img.gz (~14 MB, 68.5 MB sparse-friendly 4.2BSD UFS)
 
-The builder uses our own native C11 JES-16 Sun-3/80 emulator to boot SunOS 4.1.1's
+The builder uses our own native C11 JES-68K Sun-3/80 emulator to boot SunOS 4.1.1's
 miniroot on sd0b, run SunOS's native `/etc/newfs /dev/rsd0a`, extract authentic
 SunOS 4.1.1 distribution sets (proto_root, sun3x_kvm, sun3_usr, sun3_networking,
 sun3_games), generate `/dev` with `MAKEDEV`, configure fast multi-user startup and
@@ -124,7 +124,7 @@ def uncompress_z(raw_z: bytes) -> bytes:
 
 
 def compile_runner() -> Path:
-    """Compile a fast native C11 headless JES-16 Sun-3/80 runner for scripted OS installation."""
+    """Compile a fast native C11 headless JES-68K Sun-3/80 runner for scripted OS installation."""
     runner_c = CACHE / "sun3x_runner.c"
     runner_bin = CACHE / "sun3x_runner"
     obj_dir = CACHE / "musashi_obj"
@@ -138,22 +138,22 @@ def compile_runner() -> Path:
         "emulator/third_party/musashi/softfloat/softfloat.c",
     ]
     emu_srcs = [
-        "emulator/src/jes16_vt100.c",
-        "emulator/src/jes16_virtio.c",
-        "emulator/src/jes16_video_input.c",
-        "emulator/src/jes16_net.c",
-        "emulator/src/jes16_z80.c",
-        "emulator/src/jes16_genesis.c",
-        "emulator/src/jes16_mac.c",
-        "emulator/src/jes16_ti68k.c",
-        "emulator/src/jes16_sun3x.c",
-        "emulator/src/jes16_amiga.c",
-        "emulator/src/jes16_mvme147.c",
-        "emulator/src/jes16_soc.c",
-        "emulator/src/jes16_stage2_rom.c",
-        "boot/m68k_bootrom/jes16_bootinfo.c",
-        "firmware/rp2350_sysctrl/src/jes16_hid_kbd.c",
-        "firmware/rp2350_sysctrl/src/jes16_bt.c",
+        "emulator/src/jes68k_vt100.c",
+        "emulator/src/jes68k_virtio.c",
+        "emulator/src/jes68k_video_input.c",
+        "emulator/src/jes68k_net.c",
+        "emulator/src/jes68k_z80.c",
+        "emulator/src/jes68k_genesis.c",
+        "emulator/src/jes68k_mac.c",
+        "emulator/src/jes68k_ti68k.c",
+        "emulator/src/jes68k_sun3x.c",
+        "emulator/src/jes68k_amiga.c",
+        "emulator/src/jes68k_mvme147.c",
+        "emulator/src/jes68k_soc.c",
+        "emulator/src/jes68k_stage2_rom.c",
+        "boot/m68k_bootrom/jes68k_bootinfo.c",
+        "firmware/rp2350_sysctrl/src/jes68k_hid_kbd.c",
+        "firmware/rp2350_sysctrl/src/jes68k_bt.c",
     ]
 
     # the processor's files include each other, so one change concerns all of them
@@ -167,7 +167,7 @@ def compile_runner() -> Path:
                 cc, "-O2", "-std=c11",
                 f"-I{ROOT}/emulator/include",
                 f"-I{ROOT}/emulator/third_party/musashi",
-                '-DMUSASHI_CNF="jes16_m68kconf.h"',
+                '-DMUSASHI_CNF="jes68k_m68kconf.h"',
                 "-c", str(ROOT / src), "-o", str(obj),
             ])
 
@@ -175,7 +175,7 @@ def compile_runner() -> Path:
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "jes16_emu.h"
+#include "jes68k_emu.h"
 #include "m68k.h"
 
 static uint8_t *slurp(const char *path, size_t *out_len) {
@@ -191,13 +191,13 @@ static uint8_t *slurp(const char *path, size_t *out_len) {
     return b;
 }
 
-static int save_disk(const jes16_emu_t *emu, const char *path) {
+static int save_disk(const jes68k_emu_t *emu, const char *path) {
     FILE *f = fopen(path, "wb");
     if (!f) { perror(path); return -1; }
-    static uint8_t zero[JES16_DISK_CHUNK_SIZE];
+    static uint8_t zero[JES68K_DISK_CHUNK_SIZE];
     uint64_t remaining = emu->blk.disk_sectors * 512ull;
     for (uint32_t ci = 0; ci < emu->blk.disk_num_chunks && remaining > 0; ci++) {
-        size_t chunk_len = (remaining > JES16_DISK_CHUNK_SIZE) ? JES16_DISK_CHUNK_SIZE : (size_t)remaining;
+        size_t chunk_len = (remaining > JES68K_DISK_CHUNK_SIZE) ? JES68K_DISK_CHUNK_SIZE : (size_t)remaining;
         const uint8_t *src = emu->blk.disk_chunks[ci] ? emu->blk.disk_chunks[ci] : zero;
         if (fwrite(src, 1, chunk_len, f) != chunk_len) { fclose(f); return -1; }
         remaining -= chunk_len;
@@ -244,17 +244,17 @@ int main(int argc, char **argv) {
         fclose(sf);
     }
 
-    jes16_emu_t *emu = (jes16_emu_t *)calloc(1, sizeof(*emu));
-    if (!emu || !jes16_emu_init(emu)) { fprintf(stderr, "emu init failed\n"); return 1; }
+    jes68k_emu_t *emu = (jes68k_emu_t *)calloc(1, sizeof(*emu));
+    if (!emu || !jes68k_emu_init(emu)) { fprintf(stderr, "emu init failed\n"); return 1; }
 
     size_t dlen = 0, klen = 0;
     uint8_t *disk = slurp(disk_in, &dlen);
     uint8_t *kern = slurp(kern_path, &klen);
     if (!disk || !kern) return 1;
 
-    if (!jes16_emu_attach_disk(emu, disk, dlen)) { fprintf(stderr, "attach disk failed\n"); return 1; }
+    if (!jes68k_emu_attach_disk(emu, disk, dlen)) { fprintf(stderr, "attach disk failed\n"); return 1; }
     free(disk);
-    if (!jes16_sun3x_boot_kernel(emu, kern, klen, bootargs)) { fprintf(stderr, "boot kernel failed\n"); return 1; }
+    if (!jes68k_sun3x_boot_kernel(emu, kern, klen, bootargs)) { fprintf(stderr, "boot kernel failed\n"); return 1; }
     free(kern);
 
     char *ring = (char *)calloc(1, 65536);
@@ -274,21 +274,21 @@ int main(int argc, char **argv) {
                 char c = cmd[pending_pos++];
                 if (c == '\\' && cmd[pending_pos] == 'n') {
                     pending_pos++;
-                    jes16_sun3x_tty_push_rx(emu, '\r');
+                    jes68k_sun3x_tty_push_rx(emu, '\r');
                 } else {
-                    jes16_sun3x_tty_push_rx(emu, (uint8_t)c);
+                    jes68k_sun3x_tty_push_rx(emu, (uint8_t)c);
                 }
                 pushed++;
             }
             if (!cmd[pending_pos]) {
-                if (strcmp(cmd, "__NO_CR__") != 0) jes16_sun3x_tty_push_rx(emu, '\r');
+                if (strcmp(cmd, "__NO_CR__") != 0) jes68k_sun3x_tty_push_rx(emu, '\r');
                 pending_pos = -1;
             }
         }
 
-        jes16_emu_step_frame(emu);
+        jes68k_emu_step_frame(emu);
 
-        size_t n = jes16_emu_tty_drain_tx(emu, tx, sizeof(tx) - 1);
+        size_t n = jes68k_emu_tty_drain_tx(emu, tx, sizeof(tx) - 1);
         if (n > 0) {
             fwrite(tx, 1, n, stdout);
             fflush(stdout);
@@ -331,7 +331,7 @@ int main(int argc, char **argv) {
 
     if (cur < nsteps) {
         fprintf(stderr, "[sun3x_runner] ERROR: timed out waiting for '%s'\n", steps[cur].wait_for);
-        jes16_emu_destroy(emu);
+        jes68k_emu_destroy(emu);
         free(emu);
         free(ring);
         return 1;
@@ -341,7 +341,7 @@ int main(int argc, char **argv) {
         if (save_disk(emu, disk_out) != 0) return 1;
     }
 
-    jes16_emu_destroy(emu);
+    jes68k_emu_destroy(emu);
     free(emu);
     free(ring);
     return 0;
@@ -355,7 +355,7 @@ int main(int argc, char **argv) {
         f"-I{ROOT}/emulator/third_party/musashi",
         f"-I{ROOT}/boot/m68k_bootrom",
         f"-I{ROOT}/firmware/rp2350_sysctrl/include",
-        '-DMUSASHI_CNF="jes16_m68kconf.h"',
+        '-DMUSASHI_CNF="jes68k_m68kconf.h"',
         *[str(ROOT / s) for s in emu_srcs],
         str(runner_c),
         *objs,
@@ -365,7 +365,7 @@ int main(int argc, char **argv) {
 
 
 def make_config_tar(proto_tar_bytes: bytes) -> bytes:
-    """Build a small V7-compatible tar containing JES-16 Sun-3/80 /etc & root dotfiles."""
+    """Build a small V7-compatible tar containing JES-68K Sun-3/80 /etc & root dotfiles."""
     # Extract original /etc/ttytab from proto_root so we preserve every tty line while setting console=vt100
     with tarfile.open(fileobj=io.BytesIO(proto_tar_bytes), mode="r:") as ptf:
         orig_ttytab = ptf.extractfile("./etc/ttytab").read().decode("latin1")
@@ -514,11 +514,11 @@ def build_staging_disk(zf: zipfile.ZipFile, stage_img: Path, vmunix_path: Path) 
             f.seek(start_cyl * CYL_BYTES)
             f.write(blob)
             print(f"  [stage] sd0{'abcdefgh'[pidx]} (cyl {start_cyl:3d}..{start_cyl+ncyl-1:3d}): {name:16s} ({len(blob)//1024:5d} KB)")
-        # Place JES-16 system config overlay tar at sd0d + 512 KB (block offset 1024)
+        # Place JES-68K system config overlay tar at sd0d + 512 KB (block offset 1024)
         cfg_off = STAGE_PARTS[3][0] * CYL_BYTES + 512 * 1024
         f.seek(cfg_off)
         f.write(tar_cfg)
-        print(f"  [stage] sd0d+512KB       : jes16_config.tar ({len(tar_cfg)//1024:5d} KB)")
+        print(f"  [stage] sd0d+512KB       : jes68k_config.tar ({len(tar_cfg)//1024:5d} KB)")
 
 
 def write_install_script(script_path: Path) -> None:
@@ -620,7 +620,7 @@ def main() -> int:
         build_staging_disk(zf, stage_img, vmunix_path)
 
     write_install_script(install_script)
-    print("  [install] Running real SunOS 4.1.1 installer inside JES-16 Sun-3/80 emulator ...")
+    print("  [install] Running real SunOS 4.1.1 installer inside JES-68K Sun-3/80 emulator ...")
     subprocess.check_call([
         str(runner_bin), str(vmunix_path), str(stage_img), str(stage_out),
         "sd(0,0,1)vmunix -s", str(install_script),

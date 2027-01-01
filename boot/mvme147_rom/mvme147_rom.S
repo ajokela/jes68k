@@ -3,7 +3,7 @@
 |
 | Motorola's program hands over to the kernel with its arguments on the stack and offers a few services through
 | TRAP #15. This does the same, for the kernel that the boot menu has loaded.
-| tools/build_mvme147_rom.py assembles it, tools/jes16_sd_builder.py fills in `entry`, `howto` and the date.
+| tools/build_mvme147_rom.py assembles it, tools/jes68k_sd_builder.py fills in `entry`, `howto` and the date.
 
 	.equ	SCC,   0xFFFE3002		| console: control, data
 	.equ	CLOCK, 0xFFFE07F8		| control, then seconds to year

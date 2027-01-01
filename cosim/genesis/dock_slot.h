@@ -4,7 +4,7 @@
 extern "C" {
 #include "../../firmware/cart_dock_genesis/include/dg64_bus.h"
 #include "../../firmware/cart_dock_genesis/include/dg64_dock.h"
-#include "jes16_dock.h"
+#include "jes68k_dock.h"
 }
 
 static struct DockSlot {
@@ -64,7 +64,7 @@ static void dock_plug_in() {
     g_slot.level[DG64_PIN_CART_N] = true;
     dg64_dock_init(&g_slot.dock, dg64_bus_hal(), [](void *, const uint8_t *f, uint32_t n) { g_slot.to_console.insert(g_slot.to_console.end(), f, f + n); }, nullptr);
 }
-static const jes16_dock_io_t DOCK_CABLE = {
+static const jes68k_dock_io_t DOCK_CABLE = {
     [](void *, const uint8_t *d, uint32_t n) { dg64_dock_receive(&g_slot.dock, d, n, g_slot.now_ms); dg64_dock_poll(&g_slot.dock, g_slot.now_ms, false, true); return true; },
     [](void *, uint8_t *buf, uint32_t max, uint32_t timeout_ms) {
         uint32_t n = std::min<uint32_t>(max, (uint32_t)(g_slot.to_console.size() - g_slot.taken));

@@ -3,16 +3,17 @@
 Started 2026-12-28. The browser emulator runs nine systems. When this plan was written, the board's FPGA design covered
 three of them: Linux, NetBSD and Win311-030. This plan covers the other six. **State:** the Genesis and the TI
 calculators run in the full-board simulation (`make test-cosim-genesis`, `make test-cosim-ti`), and so does OpenBSD, up to its
-login (`make test-cosim-mvme`, `make test-cosim-mvme-login`). The Mac IIci is in work; SunOS and the Amiga are not started.
+login (`make test-cosim-mvme`, `make test-cosim-mvme-login`). The Mac IIci runs there with our own test ROM (`make test-cosim-mac`), and
+System 7 starts there up to its desktop (`make test-cosim-mac-card`, with your own ROM and disk). SunOS and the Amiga are not started.
 
 ## Rules
 
 1. **The real MC68030 and MC68882 run the software of every system.** The FPGA is only the rest of the machine:
    picture, sound, timers, disks, the Z80. No copy of the main CPU goes into the FPGA.
 2. **Every bitstream contains the way back to the boot menu:** the link to the RP2350B, the CPU hold, the text screen
-   and the release of the microSD card. All systems share one top level, `rtl/jes16_ecp5_top.v`; only the part between
+   and the release of the microSD card. All systems share one top level, `rtl/jes68k_ecp5_top.v`; only the part between
    the CPU bus and the picture differs. So a new system cannot leave the menu out.
-3. **The board does not change.** Every system is a file on the microSD card (`/JES16/BIT/*.BIT`) that the RP2350B
+3. **The board does not change.** Every system is a file on the microSD card (`/JES68K/BIT/*.BIT`) that the RP2350B
    loads into the FPGA.
 4. **Our own emulator is the reference.** Each chip is written test first and compared with the emulator's version;
    then the whole system runs in the full-board simulation, with a virtual MC68030 and MC68882
@@ -26,7 +27,7 @@ login (`make test-cosim-mvme`, `make test-cosim-mvme-login`). The Mac IIci is in
 | **Sega Genesis** | picture chip (VDP), Z80, YM2612, SN76489, joypad ports, cartridge banks and battery RAM | cartridge from the dock or a file into SDRAM, saves back to the card | large, **runs in simulation** |
 | **TI-89 / TI-92 Plus** | LCD controller with gray levels, key matrix, timers, flash ROM, beeper | a small helper program, because calculator software was written for a 68000; keyboard mapping; what the user archives back to the card | medium, **runs in simulation** |
 | **OpenBSD (MVME147)** | PCC (timers, interrupts, SCSI DMA), WD33C93 SCSI, two Z8530 serial chips, LANCE network, clock with NVRAM | boot ROM code for the 147Bug calls, which the emulator answers in C | medium, **runs in simulation** |
-| **Mac IIci (System 7)** | VIA, RBV, color table, NCR 5380 SCSI, sound chip, ADB keyboard and mouse, clock with settings memory | your own IIci ROM and System disk from the card; picture memory in SDRAM | large, **in work** |
+| **Mac IIci (System 7)** | VIA, RBV, color table, NCR 5380 SCSI, sound chip, ADB keyboard and mouse, clock with settings memory | your own IIci ROM and System disk from the card; picture memory in SDRAM | large, **runs in simulation** |
 | **SunOS (Sun-3/80)** | I/O MMU, ESP SCSI with DMA, two Z8530, LANCE network, clock with NVRAM, black and white picture | boot PROM code for the calls that the emulator answers in C today; 1152x900 has to fit a 640x480 screen | large |
 | **Amiga 3000** | Agnus (copper, blitter, DMA), Denise, Paula, two CIAs, floppy, clock | Kickstart or AROS from the card; exact timing between copper, blitter and CPU | largest |
 
@@ -49,13 +50,13 @@ them. The emulator can run calculator software in that way too, with the same he
 
 | Part | File | Test |
 |---|---|---|
-| Picture chip | `rtl/genesis/jes16_gen_vdp.v` | `cosim/genesis/test_vdp.cpp`: every pixel of every line against the emulator, in games and random scenes |
-| Bus of the 68030, shared with the calculators | `rtl/jes16_m68030_port.v` | `cosim/genesis/test_core.cpp`: the virtual 68030 on the pins |
-| Picture timing, colors | `rtl/genesis/jes16_gen_video.v` | same |
-| Memory map, joypads, transfers | `rtl/genesis/jes16_genesis_core.v` | same: memory map, then whole games, picture by picture |
-| Z80 | `rtl/genesis/jes16_gen_z80.v` | `cosim/genesis/test_z80.cpp` |
-| Whole board: menu, SD card, cartridge dock, game, joypad, saves, back to the menu | `rtl/jes16_ecp5_top.v` | `cosim/genesis/board_genesis.h`: the real menu and save code of the RP2350B beside the 68030, and the real dock firmware on a modelled slot |
-| YM2612, SN76489, mixer | `rtl/genesis/jes16_gen_ym2612.v`, `jes16_gen_psg.v`, `jes16_gen_sound.v` | `cosim/genesis/test_sound.cpp` |
+| Picture chip | `rtl/genesis/jes68k_gen_vdp.v` | `cosim/genesis/test_vdp.cpp`: every pixel of every line against the emulator, in games and random scenes |
+| Bus of the 68030, shared with the calculators | `rtl/jes68k_m68030_port.v` | `cosim/genesis/test_core.cpp`: the virtual 68030 on the pins |
+| Picture timing, colors | `rtl/genesis/jes68k_gen_video.v` | same |
+| Memory map, joypads, transfers | `rtl/genesis/jes68k_genesis_core.v` | same: memory map, then whole games, picture by picture |
+| Z80 | `rtl/genesis/jes68k_gen_z80.v` | `cosim/genesis/test_z80.cpp` |
+| Whole board: menu, SD card, cartridge dock, game, joypad, saves, back to the menu | `rtl/jes68k_ecp5_top.v` | `cosim/genesis/board_genesis.h`: the real menu and save code of the RP2350B beside the 68030, and the real dock firmware on a modelled slot |
+| YM2612, SN76489, mixer | `rtl/genesis/jes68k_gen_ym2612.v`, `jes68k_gen_psg.v`, `jes68k_gen_sound.v` | `cosim/genesis/test_sound.cpp` |
 
 **Size.** The whole Genesis bitstream, with menu, SD card and picture output, uses about a sixth of the FPGA's logic and
 half of its block RAM, and meets its clock speeds (`make bitstream-genesis`).
@@ -97,12 +98,12 @@ which. TI's software is not included. Bring a ROM dump of your own calculator or
 
 | Part | File | Test |
 |---|---|---|
-| Memory map, flash memory, timers, clock, keys, beeper, sleep | `rtl/ti/jes16_ti_core.v` | `cosim/ti/test_core.cpp`: random accesses against the emulator on all four models, then whole systems, picture by picture |
-| Display with its gray levels | `rtl/ti/jes16_ti_lcd.v` | same |
+| Memory map, flash memory, timers, clock, keys, beeper, sleep | `rtl/ti/jes68k_ti_core.v` | `cosim/ti/test_core.cpp`: random accesses against the emulator on all four models, then whole systems, picture by picture |
+| Display with its gray levels | `rtl/ti/jes68k_ti_lcd.v` | same |
 | Helper program for the 68030 | `boot/ti68k_monitor/ti_monitor.S` | `emulator/tests/test_ti68k.c`: calculator code on a 68000 and on a 68030 with the helper, step by step |
-| Loading, keys, saves in the RP2350B | `jes16_ti.c`, `jes16_ti_keys.c`, `jes16_saves.c` in `firmware/rp2350_sysctrl/src/` | `test_ti_system.c`: memory must look as the emulator's loader leaves it |
+| Loading, keys, saves in the RP2350B | `jes68k_ti.c`, `jes68k_ti_keys.c`, `jes68k_saves.c` in `firmware/rp2350_sysctrl/src/` | `test_ti_system.c`: memory must look as the emulator's loader leaves it |
 | Saves with TI's own software | same | `test_ti_software.c`: archive a variable, start again from the card, it is still there |
-| Whole board: menu, SD card, picture, keys, archive, back to the menu | `rtl/jes16_ecp5_top.v` | `cosim/ti/board_ti.h` |
+| Whole board: menu, SD card, picture, keys, archive, back to the menu | `rtl/jes68k_ecp5_top.v` | `cosim/ti/board_ti.h` |
 
 Tests with TI's software need your own dump: `make test-ti-software ROM=file` and `make test-ti-rom ROM=file` (whole board,
 up to half an hour). With version 3.10 for the TI-89 Titanium, 1,064 of the first 1,100 pictures on the simulated board are exactly
@@ -144,13 +145,13 @@ chips (`make bitstream-mvme`), and the unchanged kernel runs on the real process
 
 | Part | File | Test (`make test-mvme`) |
 |---|---|---|
-| Timers, interrupts, SCSI DMA (PCC) | `rtl/mvme/jes16_mvme_pcc.v` | `cosim/mvme/test_chips.cpp`: random accesses against the emulator |
-| Serial chips (Z8530) | `rtl/jes16_z8530.v` | same |
-| SCSI chip (WD33C93) and the disk behind it | `rtl/mvme/jes16_wd33c93.v`, `rtl/jes16_sd_spi.v` | `cosim/mvme/test_scsi.cpp`: random commands against the emulator |
-| Network chip (LANCE) | `rtl/mvme/jes16_lance.v` | `cosim/mvme/test_lance.cpp`: frames both ways against the emulator |
-| Memory map, clock with NVRAM, reset | `rtl/mvme/jes16_mvme_core.v`, `jes16_mvme_clock.v` | `cosim/mvme/test_core.cpp`: the virtual 68030 on the pins |
+| Timers, interrupts, SCSI DMA (PCC) | `rtl/mvme/jes68k_mvme_pcc.v` | `cosim/mvme/test_chips.cpp`: random accesses against the emulator |
+| Serial chips (Z8530) | `rtl/jes68k_z8530.v` | same |
+| SCSI chip (WD33C93) and the disk behind it | `rtl/mvme/jes68k_wd33c93.v`, `rtl/jes68k_sd_spi.v` | `cosim/mvme/test_scsi.cpp`: random commands against the emulator |
+| Network chip (LANCE) | `rtl/mvme/jes68k_lance.v` | `cosim/mvme/test_lance.cpp`: frames both ways against the emulator |
+| Memory map, clock with NVRAM, reset | `rtl/mvme/jes68k_mvme_core.v`, `jes68k_mvme_clock.v` | `cosim/mvme/test_core.cpp`: the virtual 68030 on the pins |
 | Boot ROM: the few 147Bug calls that the kernel needs | `boot/mvme147_rom/mvme147_rom.S` | `test_core.cpp boot`: the real kernel to its shell |
-| Whole board: menu, SD card, kernel, network, back to the menu | `rtl/jes16_ecp5_top.v` | `cosim/unix_on_board.h` (`make test-cosim-mvme`) |
+| Whole board: menu, SD card, kernel, network, back to the menu | `rtl/jes68k_ecp5_top.v` | `cosim/unix_on_board.h` (`make test-cosim-mvme`) |
 
 - **Its disk** is the file `/OPENBSD/ROOT.IMG` on the card. The chip cannot reach anything else on the card.
 - **Its console** is the text screen, the keyboard and the serial port, like that of Linux.
@@ -188,20 +189,44 @@ used only as the board can do it: through the desktop bus. That showed what the 
 | **Serial chip, floppy** | only the answers of an empty port. With them System 7 looks for a network for some seconds and goes on. |
 | **Sound** | the sound chip with its two 1024-byte buffers and its four wave tables |
 
-**Parts,** in this order; each one is tested against the emulator, then with the virtual 68030 on the pins:
+| Part | File | Test (`make test-mac`) |
+|---|---|---|
+| Timers and interrupts (VIA), clock with settings memory, desktop bus | `rtl/mac/jes68k_mac_via.v`, `jes68k_mac_rtc.v`, `jes68k_mac_adb.v` | `cosim/mac/test_chips.cpp`: random accesses against the emulator |
+| SCSI chip (NCR 5380) and the disk behind it | `rtl/mac/jes68k_mac_scsi.v`, `rtl/jes68k_sd_spi.v` | `cosim/mac/test_scsi.cpp`: random commands against the emulator, and the disk of the card builder byte for byte |
+| Sound chip | `rtl/mac/jes68k_mac_asc.v` | `cosim/mac/test_asc.cpp`: sample by sample against the emulator |
+| Keyboard and mouse of the RP2350B | `rtl/mac/jes68k_mac_keys.v` | `cosim/mac/test_keys.cpp` |
+| Memory map, picture, color table, second interrupt chip (RBV) | `rtl/mac/jes68k_mac_core.v`, `jes68k_mac_video.v` | `cosim/mac/test_core.cpp`: the virtual 68030 on the pins |
+| ROM, settings and disk from the card | `jes68k_mac_boot.c` in `firmware/rp2350_sysctrl/src/` | `test_mac_system.c` |
+| Whole board: menu, SD card, picture, key, mouse, disk, settings, back to the menu | `rtl/jes68k_ecp5_top.v` | `cosim/mac/board_mac.h` (`make test-cosim-mac`) |
 
-1. Memory map, VIA, RBV, color table and picture, up to the ROM's gray screen
-2. NCR 5380 and the disk behind it, as two modules, because SunOS needs the disk again; up to the desktop
-3. Desktop bus, clock and settings memory
-4. Sound
-5. Whole board: menu, SD card, System 7, mouse, keyboard, a file written and found on the card, back to the menu
+**Size.** The bitstream (`make bitstream-mac`), with menu, SD card and picture output, uses about 9 percent of the FPGA's logic and
+16 of its 208 block RAMs. Its 50 MHz part would run at 64 MHz.
 
-**A test for everybody:** Apple's ROM is not ours to pass on, so the public tests use this project's own diagnostic ROM, and the
-ones with Apple's software take `ROM=` and `DISK=`.
+**A test for everybody:** Apple's ROM is not ours to pass on, so the public tests use this project's own diagnostic ROM. With your
+own ROM and disk in `emulator/web/os`, `make test-cosim-mac-card` starts System 7 on the simulated board and leaves pictures of it.
+
+**System 7** went from the boot menu to its desktop on the simulated board (4,200 pictures, about 70 seconds of board time), with the
+date and time of the clock chip, and wrote only to its own disk. Apple's memory test takes the first 24 seconds of that. In this run
+nobody typed or moved the mouse, and no program was started; in the emulator System 7 was used through the same desktop bus.
+
+**Files.** `/MAC/MACROM.BIN` is the ROM of a IIci (512 KB); the boot menu checks its sum. `/MAC/MACHD0.IMG` is the hard disk.
+`python3 tools/jes68k_sd_builder.py --systems mac` writes both. A disk image that holds only a volume, as Mini vMac uses it, needs a
+partition map and a driver in front; `--mac-disk YOURS MACHD0.IMG` adds them.
+
+**What is kept.** What the Mac writes to its disk goes to the file on the card at once. The settings in its clock chip (sound volume,
+mouse speed and the like) are saved to `/MAC/SETTINGS.PRM` when somebody goes back to the menu, not when the power goes off.
+
+**What differs from a real Mac IIci**
+
+- 16 MB of memory, no expansion cards, no floppy drive, nothing on the serial ports, no network.
+- One hard disk, at SCSI address 0.
+- No bursts: the 68030 fetches each long word by itself, so it is slower than in Apple's machine. By how much, only a built board will show.
 
 **Found in the emulator on the way:** keyboard and mouse answered for each other on the desktop bus. After the first key, System 7
 no longer saw the mouse move, and the first key after each movement was lost. The web page hid the first fault by writing the
 position of the pointer into the memory of the Mac.
+Our own diagnostic ROM left the desktop bus idle between its questions. The keyboard chip then asks by itself, 60 times a second,
+and a key it had fetched was lost. Only the simulated board showed that: in the emulator, keys arrive at one fixed moment.
 The clock chip ignores bit 4 of a command. The ROM reads the seconds once with and once without that bit and believes them
 only if both agree; the emulator knew only one way, so the Mac always started in 1904.
 

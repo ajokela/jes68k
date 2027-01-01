@@ -16,8 +16,8 @@ unsigned m68k_read_memory_32(unsigned a) { return m68k_read_memory_16(a) << 16 |
 void m68k_write_memory_8(unsigned a, unsigned v)  { if (a < mem->size()) (*mem)[a] = (uint8_t)v; }
 void m68k_write_memory_16(unsigned a, unsigned v) { m68k_write_memory_8(a, v >> 8); m68k_write_memory_8(a + 1, v); }
 void m68k_write_memory_32(unsigned a, unsigned v) { m68k_write_memory_16(a, v >> 16); m68k_write_memory_16(a + 2, v); }
-int  jes16_cpu_int_ack(int)     { return -1; }
-void jes16_cpu_reset_instr(void) {}
+int  jes68k_cpu_int_ack(int)     { return -1; }
+void jes68k_cpu_reset_instr(void) {}
 }
 static bool run(std::vector<uint8_t> &m, int number) {
     mem = &m; m68k_set_cpu_type(M68K_CPU_TYPE_68030); m68k_pulse_reset(); m68k_execute(400000);

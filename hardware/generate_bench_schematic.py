@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Generate Printable 5-Page Vector Bench Schematic & Pinout Reference PDF for JES-16 (jes68k) Rev 0.1.
+Generate Printable 5-Page Vector Bench Schematic & Pinout Reference PDF for JES-68K Rev 0.1.
 
 Extracts 100% live copper connectivity, PGA/BGA/QFN pin maps, measured differential-pair skews,
 and BOM component metadata directly from:
-  - hardware/jes16_rev01.kicad_pcb
-  - hardware/jes16_rev01_pinout.json
-  - hardware/fab/pcbway/jes16_rev01_bom.csv
+  - hardware/jes68k_rev01.kicad_pcb
+  - hardware/jes68k_rev01_pinout.json
+  - hardware/fab/pcbway/jes68k_rev01_bom.csv
 
 Outputs:
-  - hardware/fab/jes16_rev01_bench_schematic.pdf (5 pages, US Letter Landscape, pure crisp vector!)
+  - hardware/fab/jes68k_rev01_bench_schematic.pdf (5 pages, US Letter Landscape, pure crisp vector!)
 
 Run with KiCad 10's Python:
   /Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3 \
@@ -33,10 +33,10 @@ wx.DisableAsserts()
 _WX_APP = wx.App(False)
 
 HW_DIR = os.path.dirname(os.path.abspath(__file__))
-PCB_PATH = os.path.join(HW_DIR, "jes16_rev01.kicad_pcb")
-PINOUT_PATH = os.path.join(HW_DIR, "jes16_rev01_pinout.json")
-BOM_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes16_rev01_bom.csv")
-OUT_PDF = os.path.join(HW_DIR, "fab", "jes16_rev01_bench_schematic.pdf")
+PCB_PATH = os.path.join(HW_DIR, "jes68k_rev01.kicad_pcb")
+PINOUT_PATH = os.path.join(HW_DIR, "jes68k_rev01_pinout.json")
+BOM_PATH = os.path.join(HW_DIR, "fab", "pcbway", "jes68k_rev01_bom.csv")
+OUT_PDF = os.path.join(HW_DIR, "fab", "jes68k_rev01_bench_schematic.pdf")
 
 # Page canvas: US Letter Landscape (11.0 x 8.5 in @ 100 units/in -> 1100 x 850)
 PW, PH = 1100, 850
@@ -123,19 +123,19 @@ def svg_header(page_num: int, total_pages: int, title: str, subtitle: str) -> li
         f'<rect x="16" y="16" width="{PW-32}" height="{PH-32}" fill="none" stroke="{C_BORDER}" stroke-width="1.5"/>',
         # Top title banner
         f'<rect x="16" y="16" width="{PW-32}" height="38" fill="{C_HDR_BG}"/>',
-        # 6-stripe JES-16 rainbow accent on left
+        # 6-stripe JES-68K rainbow accent on left
     ]
     stripes = ["#22C55E", "#EAB308", "#F97316", "#EF4444", "#A855F7", "#0EA5E9"]
     for i, col in enumerate(stripes):
         out.append(f'<rect x="22" y="{20 + i*5}" width="6" height="5" fill="{col}"/>')
     out += [
-        f'<text x="36" y="34" font-size="14" class="bold" fill="{C_HDR_FG}">JES-16 (jes68k) REV 0.1 — {esc(title)}</text>',
+        f'<text x="36" y="34" font-size="14" class="bold" fill="{C_HDR_FG}">JES-68K REV 0.1 — {esc(title)}</text>',
         f'<text x="36" y="48" font-size="9.5" fill="#D1D5DB">{esc(subtitle)}</text>',
         f'<text x="{PW-24}" y="34" font-size="11" class="mono bold" fill="{C_HDR_FG}" text-anchor="end">SHEET {page_num} OF {total_pages}</text>',
         f'<text x="{PW-24}" y="48" font-size="8.5" class="mono" fill="#9CA3AF" text-anchor="end">6-LAYER 150x128mm • PCBWay ENIG • {date_str}</text>',
         # Bottom footer strip
         f'<line x1="16" y1="{PH-32}" x2="{PW-16}" y2="{PH-32}" stroke="{C_BORDER}" stroke-width="0.8"/>',
-        f'<text x="24" y="{PH-21}" font-size="8" class="mono" fill="{C_MUTED}">AUTO-GENERATED DIRECTLY FROM LIVE KICAD 10 COPPER (hardware/jes16_rev01.kicad_pcb) • 0 DRC ERRORS • 100% PIN PARITY</text>',
+        f'<text x="24" y="{PH-21}" font-size="8" class="mono" fill="{C_MUTED}">AUTO-GENERATED DIRECTLY FROM LIVE KICAD 10 COPPER (hardware/jes68k_rev01.kicad_pcb) • 0 DRC ERRORS • 100% PIN PARITY</text>',
         f'<text x="{PW-24}" y="{PH-21}" font-size="8" class="mono" fill="{C_MUTED}" text-anchor="end">MOTOROLA MC68030RC + MC68882RC + LATTICE ECP5-85F + RP2350B</text>',
     ]
     return out
@@ -716,7 +716,7 @@ def build_page_3(data) -> str:
             ]
             s += table(cx + 6, cy + 25, [42, 24, 178], ["Bank", "I/O", "Primary Buses"], sum_rows, row_h=17.5, font_sz=7.0, mono_cols={0, 1})
             notes_b = [
-                "SYSCONFIG SETTINGS (jes16_rev01.lpf):",
+                "SYSCONFIG SETTINGS (jes68k_rev01.lpf):",
                 "• CONFIG_IOVOLTAGE=3.3 COMPRESS_CONFIG=ON",
                 "• MCCLK_FREQ=62 MASTER_SPI_PORT=DISABLE",
                 "  (Frees Bank 8 QSPI pins for RP2350B IPC!)",
@@ -813,7 +813,7 @@ def build_page_4(data) -> str:
                hdmi_rows, row_h=17.5, font_sz=7.2, mono_cols={0, 1, 3})
     s.append('<text x="34" y="366" font-size="8" class="bold" fill="#15803D">BACK-POWER &amp; ESD SAFETY NOTES (HDMI 1.4b COMPLIANT):</text>')
     s.append('<text x="34" y="380" font-size="7.4" class="mono" fill="#1F2937">• D_ESD_H0/H1/H2 (PRTR5V0U4D): Pin 5 decoupled to GND via 100nF (C_ESD_H0/1/2), NEVER tied to +3V3!</text>')
-    s.append('<text x="34" y="393" font-size="7.4" class="mono" fill="#1F2937">• Q_DDC_SCL, Q_DDC_SDA, Q_HDMI_CEC (BSS138) + D_CEC_ISO (MBR0520) block 5V TV leakage when JES-16 is OFF.</text>')
+    s.append('<text x="34" y="393" font-size="7.4" class="mono" fill="#1F2937">• Q_DDC_SCL, Q_DDC_SDA, Q_HDMI_CEC (BSS138) + D_CEC_ISO (MBR0520) block 5V TV leakage when JES-68K is OFF.</text>')
     s.append('<text x="34" y="406" font-size="7.4" class="mono" fill="#1F2937">• ECP5 Bank 1 drives complementary LVCMOS33 (DRIVE=4) into 270R (ULX3S verified TMDS DC level).</text>')
     d2_l = nl["HDMI_D2_P_RAW"] + nl["HDMI_D2_P"]; clk_l = nl["HDMI_CLK_P_RAW"] + nl["HDMI_CLK_P"]
     s.append(f'<text x="34" y="419" font-size="7.4" class="mono" fill="#15803D">• Locked In3.Cu 100R stripline: D2..CLK total ~{d2_l:.1f}-{clk_l:.1f}mm, intra-pair skew 0.000mm, inter-pair &lt;0.20mm!</text>')
@@ -904,7 +904,7 @@ def build_page_4(data) -> str:
 def build_page_5(data) -> str:
     """Page 5: RP2350B Complete GPIO Mux Table, Debug Headers & Scaled Top-Side Bench Probe Map."""
     s = svg_header(5, 5, "RP2350B SYSTEM CONTROLLER GPIO MAP, DEBUG HEADERS & BENCH PROBE LOCATOR",
-                   "100% Firmware jes16_hw.h <-> Copper Parity • JTAG/SWD/UART/BOOTSEL/SD Pinouts • Scaled 150x128mm Board Locator")
+                   "100% Firmware jes68k_hw.h <-> Copper Parity • JTAG/SWD/UART/BOOTSEL/SD Pinouts • Scaled 150x128mm Board Locator")
 
     # 1. Left: RP2350B GPIO0..GPIO43 active table
     s += card(26, 64, 488, 560, "1. U_RP: RP2350B (SC1510-A4, QFN-80) LIVE GPIO, RM2 BT 5.2 & CC ADC MUX MAP", C_PURPLE)
@@ -1112,7 +1112,7 @@ def main():
         build_page_4(data),
         build_page_5(data),
     ]
-    with tempfile.TemporaryDirectory(prefix="jes16_sch_") as tdir:
+    with tempfile.TemporaryDirectory(prefix="jes68k_sch_") as tdir:
         page_pdfs = []
         for idx, svg_txt in enumerate(pages, 1):
             svg_p = os.path.join(tdir, f"page_{idx}.svg")

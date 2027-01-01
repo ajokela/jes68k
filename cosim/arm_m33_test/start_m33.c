@@ -1,5 +1,5 @@
 /*
- * JES-16 (jes68k) — Bare-Metal ARMv8-M Cortex-M33 Startup & Semihosting Runtime
+ * JES-68K — Bare-Metal ARMv8-M Cortex-M33 Startup & Semihosting Runtime
  * Runs real RP2350B C11 firmware modules compiled with the exact RP2350B Cortex-M33
  * ABI (-mcpu=cortex-m33 -mthumb -march=armv8-m.main+fp+dsp -mfloat-abi=softfp)
  * natively on QEMU mps2-an505 (ARM Cortex-M33 w/ VFPv5 FPU + DSP).

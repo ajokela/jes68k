@@ -1,4 +1,4 @@
-// The Genesis inside the FPGA (rtl/genesis/jes16_genesis_core.v) with the virtual MC68030 (cosim/chips) on its pins:
+// The Genesis inside the FPGA (rtl/genesis/jes68k_genesis_core.v) with the virtual MC68030 (cosim/chips) on its pins:
 // memory map, then whole games against our emulator.
 //
 //   test_core map
@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 #include <unordered_map>
-#include "Vjes16_genesis_core.h"
+#include "Vjes68k_genesis_core.h"
 #include "verilated.h"
 #include "../chips/core_pins.h"
 #include "picture.h"
@@ -18,7 +18,7 @@ extern "C" {
 #include "m68k.h"
 }
 
-static Vjes16_genesis_core *d;
+static Vjes68k_genesis_core *d;
 static std::vector<uint32_t> ram(1u << 22);                    // the lower 16 MB of the SDRAM
 static uint32_t screen[640 * 480], shot[640 * 480];
 static uint64_t now, frames;
@@ -54,10 +54,10 @@ static void after_the_edge() {
         d->pix_x = px; d->pix_y = py;
     }
     sdram();
-    d->pcm_req = ++now % 1024 == 0;                                        // as jes16_hdmi_audio.v asks for samples
+    d->pcm_req = ++now % 1024 == 0;                                        // as jes68k_hdmi_audio.v asks for samples
     if (d->pcm_req) { d->eval(); pcm.push_back(d->pcm_left); pcm.push_back(d->pcm_right); }
 }
-static CorePins<Vjes16_genesis_core> *pins;
+static CorePins<Vjes68k_genesis_core> *pins;
 static Mc68030 *cpu;
 static void tick() { pins->tick(); }
 
@@ -210,8 +210,8 @@ static int play(const char *file, int count, const char *list, const char *pictu
 }
 
 int main(int argc, char **argv) {
-    d = new Vjes16_genesis_core; srand(7);
-    pins = new CorePins<Vjes16_genesis_core>(*d, before_the_edge, after_the_edge); cpu = &pins->cpu;
+    d = new Vjes68k_genesis_core; srand(7);
+    pins = new CorePins<Vjes68k_genesis_core>(*d, before_the_edge, after_the_edge); cpu = &pins->cpu;
     d->rst_n = 0; d->rst_bus_n = 0; d->hold = 1; for (int i = 0; i < 8; i++) tick(); d->rst_n = 1; d->rst_bus_n = 1;
     if (argc > 3) return play(argv[1], atoi(argv[2]), argv[3], argc > 4 ? argv[4] : nullptr);
     pins->only_the_test();

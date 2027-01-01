@@ -1,5 +1,5 @@
 #include "virtual_board.h"
-#include "jes16_mac_boot.h"
+#include "jes68k_mac_boot.h"
 #include <assert.h>
 #include <string.h>
 
@@ -101,9 +101,9 @@ static int card_read(void *ctx, uint32_t lba, uint8_t out[512]) {
     return 0;
 }
 
-int vb_mount(void *ctx, jes16_fat32_t *fs) {
+int vb_mount(void *ctx, jes68k_fat32_t *fs) {
     (void)ctx;
-    return jes16_fat32_mount(fs, card_read, NULL);
+    return jes68k_fat32_mount(fs, card_read, NULL);
 }
 
 int vb_card_write(void *ctx, uint32_t lba, const uint8_t in[512]) {
@@ -121,16 +121,16 @@ void vb_card_fill(uint32_t clusters) { (void)alloc_chain(clusters * 512u); }
 static int card_peek(void *ctx, uint32_t lba, uint8_t out[512]) { (void)ctx; memcpy(out, g_card[lba], 512u); return 0; }
 
 int32_t vb_card_get(const char *path, uint8_t *out, uint32_t max) {
-    jes16_fat32_t fs;
-    jes16_fat32_file_t f;
-    if (jes16_fat32_mount(&fs, card_peek, NULL) != 0 || jes16_fat32_open(&fs, path, &f) != 0) return -1;
-    return jes16_fat32_read(&fs, &f, out, max);
+    jes68k_fat32_t fs;
+    jes68k_fat32_file_t f;
+    if (jes68k_fat32_mount(&fs, card_peek, NULL) != 0 || jes68k_fat32_open(&fs, path, &f) != 0) return -1;
+    return jes68k_fat32_read(&fs, &f, out, max);
 }
 
 uint32_t vb_card_where(const char *path) {
-    jes16_fat32_t fs;
-    jes16_fat32_file_t f;
-    if (jes16_fat32_mount(&fs, card_peek, NULL) != 0 || jes16_fat32_open(&fs, path, &f) != 0) return 0u;
+    jes68k_fat32_t fs;
+    jes68k_fat32_file_t f;
+    if (jes68k_fat32_mount(&fs, card_peek, NULL) != 0 || jes68k_fat32_open(&fs, path, &f) != 0) return 0u;
     return CARD_DATA + f.first_cluster - 2u;
 }
 
@@ -157,12 +157,12 @@ static bool h_card(void)       { return vb.card_in; }
 static void h_ignore(bool on)  { (void)on; }
 static void h_delay(uint32_t ms) { vb.now_ms += ms; vrtc_pass(ms); if (vb.on_delay) vb.on_delay(); }
 static void h_claim(bool claim) {
-    if (claim && vb.prog_n && !(answers() && (vb.cpu_hold || vb.running_mode == JES16_MODE_SEGA_GENESIS || vb.running_mode == JES16_MODE_TI68K_CAS))) vb.violations++;
+    if (claim && vb.prog_n && !(answers() && (vb.cpu_hold || vb.running_mode == JES68K_MODE_SEGA_GENESIS || vb.running_mode == JES68K_MODE_TI68K_CAS))) vb.violations++;
     vb.sd_claimed = claim;
 }
 static int h_reinit(void) { return (vb.card_in && !vb.card_unreadable) ? 0 : -1; }
-static int h_validate(jes16_mode_t mode) { return vb.no_bitstream[mode] ? -13 : 0; }
-static int h_stream(jes16_mode_t mode, uint32_t *bytes, uint32_t *crc) {
+static int h_validate(jes68k_mode_t mode) { return vb.no_bitstream[mode] ? -13 : 0; }
+static int h_stream(jes68k_mode_t mode, uint32_t *bytes, uint32_t *crc) {
     if (vb.prog_n || !vb.sd_claimed) vb.violations++;
     vb.flash_mode = mode;
     vb.flash_loads++;
@@ -171,7 +171,7 @@ static int h_stream(jes16_mode_t mode, uint32_t *bytes, uint32_t *crc) {
     return 0;
 }
 
-const jes16_sys_hal_t vb_hal = {
+const jes68k_sys_hal_t vb_hal = {
     .set_fpga_prog_n = h_prog, .get_fpga_init_n = h_yes, .get_fpga_done = h_yes, .sd_spi_claim = h_claim,
     .sd_card_present = h_card, .stream_sd_to_flash = h_stream, .set_usb_host_pwr = h_ignore, .get_usb_fault_n = h_yes,
     .set_hub_reset_n = h_ignore, .delay_ms = h_delay, .sd_reinit = h_reinit, .validate_sd_bitstream = h_validate,
@@ -180,10 +180,10 @@ const jes16_sys_hal_t vb_hal = {
 
 static uint8_t *cell(uint32_t a) {
     a &= ~vb.stuck_low;
-    if (vb.whole && a - JES16_MAC_ROM_ADDR < VB_MAC_BYTES) return &vb_mac[a - JES16_MAC_ROM_ADDR];
+    if (vb.whole && a - JES68K_MAC_ROM_ADDR < VB_MAC_BYTES) return &vb_mac[a - JES68K_MAC_ROM_ADDR];
     if (vb.whole) return (a < VB_WHOLE_BYTES) ? &vb_whole[a] : NULL;
     if (a < VB_LOW_BYTES) return &vb.low[a];
-    if (a >= JES16_GEN_RAM_ADDR && a < JES16_GEN_RAM_ADDR + VB_HIGH_BYTES) return &vb.high[a - JES16_GEN_RAM_ADDR];
+    if (a >= JES68K_GEN_RAM_ADDR && a < JES68K_GEN_RAM_ADDR + VB_HIGH_BYTES) return &vb.high[a - JES68K_GEN_RAM_ADDR];
     return NULL;
 }
 
@@ -191,14 +191,14 @@ static void sdram_write(uint32_t a, uint8_t b) {
     if (!vb.cpu_hold) vb.violations++;
     uint8_t *p = cell(a);
     if (p) *p = b;
-    else if (vb.rom_byte && a < JES16_GEN_ROM_MAX && vb.rom_byte(a) == b) vb.kb_ok[a >> 10]++;
+    else if (vb.rom_byte && a < JES68K_GEN_ROM_MAX && vb.rom_byte(a) == b) vb.kb_ok[a >> 10]++;
     else vb.wrong++;
 }
 
 uint8_t vb_byte(uint32_t a) {
     const uint8_t *p = cell(a);
     if (p) return *p;
-    return (vb.rom_byte && a < JES16_GEN_ROM_MAX && vb.kb_ok[a >> 10] != 0u) ? vb.rom_byte(a) : 0xDEu;
+    return (vb.rom_byte && a < JES68K_GEN_ROM_MAX && vb.kb_ok[a >> 10] != 0u) ? vb.rom_byte(a) : 0xDEu;
 }
 
 uint32_t vb_word(uint32_t a) {
@@ -223,20 +223,20 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
         if (vb.phase == 0u) {
             vb.cmd = b;
             vb.acc = 0u;
-        } else if (vb.cmd == JES16_IPC_CMD_STATUS) {
+        } else if (vb.cmd == JES68K_IPC_CMD_STATUS) {
             r = (uint8_t)(0xAEu | (vb.cpu_hold ? 1u : 0u));
-        } else if (vb.cmd == JES16_IPC_CMD_CPU_HOLD) {
+        } else if (vb.cmd == JES68K_IPC_CMD_CPU_HOLD) {
             bool hold = (b & 1u) != 0u;
             if (!hold && vb.sd_claimed) vb.violations++;
             if (!hold && vb.cpu_hold) vb.releases++;
             if (hold && !vb.cpu_hold) vb.holds++;
             vb.cpu_hold = hold;
-        } else if (vb.cmd == JES16_IPC_CMD_SET_ADDR) {
+        } else if (vb.cmd == JES68K_IPC_CMD_SET_ADDR) {
             vb.acc = (vb.acc << 8) | b;
             if (vb.phase == 4u) vb.addr = vb.acc & 0x07FFFFFCu;
-        } else if (vb.cmd == JES16_IPC_CMD_WRITE_STREAM) {
+        } else if (vb.cmd == JES68K_IPC_CMD_WRITE_STREAM) {
             sdram_write(vb.addr++, b);
-        } else if (vb.cmd == JES16_IPC_CMD_READ_WORD) {
+        } else if (vb.cmd == JES68K_IPC_CMD_READ_WORD) {
             if (vb.phase == 1u) {
                 vb.acc = vb_word(vb.addr);
                 vb.addr += 4u;
@@ -245,24 +245,24 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
                 if (n == 0u && vb.phase > 2u) { vb.acc = vb_word(vb.addr); vb.addr += 4u; } /* it goes on with the next word */
                 r = (uint8_t)(vb.acc >> (24u - 8u * n));
             }
-        } else if (vb.cmd == JES16_IPC_CMD_SET_OVERLAY) {
+        } else if (vb.cmd == JES68K_IPC_CMD_SET_OVERLAY) {
             vb.overlay_en    = (b & 1u) != 0u;
             vb.bootrom_unmap = (b & 2u) != 0u;
-        } else if (vb.cmd == JES16_IPC_CMD_TTY_WRITE) {
+        } else if (vb.cmd == JES68K_IPC_CMD_TTY_WRITE) {
             if (vb.screen_len + 1u < sizeof(vb.screen)) vb.screen[vb.screen_len++] = (char)b;
-        } else if (vb.cmd == JES16_IPC_CMD_HID_EVENT) {
+        } else if (vb.cmd == JES68K_IPC_CMD_HID_EVENT) {
             vb.acc = (vb.acc << 8) | b;
             if ((vb.phase & 3u) == 0u && vb.events < 64u) vb.event[vb.events++] = vb.acc;
-        } else if (vb.cmd == JES16_IPC_CMD_DISK_AREA) {
+        } else if (vb.cmd == JES68K_IPC_CMD_DISK_AREA) {
             if (!vb.cpu_hold) vb.violations++;
             vb.acc = (vb.acc << 8) | b;
             if (vb.phase == 4u) vb.disk_start = vb.acc;
             if (vb.phase == 8u) { vb.disk_secs = vb.acc; vb.disk_sets++; }
-        } else if (vb.cmd == JES16_IPC_CMD_SET_CLOCK) {
+        } else if (vb.cmd == JES68K_IPC_CMD_SET_CLOCK) {
             if (!vb.cpu_hold) vb.violations++;
             vb.clock_ns = vb.phase == 1u ? b : (vb.clock_ns << 8) | b;
             if (vb.phase == 8u) { vb.clocks++; vb.clock_ms = vb.now_ms; }
-        } else if (vb.cmd == JES16_IPC_CMD_HID_INPUT) {
+        } else if (vb.cmd == JES68K_IPC_CMD_HID_INPUT) {
             if (vb.phase == 1u) vb.pads[0] = (uint16_t)(b << 8);
             if (vb.phase == 2u) vb.pads[0] |= b;
             if (vb.phase == 3u) vb.pads[1] = (uint16_t)(b << 8);
@@ -272,7 +272,7 @@ static void i_txrx(void *ctx, const uint8_t *tx, uint8_t *rx, uint32_t len) {
     }
 }
 
-const jes16_ipc_hal_t vb_ipc = { .cs_set = i_cs, .spi_txrx = i_txrx, .ctx = NULL };
+const jes68k_ipc_hal_t vb_ipc = { .cs_set = i_cs, .spi_txrx = i_txrx, .ctx = NULL };
 
 void vb_clear_screen(void) {
     memset(vb.screen, 0, sizeof(vb.screen));
@@ -281,7 +281,7 @@ void vb_clear_screen(void) {
 
 bool vb_on_screen(const char *text) { return strstr(vb.screen, text) != NULL; }
 
-void vb_reset(jes16_mode_t running) {
+void vb_reset(jes68k_mode_t running) {
     memset(&vb, 0, sizeof(vb));
     vb.prog_n        = true;
     vb.flash_mode    = running;

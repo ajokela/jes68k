@@ -19,10 +19,10 @@ HW_DIR = os.path.dirname(os.path.abspath(__file__))
 BOARDS = [
     {
         "name": "Model JES-68K Rev 0.1 (6-Layer)",
-        "pcb": os.path.join(HW_DIR, "jes16_rev01.kicad_pcb"),
+        "pcb": os.path.join(HW_DIR, "jes68k_rev01.kicad_pcb"),
         "fab_dir": os.path.join(HW_DIR, "fab", "pcbway"),
         "render_dir": os.path.join(HW_DIR, "renders"),
-        "prefix": "jes16_rev01",
+        "prefix": "jes68k_rev01",
         "layers": "F.Cu,In1.Cu,In2.Cu,In3.Cu,In4.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,F.Fab,Edge.Cuts",
     },
     {

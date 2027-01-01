@@ -3,7 +3,7 @@
 Programmatic KiCad 10 4-Layer PCB Generator + Specctra DSN/SES Pipeline
 for JES-DG64 (Rev 0.1) — Sega Genesis / Mega Drive 64-Pin USB-C Cartridge Reader Dock.
 
-Pairs with JES-16 (jes68k) Rear USB-C J_ACC Host port (or any desktop PC over USB-C),
+Pairs with JES-68K Rear USB-C J_ACC Host port (or any desktop PC over USB-C),
 matching the exact modular dock standard of JES-01's JES-DN72 (NES) & JES-DS50 (SMS).
 
 Board: 118.0 x 68.0 mm, 4-layer (F.Cu / In1.Cu GND / In2.Cu +3V3 / B.Cu)
@@ -271,7 +271,7 @@ class GenesisCartDockBuilder:
           - Bottom/Front Row (y = +2.54mm): Side B (B1 Left -> B32 Right)
         """
         fp = pcbnew.FOOTPRINT(self.board)
-        fp.SetFPID(pcbnew.LIB_ID("JES16_Custom", "Genesis_64Pin_Slot_P2.54mm_Vertical"))
+        fp.SetFPID(pcbnew.LIB_ID("JES68K_Custom", "Genesis_64Pin_Slot_P2.54mm_Vertical"))
         fp.SetReference(ref)
         fp.SetValue("GENESIS_64PIN_2.54MM")
         fp.SetDNP(True)
@@ -413,11 +413,11 @@ class GenesisCartDockBuilder:
             for p in fp.Pads():
                 p.SetNet(self.net("GND"))
 
-        # 2. Rear-Center USB-C Device Receptacle (J_USB -> plugs into JES-16 J_ACC or PC)
+        # 2. Rear-Center USB-C Device Receptacle (J_USB -> plugs into JES-68K J_ACC or PC)
         j_usb_fp = self.add_fp(
             "J_USB", "Connector_USB.pretty", "USB_C_Receptacle_GCT_USB4105-xx-A_16P_TopMnt_Horizontal",
             cx, BY0 + 3.68, 180.0, val="USB4105-GF-A", mpn="USB4105-GF-A",
-            desc="USB Type-C 16-Pin Receptacle (Connects to JES-16 J_ACC or Desktop PC)",
+            desc="USB Type-C 16-Pin Receptacle (Connects to JES-68K J_ACC or Desktop PC)",
         )
         j_usb_fp.Reference().SetPosition(pt(cx - 8.2, BY0 + 4.0))
         j_usb_fp.Reference().SetTextAngleDegrees(0.0)
@@ -1001,8 +1001,8 @@ def main():
         b.clip_edge_silkscreen()
         pcbnew.ZONE_FILLER(b.board).Fill(b.board.Zones())
 
-    # Export programmatic custom footprint J_CART to project-relative JES16_Custom.pretty + fp-lib-table (0 lib_footprint_issues!)
-    custom_dir = os.path.abspath(os.path.join(OUT_DIR, "..", "JES16_Custom.pretty"))
+    # Export programmatic custom footprint J_CART to project-relative JES68K_Custom.pretty + fp-lib-table (0 lib_footprint_issues!)
+    custom_dir = os.path.abspath(os.path.join(OUT_DIR, "..", "JES68K_Custom.pretty"))
     os.makedirs(custom_dir, exist_ok=True)
     cfp = pcbnew.Cast_to_FOOTPRINT(b.footprints["J_CART"].Duplicate(False))
     cfp.SetOrientationDegrees(0.0)
@@ -1011,7 +1011,7 @@ def main():
         cp.SetNet(b.board.GetNetInfo().GetNetItem(0))
     pcbnew.PCB_IO_KICAD_SEXPR().FootprintSave(custom_dir, cfp)
     with open(os.path.join(OUT_DIR, "fp-lib-table"), "w", encoding="utf-8") as f:
-        f.write('(fp_lib_table\n  (version 7)\n  (lib (name "JES16_Custom")(type "KiCad")(uri "${KIPRJMOD}/../JES16_Custom.pretty")(options "")(descr "Model JES-68K & JES-DG64 Custom Footprints"))\n)\n')
+        f.write('(fp_lib_table\n  (version 7)\n  (lib (name "JES68K_Custom")(type "KiCad")(uri "${KIPRJMOD}/../JES68K_Custom.pretty")(options "")(descr "Model JES-68K & JES-DG64 Custom Footprints"))\n)\n')
 
     pcbnew.SaveBoard(pcb_path, b.board)
     pcbnew.ExportSpecctraDSN(b.board, dsn_path)

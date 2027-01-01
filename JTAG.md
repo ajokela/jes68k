@@ -6,18 +6,18 @@
 - **Target FPGA:** Lattice ECP5 **`LFE5U-85F-8BG381I`** (pin-compatible with `-8BG381C`/`-6BG381I`/`-6BG381C`, expected JTAG IDCODE: **`0x41113043`**).
 - **Configuration Flash:** Winbond **`W25Q128JVSIQ`** (`U_FL_FPGA`, 16 MB QSPI).
 
-> **Note:** JTAG is only needed for Day-1 bring-up and RTL debugging. Once `RP2350B` (`U_RP`) is flashed with `jes16_sysctrl.uf2`, new ECP5 bitstreams come from the front microSD card (`J_SD`), as described below the `openFPGALoader` commands.
+> **Note:** JTAG is only needed for Day-1 bring-up and RTL debugging. Once `RP2350B` (`U_RP`) is flashed with `jes68k_sysctrl.uf2`, new ECP5 bitstreams come from the front microSD card (`J_SD`), as described below the `openFPGALoader` commands.
 
 ---
 
 ## `J_JTAG` Header Pinout (2×5, 2.54 mm Pitch)
 
 > **WARNING:** Do **NOT** plug a 2×5 Lattice ribbon cable straight onto `J_JTAG`.
-> `J_JTAG` on [jes16_rev01.kicad_pcb](hardware/jes16_rev01.kicad_pcb) uses the standard 2×5 Altera/ARM JTAG pinout, which differs from Lattice's 2×5 ribbon. **Use the 6 individual flying Dupont leads** shipped with the programmer.
+> `J_JTAG` on [jes68k_rev01.kicad_pcb](hardware/jes68k_rev01.kicad_pcb) uses the standard 2×5 Altera/ARM JTAG pinout, which differs from Lattice's 2×5 ribbon. **Use the 6 individual flying Dupont leads** shipped with the programmer.
 
 ### Flying-Lead Wiring Table
 
-| Programmer Lead | `J_JTAG` Pin | JES-16 Net | Notes |
+| Programmer Lead | `J_JTAG` Pin | JES-68K Net | Notes |
 |---|---|---|---|
 | `TCK` | **Pin 1** | `JTAG_TCK` | Square pad = Pin 1 |
 | `GND` | **Pin 2** *(or **10**)* | `GND` | Common ground reference |
@@ -55,14 +55,14 @@ brew install openfpgaloader
    ```
 2. **Load bitstream directly to ECP5 SRAM** (volatile — fast iteration). **Only with empty CPU and FPU sockets:** the CPU would run without a reset for about a second. On a new board do step 3 first, because the FPGA may refuse this way while its flash is empty:
    ```bash
-   openFPGALoader -c ft2232 build/jes16_virt68k.bit
+   openFPGALoader -c ft2232 build/jes68k_virt68k.bit
    ```
 3. **Burn bitstream into onboard `W25Q128JVSIQ` QSPI flash** (non-volatile). **Also only with empty CPU and FPU sockets:** before the flash is written, the CPU would run without a reset for some milliseconds:
    ```bash
-   openFPGALoader -c ft2232 -f build/jes16_virt68k.bit
+   openFPGALoader -c ft2232 -f build/jes68k_virt68k.bit
    ```
 
-**With a CPU or FPU fitted, use the microSD card instead of JTAG:** copy `build/jes16_virt68k.bit` to the card as `/JES16/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of `J_PWR` (`JES-16 System Controller CLI`) and wait for `OK loaded`. The `crc32` in the answer must match the output of `crc32 build/jes16_virt68k.bit` on the Mac. Copying alone is not enough: once the flash holds a bitstream, the card's file is not taken over by itself, and `SW_RST` only restarts from the flash.
+**With a CPU or FPU fitted, use the microSD card instead of JTAG:** copy `build/jes68k_virt68k.bit` to the card as `/JES68K/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of `J_PWR` (`JES-68K System Controller CLI`) and wait for `OK loaded`. The `crc32` in the answer must match the output of `crc32 build/jes68k_virt68k.bit` on the Mac. Copying alone is not enough: once the flash holds a bitstream, the card's file is not taken over by itself, and `SW_RST` only restarts from the flash.
 
 *(If your FT2232H cable maps JTAG to Channel B instead of Channel A, pass `--ftdi-channel 1`.)*
 
@@ -70,7 +70,7 @@ brew install openfpgaloader
 
 ## `J_SWD` Pinout (`RP2350B` on Both Boards)
 
-Both `JES-16` (`U_RP`) and `JES-DG64` (`U4`) share the exact same 1×4 2.54 mm `J_SWD` header (only needed for GDB debugging; normal `.uf2` flashing uses USB mass-storage over `J_PWR` / `J_USB`):
+Both `JES-68K` (`U_RP`) and `JES-DG64` (`U4`) share the exact same 1×4 2.54 mm `J_SWD` header (only needed for GDB debugging; normal `.uf2` flashing uses USB mass-storage over `J_PWR` / `J_USB`):
 
 | `J_SWD` Pin | Net |
 |---|---|

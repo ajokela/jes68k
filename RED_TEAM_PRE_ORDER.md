@@ -14,7 +14,7 @@
 > their copper are new, everything else stayed where it was. `make test-hw`: 115 PASSED, 0 FAILED. Pin check: PASS. **A BOM without U_RTC and
 > J_BAT is the old one.** You buy the cell yourself: one CR2032.
 
-"Motherboard" is JES-68K / JES-16, "dock" is JES-DG64. Nothing was measured on hardware. Line numbers are those of 25 December, except
+"Motherboard" is JES-68K, "dock" is JES-DG64. Nothing was measured on hardware. Line numbers are those of 25 December, except
 in 1.1, which describes the dock as it was at commit `adb336c`.
 
 ## Verdict
@@ -48,7 +48,7 @@ in 1.1, which describes the dock as it was at commit `adb336c`.
 **If you change something later:** change the build script, then run, in this order, `make pcb`, `make fab`, `make test-hw` and the pin check.
 `make test-hw` compares the ZIPs with the boards, so it fails until `make fab` has run, even if you only saved a board in KiCad or installed a
 new KiCad. `make pcb` rebuilds **both** boards and writes both BOMs and placement files, so never edit those by hand. It takes a few
-minutes. The copper changes of 3.2 are in the script and in `jes16_rev01.ses`,
+minutes. The copper changes of 3.2 are in the script and in `jes68k_rev01.ses`,
 so they survive. A new order code must also go into the list `VERIFIED_MPN_FOOTPRINT` in `verify_all_ics.py`. Order only if `make test-hw`
 says `115 PASSED, 0 FAILED` and `python3 hardware/pin_audit/check_pins.py` says `PASS`. After a change of the FPGA code in `rtl/` also run
 `make test-rtl`: `make test-hw` only reads the lines of the CPU clock pin, `make test-rtl` simulates the whole FPGA with them.
@@ -115,7 +115,7 @@ fixed 3.3 V type. Behind this board's divider it would push the 3.3 V rail to ne
 about 1.5 A for the rail with the 128 MB memory (section 1.6); nobody has measured it, so measure it on the first board.
 The BOM now names it as the approved alternate and forbids AP63203 and AP63205, for U_BUCK11 too.
 
-To order AP63200WU-7 directly, change only `mpn=` of U_BUCK33 in `build_jes16_pcb.py` and keep `val=`, which `verify_all_ics.py` demands.
+To order AP63200WU-7 directly, change only `mpn=` of U_BUCK33 in `build_jes68k_pcb.py` and keep `val=`, which `verify_all_ics.py` demands.
 
 ### 1.4 Ask PCBWay about its export rule
 
@@ -163,7 +163,7 @@ June 2024): no difference. The extra memory is reached through address line A9, 
 - **First power-on:** the datasheet allows each chip 80 mA even at rest, so the empty board may draw up to about 310 mA from 5 V instead of
   the 120 to 180 mA expected until now. That is no fault, and the 500 mA limit of `docs/05` still fits. Sheet 1 of the bench schematic says so.
 - **Heat:** at most 0.43 W per chip; it may have 1 W.
-- **FPGA code:** the datasheet (page 23) wants CKE low until the clock has run for 200 us. `rtl/jes16_sdram_ctrl.v` has to do that; the board itself holds CKE low until the FPGA is loaded.
+- **FPGA code:** the datasheet (page 23) wants CKE low until the clock has run for 200 us. `rtl/jes68k_sdram_ctrl.v` has to do that; the board itself holds CKE low until the FPGA is loaded.
 
 ### 1.7 Motherboard: a clock with a battery (done on 29 December)
 
@@ -221,7 +221,7 @@ All coordinates are KiCad page coordinates.
 
 - **Hole clearance** 0.19 mm instead of 0.18 (dock 0.16). 0.20 gives errors at the USB-C sockets.
 - **Radio keep-out** widened to the right, to x = 138.75 (was 137.5).
-- **Pull-up of IPC_CS_N** comes from the script now. It stood in `jes16_rev01.lpf` only by hand, and `make pcb` would have dropped it silently.
+- **Pull-up of IPC_CS_N** comes from the script now. It stood in `jes68k_rev01.lpf` only by hand, and `make pcb` would have dropped it silently.
 - **Pads of L_RP and of the dock's L1** are 0.70 x 1.70 mm, Raspberry Pi's own size. On the motherboard leave the regulator's other parts where
   they are: moving them would need other parts.
 - **Dot at pin 1 of Y1.** Turned round, the oscillator would probably be destroyed.
@@ -252,10 +252,10 @@ related MC68EC030: "may be permanently damaged by removing the clock while power
 - **On the board:** a second 50 MHz oscillator (Y4, the same part as Y1) and a flip-flop that halves it (U_KEEPCLK, SN74LVC1G80DBVR) feed
   25 MHz through 330 ohm into FPGA_CPU_CLK, the input of both clock buffers. That clock runs whenever the board has power. While the FPGA
   drives the line it overrules the 330 ohm.
-- **In the FPGA** (`rtl/jes16_cpu_clk_out.v`): the clock pin is switched on only when the PLL has locked, and off when it loses lock. Each
-  time it takes over, the CPU gets a full reset. The pin drives with 16 mA and slow edges (`jes16_rev01.lpf`): leave it so, that keeps the clock
+- **In the FPGA** (`rtl/jes68k_cpu_clk_out.v`): the clock pin is switched on only when the PLL has locked, and off when it loses lock. Each
+  time it takes over, the CPU gets a full reset. The pin drives with 16 mA and slow edges (`jes68k_rev01.lpf`): leave it so, that keeps the clock
   edge clean. The old code drove the pin at once and held the clock still until the PLL had locked, for which Lattice allows up to 15 ms. **So run
-  `make bitstream` right before you program the board.** To test a file: `grep -A3 'MIB_R0C75:PIOT1' build/jes16_virt68k.config` must show `PIOB.DRIVE 16`.
+  `make bitstream` right before you program the board.** To test a file: `grep -A3 'MIB_R0C75:PIOT1' build/jes68k_virt68k.config` must show `PIOB.DRIVE 16`.
 - **Checked:** rule check, both checks, FPGA build, and simulations of start, PLL loss and restart. Normal is 20 ns between two clock edges.
   It is at most about 40 ns when the FPGA takes over or lets go (65 ns if the PLL stops before it reports that), and up to about 200 ns when SW_RST is pressed (from the data sheet). The old code fails the same simulation. **Not checked: anything on hardware.** Hence the two clock tests in step 5 of "Order of work".
 - **What remains:** at power-on the CPU has its 5 V about 4 to 6 ms before the first clock (3.3 V supply 4 ms typical, Y4 1 ms typical, 2 ms
@@ -266,7 +266,7 @@ related MC68EC030: "may be permanently damaged by removing the clock while power
   switch that turns on the CPU's 5 V later would remove it.
 - **Use JTAG only while both sockets are empty,** both for loading the FPGA's memory and for writing the flash (`-f`). The clock goes on, but the
   CPU would run without a reset for a moment, up to about a second. With a CPU or FPU fitted, copy the file to the card as
-  `/JES16/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of J_PWR and wait for `OK loaded`. Copying alone is not enough once
+  `/JES68K/BIT/VIRT68K.BIT`, type `mode netbsd` on the second serial port of J_PWR and wait for `OK loaded`. Copying alone is not enough once
   the flash holds a bitstream.
 - **Never fit an SN74LVC1G79 as U_KEEPCLK.** It has the same pins, but its output is not inverted: it would not divide, and there would be
   no clock.
@@ -396,15 +396,15 @@ None of this holds up the boards. The first three rows matter before a CPU or a 
 | Bitstream on the flash and the microSD card | One built before 25 December holds the CPU clock still for up to 15 ms at every start (3.2) | `make bitstream`, then write the new one to both: the first time by JTAG with empty sockets, later with `mode netbsd` (3.2) |
 | Dock, slot supply | The slot got 5 V 15 ms before the control lines were driven; a battery save could be damaged | `dg64_bus.c` drives strobes high and /VRES low first, and holds them until the slot is discharged. **Done 28 December**, not tried on real hardware. |
 | Dock, slot supply | The slot kept its 5 V after a failed probe, and after the cartridge was pulled | `dg64_dock.c` switches it off in both cases, and also when nobody has sent a command for a while. **Done 28 December**, not tried on real hardware. |
-| `rtl/jes16_virtio_net_mmio.v:136-137`, `rtl/jes16_virtio_blk_sd.v:156` | 2-bit counters wrap round, so a good board would seem faulty. Network reception stops: in simulation 1 of 40 frames arrived. The disk stalls when 4 or 8 requests wait: 1 of 4 finished, the rest only after another request | `reg [31:0]` in all three lines: 40 of 40 and 4 of 4 |
-| `tools/jes16_cart_tool.py` | Was a stub that always reported success | Now talks to the dock: `ping`, `probe`, `dump`, `dump-ram`, `off`. **Done 28 December**, not tried on real hardware. |
+| `rtl/jes68k_virtio_net_mmio.v:136-137`, `rtl/jes68k_virtio_blk_sd.v:156` | 2-bit counters wrap round, so a good board would seem faulty. Network reception stops: in simulation 1 of 40 frames arrived. The disk stalls when 4 or 8 requests wait: 1 of 4 finished, the rest only after another request | `reg [31:0]` in all three lines: 40 of 40 and 4 of 4 |
+| `tools/jes68k_cart_tool.py` | Was a stub that always reported success | Now talks to the dock: `ping`, `probe`, `dump`, `dump-ram`, `off`. **Done 28 December**, not tried on real hardware. |
 | Dock, bank registers | Wrote $A030xx instead of $A130xx | `dg64_bus.c`. **Done 28 December**, not tried on real hardware. |
 | Dock, header and button | Refused headers that start with a space; the ACTION button did nothing | ` SEGA` is accepted, ACTION switches the slot off. **Done 28 December**, not tried on real hardware. |
-| `rtl/jes16_ecp5_top.v:637` | Audio output is constant silence, so a good board seems faulty | Add a test tone |
-| `rtl/jes16_eth_rmii_mac.v:19`, `rtl/jes16_virt68k_eth_soc.v:14` | Network chips may come out of reset too early | `PHY_RST_CYCLES = 1000000` |
-| `rtl/jes16_sdram_ctrl.v:171-178` | 2 refresh cycles at start instead of 8 | Send 8 |
+| `rtl/jes68k_ecp5_top.v:637` | Audio output is constant silence, so a good board seems faulty | Add a test tone |
+| `rtl/jes68k_eth_rmii_mac.v:19`, `rtl/jes68k_virt68k_eth_soc.v:14` | Network chips may come out of reset too early | `PHY_RST_CYCLES = 1000000` |
+| `rtl/jes68k_sdram_ctrl.v:171-178` | 2 refresh cycles at start instead of 8 | Send 8 |
 | Motherboard `main_pico.c:303, 615, 634, 183-185, 256-258` | Short low pulse on select lines and PROGRAM_N; IPC_CS_N driven against an empty FPGA | `gpio_put` before `gpio_set_dir`; return early in `hw_ipc_cs` while DONE is low |
-| `rtl/jes16_ecp5_top.v:534, 579` | Fixed network addresses | Only matters with two motherboards on one network |
+| `rtl/jes68k_ecp5_top.v:534, 579` | Fixed network addresses | Only matters with two motherboards on one network |
 
 ## 7. The other documents
 

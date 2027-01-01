@@ -8051,7 +8051,7 @@
 			)
 		)
 	)
-	(footprint "JES16_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical"
+	(footprint "JES68K_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical"
 		(layer "F.Cu")
 		(uuid "a843ae33-11d1-466b-85da-a0958cb2760f")
 		(at 99 106)

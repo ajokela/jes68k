@@ -1,5 +1,5 @@
 /* Writing files to a FAT32 card: on a card made here, checked by its own fsck, with a power cut after every single write */
-#include "jes16_fat32_write.h"
+#include "jes68k_fat32_write.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -100,16 +100,16 @@ static int seed;
 static int fill(void *ctx, uint32_t off, uint8_t out[512]) { int s = ctx ? *(int *)ctx : 0; for (int i = 0; i < 512; i++) out[i] = (uint8_t)((off + (uint32_t)i) * 13u + (off >> 8) + (uint32_t)s); return 0; }
 /* 1 = the file has this content, 0 = there is no such file, -1 = something else */
 static int holds(const char *path, uint32_t size, int s) {
-    static uint8_t got[70000]; uint8_t want[512]; jes16_fat32_t fs; jes16_fat32_file_t f;
-    assert(jes16_fat32_mount(&fs, rd, NULL) == 0);
-    if (jes16_fat32_open(&fs, path, &f) != 0) return 0;
-    if (f.size_bytes != size || jes16_fat32_read(&fs, &f, got, size) != (int32_t)size) return -1;
+    static uint8_t got[70000]; uint8_t want[512]; jes68k_fat32_t fs; jes68k_fat32_file_t f;
+    assert(jes68k_fat32_mount(&fs, rd, NULL) == 0);
+    if (jes68k_fat32_open(&fs, path, &f) != 0) return 0;
+    if (f.size_bytes != size || jes68k_fat32_read(&fs, &f, got, size) != (int32_t)size) return -1;
     for (uint32_t o = 0; o < size; o += 512) { fill(&s, o, want); if (memcmp(got + o, want, size - o < 512 ? size - o : 512)) return -1; }
     return 1;
 }
-static int put(const char *path, uint32_t size, int s) { jes16_fat32_t fs; seed = s; assert(jes16_fat32_mount(&fs, rd, NULL) == 0); return jes16_fat32_write_file(&fs, wr, path, size, fill, &seed, NULL); }
-static bool game_intact(void) { jes16_fat32_t fs; jes16_fat32_file_t f; static uint8_t b[2560]; assert(jes16_fat32_mount(&fs, rd, NULL) == 0);
-    if (jes16_fat32_open(&fs, "/GENESIS/GAME.BIN", &f) != 0 || jes16_fat32_read(&fs, &f, b, 2560) != 2560) return false;
+static int put(const char *path, uint32_t size, int s) { jes68k_fat32_t fs; seed = s; assert(jes68k_fat32_mount(&fs, rd, NULL) == 0); return jes68k_fat32_write_file(&fs, wr, path, size, fill, &seed, NULL); }
+static bool game_intact(void) { jes68k_fat32_t fs; jes68k_fat32_file_t f; static uint8_t b[2560]; assert(jes68k_fat32_mount(&fs, rd, NULL) == 0);
+    if (jes68k_fat32_open(&fs, "/GENESIS/GAME.BIN", &f) != 0 || jes68k_fat32_read(&fs, &f, b, 2560) != 2560) return false;
     for (int k = 0; k < 2560; k++) if (b[k] != (uint8_t)(k * 7)) return false;
     return true; }
 
@@ -132,31 +132,31 @@ int main(void) {
 
     /* wrong paths change nothing */
     memcpy(&saved, &card, sizeof(card));
-    assert(put("/GENESIS/GAME.BIN/X.SRM", 10, 0) == JES16_FATW_ERR_PATH); assert(put("/GENESIS/SAVES", 10, 0) == JES16_FATW_ERR_PATH);
-    assert(put("", 10, 0) == JES16_FATW_ERR_PATH); assert(put("/", 10, 0) == JES16_FATW_ERR_PATH);
+    assert(put("/GENESIS/GAME.BIN/X.SRM", 10, 0) == JES68K_FATW_ERR_PATH); assert(put("/GENESIS/SAVES", 10, 0) == JES68K_FATW_ERR_PATH);
+    assert(put("", 10, 0) == JES68K_FATW_ERR_PATH); assert(put("/", 10, 0) == JES68K_FATW_ERR_PATH);
     assert(!memcmp(card.img, saved.img, sizeof(card.img)));
 
     /* A well filled card: looked through once, after that the place is known; the front is still used when the rest is full */
     format();
-    { jes16_fat32_t fs; uint32_t near = 0; assert(jes16_fat32_mount(&fs, rd, NULL) == 0);
+    { jes68k_fat32_t fs; uint32_t near = 0; assert(jes68k_fat32_mount(&fs, rd, NULL) == 0);
       assert(put("/BIG.BIN", 580u * 1024u, 9) == 0);
-      assert(jes16_fat32_find_free(&fs, &near) == 0 && near > 580);
-      seed = 1; fat_reads = 0; assert(jes16_fat32_write_file(&fs, wr, "/A.SRM", 1024, fill, &seed, NULL) == 0); int slow = fat_reads;
-      seed = 2; fat_reads = 0; assert(jes16_fat32_write_file(&fs, wr, "/B.SRM", 1024, fill, &seed, &near) == 0); int quick = fat_reads;
+      assert(jes68k_fat32_find_free(&fs, &near) == 0 && near > 580);
+      seed = 1; fat_reads = 0; assert(jes68k_fat32_write_file(&fs, wr, "/A.SRM", 1024, fill, &seed, NULL) == 0); int slow = fat_reads;
+      seed = 2; fat_reads = 0; assert(jes68k_fat32_write_file(&fs, wr, "/B.SRM", 1024, fill, &seed, &near) == 0); int quick = fat_reads;
       assert(quick <= 3 && slow >= quick + 4); assert(holds("/B.SRM", 1024, 2) == 1); assert(fsck(true) == 0);
       assert(put("/BIG.BIN", 0, 9) == 0); near = CLUSTERS - 2;
-      seed = 3; assert(jes16_fat32_write_file(&fs, wr, "/C.SRM", 65536, fill, &seed, &near) == 0);
+      seed = 3; assert(jes68k_fat32_write_file(&fs, wr, "/C.SRM", 65536, fill, &seed, &near) == 0);
       assert(holds("/C.SRM", 65536, 3) == 1); assert(near < 600); assert(fsck(true) == 0);
-      near = 0xFFFFFFF0u; seed = 4; assert(jes16_fat32_write_file(&fs, wr, "/C.SRM", 3000, fill, &seed, &near) == 0); assert(holds("/C.SRM", 3000, 4) == 1); assert(fsck(true) == 0); }
+      near = 0xFFFFFFF0u; seed = 4; assert(jes68k_fat32_write_file(&fs, wr, "/C.SRM", 3000, fill, &seed, &near) == 0); assert(holds("/C.SRM", 3000, 4) == 1); assert(fsck(true) == 0); }
 
     /* full card: the old file stays, nothing is lost */
     format(); assert(put(P, 65536, 1) == 0);
-    assert(put("/BIG.BIN", 600u * 1024u, 9) == 0); assert(put(P, 65536, 2) == JES16_FATW_ERR_FULL);
+    assert(put("/BIG.BIN", 600u * 1024u, 9) == 0); assert(put(P, 65536, 2) == JES68K_FATW_ERR_FULL);
     assert(holds(P, 65536, 1) == 1); assert(fsck(true) == 0);
 
     /* write protection, and a card that does not keep what it is given */
-    format(); assert(put(P, 4096, 1) == 0); card.locked = true; assert(put(P, 4096, 2) == JES16_FATW_ERR_WRITE); assert(holds(P, 4096, 1) == 1); assert(fsck(true) == 0);
-    card.locked = false; card.weak = true; assert(put(P, 4096, 2) == JES16_FATW_ERR_WRITE); card.weak = false;
+    format(); assert(put(P, 4096, 1) == 0); card.locked = true; assert(put(P, 4096, 2) == JES68K_FATW_ERR_WRITE); assert(holds(P, 4096, 1) == 1); assert(fsck(true) == 0);
+    card.locked = false; card.weak = true; assert(put(P, 4096, 2) == JES68K_FATW_ERR_WRITE); card.weak = false;
 
     /* the power goes after every possible number of writes: replacing a file, and making the first one with its folder */
     int cuts = 0;
@@ -169,7 +169,7 @@ int main(void) {
             int old = first ? holds(P, 8192, 1) == 0 : holds(P, 8192, 1) == 1, new_ = holds(P, 8192, 2) == 1;
             assert(old || new_); assert(game_intact()); assert(fsck(rc == 0) <= 9);
             if (rc == 0) { assert(new_); break; }
-            assert(rc == JES16_FATW_ERR_WRITE);
+            assert(rc == JES68K_FATW_ERR_WRITE);
             card.cut = -1; assert(put(P, 8192, 3) == 0); assert(holds(P, 8192, 3) == 1); (void)fsck(false);  /* and it goes on after that */
         }
     }

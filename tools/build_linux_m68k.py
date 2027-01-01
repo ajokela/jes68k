@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Reproducible MC68030 Linux 6.12 LTS + Static BusyBox 1.36.1 Builder for JES-16 (jes68k)
+Reproducible MC68030 Linux 6.12 LTS + Static BusyBox 1.36.1 Builder for JES-68K
 =======================================================================================
 Builds:
   - emulator/web/os/linux-vmlinux.gz      : Pure Motorola MC68030 + PMMU + MC68882 FPU
@@ -42,7 +42,7 @@ fi
 
 echo "==> Building MC68030 Linux 6.12.22-jes68k kernel ($JOBS cores)..."
 cd /work/linux-6.12
-sed -i 's/^\tselect M68040/\t# JES-16: allow MC68030 or MC68040/' arch/m68k/Kconfig.machine
+sed -i 's/^\tselect M68040/\t# JES-68K: allow MC68030 or MC68040/' arch/m68k/Kconfig.machine
 make ARCH=m68k CROSS_COMPILE=m68k-linux-gnu- virt_defconfig >/dev/null
 cat >> .config <<'KCFG'
 CONFIG_LOCALVERSION="-jes68k"
@@ -85,8 +85,8 @@ CONFIG_PRINTK_TIME=n
 KCFG
 yes "" | make ARCH=m68k CROSS_COMPILE=m68k-linux-gnu- oldconfig >/dev/null
 make -j"$JOBS" ARCH=m68k CROSS_COMPILE=m68k-linux-gnu- vmlinux
-m68k-linux-gnu-strip --strip-debug vmlinux -o /work/vmlinux-jes16
-gzip -9 -c /work/vmlinux-jes16 > /work/linux-vmlinux.gz
+m68k-linux-gnu-strip --strip-debug vmlinux -o /work/vmlinux-jes68k
+gzip -9 -c /work/vmlinux-jes68k > /work/linux-vmlinux.gz
 
 echo "==> Building static MC68030 BusyBox 1.36.1 & initramfs..."
 cd /work/busybox-1.36.1
@@ -197,9 +197,9 @@ def main() -> int:
         (work / "Dockerfile").write_text(DOCKERFILE)
         (work / "build.sh").write_text(BUILD_SCRIPT)
         os.chmod(work / "build.sh", 0o755)
-        subprocess.run(["docker", "build", "-q", "-t", "jes16-m68k-builder", str(work)], check=True)
+        subprocess.run(["docker", "build", "-q", "-t", "jes68k-m68k-builder", str(work)], check=True)
         subprocess.run(["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{work}:/work",
-                        "jes16-m68k-builder", "/work/build.sh"], check=True)
+                        "jes68k-m68k-builder", "/work/build.sh"], check=True)
         for name in ("linux-vmlinux.gz", "linux-initrd.cpio.gz"):
             (OUT_DIR / name).write_bytes((work / name).read_bytes())
     else:
@@ -209,9 +209,9 @@ def main() -> int:
         subprocess.run(["ssh", host, "cat > ~/jes68k_linux/build.sh && chmod +x ~/jes68k_linux/build.sh"],
                        input=BUILD_SCRIPT.encode(), check=True)
         subprocess.run(["ssh", host,
-                        "docker build -q -t jes16-m68k-builder ~/jes68k_linux && "
+                        "docker build -q -t jes68k-m68k-builder ~/jes68k_linux && "
                         "docker run --rm --platform linux/amd64 -v $HOME/jes68k_linux:/work "
-                        "jes16-m68k-builder /work/build.sh"], check=True)
+                        "jes68k-m68k-builder /work/build.sh"], check=True)
         for name in ("linux-vmlinux.gz", "linux-initrd.cpio.gz"):
             subprocess.run(["scp", "-q", f"{host}:~/jes68k_linux/{name}", str(OUT_DIR / name)], check=True)
 

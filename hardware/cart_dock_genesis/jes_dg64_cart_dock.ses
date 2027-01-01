@@ -12,7 +12,7 @@
       (place "C_SLOT_L" 490000 -1060000 front 90)
       (place "C_SLOT_R" 1490000 -1060000 front 90)
     )
-    (component "JES16_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical"
+    (component "JES68K_Custom:Genesis_64Pin_Slot_P2.54mm_Vertical"
       (place "J_CART" 990000 -1060000 front 0)
     )
     (component "R_0603_1608Metric"

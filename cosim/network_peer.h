@@ -8,7 +8,7 @@
 #include <vector>
 
 struct NetworkPeer {
-    std::array<uint8_t, 6> mac{ 0x02, 0x4A, 0x45, 0x53, 0x16, 0xFE };
+    std::array<uint8_t, 6> mac{ 0x02, 0x4A, 0x45, 0x53, 0x68, 0xFE };
     std::array<uint8_t, 4> ip{ 10, 16, 0, 254 };
     uint32_t frames = 0, bad = 0, arps = 0, pings = 0;
     uint8_t  dv = 0, d = 0;                                     // to the board

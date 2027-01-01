@@ -8,7 +8,7 @@ The resulting sparse-friendly 512 MB disk image contains:
   - ld0a (448 MB, FFSv2): Full NetBSD 11.1_STABLE userland + /netbsd + /usr/games + pre-built /dev
   - ld0b (64 MB, swap):   Swap partition
   - Clean fast-boot /etc/rc.conf (hostname=jes68k, vioif0/vioif1 configured, vt100 console)
-  - Cleanly fsck'd and unmounted so JES-16 MC68030 boots straight to login: in seconds!
+  - Cleanly fsck'd and unmounted so JES-68K MC68030 boots straight to login: in seconds!
 """
 
 import gzip
@@ -83,7 +83,7 @@ def run_qemu_install(kernel: Path, ramdisk: Path, target_img: Path, set_drives: 
         "-m", "256M",
         "-nographic",
         "-no-reboot",
-        # The emulator's clock always starts at 2026-12-21 10:46 UTC (jes16_soc.c). Build the disk just
+        # The emulator's clock always starts at 2026-12-21 10:46 UTC (jes68k_soc.c). Build the disk just
         # before that, or NetBSD boots with "clock lost N days ... CHECK AND RESET THE DATE!".
         "-rtc", "base=2026-12-21T09:00:00",
         "-kernel", str(kernel),
@@ -231,7 +231,7 @@ mount -o async,noatime /dev/ld0a /mnt
         print("\n  [qemu] Running /mnt/dev/MAKEDEV all ...")
         send_cmd("cd /mnt/dev && sh ./MAKEDEV all && cd /", timeout=180.0)
 
-        # 4. Configure JES-16 /etc/fstab, /etc/rc.conf, /etc/ttys, /etc/motd, /root/.profile
+        # 4. Configure JES-68K /etc/fstab, /etc/rc.conf, /etc/ttys, /etc/motd, /root/.profile
         print("\n  [qemu] Configuring /etc/fstab, /etc/rc.conf, /etc/ttys, /etc/motd...")
         send_cmd(r"""
 cat > /mnt/etc/fstab << 'EOF'

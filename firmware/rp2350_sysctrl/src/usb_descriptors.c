@@ -1,27 +1,27 @@
 /*
- * JES-16 (jes68k) Rev 0.1 — TinyUSB Device Descriptors (Dual CDC on USB-C J_PWR)
+ * JES-68K Rev 0.1 — TinyUSB Device Descriptors (Dual CDC on USB-C J_PWR)
  *   CDC 0: MC68030 Goldfish TTY Console / RP2350B Boot Menu (115200 8N1)
- *   CDC 1: JES-16 System Controller CLI (status, mode switching, USB power)
+ *   CDC 1: JES-68K System Controller CLI (status, mode switching, USB power)
  */
 #include "pico/unique_id.h"
 #include "tusb.h"
 
 #include <string.h>
 
-#define JES16_USB_VID  0x1209u
-#define JES16_USB_PID  0x6830u
-#define JES16_USB_BCD  0x0200u
+#define JES68K_USB_VID  0x1209u
+#define JES68K_USB_PID  0x6830u
+#define JES68K_USB_BCD  0x0200u
 
 static tusb_desc_device_t const desc_device = {
     .bLength            = sizeof(tusb_desc_device_t),
     .bDescriptorType    = TUSB_DESC_DEVICE,
-    .bcdUSB             = JES16_USB_BCD,
+    .bcdUSB             = JES68K_USB_BCD,
     .bDeviceClass       = TUSB_CLASS_MISC,
     .bDeviceSubClass    = MISC_SUBCLASS_COMMON,
     .bDeviceProtocol    = MISC_PROTOCOL_IAD,
     .bMaxPacketSize0    = CFG_TUD_ENDPOINT0_SIZE,
-    .idVendor           = JES16_USB_VID,
-    .idProduct          = JES16_USB_PID,
+    .idVendor           = JES68K_USB_VID,
+    .idProduct          = JES68K_USB_PID,
     .bcdDevice          = 0x0100u,
     .iManufacturer      = 0x01u,
     .iProduct           = 0x02u,

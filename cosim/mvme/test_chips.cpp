@@ -8,13 +8,13 @@
 #include "Vmvme_chips_tb.h"
 #include "verilated.h"
 extern "C" {
-#include "jes16_emu.h"
-#include "jes16_mvme147.h"
+#include "jes68k_emu.h"
+#include "jes68k_mvme147.h"
 #include "m68k.h"
 }
 
 static Vmvme_chips_tb d;
-static jes16_emu_t *emu;
+static jes68k_emu_t *emu;
 static uint64_t accesses;
 static std::string sent;                                       // what the serial chip has sent to the console
 
@@ -31,15 +31,15 @@ static void clk() {
 static void ticks(int pairs) {                                 // of 160 kHz; two of them are 375 of the emulator's cycles
     for (int i = 0; i < 2 * pairs; i++) { d.tick_160k = 1; clk(); }
     emu->total_cycles += 375u * pairs;
-    jes16_mvme147_tick_cycles(emu, 0);
+    jes68k_mvme147_tick_cycles(emu, 0);
 }
 static void same_interrupt(const char *after, uint32_t a) {
     d.eval();
-    const int want = jes16_mvme147_active_ipl(emu);
+    const int want = jes68k_mvme147_active_ipl(emu);
     if (d.ipl != want) differ((std::string("interrupt level after ") + after).c_str(), a, d.ipl, want);
     for (int level = 1; level < 8; level++) {
         d.iack_level = level; d.eval();
-        const int v = jes16_mvme147_int_ack(emu, level), is = d.iack_valid ? d.iack_vector : (int)M68K_INT_ACK_SPURIOUS;
+        const int v = jes68k_mvme147_int_ack(emu, level), is = d.iack_valid ? d.iack_vector : (int)M68K_INT_ACK_SPURIOUS;
         if (is != v) differ("vector of level", level, is, v);
     }
 }
@@ -79,10 +79,10 @@ int main(int argc, char **argv) {
     busy_line(); sent.clear();
     const uint64_t count = argc > 1 ? std::strtoull(argv[1], nullptr, 0) : 100000;
     std::srand(argc > 2 ? std::atoi(argv[2]) : 1);
-    emu = (jes16_emu_t *)std::calloc(1, sizeof *emu);
-    jes16_emu_init(emu);
-    jes16_mvme147_reset(emu);
-    jes16_emu_set_mode(emu, JES16_EMU_MODE_MVME147);
+    emu = (jes68k_emu_t *)std::calloc(1, sizeof *emu);
+    jes68k_emu_init(emu);
+    jes68k_mvme147_reset(emu);
+    jes68k_emu_set_mode(emu, JES68K_EMU_MODE_MVME147);
     emu->total_cycles = 0; emu->tty_tx_head = emu->tty_tx_tail = emu->tty_tx_cnt = 0;
     d.rst_n = 0; d.tx_ready = 1; clk(); clk(); d.rst_n = 1; clk();
 
@@ -101,11 +101,11 @@ int main(int argc, char **argv) {
             if (off == 0x27) v |= std::rand() % 4 ? 0x10 : 0;
             const uint32_t a = 0xFFFE1000u + off;
             if (std::rand() % 2) {
-                const uint32_t want = size == 1 ? jes16_mvme147_read8(emu, a) : size == 2 ? jes16_mvme147_read16(emu, a) : jes16_mvme147_read32(emu, a);
+                const uint32_t want = size == 1 ? jes68k_mvme147_read8(emu, a) : size == 2 ? jes68k_mvme147_read16(emu, a) : jes68k_mvme147_read32(emu, a);
                 const uint32_t is = pcc(false, off, size, 0);
                 if (is != want) differ("read of", a, is, want);
             } else {
-                if (size == 1) jes16_mvme147_write8(emu, a, (uint8_t)v); else if (size == 2) jes16_mvme147_write16(emu, a, (uint16_t)v); else jes16_mvme147_write32(emu, a, v);
+                if (size == 1) jes68k_mvme147_write8(emu, a, (uint8_t)v); else if (size == 2) jes68k_mvme147_write16(emu, a, (uint16_t)v); else jes68k_mvme147_write32(emu, a, v);
                 pcc(true, off, size, v);
                 same_interrupt("write to", a);
             }
@@ -115,13 +115,13 @@ int main(int argc, char **argv) {
             if (std::rand() % 2) off |= 2;
             const uint32_t a = (n ? 0xFFFE3800u : 0xFFFE3000u) + off;
             if (std::rand() % 2) {
-                const uint8_t want = jes16_mvme147_read8(emu, a), is = scc(n, false, off, 0);
+                const uint8_t want = jes68k_mvme147_read8(emu, a), is = scc(n, false, off, 0);
                 if (is != want) differ("read of", a, is, want);
                 if (!n && emu->mvme.scc[0].ch[0].rx_cnt < rx_waiting) rx_waiting = emu->mvme.scc[0].ch[0].rx_cnt;
             } else {
                 uint8_t v = (uint8_t)std::rand();
                 if (!(off & 1) && std::rand() % 2) v &= 0x2F;                               // register numbers and the usual commands
-                jes16_mvme147_write8(emu, a, v);
+                jes68k_mvme147_write8(emu, a, v);
                 scc(n, true, off, v);
                 rx_waiting = emu->mvme.scc[0].ch[0].rx_cnt;
             }
@@ -129,7 +129,7 @@ int main(int argc, char **argv) {
         } else if (what < 92) {
             if (emu->mvme.scc[0].ch[0].rx_cnt < 15) {
                 const uint8_t c = (uint8_t)std::rand();
-                jes16_mvme147_tty_push_rx(emu, c);
+                jes68k_mvme147_tty_push_rx(emu, c);
                 d.rx_valid = 1; d.rx_data = c; clk();
                 same_interrupt("key", c);
             }
