@@ -9,773 +9,530 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <style>
+  /* The fonts of jes.quest, from our own site (SIL Open Font License, fonts/OFL-*.txt) */
+  @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-400.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fonts/barlow-500.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-600.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 600; font-display: swap; src: url("fonts/barlow-condensed-600.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 700; font-display: swap; src: url("fonts/barlow-condensed-700.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow Condensed"; font-weight: 800; font-display: swap; src: url("fonts/barlow-condensed-800.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-mono-500.woff2") format("woff2"); }
+  @font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("fonts/ibm-plex-mono-600.woff2") format("woff2"); }
+  /* The look of jes.quest's JES-68K and play pages. Copied, not linked: this page must not break when that site changes. */
   :root {
-    --fog: #e6e3da;
-    --fog-hi: #f2f0e8;
-    --fog-lo: #cbc7bc;
-    --fog-deep: #aca79b;
-    --groove: #b9b4a8;
-    --ink: #272623;
-    --muted: #5d5a52;
-    --screen-bg: #0c1017;
-    --bezel: #22252b;
-    --accent-green: #33bb55;
-    --accent-amber: #e69d24;
-    --accent-blue: #3b82f6;
-    --accent-red: #d94444;
+    --paper: #f6f4ee;
+    --paper-alt: #ece9e0;
+    --ink: #16181c;
+    --ink-muted: #525760;
+    --ink-light: #e8e6df;
+    --ink-light-muted: #a3a9b4;
+    --rule: #d4d0c5;
+    --stage: #111317;
+    --panel: #191c22;
+    --panel-head: #1a1d24;
+    --well: #0e1015;
+    --line: #2c313b;
+    --scarlet: #cc2027;
+    --scarlet-dark: #a6171d;
+    --scarlet-led: #f4666c;
+    --amber-led: #fbbf24;
+    --cyan-led: #22d3ee;
+    --emerald-led: #34d399;
+    --rainbow: linear-gradient(90deg,
+      #61bb46 0%, #61bb46 16.66%, #fdb827 16.66%, #fdb827 33.33%, #f5821f 33.33%, #f5821f 50%,
+      #e03a3e 50%, #e03a3e 66.66%, #963d97 66.66%, #963d97 83.33%, #009ddc 83.33%, #009ddc 100%);
+    --font-display: 'Barlow Condensed', 'Arial Narrow', 'Helvetica Neue', sans-serif;
+    --font-body: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0;
     min-height: 100vh;
-    background: radial-gradient(circle at 20% 10%, #2a2e35 0%, #15181d 65%, #0e1014 100%);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    padding: 24px 16px 40px;
-  }
-
-  /* Frog Design "Snow White" Horizontal Mini Mac IIci Shell */
-  .chassis {
-    width: 100%;
-    max-width: 1120px;
-    background: linear-gradient(180deg, var(--fog-hi) 0%, var(--fog) 18%, var(--fog) 88%, var(--fog-lo) 100%);
-    border-radius: 14px;
-    border: 1px solid #f7f5ee;
-    box-shadow:
-      0 28px 70px rgba(0, 0, 0, 0.55),
-      inset 0 2px 0 rgba(255, 255, 255, 0.8),
-      inset 0 -3px 0 rgba(0, 0, 0, 0.14);
-    padding: 20px 26px 22px;
-    position: relative;
-  }
-
-  /* Snow White horizontal louver ribs */
-  .snow-white-ribs {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    align-items: center;
-    gap: 18px;
-    padding-bottom: 14px;
-    border-bottom: 2px solid var(--groove);
-    margin-bottom: 18px;
-  }
-  .rib-band {
-    display: flex;
-    flex-direction: column;
-    gap: 5px;
-  }
-  .rib {
-    height: 3px;
-    border-radius: 2px;
-    background: linear-gradient(180deg, #9d988c 0%, #dcd8ce 100%);
-    box-shadow: inset 0 1px 1px rgba(0,0,0,0.28);
-  }
-
-  .badge-block {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    padding: 5px 14px 5px 8px;
-    background: #dcd8cd;
-    border-radius: 7px;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.18);
-  }
-  .jes-mark {
-    width: 42px;
-    height: 42px;
-    flex-shrink: 0;
-    display: block;
-    filter: drop-shadow(0 1px 1.5px rgba(24, 22, 34, 0.28));
-  }
-  .badge-title {
-    font-weight: 800;
-    letter-spacing: 0.08em;
+    background: var(--ink);
+    color: var(--ink-light);
+    font-family: var(--font-body);
     font-size: 15px;
-    color: #201f1c;
-    line-height: 1.1;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  .badge-sub {
+  .container { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  h1, h3 {
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    line-height: 1.02;
+    margin: 0;
+  }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--amber-led); outline-offset: 2px; }
+  .site-header a:focus-visible, .site-header button:focus-visible { outline-color: var(--ink); }
+
+  /* Top bar, header and navigation */
+  .catalog-bar {
+    background: var(--ink);
+    color: var(--ink-light-muted);
+    font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--muted);
-    letter-spacing: 0.04em;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border-bottom: 3px solid transparent;
+    border-image: var(--rainbow) 1;
+  }
+  .catalog-bar .container {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 12px;
+    padding-top: 7px;
+    padding-bottom: 7px;
+  }
+  .catalog-bar strong { color: var(--ink-light); font-weight: 500; }
+  .site-header { position: relative; z-index: 60; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 66px; }
+  .brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; flex-shrink: 0; }
+  .jes-mark { width: 40px; height: 40px; flex-shrink: 0; display: block; }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+  .brand-sub {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-muted);
+  }
+  .site-nav { display: flex; align-items: center; gap: 16px; }
+  .site-nav a {
+    text-decoration: none;
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 15px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--ink-muted);
+    padding: 4px 0;
+    border-bottom: 2px solid transparent;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+  .site-nav a:hover { color: var(--ink); border-bottom-color: var(--scarlet); }
+  .site-nav a.nav-back {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    padding: 5px 9px;
+    border: 1px solid var(--rule);
+    background: var(--paper-alt);
+    border-radius: 2px;
+  }
+  .site-nav a.nav-back:hover { border-color: var(--ink); background: #ffffff; }
+  .site-nav a.nav-cta { background: var(--scarlet-dark); color: #ffffff; padding: 7px 14px; border-bottom: none; border-radius: 2px; letter-spacing: 0.09em; }
+  .nav-toggle {
+    display: none;
+    background: transparent;
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    padding: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    cursor: pointer;
   }
 
-  /* Main layout: Left HDMI Monitor + Front Panel, Right Live Telemetry */
-  .main-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 680px) minmax(260px, 1fr);
-    gap: 20px;
-    align-items: start;
+  /* The dark stage */
+  .stage { flex: 1; padding: 22px 0 48px; background: radial-gradient(circle at 72% 18%, #1f2433 0%, #101319 66%); }
+  .section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px 24px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--line);
   }
-  @media (max-width: 960px) {
-    .main-grid { grid-template-columns: 1fr; }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--scarlet-led);
   }
+  .eyebrow::before { content: ""; width: 18px; height: 2px; background: var(--scarlet-led); }
+  h1 { font-size: clamp(1.8rem, 3.2vw, 2.4rem); font-weight: 800; letter-spacing: 0.025em; }
+  .tag-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag, .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid #3d4452;
+    border-radius: 2px;
+    background: #262b34;
+    color: var(--ink-light);
+  }
+  .tag-amber, .pill.halt { background: #33260f; border-color: #d97706; color: var(--amber-led); }
+  .main-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr); gap: 24px; align-items: start; }
+  .main-grid > * { min-width: 0; }
 
-  /* HDMI Monitor Bezel */
-  .monitor-bezel {
-    background: linear-gradient(160deg, #2d3139 0%, #171a20 100%);
-    border-radius: 12px;
-    padding: 14px;
-    box-shadow:
-      inset 0 2px 6px rgba(0,0,0,0.75),
-      0 2px 0 rgba(255,255,255,0.75);
-    position: relative;
+  /* The monitor: lights, screen, status line, switches */
+  .monitor-bezel { background: #14161b; border: 1px solid var(--line); border-top: 4px solid var(--scarlet); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); }
+  .bezel-top, .bezel-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 11px 14px;
+    background: var(--panel-head);
   }
-  .screen-wrap {
-    position: relative;
-    background: var(--screen-bg);
-    border-radius: 6px;
-    overflow: hidden;
-    aspect-ratio: 4 / 3;
-    border: 2px solid #080a0e;
-    cursor: text;
+  .bezel-top { border-bottom: 1px solid #2a2f39; }
+  .bezel-controls { border-top: 1px solid #2a2f39; }
+  .bezel-port { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-light-muted); }
+  .leds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+  .led-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--ink-light);
   }
-  .screen-wrap:focus {
-    outline: 2px solid var(--accent-green);
-    outline-offset: 2px;
-  }
-  canvas#hdmi {
-    width: 100%;
-    height: 100%;
-    display: block;
-    image-rendering: pixelated;
-  }
+  .led-dot { width: 10px; height: 10px; border-radius: 50%; background: #2b303a; border: 1px solid #3c4352; transition: background 0.1s, box-shadow 0.1s; }
+  .led-dot.on { background: var(--led); border-color: var(--led); box-shadow: 0 0 10px var(--led); }
+  .led-dot.pwr { --led: #34d399; }
+  .led-dot.m68k { --led: #fbbf24; }
+  .led-dot.z80 { --led: #38bdf8; }
+  .led-dot.lan { --led: #22c55e; }
+  .led-dot.bt { --led: #3b82f6; }
+  .crt-wrap { background: #040507; padding: 12px; }
+  .screen-wrap { position: relative; background: #000000; overflow: hidden; aspect-ratio: 4 / 3; outline: 2px solid #262b34; cursor: text; }
+  .screen-wrap:focus { outline-color: var(--emerald-led); }
+  canvas#hdmi { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .scanlines {
     pointer-events: none;
     position: absolute;
     inset: 0;
-    background: repeating-linear-gradient(
-      to bottom,
-      rgba(0, 0, 0, 0) 0px,
-      rgba(0, 0, 0, 0) 2px,
-      rgba(0, 0, 0, 0.22) 3px
-    );
+    background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0) 0px, rgba(0, 0, 0, 0) 2px, rgba(0, 0, 0, 0.22) 3px);
     opacity: 0.55;
     transition: opacity 0.2s;
   }
   .scanlines.off { opacity: 0; }
   .screen-hint {
-    position: absolute;
-    right: 10px;
-    bottom: 8px;
-    font-size: 10px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: rgba(216, 220, 226, 0.55);
-    background: rgba(12, 16, 23, 0.72);
-    padding: 2px 6px;
-    border-radius: 4px;
-    pointer-events: none;
-  }
-
-  /* Front Fascia Strip: LEDs + Tactile Buttons + microSD Drop Slot */
-  .front-panel {
-    margin-top: 14px;
-    background: #d8d4c8;
-    border-radius: 8px;
-    padding: 10px 14px;
-    box-shadow: inset 0 2px 4px rgba(0,0,0,0.16);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .leds {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-  }
-  .led-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-  .led-dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-    background: #44423d;
-    box-shadow: inset 0 1px 2px rgba(0,0,0,0.5);
-    transition: all 0.15s;
-  }
-  .led-dot.pwr.on { background: #36e068; box-shadow: 0 0 8px #36e068, inset 0 1px 1px #b8ffd0; }
-  .led-dot.m68k.on { background: #ffae2b; box-shadow: 0 0 8px #ffae2b, inset 0 1px 1px #ffe7b8; }
-  .led-dot.z80.on { background: #4696ff; box-shadow: 0 0 8px #4696ff, inset 0 1px 1px #c2ddff; }
-  .led-dot.lan.on { background: #36e068; box-shadow: 0 0 8px #36e068, inset 0 1px 1px #b8ffd0; }
-  .led-dot.bt.on  { background: #2684ff; box-shadow: 0 0 9px #2684ff, inset 0 1px 1px #cde2ff; }
-  .bt-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-bottom: 8px;
-  }
-  .bt-controls button.tactile {
-    padding: 4px 8px;
-    font-size: 10px;
-  }
-  .bt-dev-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    margin-bottom: 8px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-  }
-  .bt-dev-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #141922;
-    color: #d7e2f1;
-    border: 1px solid #2b3545;
-    border-radius: 5px;
-    padding: 4px 7px;
-  }
-  .bt-dev-row .bt-tag {
-    font-size: 9px;
-    font-weight: 700;
-    padding: 1px 5px;
-    border-radius: 3px;
-    background: #1c3d72;
-    color: #9ecbff;
-  }
-  .bt-dev-row .bt-tag.ble { background: #144d46; color: #7ff0dd; }
-  .bt-empty {
-    font-size: 10px;
-    color: var(--muted);
-    background: rgba(0,0,0,0.04);
-    border: 1px dashed #b4afa2;
-    border-radius: 5px;
-    padding: 6px 8px;
-    line-height: 1.4;
-  }
-  .bt-pad-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px;
-    align-items: center;
-    padding-top: 6px;
-    border-top: 1px solid #d0cbc0;
-  }
-  .bt-pad-bar .bt-pad-lbl {
-    font-size: 9.5px;
-    font-weight: 700;
-    color: var(--muted);
-    margin-right: 2px;
-  }
-  .bt-pad-btn {
-    background: linear-gradient(180deg, #2a3140 0%, #191e28 100%);
-    color: #e6edf7;
-    border: 1px solid #0e1118;
-    border-radius: 4px;
-    padding: 3px 7px;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-    user-select: none;
-    touch-action: none;
-  }
-  .bt-pad-btn:active, .bt-pad-btn.held {
-    background: #2684ff;
-    color: #ffffff;
-    border-color: #1353ab;
-  }
-  .led-lbl {
-    font-size: 9px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--muted);
-  }
-
-  .hw-buttons {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  button.tactile {
-    background: linear-gradient(180deg, #f3f1ea 0%, #d3cfc2 100%);
-    border: 1px solid #9d988b;
-    border-radius: 5px;
-    padding: 6px 11px;
-    font-size: 11px;
-    font-weight: 700;
-    color: #252420;
-    cursor: pointer;
-    box-shadow: 0 2px 0 #8d887b, inset 0 1px 0 rgba(255,255,255,0.8);
-    transition: transform 0.05s, box-shadow 0.05s;
-  }
-  button.tactile:hover { background: linear-gradient(180deg, #faf8f2 0%, #dcd8cc 100%); }
-  button.tactile:active { transform: translateY(1px); box-shadow: 0 1px 0 #8d887b; }
-  button.tactile.active {
-    background: linear-gradient(180deg, #3b424d 0%, #242931 100%);
-    color: #eef1f5;
-    border-color: #16191f;
-    box-shadow: inset 0 1px 3px rgba(0,0,0,0.6);
-  }
-  button.tactile.netbsd {
-    background: linear-gradient(180deg, #f37021 0%, #c84b0c 100%);
-    color: #ffffff;
-    border-color: #8f3406;
-    box-shadow: 0 2px 0 #7b2b04, inset 0 1px 0 rgba(255,255,255,0.35);
-  }
-  button.tactile.netbsd:hover {
-    background: linear-gradient(180deg, #ff7f32 0%, #d85614 100%);
-  }
-  button.tactile.netbsd:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  button.tactile.linux {
-    background: linear-gradient(180deg, #2ca352 0%, #1c7838 100%);
-    color: #ffffff;
-    border-color: #135427;
-    box-shadow: 0 2px 0 #0e3f1d, inset 0 1px 0 rgba(255,255,255,0.32);
-  }
-  button.tactile.linux:hover {
-    background: linear-gradient(180deg, #35b85f 0%, #228c42 100%);
-  }
-  button.tactile.linux:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  button.tactile.genesis {
-    background: linear-gradient(180deg, #2166e8 0%, #1042a8 100%);
-    color: #ffffff;
-    border-color: #0b2d75;
-    box-shadow: 0 2px 0 #09255e, inset 0 1px 0 rgba(255,255,255,0.35);
-  }
-  button.tactile.genesis:hover {
-    background: linear-gradient(180deg, #3278f5 0%, #1750c2 100%);
-  }
-  button.tactile.macii {
-    background: linear-gradient(180deg, #525965 0%, #31363f 100%);
-    color: #f4f5f7;
-    border-color: #1f2329;
-    box-shadow: 0 2px 0 #171a1f, inset 0 1px 0 rgba(255,255,255,0.28);
-  }
-  button.tactile.macii:hover {
-    background: linear-gradient(180deg, #626b7a 0%, #3d434f 100%);
-  }
-  button.tactile.sun3x {
-    background: linear-gradient(180deg, #6e4fb2 0%, #482c86 100%);
-    color: #ffffff;
-    border-color: #301b5e;
-    box-shadow: 0 2px 0 #24134a, inset 0 1px 0 rgba(255,255,255,0.32);
-  }
-  button.tactile.sun3x:hover {
-    background: linear-gradient(180deg, #7e5ec4 0%, #57379c 100%);
-  }
-  button.tactile.sun3x:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  button.tactile.openbsd {
-    background: linear-gradient(180deg, #d89b1c 0%, #9e6b08 100%);
-    color: #ffffff;
-    border-color: #6b4604;
-    box-shadow: 0 2px 0 #523502, inset 0 1px 0 rgba(255,255,255,0.35);
-  }
-  button.tactile.openbsd:hover {
-    background: linear-gradient(180deg, #e8aa28 0%, #b57c0c 100%);
-  }
-  button.tactile.openbsd:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  button.tactile.win311 {
-    background: linear-gradient(180deg, #128a8a 0%, #086060 100%);
-    color: #ffffff;
-    border-color: #054242;
-    box-shadow: 0 2px 0 #032e2e, inset 0 1px 0 rgba(255,255,255,0.34);
-  }
-  button.tactile.win311:hover {
-    background: linear-gradient(180deg, #179c9c 0%, #0a7070 100%);
-  }
-  button.tactile.win311:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  button.tactile.amiga {
-    background: linear-gradient(180deg, #dc322f 0%, #9f1818 100%);
-    color: #ffffff;
-    border-color: #6b0d0d;
-    box-shadow: 0 2px 0 #500808, inset 0 1px 0 rgba(255,255,255,0.34);
-  }
-  button.tactile.amiga:hover {
-    background: linear-gradient(180deg, #eb423f 0%, #b51f1f 100%);
-  }
-  button.tactile.amiga:disabled {
-    opacity: 0.65;
-    cursor: wait;
-  }
-  .mode-btns button.tactile.selected {
-    outline: 2px solid #16191f;
-    outline-offset: 1px;
-    filter: brightness(1.06);
-  }
-
-  /* Recessed 3.5" Floppy / microSD Drop Slot */
-  .sd-slot {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    background: #23221f;
-    color: #d7d3c8;
-    padding: 6px 12px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    border: 1px dashed #69655b;
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-  }
-  .sd-slot:hover, .sd-slot.drag {
-    border-color: #55ff77;
-    background: #17241c;
-    color: #b7ffca;
-  }
-
-  /* Quick Command Bar */
-  .cmd-bar {
-    margin-top: 10px;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-  }
-  .cmd-bar span.lbl {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--muted);
-    margin-right: 4px;
-    text-transform: uppercase;
-  }
-  .amiga-guide {
-    margin-top: 10px;
-    background: #f0eee6;
-    border: 1px solid #c6c1b5;
-    border-left: 3px solid #c62828;
-    border-radius: 6px;
-    padding: 10px 13px;
+    padding: 0 14px 11px;
+    background: #040507;
+    font-family: var(--font-mono);
     font-size: 11.5px;
     line-height: 1.5;
-    color: #262930;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+    color: var(--cyan-led);
+    overflow-wrap: anywhere;
+    /* Always two lines high (three on a phone): a text of another length must not move the buttons below while one is pressed. */
+    min-height: calc(2 * 1.5em + 11px);
   }
-  .amiga-guide-hdr {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #8f1a1a;
-  }
-  .amiga-guide ol {
-    margin: 4px 0 6px 18px;
-    padding: 0;
-  }
-  .amiga-guide li {
-    margin-bottom: 4px;
-  }
-  .amiga-guide code {
-    background: #e2dfd5;
-    border: 1px solid #ccc7b9;
-    border-radius: 3px;
-    padding: 0 4px;
-    font-size: 10.5px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: #16191f;
-  }
-  .amiga-guide a {
-    color: #0b57d0;
-    text-decoration: none;
-    font-weight: 600;
-  }
-  .amiga-guide a:hover { text-decoration: underline; }
-  .amiga-guide button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .amiga-guide-note {
-    font-size: 10.5px;
-    color: #5b584f;
-    margin-top: 4px;
-  }
+  .hw-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
-  /* Right Side: Live MC68030 & ECP5 Hardware Inspector */
-  .inspector {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .panel.ti68k-keypad-panel {
-    display: none;
-    border-top: 3px solid #6b8e5e;
-    background: #eae7de;
-  }
-  .panel.ti68k-keypad-panel.visible {
-    display: block;
-  }
-  .ti68k-kp-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .ti68k-kp-title {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-  }
-  .ti68k-kp-title h3 {
-    margin: 0;
-  }
-  .ti68k-mod-badge {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 9px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    padding: 2px 6px;
-    border-radius: 3px;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
-  .ti68k-mod-badge.mod-2nd {
-    background: #e8c547;
-    color: #14161a;
-    box-shadow: 0 0 8px rgba(232, 197, 71, 0.45);
-  }
-  .ti68k-mod-badge.mod-alpha {
-    background: #4ba3e3;
-    color: #0d1620;
-    box-shadow: 0 0 8px rgba(75, 163, 227, 0.45);
-  }
-  .ti68k-key-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-    user-select: none;
-    -webkit-user-select: none;
-    touch-action: none;
-  }
-  .ti68k-key {
-    background: #262b33;
-    border: 1px solid #3c4452;
-    border-bottom-width: 2px;
-    color: #e6ebf2;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 10px;
-    font-weight: 700;
-    padding: 6px 2px;
-    border-radius: 4px;
+  /* Buttons */
+  button.tactile, .sd-slot {
+    background: #242933;
+    border: 1px solid #3c4352;
+    border-radius: 2px;
+    color: var(--ink-light);
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    padding: 7px 11px;
     cursor: pointer;
-    text-align: center;
-    line-height: 1.1;
-    transition: transform 0.05s, background 0.08s;
+    transition: background 0.12s, border-color 0.12s;
   }
-  .ti68k-key:hover {
-    background: #333a45;
-    border-color: #626e84;
-  }
-  .ti68k-key.pressed,
-  .ti68k-key:active {
-    transform: translateY(1px);
-    background: #475263;
-  }
-  .ti68k-key.k-fn {
-    background: #1b242c;
-    color: #b7d4c0;
-    border-color: #3a5244;
-  }
-  .ti68k-key.k-2nd {
-    background: #b89428;
-    color: #14161a;
-    border-color: #e8c547;
-  }
-  .ti68k-key.k-alpha {
-    background: #2b5b84;
-    color: #eef6ff;
-    border-color: #5ca2d6;
-  }
-  .ti68k-key.k-num {
-    background: #3a404a;
-    color: #ffffff;
-    border-color: #555e6e;
-  }
-  .ti68k-key.k-nav {
-    background: #1d222b;
-    color: #d7e2ec;
-  }
-  .ti68k-key.k-on {
-    background: #2c4a34;
-    color: #d9f5d0;
-    border-color: #568560;
-  }
-  .ti68k-key.k-enter {
-    background: #9f2a2a;
-    color: #ffffff;
-    border-color: #cf4444;
-  }
-  /* Active 2nd layer: golden-yellow secondary keys */
-  .ti68k-key-grid.mode-2nd .ti68k-key.k-2nd {
-    background: #f0cc4a;
-    color: #111318;
-    border-color: #fff0a6;
-    box-shadow: 0 0 0 2px rgba(245, 213, 91, 0.65);
-  }
-  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn {
-    background: #332c16;
-    color: #f9df72;
-    border-color: #a88728;
-  }
-  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn:hover {
-    background: #443a1c;
-    border-color: #e8c547;
-  }
-  .ti68k-key-grid.mode-2nd .ti68k-key:not(.has-layer-fn):not(.k-2nd):not(.k-alpha) {
-    opacity: 0.48;
-  }
-  /* Active ALPHA layer: sky-blue A-Z letter keys */
-  .ti68k-key-grid.mode-alpha .ti68k-key.k-alpha {
-    background: #4ba3e3;
-    color: #0c141d;
-    border-color: #a7d9ff;
-    box-shadow: 0 0 0 2px rgba(75, 163, 227, 0.65);
-  }
-  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn {
-    background: #1a2d40;
-    color: #93d6ff;
-    border-color: #4a88b8;
-  }
-  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn:hover {
-    background: #233d57;
-    border-color: #7cc4fa;
-  }
-  .ti68k-key-grid.mode-alpha .ti68k-key:not(.has-layer-fn):not(.k-alpha):not(.k-2nd) {
-    opacity: 0.42;
-  }
-  .ti68k-kp-hint {
-    margin: 7px 0 0;
-    font-size: 9.5px;
-    line-height: 1.4;
-    color: var(--muted);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
+  button.tactile:hover { background: #303744; border-color: #626c80; }
+  button.tactile:active { background: #3a4353; }
+  button.tactile.active { background: var(--scarlet); border-color: var(--scarlet); color: #ffffff; }
+  button.tactile:disabled { opacity: 0.5; cursor: not-allowed; }
+  .sd-slot { display: inline-flex; align-items: center; background: #111318; border-style: dashed; border-color: #5b6578; }
+  .sd-slot:hover, .sd-slot.drag { border-color: var(--scarlet); background: #1c181b; }
 
-  .panel {
-    background: #f0eee6;
-    border: 1px solid #c6c1b5;
-    border-radius: 8px;
-    padding: 10px 12px;
-    box-shadow: inset 0 1px 0 rgba(255,255,255,0.85);
+  /* The system launcher: one colour for each system */
+  .mode-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .mode-btns button.tactile {
+    --sys: #8a93a3;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    padding: 9px 9px;
+    text-align: left;
+    background: #111318;
+    border-color: var(--line);
+    border-left: 3px solid var(--sys);
+    font-family: var(--font-display);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0.03em;
   }
+  .mode-btns button.tactile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .mode-btns .ico { width: 15px; flex-shrink: 0; text-align: center; color: var(--sys); font-family: var(--font-body); font-size: 13px; }
+  .mode-btns .ico svg { display: block; }
+  .mode-btns button.tactile:hover { background: #1e222b; border-color: #5b6578; border-left-color: var(--sys); }
+  .mode-btns button.tactile.selected { background: #2a181b; border-color: var(--scarlet); border-left-color: var(--sys); box-shadow: inset 0 0 0 1px var(--scarlet); }
+  .mode-btns button.tactile:disabled { opacity: 0.65; cursor: wait; }
+  .mode-btns button.netbsd { --sys: #f37021; }
+  .mode-btns button.linux { --sys: #34c36a; }
+  .mode-btns button.sun3x { --sys: #9a7be6; }
+  .mode-btns button.openbsd { --sys: #e8aa28; }
+  .mode-btns button.amiga { --sys: #f0524f; }
+  .mode-btns button.macii { --sys: #b4bdcb; }
+  .mode-btns button.genesis { --sys: #4b8dfa; }
+  .mode-btns button.ti68k { --sys: #86ad76; }
+  .mode-btns button.win311 { --sys: #1fb5b5; }
+
+  /* Panels */
+  .panel, .cmd-bar, .amiga-guide { background: var(--panel); border: 1px solid var(--line); }
+  .panel { padding: 14px 15px; }
   .panel h3 {
-    margin: 0 0 8px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
+    margin: 0 0 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    color: var(--ink-light);
   }
-  .pill {
-    font-size: 10px;
-    padding: 2px 7px;
-    border-radius: 99px;
-    background: #252930;
-    color: #55ff77;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .pill.halt { color: #ffdd55; }
+  #cpuTitle { text-transform: none; letter-spacing: 0.04em; }
+  .panel h3 .pill { flex-shrink: 0; max-width: 60%; }
+  #cpuState { text-transform: none; }
+  .pill { background: #0f2a22; border-color: #10b981; color: var(--emerald-led); }
+  .inspector { display: flex; flex-direction: column; gap: 14px; }
+  .cmd-bar { margin-top: 14px; padding: 12px 14px; display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+  .cmd-bar .lbl { flex-basis: 100%; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; color: var(--ink-light-muted); }
 
   .dasm-box {
-    background: #141820;
-    color: #55eeff;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--well);
+    border: 1px solid #272c36;
+    color: var(--cyan-led);
+    font-family: var(--font-mono);
     font-size: 12px;
     padding: 7px 9px;
-    border-radius: 5px;
-    margin-bottom: 8px;
+    margin-bottom: 9px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .reg-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 4px 10px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  .reg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 14px; font-family: var(--font-mono); font-size: 11.5px; }
+  .reg-row { display: flex; justify-content: space-between; border-bottom: 1px dotted #353b47; padding: 1px 0; }
+  .reg-k { color: var(--ink-light-muted); }
+  .reg-v { color: var(--paper); }
+  .bus-panel { margin-top: 14px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-family: var(--font-mono); }
+  .stat-card { min-width: 0; background: #111318; border: 1px solid #282e39; padding: 8px 10px; }
+  .stat-card .k { font-size: 10px; letter-spacing: 0.05em; color: var(--ink-light-muted); }
+  .stat-card .v { margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--paper); overflow-wrap: anywhere; }
+
+  /* Bluetooth */
+  .bt-controls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .bt-controls button.tactile { padding: 5px 8px; font-size: 11px; }
+  .bt-dev-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; font-family: var(--font-mono); font-size: 11px; }
+  .bt-dev-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #111318; border: 1px solid #2b3545; padding: 6px 8px; }
+  .bt-dev-row .bt-tag { flex-shrink: 0; font-size: 10px; font-weight: 600; padding: 1px 6px; border-radius: 2px; background: #1c3d72; color: #b9d9ff; }
+  .bt-dev-row .bt-tag.ble { background: #144d46; color: #9ff5e6; }
+  .bt-empty { background: #111318; border: 1px dashed #495264; padding: 8px 10px; line-height: 1.5; color: var(--ink-light-muted); }
+  .bt-pad-bar { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; padding-top: 10px; border-top: 1px solid var(--line); }
+  .bt-pad-bar .bt-pad-lbl { font-family: var(--font-mono); font-size: 11px; color: var(--ink-light-muted); margin-right: 2px; }
+  .bt-pad-btn {
+    background: #262b35;
+    border: 1px solid #444d5e;
+    border-radius: 3px;
+    color: var(--ink-light);
+    font-family: var(--font-mono);
     font-size: 11px;
+    font-weight: 600;
+    padding: 4px 8px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
   }
-  .reg-row {
+  .bt-pad-btn:active, .bt-pad-btn.held { background: var(--scarlet); border-color: #f87171; color: #ffffff; }
+
+  /* How to start a system with your own copy */
+  .amiga-guide { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--scarlet); font-size: 13.5px; line-height: 1.55; color: var(--ink-light); }
+  .amiga-guide-hdr {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    border-bottom: 1px dotted #d3cec2;
-    padding: 1px 0;
+    align-items: center;
+    gap: 6px 10px;
+    margin-bottom: 8px;
+    font-family: var(--font-display);
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    line-height: 1.15;
   }
-  .reg-k { color: #6c685e; font-weight: 700; }
-  .reg-v { color: #1d2026; }
+  .amiga-guide ol { margin: 6px 0 8px 20px; padding: 0; }
+  .amiga-guide li { margin-bottom: 5px; }
+  .amiga-guide li button.tactile { padding: 3px 8px; }
+  .amiga-guide code, .ti68k-kp-hint code, .tech-note code {
+    background: #262c38;
+    border: 1px solid #353d4c;
+    border-radius: 2px;
+    padding: 0 4px;
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    color: var(--paper);
+    overflow-wrap: anywhere;
+  }
+  .amiga-guide a { color: #93c5fd; text-underline-offset: 2px; }
+  .amiga-guide-note { margin-top: 6px; font-size: 12.5px; color: var(--ink-light-muted); }
+  #winOwn { overflow-wrap: anywhere; }
+  .deck { margin-top: 24px; }
+  .data-note { font-size: 13px; line-height: 1.55; color: var(--ink-light-muted); }
+  .data-note strong { color: var(--ink-light); }
 
-  .stat-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 11px;
-  }
-  .stat-card {
-    background: #e3dfd4;
-    border-radius: 5px;
-    padding: 6px 8px;
-  }
-  .stat-card .k { font-size: 9px; color: var(--muted); text-transform: uppercase; }
-  .stat-card .v { font-size: 12px; font-weight: 700; color: #1b1d22; margin-top: 2px; }
-
-  .mode-btns {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-  }
-  .footer-note {
-    margin-top: 16px;
-    color: #9ba3af;
-    font-size: 12px;
+  /* Calculator keypad */
+  .panel.ti68k-keypad-panel { display: none; border-top: 3px solid #6b8e5e; }
+  .panel.ti68k-keypad-panel.visible { display: block; }
+  .ti68k-kp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 9px; }
+  .ti68k-kp-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ti68k-kp-title h3 { margin: 0; padding: 0; border: none; }
+  #btnTIKpLoadRom { padding: 4px 8px; font-size: 11px; }
+  .ti68k-mod-badge { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 2px; line-height: 1.2; white-space: nowrap; }
+  .ti68k-mod-badge.mod-2nd { background: #e8c547; color: #14161a; box-shadow: 0 0 8px rgba(232, 197, 71, 0.45); }
+  .ti68k-mod-badge.mod-alpha { background: #4ba3e3; color: #0d1620; box-shadow: 0 0 8px rgba(75, 163, 227, 0.45); }
+  .ti68k-key-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; user-select: none; -webkit-user-select: none; touch-action: none; }
+  .ti68k-key {
+    background: #262b33;
+    border: 1px solid #3c4452;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    color: #e6ebf2;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+    padding: 7px 2px;
     text-align: center;
-    max-width: 960px;
+    cursor: pointer;
+    transition: transform 0.05s, background 0.08s;
   }
-  .footer-note code {
-    color: #d8dce2;
-    background: rgba(255,255,255,0.08);
-    padding: 1px 5px;
-    border-radius: 4px;
+  .ti68k-key:hover { background: #333a45; border-color: #626e84; }
+  .ti68k-key.pressed, .ti68k-key:active { transform: translateY(1px); background: #475263; }
+  .ti68k-key.k-fn { background: #1b242c; color: #b7d4c0; border-color: #3a5244; }
+  .ti68k-key.k-2nd { background: #b89428; color: #14161a; border-color: #e8c547; }
+  .ti68k-key.k-alpha { background: #2b5b84; color: #eef6ff; border-color: #5ca2d6; }
+  .ti68k-key.k-num { background: #3a404a; color: #ffffff; border-color: #555e6e; }
+  .ti68k-key.k-nav { background: #1d222b; color: #d7e2ec; }
+  .ti68k-key.k-on { background: #2c4a34; color: #d9f5d0; border-color: #568560; }
+  .ti68k-key.k-enter { background: #9f2a2a; color: #ffffff; border-color: #cf4444; }
+  /* 2nd is on: golden keys */
+  .ti68k-key-grid.mode-2nd .ti68k-key.k-2nd { background: #f0cc4a; color: #111318; border-color: #fff0a6; box-shadow: 0 0 0 2px rgba(245, 213, 91, 0.65); }
+  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn { background: #332c16; color: #f9df72; border-color: #a88728; }
+  .ti68k-key-grid.mode-2nd .ti68k-key.has-layer-fn:hover { background: #443a1c; border-color: #e8c547; }
+  .ti68k-key-grid.mode-2nd .ti68k-key:not(.has-layer-fn):not(.k-2nd):not(.k-alpha) { opacity: 0.48; }
+  /* ALPHA is on: blue letter keys */
+  .ti68k-key-grid.mode-alpha .ti68k-key.k-alpha { background: #4ba3e3; color: #0c141d; border-color: #a7d9ff; box-shadow: 0 0 0 2px rgba(75, 163, 227, 0.65); }
+  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn { background: #1a2d40; color: #93d6ff; border-color: #4a88b8; }
+  .ti68k-key-grid.mode-alpha .ti68k-key.has-layer-fn:hover { background: #233d57; border-color: #7cc4fa; }
+  .ti68k-key-grid.mode-alpha .ti68k-key:not(.has-layer-fn):not(.k-alpha):not(.k-2nd) { opacity: 0.42; }
+  .ti68k-kp-hint { margin: 9px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-light-muted); }
+
+  /* Footer */
+  .site-footer { background: var(--ink); color: var(--ink-light-muted); border-top: 3px solid transparent; border-image: var(--rainbow) 1; padding: 36px 0 32px; font-size: 13px; }
+  .site-footer a { color: var(--ink-light-muted); text-decoration: none; }
+  .site-footer a:hover { color: #ffffff; text-decoration: underline; }
+  .family-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-bottom: 18px; font-family: var(--font-display); font-size: 14px; font-weight: 600; letter-spacing: 0.055em; text-transform: uppercase; }
+  .site-footer .family-links a { color: var(--ink-light); }
+  .tech-note { margin: 0 0 18px; max-width: 92ch; line-height: 1.7; }
+  .footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+
+  @media (min-width: 881px) and (max-width: 1130px) {
+    .header-inner { gap: 12px; }
+    .brand-sub { display: none; }
+    .site-nav { gap: 9px; }
+    .site-nav a { font-size: 13px; letter-spacing: 0.04em; }
+  }
+  @media (max-width: 980px) {
+    /* One column: the screen with its buttons, then the launcher, then the readings */
+    .main-grid { display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+    .main-grid > * { display: contents; }
+    .cmd-bar, .amiga-guide, .bus-panel { margin-top: 0; }
+    .ti68k-keypad-panel { order: 1; }
+    .launcher-panel { order: 2; }
+    .inspector .panel:not(.ti68k-keypad-panel, .launcher-panel) { order: 3; }
+    .bus-panel { order: 4; }
+    .deck { margin-top: 14px; }
+  }
+  @media (max-width: 880px) {
+    .nav-toggle { display: inline-block; }
+    .site-nav {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+      padding: 14px 24px 20px;
+      background: var(--paper);
+      border-bottom: 2px solid var(--ink);
+    }
+    .site-nav.open { display: flex; }
+  }
+  @media (max-width: 560px) {
+    .container { padding: 0 12px; }
+    .brand { flex-shrink: 1; }
+    .brand-title { font-size: 14px; }
+    .brand-sub { display: none; }
+    .stage { padding-top: 18px; }
+    .crt-wrap { padding: 6px; }
+    .screen-hint { padding: 4px 10px 9px; min-height: calc(3 * 1.5em + 13px); }
+    .bezel-top, .bezel-controls { padding: 10px; }
+    .leds { gap: 6px 11px; }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
 </head>
 <body>
 
-<div class="chassis">
-  <!-- Frog Design Snow White Header Band -->
-  <div class="snow-white-ribs">
-    <div class="rib-band">
-      <div class="rib"></div>
-      <div class="rib"></div>
-      <div class="rib"></div>
-    </div>
-    <div class="badge-block">
+<!-- Links open a new tab: leaving this page would switch the running machine off. -->
+<div class="catalog-bar">
+  <div class="container">
+    <span><strong>Live WebAssembly console</strong> &middot; MC68030RC + MC68882 + ECP5-85F &middot; WASM Rev 0.1</span>
+    <span>Browser emulator</span>
+  </div>
+</div>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a href="https://jes.quest/jes68k/" target="_blank" rel="noopener" class="brand">
       <!-- JES-68K Heritage Mark: Sun 1982 4-fold Diamond Ambigram + Apple 6-Stripe Rainbow + Sega Genesis Inline & Gold 68K -->
-      <svg class="jes-mark" viewBox="0 0 64 64" role="img" aria-label="JES-68K Heritage Emblem">
+      <svg class="jes-mark" viewBox="0 0 64 64" aria-hidden="true">
         <defs>
           <!-- Mask of the 4-fold rotated Sun-style U-ribbon ambigram with Sega hollow inline channels -->
           <mask id="jesSunSegaMask">
@@ -829,10 +586,34 @@
               font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif"
               font-weight="900" font-size="8.0" letter-spacing="-0.4">68K</text>
       </svg>
-      <div>
-        <div class="badge-title">MODEL JES-68K</div>
-        <div class="badge-sub">MC68030RC + MC68882 + ECP5-85F · WASM REV 0.1</div>
-      </div>
+      <span class="brand-text">
+        <span class="brand-title">Model JES-68K</span>
+        <span class="brand-sub">32-Bit Motorola Workstation</span>
+      </span>
+    </a>
+    <button type="button" class="nav-toggle" id="navToggle" aria-expanded="false" aria-controls="siteNav">Menu</button>
+    <nav class="site-nav" id="siteNav" aria-label="JES-68K">
+      <a href="https://jes.quest/" target="_blank" rel="noopener" class="nav-back">&larr; All systems</a>
+      <a href="https://jes.quest/jes68k/" target="_blank" rel="noopener">Overview</a>
+      <a href="https://jes.quest/jes68k/hardware/" target="_blank" rel="noopener">Hardware</a>
+      <a href="https://jes.quest/jes68k/docks/" target="_blank" rel="noopener">Cart Dock</a>
+      <a href="https://jes.quest/jes68k/manual/" target="_blank" rel="noopener">Manual</a>
+      <a href="https://jes.quest/jes68k/gallery/" target="_blank" rel="noopener">Gallery</a>
+      <a href="#screenWrap" class="nav-cta" aria-current="page">Boot JES-68K</a>
+    </nav>
+  </div>
+</header>
+
+<main class="stage">
+<div class="container">
+  <div class="section-head">
+    <div>
+      <p class="eyebrow">Interactive workstation &middot; in your browser</p>
+      <h1>JES-68K Live Workstation</h1>
+    </div>
+    <div class="tag-row">
+      <span class="tag tag-amber">MC68030 + MC68882</span>
+      <span class="tag">9 systems</span>
     </div>
   </div>
 
@@ -840,35 +621,35 @@
     <!-- Left Column: 640x480 HDMI VT100 Display & Front Fascia -->
     <div>
       <div class="monitor-bezel">
-        <div class="screen-wrap" id="screenWrap" tabindex="0" title="Click to focus keyboard into MC68030 Goldfish TTY">
+        <div class="bezel-top">
+          <div class="leds">
+            <span class="led-item"><span class="led-dot pwr on" id="ledPwr"></span>PWR</span>
+            <span class="led-item"><span class="led-dot m68k on" id="led68k"></span>68K</span>
+            <span class="led-item"><span class="led-dot z80" id="ledZ80"></span>Z80</span>
+            <span class="led-item"><span class="led-dot lan on" id="ledLan"></span>LAN</span>
+            <span class="led-item"><span class="led-dot bt on" id="ledBt" title="D_BT (RP2350B GPIO41) — Built-in Raspberry Pi RM2 Bluetooth 5.2 Classic + BLE"></span>BT</span>
+          </div>
+          <span class="bezel-port">HDMI 640&times;480</span>
+        </div>
+        <div class="crt-wrap"><div class="screen-wrap" id="screenWrap" tabindex="0" title="Click to focus keyboard into MC68030 Goldfish TTY">
           <canvas id="hdmi" width="640" height="480"></canvas>
           <div class="scanlines" id="scanlines"></div>
-          <div class="screen-hint" id="focusHint">Click screen to type into MC68030</div>
+        </div></div>
+        <div class="screen-hint" id="focusHint">Click screen to type into MC68030</div>
+        <!-- Hardware switches and the slot for your own files -->
+        <div class="bezel-controls">
+          <div class="hw-buttons">
+            <button class="tactile" id="btnReset" title="Reset to RP2350B MicroSD On-Screen Boot Menu (holds MC68030 /RESET)">SW_RST</button>
+            <button class="tactile" id="btnLanMode" title="Switch Dual 100M Ethernet between Virtual Gateway/Internet Bridge and Direct Patch Cable (Port 0 <-> Port 1)">LAN: Gateway</button>
+            <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (Paula 4-ch Stereo + SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
+            <button class="tactile" id="btnTurbo" title="Toggle 25 MHz authentic clock vs Max-Speed WASM Turbo">Turbo</button>
+            <button class="tactile active" id="btnScan" title="Toggle retro CRT scanlines">Scanlines</button>
+          </div>
+          <label class="sd-slot" id="dropZone" title="Drop or click to load Amiga (.rom/.adf/.adf.gz), Genesis (.md/.gen/.smd), Mac IIci (.rom/.hda/.dsk), TI-89/92+ (.tib/.89u/.9xu/.v2u), ELF32 kernel, or microSD (.img/.img.gz)">
+            <span>&#9635; Load Cart / ROM / Disk / ELF</span>
+            <input type="file" id="fileInput" hidden />
+          </label>
         </div>
-      </div>
-
-      <!-- Front Panel LEDs, Hardware Switches, and Universal Media Slot -->
-      <div class="front-panel">
-        <div class="leds">
-          <div class="led-item"><div class="led-dot pwr on" id="ledPwr"></div><div class="led-lbl">PWR</div></div>
-          <div class="led-item"><div class="led-dot m68k on" id="led68k"></div><div class="led-lbl">68K</div></div>
-          <div class="led-item"><div class="led-dot z80" id="ledZ80"></div><div class="led-lbl">Z80</div></div>
-          <div class="led-item"><div class="led-dot lan on" id="ledLan"></div><div class="led-lbl">LAN</div></div>
-          <div class="led-item"><div class="led-dot bt on" id="ledBt" title="D_BT (RP2350B GPIO41) — Built-in Raspberry Pi RM2 Bluetooth 5.2 Classic + BLE"></div><div class="led-lbl">BT</div></div>
-        </div>
-
-        <div class="hw-buttons">
-          <button class="tactile" id="btnReset" title="Reset to RP2350B MicroSD On-Screen Boot Menu (holds MC68030 /RESET)">SW_RST</button>
-          <button class="tactile" id="btnLanMode" title="Switch Dual 100M Ethernet between Virtual Gateway/Internet Bridge and Direct Patch Cable (Port 0 <-> Port 1)">LAN: Gateway</button>
-          <button class="tactile" id="btnAudio" title="Toggle 44.1 kHz WebAudio (Paula 4-ch Stereo + SN76489 PSG + YM2612 FM + Apple ASC)">Audio: OFF</button>
-          <button class="tactile" id="btnTurbo" title="Toggle 25 MHz authentic clock vs Max-Speed WASM Turbo">Turbo</button>
-          <button class="tactile active" id="btnScan" title="Toggle retro CRT scanlines">Scanlines</button>
-        </div>
-
-        <label class="sd-slot" id="dropZone" title="Drop or click to load Amiga (.rom/.adf/.adf.gz), Genesis (.md/.gen/.smd), Mac IIci (.rom/.hda/.dsk), TI-89/92+ (.tib/.89u/.9xu/.v2u), ELF32 kernel, or microSD (.img/.img.gz)">
-          <span>&#9635; Load Cart / ROM / Disk / ELF</span>
-          <input type="file" id="fileInput" hidden />
-        </label>
       </div>
 
       <!-- Quick RP2350B MicroSD Boot Menu Bar -->
@@ -1060,11 +841,9 @@
           <strong>Tips:</strong> Right-click anywhere on screen for authentic Workbench top menus · Click <strong>Early Startup (LMB+RMB)</strong> for the A3000 boot &amp; PAL/NTSC menu · In AROS CLI, try <code>Dir C:</code>, <code>Avail</code>, <code>Version</code>, or <code>Date</code>.
         </div>
       </div>
-      <div class="amiga-guide-note" id="privacyNote" style="margin:10px 4px 0; max-width:calc(100vw - 72px); font-size:11.5px; line-height:1.5;">
-        <strong>Internet and your data:</strong> this page connects to our relay server as soon as it opens, so the systems here can reach the internet.
-        To trace misuse, the relay logs your IP address, when you connect and leave, the website names you look up, and the servers you connect to or ping. It does not log the contents of your connections, and it deletes those entries after 30 days.
-        Our web server also logs visits (time, IP address, country, browser, the page you came from, files loaded from this site) and deletes those entries after 400 days.
-        Files you open from your own computer are not uploaded. Old systems often send data unencrypted, so please don't type real passwords here.
+      <div class="panel bus-panel">
+        <h3><span>SoC Bus, VirtIO-blk &amp; Dual LAN</span><span class="pill" id="lanBridgePill">LAN: LOCAL GW</span></h3>
+        <div class="stat-grid" id="statGrid"></div>
       </div>
     </div>
 
@@ -1077,13 +856,30 @@
             <h3>Calculator keypad</h3>
             <span id="ti68kModBadge" class="ti68k-mod-badge" hidden>2ND</span>
           </div>
-          <button type="button" class="tactile" id="btnTIKpLoadRom" style="padding:3px 8px; font-size:10px;">Load .ROM</button>
+          <button type="button" class="tactile" id="btnTIKpLoadRom">Load .ROM</button>
         </div>
         <div id="ti68kKeyGrid" class="ti68k-key-grid" aria-label="Calculator keypad"></div>
         <p class="ti68k-kp-hint">
           Type on your keyboard or click the keys. Ctrl is <code>2nd</code>, Alt is <code>&#9670;</code>, F12 is <code>ON</code>.
           Your own calculator software stays in your browser.
         </p>
+      </div>
+
+      <div class="panel launcher-panel">
+        <h3><span>System / OS Launcher</span><span class="pill" id="modeBadge">RP2350B · MENU</span></h3>
+        <div class="mode-btns" id="launcherGrid">
+          <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)"><span class="ico" aria-hidden="true">&#9873;</span>NetBSD 11.1</button>
+          <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)"><span class="ico" aria-hidden="true">&#9881;</span>Linux 6.12 LTS</button>
+          <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Sun-3/80 (MC68030 + MC68882 + ESP100 SCSI + LANCE le0). SunOS is not included: bring your own copy"><span class="ico" aria-hidden="true">&#9728;</span>SunOS 4.1.1 (3/80)</button>
+          <button class="tactile openbsd" id="btnOpenBSD" data-target="openbsd" title="Boot real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B SCSI + LANCE le0)"><span class="ico"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="10.2" y1="6.3" x2="10.2" y2="2.6"/><line x1="6.0" y1="7.8" x2="3.6" y2="5.1"/><line x1="14.2" y1="7.8" x2="16.4" y2="5.1"/><line x1="10.2" y1="18.7" x2="10.2" y2="22.0"/><line x1="6.0" y1="17.2" x2="3.6" y2="19.9"/><line x1="14.2" y1="17.2" x2="16.4" y2="19.9"/><line x1="3.8" y1="10.6" x2="1.5" y2="9.4"/><line x1="3.8" y1="14.6" x2="1.5" y2="15.8"/></g><ellipse cx="10.2" cy="12.5" rx="6.6" ry="5.9" fill="currentColor"/><path d="M16.1,12.5 L22.6,8.0 L21.0,12.5 L22.6,17.0 Z" fill="currentColor"/><circle cx="7.4" cy="10.8" r="1.55" fill="#7c5204"/><circle cx="7.0" cy="10.4" r="0.55" fill="#ffffff"/><path d="M4.2,13.8 Q5.6,14.8 7.0,13.9" fill="none" stroke="#7c5204" stroke-width="1.3" stroke-linecap="round"/></svg></span>OpenBSD 5.5 (147)</button>
+          <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)"><span class="ico" aria-hidden="true">&#10003;</span>Amiga 3000 (ECS)</button>
+          <button class="tactile macii" id="btnMacII" data-target="mac" title="Classic Macintosh IIci: our self-test, or System 7 with your own Mac ROM and disk (not included)"><span class="ico" aria-hidden="true">&#63743;</span>Mac IIci / Sys 7</button>
+          <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)"><span class="ico" aria-hidden="true">&#9654;</span>Sega Genesis</button>
+          <button class="tactile ti68k" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)"><span class="ico" aria-hidden="true">&#8862;</span>Calculator</button>
+          <button class="tactile win311" id="btnWin311" data-target="win311" title="Boot Win311-030: a clean-room Windows 3.11 written for the MC68030 + MC68882, with Program Manager, Solitaire, Paintbrush and a DOS prompt"><span class="ico" aria-hidden="true">&#8862;</span>Win311-030</button>
+          <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)"><span class="ico" aria-hidden="true">&#9638;</span>MicroSD Boot Menu</button>
+          <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor"><span class="ico" aria-hidden="true">&#9656;</span>Hardware Monitor</button>
+        </div>
       </div>
 
       <div class="panel">
@@ -1093,23 +889,6 @@
         </h3>
         <div class="dasm-box" id="dasmBox">Loading jes68k.wasm...</div>
         <div class="reg-grid" id="regGrid"></div>
-      </div>
-
-      <div class="panel">
-        <h3><span>System / OS Launcher</span><span class="pill" id="modeBadge">RP2350B · MENU</span></h3>
-        <div class="mode-btns" id="launcherGrid">
-          <button class="tactile netbsd" id="btnNetBSD" data-target="netbsd_disk" title="Boot pre-installed 512 MB NetBSD/virt68k 11.1_STABLE root filesystem (login: root)">&#9873; NetBSD 11.1</button>
-          <button class="tactile linux" id="btnLinux" data-target="linux" title="Boot pure MC68030 Linux 6.12.22 LTS + BusyBox 1.36.1 (/dev/vda + eth0/eth1)">&#9881; Linux 6.12 LTS</button>
-          <button class="tactile sun3x" id="btnSun3x" data-target="sun3x" title="Sun-3/80 (MC68030 + MC68882 + ESP100 SCSI + LANCE le0). SunOS is not included: bring your own copy">&#9728; SunOS 4.1.1 (3/80)</button>
-          <button class="tactile openbsd" id="btnOpenBSD" data-target="openbsd" title="Boot real OpenBSD 5.5 (mvme68k) on Motorola MVME147 (MC68030 + MC68882 + PCC + WD33C93B SCSI + LANCE le0)"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="vertical-align:-2.5px;margin-right:3px;"><g stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><line x1="10.2" y1="6.3" x2="10.2" y2="2.6"/><line x1="6.0" y1="7.8" x2="3.6" y2="5.1"/><line x1="14.2" y1="7.8" x2="16.4" y2="5.1"/><line x1="10.2" y1="18.7" x2="10.2" y2="22.0"/><line x1="6.0" y1="17.2" x2="3.6" y2="19.9"/><line x1="14.2" y1="17.2" x2="16.4" y2="19.9"/><line x1="3.8" y1="10.6" x2="1.5" y2="9.4"/><line x1="3.8" y1="14.6" x2="1.5" y2="15.8"/></g><ellipse cx="10.2" cy="12.5" rx="6.6" ry="5.9" fill="currentColor"/><path d="M16.1,12.5 L22.6,8.0 L21.0,12.5 L22.6,17.0 Z" fill="currentColor"/><circle cx="7.4" cy="10.8" r="1.55" fill="#7c5204"/><circle cx="7.0" cy="10.4" r="0.55" fill="#ffffff"/><path d="M4.2,13.8 Q5.6,14.8 7.0,13.9" fill="none" stroke="#7c5204" stroke-width="1.3" stroke-linecap="round"/></svg>OpenBSD 5.5 (147)</button>
-          <button class="tactile amiga" id="btnAmiga" data-target="amiga" title="Boot Commodore Amiga 3000 (MC68030 + MC68882 + ECS Agnus/Denise/Paula + AROS / Kickstart .rom + DF0: .adf)">&#10003; Amiga 3000 (ECS)</button>
-          <button class="tactile macii" id="btnMacII" data-target="mac" title="Classic Macintosh IIci: our self-test, or System 7 with your own Mac ROM and disk (not included)">&#63743; Mac IIci / Sys 7</button>
-          <button class="tactile genesis" id="btnGenesis" data-target="genesis" title="Boot playable Sega Genesis MC68000 mode (built-in demo cart or drop .md/.bin/.gen/.smd)">&#9654; Sega Genesis</button>
-          <button class="tactile" id="btnTI68k" data-target="ti68k" title="Start our own calculator program on TI-92 Plus style hardware (drop your own TI or PedroM ROM to run that instead)">&#8862; Calculator</button>
-          <button class="tactile win311" id="btnWin311" data-target="win311" title="Boot Win311-030: a clean-room Windows 3.11 written for the MC68030 + MC68882, with Program Manager, Solitaire, Paintbrush and a DOS prompt">&#8862; Win311-030</button>
-          <button class="tactile selected" id="btnBootMenu" data-target="menu" title="Open RP2350B MicroSD On-Screen Boot Menu (MENU.CFG)">&#9638; MicroSD Boot Menu</button>
-          <button class="tactile" id="btnMon" data-target="mon" title="Boot Stage-1 Boot ROM + Stage-2 Interactive MC68030 Hardware Monitor">&#9656; Hardware Monitor</button>
-        </div>
       </div>
 
       <div class="panel">
@@ -1142,23 +921,52 @@
         </div>
       </div>
 
-      <div class="panel">
-        <h3><span>SoC Bus, VirtIO-blk &amp; Dual LAN</span><span class="pill" id="lanBridgePill">LAN: LOCAL GW</span></h3>
-        <div class="stat-grid" id="statGrid"></div>
-      </div>
+    </div>
+  </div>
+
+  <div class="panel deck">
+    <div class="data-note" id="privacyNote">
+      <strong>Internet and your data:</strong> this page connects to our relay server as soon as it opens, so the systems here can reach the internet.
+      To trace misuse, the relay logs your IP address, when you connect and leave, the website names you look up, and the servers you connect to or ping. It does not log the contents of your connections, and it deletes those entries after 30 days.
+      Our web server also logs visits (time, IP address, country, browser, the page you came from, files loaded from this site) and deletes those entries after 400 days.
+      Files you open from your own computer are not uploaded. Old systems often send data unencrypted, so please don't type real passwords here.
     </div>
   </div>
 </div>
+</main>
 
-<div class="footer-note">
-  Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-68K memory map
-  (<code>0x00000000</code> 128MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
-  <code>0xFF010000</code> VirtIO-blk <code>ld0</code> · <code>0xFF010200/0400</code> Dual 100M <code>vioif0/1</code>) ·
-  <a href="https://jes.quest/jes68k/" style="color:#9ecbff; text-decoration:none; font-weight:600;">&larr; JES-68K Hardware, 6-Layer PCB &amp; Schematics on jes.quest</a>
-</div>
+<footer class="site-footer">
+  <div class="container">
+    <nav class="family-links" aria-label="Joki systems">
+      <a href="https://jes.quest/" target="_blank" rel="noopener">All systems</a>
+      <a href="https://jes.quest/jes01/" target="_blank" rel="noopener">JES-01</a>
+      <a href="https://jes.quest/jes8086/" target="_blank" rel="noopener">JES-8086</a>
+      <a href="https://jes.quest/jes68k/" target="_blank" rel="noopener">JES-68K</a>
+      <a href="https://jes.quest/jesa76/" target="_blank" rel="noopener">JES-A76</a>
+      <a href="https://jes.quest/software/" target="_blank" rel="noopener">Software</a>
+      <a href="https://jes.quest/engineering/" target="_blank" rel="noopener">Engineering</a>
+    </nav>
+    <p class="tech-note">
+      Runs in our emulator. The real board is designed, but not built yet.
+      Running real <code>Musashi v4.60 MC68030 + PMMU</code> compiled to WebAssembly against the exact JES-68K memory map
+      (<code>0x00000000</code> 128MB SDRAM · <code>0xFF004000</code> Stage-1 Boot ROM · <code>0xFF008000</code> Goldfish TTY + 80×30 VT100 ·
+      <code>0xFF010000</code> VirtIO-blk <code>ld0</code> · <code>0xFF010200/0400</code> Dual 100M <code>vioif0/1</code>).
+    </p>
+    <div class="footer-bottom">
+      <span>Joki Entertainment Systems &middot; JES-68K live WebAssembly console</span>
+      <span><a href="https://jes.quest/jes68k/" target="_blank" rel="noopener">Overview</a> &middot; <a href="https://jes.quest/jes68k/hardware/" target="_blank" rel="noopener">Hardware</a> &middot; <a href="https://jes.quest/jes68k/manual/" target="_blank" rel="noopener">Manual</a> &middot; <a href="#privacyNote">Your data</a></span>
+    </div>
+  </div>
+</footer>
 
 <script src="jes68k.js"></script>
 <script>
+{
+  const toggle = document.getElementById("navToggle"), nav = document.getElementById("siteNav");
+  const show = (open) => { nav.classList.toggle("open", open); toggle.setAttribute("aria-expanded", String(open)); };
+  toggle.addEventListener("click", () => show(!nav.classList.contains("open")));
+  nav.addEventListener("click", (e) => { if (e.target.closest("a")) show(false); });
+}
 (async function () {
   const MODE_NAMES = ["VIRT68K", "MAC II", "GENESIS", "TI-68K", "SUN-3/80", "AMIGA 3000", "MVME147"];
   const canvas = document.getElementById("hdmi");
@@ -1355,7 +1163,7 @@
     Mod._jes68k_wasm_menu_enter(0);
     setBootKind("menu");
     focusHint.textContent = "RP2350B Boot Menu · Arrows / 1-9 / Click + Enter · M = Monitor";
-    screenWrap.focus();
+    focusScreen();
   }
 
   function startMonitor() {
@@ -1365,7 +1173,7 @@
     Mod._jes68k_wasm_reset();
     setBootKind("mon");
     focusHint.textContent = "Stage-2 MC68030 Hardware Monitor · Type h, i, m, r, c, q";
-    screenWrap.focus();
+    focusScreen();
   }
 
   function bootMenuIndex(idx) {
@@ -1871,6 +1679,16 @@
     else if (bootKind === "ti68k") focusHint.textContent = "Calculator active · Type a sum + Enter · F1-F5 tabs";
     else focusHint.textContent = "Keyboard active (MC68030 TTY)";
   });
+  /* The screen takes the keyboard. Most of it out of view, as after a tap on the launcher of a phone: scroll to it,
+     but not while the page opens. */
+  function focusScreen() {
+    screenWrap.focus({ preventScroll: true });
+    const r = screenWrap.getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (seen < Math.min(r.height, innerHeight) / 2 && navigator.userActivation && navigator.userActivation.hasBeenActive) {
+      screenWrap.scrollIntoView({ block: "nearest" });
+    }
+  }
+
   screenWrap.addEventListener("blur", () => {
     kbdPadMask = 0;
     if (bootKind === "genesis") Mod._jes68k_wasm_genesis_pad(0, 0);
@@ -1882,6 +1700,7 @@
   });
   screenWrap.addEventListener("keydown", (e) => {
     if (e.metaKey && (e.key === "r" || e.key === "v" || e.key === "c")) return;
+    if (bootKind === "menu" && e.key === "Tab") return;    /* on to the next button of the page */
     e.preventDefault();
     if (bootKind === "menu") {
       if (e.key === "ArrowUp") feedMenuBytes([0x1B, 0x5B, 0x41]);
@@ -1998,7 +1817,7 @@
     if (bootKind === "win311" && winButtons && !screenWrap.contains(e.target)) sendWinMouse(e);
   });
   screenWrap.addEventListener("mousedown", (e) => {
-    screenWrap.focus();
+    screenWrap.focus({ preventScroll: true });
     if (bootKind === "menu") {
       const idx = menuRowFromEvent(e);
       if (idx >= 0) {
@@ -2108,7 +1927,7 @@
       setTurbo(true);
       statusOverride = "";
       focusHint.textContent = "Booting NetBSD 11.1_STABLE off 512 MB ld0a...";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `NetBSD boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2143,7 +1962,7 @@
       setBootKind("netbsd_inst");
       setTurbo(true);
       statusOverride = "";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `Installer boot error: ${err.message} (run 'make fetch-netbsd')`;
       dasmBox.textContent = statusOverride;
@@ -2181,7 +2000,7 @@
       setTurbo(true);
       statusOverride = "";
       focusHint.textContent = "Booting Linux 6.12.22-jes68k (MC68030 + PMMU + 68882)...";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `Linux boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2220,7 +2039,7 @@
       setTurbo(false);
       statusOverride = "";
       focusHint.textContent = "Booting Win311-030 (about 4 seconds)...";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `Win311-030 boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2503,7 +2322,7 @@
     setTurbo(true);
     statusOverride = "";
     focusHint.textContent = "Booting SunOS 4.1.1 (GENERIC) on Sun-3/80 Hydra...";
-    screenWrap.focus();
+    focusScreen();
   }
 
   const btnSunLoadDisk = document.getElementById("btnSunLoadDisk");
@@ -2570,7 +2389,7 @@
       setTurbo(true);
       statusOverride = "";
       focusHint.textContent = `Booting Sun-3/80 PROM: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid Sun-3/80 PROM (expect 64–128 KB): ${file.name}`;
     }
@@ -2603,7 +2422,7 @@
       setTurbo(true);
       statusOverride = "";
       focusHint.textContent = "Booting OpenBSD 5.5 (GENERIC) on Motorola MVME147...";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `OpenBSD 5.5 boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2622,7 +2441,7 @@
     if (Mod._jes68k_wasm_boot_genesis_demo()) {
       setBootKind("genesis");
       focusHint.textContent = "Genesis Demo · Arrows=D-Pad · Z/X/C=A/B/C · Enter=Start · Drop .md/.bin/.gen/.smd";
-      screenWrap.focus();
+      focusScreen();
     }
   }
   async function loadStagedGenesisRom(url, label) {
@@ -2642,7 +2461,7 @@
       setBootKind("genesis");
       statusOverride = "";
       focusHint.textContent = `${label} · Arrows=D-Pad · Z/X/C=A/B/C · Q/E/R=Z/Y/X · Enter=Start`;
-      screenWrap.focus();
+      focusScreen();
     } catch (_) {
       startGenesisDemo();
     } finally {
@@ -2681,7 +2500,7 @@
       setBootKind("genesis");
       statusOverride = "";
       focusHint.textContent = `Playing Genesis Cart: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid Genesis cart: ${file.name}`;
     }
@@ -2790,7 +2609,7 @@
       } else {
         focusHint.textContent = "Amiga 3000 ECS Ready · Drop Kickstart 2.04/3.1 .rom or Floppy .adf!";
       }
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `Amiga 3000 boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2819,7 +2638,7 @@
       setBootKind("amiga");
       statusOverride = "";
       focusHint.textContent = `Booting Amiga 3000 Kickstart: ${file.name} (${(arr.length / 1024).toFixed(0)} KB)`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid Amiga Kickstart ROM (must be 256 KB or 512 KB): ${file.name}`;
       dasmBox.textContent = statusOverride;
@@ -2845,7 +2664,7 @@
     if (ok) {
       statusOverride = "";
       focusHint.textContent = `DF0: Inserted ${file.name} (${(arr.length / 1024).toFixed(0)} KB) — Booting via Paula MFM DMA!`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid .ADF floppy image: ${file.name}`;
       dasmBox.textContent = statusOverride;
@@ -2874,7 +2693,7 @@
   document.getElementById("btnAmigaEjectAdf").addEventListener("click", () => {
     Mod._jes68k_wasm_amiga_eject_adf();
     focusHint.textContent = "DF0: Floppy ejected";
-    screenWrap.focus();
+    focusScreen();
   });
   amigaKeyInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaKeyFile(e.target.files[0]); });
   amigaRomInput.addEventListener("change", (e) => { if (e.target.files[0]) loadAmigaRomFile(e.target.files[0]); });
@@ -2894,7 +2713,7 @@
       setBootKind("mac");
       macGuide.style.display = "block";
       focusHint.textContent = "Mac IIci Self-Test · Move Mouse & Type (ADB) · Drop 512KB .rom + Sys 7 .hda/.dsk";
-      screenWrap.focus();
+      focusScreen();
     }
   }
 
@@ -2933,7 +2752,7 @@
       macAutoBootTurbo = true; /* Fast-forwards POST & System 7.5 startup after chime, then returns to 1x on Finder! */
       setBootKind("mac");
       focusHint.textContent = "Booting Mac IIci + System 7.5 (System 7 World)...";
-      screenWrap.focus();
+      focusScreen();
     } catch (err) {
       statusOverride = `Mac IIci boot error: ${err.message}`;
       dasmBox.textContent = statusOverride;
@@ -2963,7 +2782,7 @@
       setBootKind("mac");
       statusOverride = "";
       focusHint.textContent = `Booting Mac IIci ROM: ${file.name} (${(arr.length/1024).toFixed(0)} KB)`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid Mac ROM (<64 KB): ${file.name}`;
     }
@@ -3051,13 +2870,13 @@
   connectNetBridge();
 
   // Buttons
-  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); screenWrap.focus(); });
+  btnTurbo.addEventListener("click", () => { macAutoBootTurbo = false; setTurbo(!turboMode); focusScreen(); });
   document.getElementById("btnReset").addEventListener("click", enterBootMenu);
   document.getElementById("btnBootMenu").addEventListener("click", enterBootMenu);
-  document.getElementById("btnMenuUp").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x41]); screenWrap.focus(); });
-  document.getElementById("btnMenuDown").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x42]); screenWrap.focus(); });
-  document.getElementById("btnMenuBoot").addEventListener("click", () => { feedMenuBytes([0x0D]); screenWrap.focus(); });
-  document.getElementById("btnMenuRescan").addEventListener("click", () => { feedMenuBytes([0x72]); screenWrap.focus(); });
+  document.getElementById("btnMenuUp").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x41]); focusScreen(); });
+  document.getElementById("btnMenuDown").addEventListener("click", () => { feedMenuBytes([0x1B, 0x5B, 0x42]); focusScreen(); });
+  document.getElementById("btnMenuBoot").addEventListener("click", () => { feedMenuBytes([0x0D]); focusScreen(); });
+  document.getElementById("btnMenuRescan").addEventListener("click", () => { feedMenuBytes([0x72]); focusScreen(); });
   document.getElementById("btnMenuMon").addEventListener("click", startMonitor);
   document.getElementById("btnDay1").addEventListener("click", () => {
     statusOverride = "";
@@ -3073,13 +2892,13 @@
   document.querySelectorAll("[data-key]").forEach((btn) => {
     btn.addEventListener("click", () => {
       sendText(btn.getAttribute("data-key"));
-      screenWrap.focus();
+      focusScreen();
     });
   });
   document.querySelectorAll("[data-cmd]").forEach((btn) => {
     btn.addEventListener("click", () => {
       sendText(btn.getAttribute("data-cmd") + "\r");
-      screenWrap.focus();
+      focusScreen();
     });
   });
   document.getElementById("btnMon").addEventListener("click", startMonitor);
@@ -3092,7 +2911,7 @@
       setBootKind("ti68k");
       setTIProgram(true);
       focusHint.textContent = "Calculator active · Type e.g. sin(pi/4) + Enter · F1-F5 tabs · Drop .tib/.89u/.9xu/.rom";
-      screenWrap.focus();
+      focusScreen();
     }
   }
   document.getElementById("btnTI68k").addEventListener("click", startTIBuiltin);
@@ -3115,7 +2934,7 @@
       setTIProgram(false);
       statusOverride = "";
       focusHint.textContent = `${file.name} · its first start takes about 15 seconds`;
-      screenWrap.focus();
+      focusScreen();
     } else {
       statusOverride = `Invalid TI-68k ROM: ${file.name}`;
     }
@@ -3125,7 +2944,7 @@
     btn.addEventListener("click", () => {
       ensureAudio(true);
       tiTap(TI_KEYS[btn.dataset.tikey]);
-      screenWrap.focus();
+      focusScreen();
     });
   });
 
@@ -3501,7 +3320,7 @@
   // Power on straight into the RP2350B MicroSD On-Screen Boot Menu (or deep-linked ?boot=... target from jes.quest/jes68k!)
   enterBootMenu();
   requestAnimationFrame(tick);
-  screenWrap.focus();
+  focusScreen();
 
   const urlBoot = (new URLSearchParams(window.location.search).get("boot") || "").trim().toLowerCase();
   if (urlBoot && urlBoot !== "menu") {

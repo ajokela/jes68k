@@ -240,6 +240,7 @@ bitstream-mac:
 	$(call console_bitstream,mac68k,JES68K_MAC,$(MAC_RTL) rtl/jes68k_sd_spi.v)
 
 test-page:
+	$(PAGE_PYTHON) emulator/tests/test_page_look.py
 	$(PAGE_PYTHON) emulator/tests/test_page_own_copies.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311.py
 	$(PAGE_PYTHON) emulator/tests/test_page_win311_own_programs.py
